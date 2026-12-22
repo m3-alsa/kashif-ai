@@ -92,7 +92,11 @@ def main():
     api(other, terms, expected=404)
     from workspace_probe import check_layout
     stale_save = check_layout(analyst, other, path, first["id"])
+    from alerts_probe import handoff
+    stale_read = handoff(analyst,other)
     assign(other)
+    stale_read()
+    check(api(other,"notifications")["total"]>0,"replacement not notified")
     stale_save()
     api(analyst,task,expected=404)
     api(analyst,receipt,expected=403,period=first["id"])
@@ -101,6 +105,7 @@ def main():
     check(api(other, terms)["total"] == 3, "transfer lost dictionary")
     api(analyst,path+"/scope",expected=404)
     fresh = assign(analyst)
+    stale_read()
     stale_save()
     check(fresh["id"]!=first["id"] and api(analyst,path)["period_id"]==fresh["id"], "old period reused")
     api(analyst,path,expected=403,period=first["id"])

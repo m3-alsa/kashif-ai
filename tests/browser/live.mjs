@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import {cursor} from "../../apps/web/src/features/live/cursor.ts";
+
+const event=n=>({job_id:"work",sequence:n,event_id:"e"+n,contract_version:1});
+const calls=[],applied=[],gaps=[];
+let release;
+const queue=cursor("work",7,after=>{
+  calls.push(after);
+  return new Promise(resolve=>{release=resolve;});
+},e=>applied.push(e.sequence),s=>gaps.push(s.last_seq),()=>assert.fail("unexpected reset"));
+queue.push(event(9));
+queue.push(event(8));
+queue.push(event(9));
+assert.deepEqual(applied,[]);
+assert.deepEqual(calls,[7]);
+release({mode:"events",through:9,has_more:false,events:[event(8),event(9)]});
+await new Promise(resolve=>setTimeout(resolve,0));
+queue.push(event(9));
+assert.deepEqual(applied,[8,9]);
+queue.ready(25);
+release({mode:"snapshot",through:25,events:[],snapshot:{id:"work",last_seq:25}});
+await new Promise(resolve=>setTimeout(resolve,0));
+assert.deepEqual(gaps,[25]);
+queue.push(event(26));
+assert.deepEqual(applied,[8,9,26]);
+queue.ready(28);
+queue.stop();
+release({mode:"events",through:28,events:[event(27),event(28)]});
+await new Promise(resolve=>setTimeout(resolve,0));
+assert.deepEqual(applied,[8,9,26]);
+let resets=0;
+const conflict=cursor("work",7,()=>assert.fail(),()=>{},()=>{},()=>resets++);
+conflict.push(event(8));
+conflict.push({...event(8),event_id:"other"});
+assert.equal(resets,1);
+console.log("D05.2: 7/9/8/9, one catch-up, snapshot, stale response and conflicting identity OK");
