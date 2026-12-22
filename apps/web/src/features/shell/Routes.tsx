@@ -8,7 +8,7 @@ import { Readiness } from "../../Readiness";
 import { Access } from "../access/Access";
 
 export const router = createBrowserRouter([
-  ...["/", "/login", "/accounts", "/audit", "/password", "/dictionary"].map(path=>({path, element:<Access/>})),
+  ...["/", "/login", "/accounts", "/audit", "/password", "/dictionary", "/engagements"].map(path=>({path, element:<Access/>})),
   {
   element: <Workspace/>,
   children: [

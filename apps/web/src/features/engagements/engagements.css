@@ -1,0 +1,45 @@
+.caseGrid { display:grid; grid-template-columns:minmax(210px,25%) minmax(0,1fr); align-items:start; gap:20px }
+.casePanels,.caseBlock,.caseReadiness { display:grid; gap:16px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.cases .box { min-width:0; gap:18px }
+.caseList.box { padding:15px; gap:8px; max-height:78vh; overflow:auto }
+.caseList h2 { margin:8px 4px; font-size:1rem }
+.caseList input { width:100%; border:1px solid #bfd0e1; background:white; padding:11px; border-radius:8px }
+.caseList a { display:grid; gap:5px; color:var(--ink); border-radius:9px; padding:12px; border:1px solid transparent; font-size:.94rem }
+.caseList a:hover { background:#f4f8fd }
+.caseList a[aria-current] { background:#e9f6ff; border-color:#9ad1f4; color:#075f91 }
+.caseList h2:not(:first-child) { padding-top:18px; border-top:1px solid var(--rule) }
+.caseClient.box,.caseRow { display:flex; flex-flow:row wrap; align-items:center; justify-content:space-between; gap:12px }
+.caseRow>div,.caseClient>div { min-width:0; max-width:100% }
+.caseClient.box { border-inline-start:4px solid #0582b2; padding-block:18px }
+.cases h2 { flex-wrap:wrap; gap:8px; font-size:1.06rem }
+.cases h2 svg { color:#0177a9 }
+.cases small { color:#536984; font-size:.78rem; letter-spacing:.035em }
+.cases small+h2 { margin-top:6px; font-size:1.18rem }
+.cases p { font-size:.9rem }
+.cases summary { cursor:pointer; color:#075e8c; font-size:.86rem; padding:6px 0 }
+.cases details p { padding-block:6px; font-size:.85rem }
+.casePair { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:16px }
+.caseBlock,.caseReadiness { align-content:start; border:1px solid var(--rule); border-radius:12px; padding:18px; background:#f7fafd; gap:12px; font-size:.9rem }
+.caseBlock strong+p { margin-top:-10px }
+.caseBlock .caseRow { padding-top:9px; border-top:1px solid var(--rule) }
+.caseReadiness { background:white }
+.caseReadiness>div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr)); gap:11px }
+.caseReadiness span { display:flex; gap:8px; align-items:center; font-size:.87rem }
+.caseReadiness .ok { color:#086953 }
+.caseReadiness .pending { color:#8d4b04 }
+.caseTag { border-radius:6px; padding:4px 9px; font-size:.8rem; text-transform:capitalize; background:#eef2f8; color:#435775 }
+.caseTag.active,.caseTag.valid { color:#076349; background:#dcf6ec }
+.caseTag.draft,.caseTag.upcoming { background:#fff0cf; color:#8f5006 }
+.caseTag.revoked,.caseTag.expired { color:#932e3c; background:#ffecf0 }
+.console dialog.caseEditor { width:min(510px,96vw); overflow-wrap:anywhere }
+.caseEditor form[hidden] { display:none !important }
+.caseEditor :is(label,input,select,textarea,fieldset) { min-width:0; max-width:100% }
+.caseEditor fieldset { display:grid; gap:8px; padding:14px; border:1px solid var(--rule); border-radius:9px }
+@media(max-width:760px){
+  .caseGrid { grid-template-columns:minmax(0,1fr); gap:12px }
+  .caseList.box { max-height:355px }
+  .cases .heading { flex-wrap:wrap }
+  .cases .box,.caseBlock,.caseReadiness { padding:15px }
+  .caseRow,.cases h2 { overflow-wrap:anywhere }
+  .console dialog.caseEditor { padding:17px }
+}

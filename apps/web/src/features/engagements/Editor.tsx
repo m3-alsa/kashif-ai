@@ -1,0 +1,146 @@
+import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useBlocker} from "react-router";
+import {X} from "lucide-react";
+import {api,explain,Fault} from "../access/api";
+import {actions,readiness,status,type Data,type Intent} from "./data";
+import type {Outcome} from "../../../../../docs/api/contracts";
+
+type Props={data:Data; intent:Intent; period:string; close:()=>void; saved:(id:string)=>void};
+
+function local(value:string) {
+  const instant=new Date(value);
+  return new Date(instant.getTime()-instant.getTimezoneOffset()*60000).toISOString().slice(0,16);
+}
+
+function fields(data:FormData) {
+  const result:Record<string,unknown>={};
+  for(const [key,raw] of data) {
+    const value=String(raw).trim();
+    if(key==="scope" || key==="exclusions") result[key]=value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+    else if(key==="limits") result[key]=data.getAll(key);
+    else if(value) result[key]=key.endsWith("_at") ? new Date(value).toISOString() : value;
+  }
+  return result;
+}
+
+export function Editor({data:d,intent,period,close,saved}:Props) {
+  const {kind:k,grant}=intent;
+  const {client:c,job:j}=d;
+  const {analyst,reviewer}=readiness(d,Date.now());
+  const permits=d.grants.filter(g=>status(g,Date.now())==="valid" && g.purpose==="assessment");
+  const [permitId,choose]=useState(permits.find(g=>g.id===d.scope?.authorization_id)?.id??permits[0]?.id);
+  const selected=permits.find(g=>g.id===permitId);
+  const [purpose,select]=useState("assessment");
+  const [busy,wait]=useState(false), [dirty,mark]=useState(false), [error,fail]=useState("");
+  const [uncertain,remember]=useState("");
+  const modal=useRef<HTMLDialogElement>(null);
+  const blocker=useBlocker(dirty||busy);
+  const [discard,ask]=useState(false);
+  const leaving=discard||blocker.state==="blocked";
+  const draft=k==="createEngagement"||k==="editEngagement";
+  const assigning=k==="analyst"||k==="reviewer";
+  const action=assigning?"assign":k;
+  const clients="clients/"+c?.id, jobs="engagements/"+j?.id;
+  const paths={createClient:"clients",updateClient:clients,grant:clients+"/authorizations",
+    revoke:"authorizations/"+grant?.id+"/revoke",createEngagement:clients+"/engagements",
+    editEngagement:jobs,addScope:jobs+"/scopes",assign:jobs+"/assignments",
+    activate:jobs+"/activate",cancelEngagement:jobs+"/cancel"};
+  const version=k==="updateClient"?c?.version:k==="revoke"?grant?.version:
+    ["createClient","grant","createEngagement"].includes(k)?undefined:j?.version;
+  const edit=k==="editEngagement"?j:undefined;
+  const [today]=useState(()=>Date.now());
+  const start=edit?.starts_at??(draft?permits[0]?.starts_at:undefined)??new Date(today-60000).toISOString();
+  const end=edit?.ends_at??(draft?permits[0]?.ends_at:undefined)??new Date(today+30*86400000).toISOString();
+
+  useEffect(()=>{modal.current?.showModal();},[]);
+  useEffect(()=>{
+    if(!dirty&&!busy)return;
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault(); e.returnValue=true;};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[dirty,busy]);
+  function stay(){ask(false);blocker.reset?.();}
+  function cancel(){if(!busy){if(leaving)stay();else if(dirty)ask(true);else close();}}
+  async function check(key:string){
+    wait(true);
+    try{
+      const result=await api<Outcome>("requests/"+key+"?action="+action,{period});
+      if(result.state==="committed" && result.result_ref) saved(result.result_ref);
+      else if(result.state==="rejected"){remember(""); fail("Request rejected. Review your changes.");}
+      else fail("Request pending. Check again shortly.");
+    }catch{fail("Could not confirm the outcome. Check again before resubmitting.");}
+    finally{wait(false);}
+  }
+  async function submit(e:FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(busy||leaving||uncertain)return;
+    const form=new FormData(e.currentTarget);
+    const body=fields(form);
+    if(k==="updateClient") body.active=form.has("active");
+    if(assigning) body.role=k;
+    if(k==="activate") Object.assign(body,{scope_id:j?.scope_id,dictionary_version_id:j?.dictionary_version_id,
+      analyst_assignment_id:analyst?.id,reviewer_assignment_id:reviewer?.id});
+    const key=crypto.randomUUID();
+    wait(true);fail("");
+    try {
+      const result=await api<{id:string}>(paths[action],{period,key,version,body,
+        method:k==="updateClient"||k==="editEngagement"?"PUT":"POST"});
+      saved(result.id);
+    }catch(err){
+      if(err instanceof Fault && !["unavailable","pending","internal_error"].includes(err.problem.code)){
+        const field=err.problem.issues?.[0]?.path.slice(1).replaceAll("_"," ");
+        fail(err.problem.code==="invalid_transition"?"This action is no longer available. Reload and check the authorization and assignments.":
+          field?"Check "+field+" and try again.":explain(err));
+      } else {remember(key);await check(key);}
+    }finally{wait(false);}
+  }
+  return <dialog className="caseEditor" ref={modal} aria-labelledby="case-title" onCancel={e=>{e.preventDefault();cancel();}}>
+    <div className="heading"><h2 id="case-title">{actions[k]}</h2><button aria-label="Close" disabled={busy} onClick={cancel}><X/></button></div>
+    {leaving&&!busy&&<section><h2>Discard unsaved changes?</h2><div className="actions">
+      <button onClick={stay}>Keep editing</button><button className="danger" onClick={()=>blocker.state==="blocked"?blocker.proceed():close()}>Discard</button>
+    </div></section>}
+    <form hidden={leaving&&!busy} onChange={()=>mark(true)} onSubmit={submit}>
+      {k!=="createClient"&&<p>{c?.reference} · {c?.name}{j&&!["grant","revoke","updateClient","createEngagement"].includes(k)?" / "+j.reference:""}</p>}
+      {(draft||k==="createClient"||k==="updateClient")&&<>
+        <label>Name<input name="name" maxLength={240} required dir="auto" defaultValue={k==="updateClient"?c?.name:edit?.name}/></label>
+        {k!=="updateClient"?<label>Reference<input name="reference" required maxLength={48} defaultValue={edit?.reference}/></label>:
+        <label className="activeField"><input type="checkbox" name="active" defaultChecked={c?.active}/>Active client</label>}
+      </>}
+      {k==="grant"&&<>
+        <label>Contract reference<input name="contract_ref" required maxLength={128}/></label>
+        <label>Granted by<input name="grantor" required maxLength={160}/></label>
+        <label>Purpose<select name="purpose" value={purpose} onChange={e=>select(e.target.value)}>
+          {["assessment","delivery","followup","risk"].map(v=><option key={v}>{v}</option>)}
+        </select></label>
+        {purpose==="delivery"&&<label>Recipient reference<input name="recipient_ref" required maxLength={180}/></label>}
+        <label>Authorized limits · one per line<textarea name="scope" required/></label>
+      </>}
+      {(draft||k==="grant")&&<>
+        <label>Starts · local time<input type="datetime-local" name="starts_at" required={!draft} defaultValue={local(start)}/></label>
+        <label>Ends · local time<input type="datetime-local" name="ends_at" required={!draft} defaultValue={local(end)}/></label>
+      </>}
+      {draft&&<label>Dictionary<select name="dictionary_version_id" defaultValue={d.edition?.id??""}>
+        <option value="">Select later</option>{d.edition&&<option value={d.edition.id}>Published · Revision {d.edition.revision}</option>}
+      </select></label>}
+      {k==="addScope"&&<>
+        <label>Assessment authorization<select name="authorization_id" required value={permitId??""} onChange={e=>choose(e.target.value)}>
+          {permits.map(g=><option key={g.id} value={g.id}>{g.contract_ref} · Revision {g.revision}</option>)}
+        </select></label>
+        <fieldset key={permitId}><legend>Included limits</legend>
+          {selected?.scope?.map(label=><label key={label} className="activeField"><input type="checkbox" name="limits" value={label}
+            defaultChecked={d.scope ? d.scope.limits.includes(label) : selected.scope?.length===1}/>{label}</label>)}
+        </fieldset>
+        <label>Exclusions · one per line<textarea name="exclusions" defaultValue={d.scope?.exclusions.join("\n")}/></label>
+      </>}
+      {assigning&&<label>New {k}<select name="account_id" required>
+        {d.people.filter(p=>p.is_active&&p.role===k).map(p=><option key={p.id} value={p.id}>{p.display_name} · {p.login}</option>)}
+      </select>Each assignment ends the previous period for this role.</label>}
+      {k==="activate"&&<p>Activate {j?.name} with scope revision {d.scope?.revision} and dictionary revision {d.edition?.revision}? The draft will be locked.</p>}
+      {k==="revoke"&&<p>Revoke {grant?.contract_ref} · Revision {grant?.revision}? Access based on this authorization will end immediately.</p>}
+      {(assigning||k==="revoke"||k==="cancelEngagement")&&<label>Reason<textarea name="reason" required maxLength={4000}/></label>}
+      {error&&<p role="alert">{error}</p>}
+      {uncertain?<button type="button" disabled={busy} onClick={()=>check(uncertain)}>Check outcome</button>:
+        <button type="submit" className={k==="revoke"||k==="cancelEngagement"?"danger":"primary"} disabled={busy}>{busy?"Saving…":actions[k]}</button>}
+    </form>
+  </dialog>;
+}
