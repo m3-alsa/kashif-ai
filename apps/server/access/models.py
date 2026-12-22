@@ -6,6 +6,8 @@ from django.db.models import F, Q
 from django.db.models.functions import Lower, Now, Trim
 from django.db.models.lookups import GreaterThan
 
+from workflow.models import Record, Versioned, reference
+
 
 class AccountManager(BaseUserManager):
     """Create only explicit product identities; never persist raw passwords."""
@@ -50,4 +52,54 @@ class Account(AbstractBaseUser):
             models.CheckConstraint(condition=Q(role__in=["manager", "analyst", "reviewer"]), name="k_account_ck5"),
             models.CheckConstraint(condition=Q(session_epoch__gte=0), name="k_account_ck6"),
             models.CheckConstraint(condition=Q(login=Lower(Trim(F("login")))), name="k_account_ck7"),
+        ]
+
+
+class ActiveSession(Record):
+    """One current period per account. Store only a digest of Django's opaque key."""
+
+    account = models.OneToOneField(Account, on_delete=models.PROTECT, db_constraint=False)
+    key_digest = models.CharField(max_length=64, unique=True)
+    epoch = models.BigIntegerField()
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "k_active_session"
+        constraints = [
+            models.CheckConstraint(condition=Q(key_digest__regex=r"^[0-9a-f]{64}$"), name="k_active_session_ck1"),
+            models.CheckConstraint(condition=Q(epoch__gt=0), name="k_active_session_ck2"),
+            models.CheckConstraint(condition=Q(expires_at__gt=F("created_at")), name="k_active_session_ck3"),
+        ]
+        indexes = [models.Index(fields=["expires_at"], name="k_active_session_ix1")]
+
+
+class RequestRecord(Versioned):
+    """Idempotency is scoped to the actor, authorization period and operation."""
+
+    actor = reference(Account)
+    context_id = models.UUIDField(null=True)
+    period_key = models.UUIDField()
+    action = models.CharField(max_length=80)
+    request_key = models.UUIDField()
+    body_digest = models.CharField(max_length=64)
+    state = models.CharField(max_length=32, db_default="pending")
+    result_ref = models.UUIDField(null=True)
+    finished_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_request_record"
+        constraints = [
+            models.UniqueConstraint(fields=["actor", "period_key", "action", "request_key"], name="k_request_record_uq1"),
+            models.UniqueConstraint(fields=["id", "actor"], name="k_request_record_uq2"),
+            models.CheckConstraint(condition=Q(version__gt=0), name="k_request_record_ck1"),
+            models.CheckConstraint(condition=GreaterThan(Trim("action"), models.Value("")), name="k_request_record_ck2"),
+            models.CheckConstraint(condition=Q(body_digest__regex=r"^[0-9a-f]{64}$"), name="k_request_record_ck3"),
+            models.CheckConstraint(condition=Q(state__in=["pending","committed","rejected"]), name="k_request_record_ck4"),
+            models.CheckConstraint(condition=Q(state="pending",finished_at__isnull=True) |
+                                   (~Q(state="pending") & Q(finished_at__isnull=False)), name="k_request_record_ck5"),
+            models.CheckConstraint(condition=~Q(state="committed") | Q(result_ref__isnull=False), name="k_request_record_ck6"),
+        ]
+        indexes = [
+            models.Index(fields=["created_at"], condition=Q(state="pending"), name="k_request_record_ix1"),
+            models.Index(fields=["context_id"], name="k_request_record_ix2"),
         ]

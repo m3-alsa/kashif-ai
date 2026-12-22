@@ -23,7 +23,7 @@ def check(value, message):
 
 
 def client():
-    return Client(enforce_csrf_checks=True, HTTP_HOST="127.0.0.1")
+    return Client(enforce_csrf_checks=True, HTTP_HOST="127.0.0.1", HTTP_ORIGIN="https://127.0.0.1")
 
 
 def api(c, route, data=None, expected=200, *, period=None, version=None, key=None, method=None):
@@ -97,7 +97,7 @@ def main():
     page = api(b,"accounts?limit=1")
     check(page["total"]==2 and page["next_cursor"],"page")
     api(b,"accounts?limit=1&cursor="+page["next_cursor"])
-    api(b,"accounts?q=case&limit=1&cursor="+page["next_cursor"],400)
+    api(b,"accounts?q=case&limit=1&cursor="+page["next_cursor"],expected=400)
     check(api(b,"accounts?q=case")["items"]==[item],"filter")
     check(set(item)=={"id","login","role","is_active","display_name","version"}, "account disclosure")
     edit = dict(display_name="Disabled",is_active=False,reason="Review")

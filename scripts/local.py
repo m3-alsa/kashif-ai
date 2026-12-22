@@ -58,9 +58,12 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("environment", choices=ENVIRONMENTS)
     modes = ("submit", "worker", "publisher", "status")
-    parser.add_argument("action", choices=["verify", "up", "stop", "serve", *modes])
+    parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
+    parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
     args = parser.parse_args()
+    if args.browser and args.action != "verify":
+        parser.error("--browser is restricted to test verify")
     if args.once and args.action not in ("publisher", "worker"):
         parser.error("--once requires publisher or worker")
     name = environment_name(args.environment)
@@ -151,6 +154,7 @@ def main():
             baseline = Path(scratch.name) / "catalog.json"
             run("migrator", probe, "initial", str(baseline))
             manage("migrate", "operations", "0001", "--noinput")
+            manage("migrate", "access", "0002", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
             manage("migrate", "access", "zero", "--noinput")
             run("migrator", probe, "empty")
@@ -165,6 +169,11 @@ def main():
                          .format(sql.Identifier(db + "_runtime")))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_account TO {}")
                          .format(sql.Identifier(db + "_runtime")))
+            runtime = sql.Identifier(db + "_runtime")
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON django_session, "
+                                 "k_active_session TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_request_record TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_audit_event TO {}").format(runtime))
             worker = sql.Identifier(db + "_worker")
             conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}").format(worker))
             conn.execute(sql.SQL(
@@ -175,7 +184,10 @@ def main():
                 "k_health_measurement TO {}").format(worker))
         if test:
             run("runtime", probe, "runtime", str(baseline))
-            run("runtime", ROOT / "tests/integration/access_probe.py")
+            if args.browser:
+                run("runtime", ROOT / "tests/integration/browser_probe.py")
+            else:
+                run("runtime", ROOT / "tests/integration/access_probe.py")
             recovery = ROOT / "tests/integration/recovery_probe.py"
             mq = broker_settings()
             docker("stop", "broker")
@@ -183,6 +195,8 @@ def main():
             docker("up", "-d", "--wait", "--wait-timeout", "120", "broker")
             mq = broker_settings()
             run("worker", recovery, "recover")
+        if args.action == "bootstrap":
+            run("runtime", SERVER / "manage.py", "bootstrap_manager")
         if args.action == "serve":
             run("runtime", SERVER / "manage.py", "runserver", "127.0.0.1:8011", "--noreload")
     finally:

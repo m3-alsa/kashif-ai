@@ -1,0 +1,62 @@
+"""Serve a built client and Django on one ephemeral loopback port for a browser test."""
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+from threading import Thread
+from wsgiref.simple_server import make_server, WSGIRequestHandler
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "apps/server"))
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
+from django.core.wsgi import get_wsgi_application
+
+application = get_wsgi_application()
+from django.conf import settings
+from django.db import connection
+from django.test import override_settings
+from access.services import bootstrap
+
+
+class Quiet(WSGIRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_database(),current_user")
+        if cursor.fetchone() != ("kashif_test","kashif_test_runtime") or settings.ENVIRONMENT != "test":
+            raise RuntimeError("Browser probe requires the disposable test project")
+    from django.http import FileResponse
+    from django.urls import re_path
+    from django.views.static import serve
+    from config.urls import urlpatterns as api_routes
+    dist = ROOT / "apps/web/dist"
+    if not (dist / "index.html").is_file():
+        raise RuntimeError("Build the client first")
+    # Only test fixtures import this URL configuration.
+    global urlpatterns
+    urlpatterns = [*api_routes,
+        re_path(r"^(?P<path>assets/.+|logo.png|mark.png|favicon.ico)$",serve,{"document_root":dist}),
+        re_path(r"^.*$", lambda request: FileResponse((dist/"index.html").open("rb")))]
+    secret = secrets.token_urlsafe()
+    bootstrap("ui-owner","Test Manager",secret)
+    with override_settings(ROOT_URLCONF=__name__), make_server(
+        "127.0.0.1",0,application,handler_class=Quiet
+    ) as http:
+        thread = Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        try:
+            env = {k:v for k,v in os.environ.items() if not k.startswith(("KASHIF_","DJANGO_"))}
+            env.update(WEB_ORIGIN=f"http://127.0.0.1:{http.server_port}", KASHIF_TEST_UI="1")
+            subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret,
+                           text=True,check=True,cwd=ROOT,timeout=80)
+        finally:
+            http.shutdown()
+            thread.join()
+
+
+if __name__ == "__main__":
+    main()

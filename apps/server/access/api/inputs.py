@@ -1,0 +1,85 @@
+"""Strict JSON inputs. Avoid DRF's implicit string/boolean coercion on account changes."""
+import json
+from uuid import UUID
+
+from django.core.exceptions import RequestDataTooBig
+from rest_framework import serializers
+from access.models import Account
+from access.services import Denied
+
+
+class Credentials(serializers.Serializer):
+    login = serializers.CharField(max_length=150)
+    password = serializers.CharField(max_length=512, trim_whitespace=False, write_only=True)
+
+
+class PasswordChange(serializers.Serializer):
+    current = serializers.CharField(max_length=512, trim_whitespace=False, write_only=True)
+    replacement = serializers.CharField(max_length=512, trim_whitespace=False, write_only=True)
+
+
+class NewAccount(serializers.Serializer):
+    login = serializers.CharField(max_length=150)
+    display_name = serializers.CharField(max_length=180)
+    role = serializers.ChoiceField(choices=Account.Role.choices)
+    temporary_password = serializers.CharField(max_length=512, trim_whitespace=False, write_only=True)
+
+
+class AccountChange(serializers.Serializer):
+    display_name = serializers.CharField(max_length=180)
+    is_active = serializers.BooleanField()
+    reason = serializers.CharField(max_length=4000)
+
+
+def unique_object(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError
+    return result
+
+
+def payload(request, action):
+    schema = {"login":Credentials, "changePassword":PasswordChange,
+              "createAccount":NewAccount, "updateAccount":AccountChange}.get(action)
+    try:
+        if not schema and not request.body:
+            return {}
+        if request.content_type != "application/json":
+            raise Denied("unsupported_format",415)
+        data = json.loads(request.body.decode("utf8"), object_pairs_hook=unique_object)
+    except RequestDataTooBig:
+        raise Denied("too_large",413) from None
+    except (ValueError,RecursionError):
+        raise Denied("invalid",400) from None
+    if not schema:
+        if data != {}:
+            raise Denied("invalid",422)
+        return {}
+    form = schema(data=data)
+    if not isinstance(data,dict) or set(data) != set(form.fields):
+        raise Denied("invalid",422)
+    for name,value in data.items():
+        expected = bool if name=="is_active" else str
+        if type(value) is not expected or (expected is str and "\x00" in value):
+            raise Denied("invalid",422,field=name)
+        if expected is str:
+            try:
+                value.encode("utf8")
+            except UnicodeError:
+                raise Denied("invalid",422,field=name) from None
+    if not form.is_valid():
+        raise Denied("invalid",422,field=next(iter(form.errors)))
+    return form.validated_data
+
+
+def identifier(request, header):
+    try:
+        return UUID(request.headers.get(header,""))
+    except ValueError:
+        raise Denied("invalid",400) from None
+
+
+def number(value, maximum):
+    if not value.isascii() or not value.isdigit() or len(value)>16 or not 1<=int(value)<=maximum:
+        raise Denied("invalid",400)
+    return int(value)

@@ -28,6 +28,20 @@ REST_FRAMEWORK = {
 SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SECURE = True
+CSRF_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 8 * 60 * 60
+CSRF_FAILURE_VIEW = "access.api.views.csrf_failure"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 65536
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation." + validator, "OPTIONS": options}
+    for validator, options in (
+        ("MinimumLengthValidator", {"min_length": 15}),
+        ("UserAttributeSimilarityValidator", {"user_attributes": ("login", "display_name")}),
+        ("CommonPasswordValidator", {}),
+        ("NumericPasswordValidator", {}),
+    )
+]
 USE_TZ = True
 TIME_ZONE = "UTC"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

@@ -1,7 +1,7 @@
 """Local foundation probe. No user data or database identifiers are returned."""
 from django.db import connection
 from django.http import JsonResponse
-from django.urls import path
+from django.urls import include, path
 from django.views.decorators.http import require_GET
 
 
@@ -13,4 +13,4 @@ def ready(request):
     return JsonResponse({"ready": True})
 
 
-urlpatterns = [path("health/ready/", ready)]
+urlpatterns = [path("health/ready/", ready), path("api/v1/", include("access.api.urls"))]

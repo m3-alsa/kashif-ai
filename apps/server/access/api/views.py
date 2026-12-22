@@ -1,0 +1,171 @@
+"""Same-origin D03.1 routes. Keep Django CSRF middleware active even before login."""
+import json
+from pathlib import Path
+from uuid import uuid4
+
+from django.core import signing
+from django.core.exceptions import ValidationError
+from django.db import DatabaseError, transaction
+from django.db.models import Q
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
+from django.views.decorators.debug import sensitive_post_parameters
+
+from operations.models import AuditEvent
+from operations.records import access_event
+from access import services
+from access.models import Account, RequestRecord
+from access.services import Denied
+from .inputs import identifier, number, payload
+
+
+def stamp(value):
+    return value.isoformat().replace("+00:00","Z") if value else None
+
+
+def reply(ref, data, status=200):
+    response = JsonResponse(data,status=status)
+    response["Cache-Control"] = "private, no-store"
+    response["X-Correlation-ID"] = str(ref)
+    if status == 429:
+        response["Retry-After"] = "60"
+    return response
+
+
+def failure(ref, exc):
+    issues = []
+    if exc.field:
+        issues.append(dict(code="invalid", path="/"+exc.field, message="Check this field."))
+    data = dict(code=exc.code, correlation_id=str(ref), issues=issues,
+                message=exc.code.replace("_"," ").capitalize()+".")
+    if exc.version:
+        data["current_version"] = exc.version
+    return reply(ref,data,exc.status)
+
+
+def csrf_failure(request, reason=""):
+    return failure(uuid4(), Denied("csrf_failed"))
+
+
+def account(user):
+    return dict(id=user.id, login=user.login, role=user.role, display_name=user.display_name,
+                version=user.version,is_active=user.is_active)
+
+
+def session(user, live):
+    return dict(user=dict(id=user.id, role=user.role,display_name=user.display_name,
+                          version=user.version,must_change_password=user.must_change_password),
+                period_id=live.id,expires_at=stamp(live.expires_at))
+
+
+def audit_item(event):
+    return dict(id=event.id,actor_id=event.actor_id,occurred_at=stamp(event.occurred_at),
+                action=event.action,result=event.result,reason_code=event.reason_code)
+
+
+def page(request, live, action):
+    """A signed keyset cursor cannot be reused under a different search or session."""
+    accounts = action == "listAccounts"
+    size = number(request.GET.get("limit","30"),100)
+    term = request.GET.get("q","").strip()
+    if "q" in request.GET and (not term or len(term)>120 or "\x00" in term):
+        raise Denied("invalid",400)
+    if accounts:
+        rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
+    else:
+        rows = AuditEvent.objects.all()
+    total = rows.count()
+    scope = services.digest("cursor", json.dumps([str(live.pk),action,term,size]))
+    if "cursor" in request.GET:
+        cursor = request.GET["cursor"]
+        try:
+            if len(cursor)>2048:
+                raise ValueError
+            date, pk = signing.loads(cursor, salt=scope, max_age=900)
+            at = parse_datetime(date)
+            rows = rows.filter(Q(created_at__lt=at) | Q(created_at=at,pk__gt=pk))
+        except (ValueError,signing.BadSignature):
+            raise Denied("invalid_cursor",400) from None
+    window = list(rows.order_by("-created_at","pk")[:size+1])
+    after = None
+    if len(window)>size:
+        last = window[size-1]
+        after = signing.dumps([stamp(last.created_at),str(last.id)],salt=scope)
+    project = account if accounts else audit_item
+    return dict(items=[project(row) for row in window[:size]], total=total,next_cursor=after)
+
+
+def handle(request, action, pk):
+    if action == "csrf":
+        return dict(csrf_token=get_token(request))
+    if action == "login":
+        user, live = services.sign_in(request, **payload(request, action))
+        request.target = user
+        return session(user,live)
+    needs_period = request.method != "GET" or action == "requestStatus"
+    period = str(identifier(request,"X-Period-ID")) if needs_period else None
+    actor, live = services.authorize(request, action, period)
+    version = None
+    if action in ("changePassword","updateAccount"):
+        version = number(request.headers.get("X-Expected-Version",""),9007199254740991)
+    if action == "session":
+        return session(actor,live)
+    if action in ("logout","changePassword"):
+        change = payload(request,action)
+        services.sign_out(request,actor,live,change,version)
+        request.target = actor
+        return {"signed_out":True}
+    if action in ("listAccounts","audit"):
+        return page(request,live,action)
+    if action == "contract":
+        spec = Path(__file__).resolve().parents[4] / "docs/api/openapi.json"
+        return json.loads(spec.read_text(encoding="utf8"))
+    if action == "requestStatus":
+        operation = request.GET.get("action","")
+        if not operation.strip() or len(operation)>80 or "\x00" in operation:
+            raise Denied("invalid",400)
+        record = RequestRecord.objects.filter(actor=actor,period_key=live.id,request_key=pk,action=operation).first()
+        if not record:
+            raise Denied("not_found",404)
+        return dict(state=record.state,result_ref=record.result_ref,finished_at=stamp(record.finished_at))
+    if action in ("createAccount","updateAccount"):
+        key = identifier(request,"Idempotency-Key")
+        request.target = services.account_write(request,live,action,key,version,payload(request,action),pk)
+        return account(request.target)
+    raise Denied("not_found",404)
+
+
+@sensitive_post_parameters()
+def endpoint(request, actions, pk=None):
+    ref = uuid4()
+    action = actions.get(request.method)
+    if not action:
+        return failure(ref, Denied("invalid",405))
+    query = {"audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
+             "requestStatus":{"action"}}.get(action,set())
+    if set(request.GET)-query or any(len(values)!=1 for _,values in request.GET.lists()):
+        return failure(ref,Denied("invalid",400))
+    try:
+        with transaction.atomic():
+            data = handle(request,action,pk)
+            if action not in ("csrf","session") and not getattr(request,"replay",False):
+                access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None))
+            response = reply(ref,data,201 if action=="createAccount" else 200)
+        return response
+    except Denied as problem:
+        error = problem
+    except ValidationError:
+        error = Denied("invalid",422)
+    except (DatabaseError, OSError):
+        error = Denied("unavailable",503)
+    # An aborted login may have modified the in-memory session before rollback.
+    request.session.modified = False
+    if action != "session":
+        try:
+            access_event(ref, action, "denied" if error.status<500 else "failed",
+                         getattr(request,"actor",None),reason=error.code)
+        except DatabaseError:
+            return failure(ref,Denied("unavailable",503))
+    return failure(ref,error)
