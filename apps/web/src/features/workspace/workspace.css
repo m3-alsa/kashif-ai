@@ -84,6 +84,16 @@
 .wChoices label {display:flex;align-items:center;gap:7px;font-size:.86rem}
 .wChoices input[type=range] {width:100px;padding:0}
 .wChoices button {padding:5px;min-height:29px}
+.wSwitch:not(.open) {display:none}
+.wPanels.single[data-active="0"] [data-slot="1"],.wPanels.single[data-active="1"] [data-slot="0"] {display:none}
+@media(max-width:1279px){
+  .wSwitch:not(.open) {display:flex}
+  .wPanels {grid-template-columns:minmax(0,1fr)}
+  .wPanels[data-active="0"] [data-slot="1"],.wPanels[data-active="1"] [data-slot="0"] {display:none}
+}
+@media(max-width:767px){
+  .wPanels:not(.single) .wPanel {display:none}
+}
 @media(max-width:960px){
   .wMetrics {grid-template-columns:repeat(3,minmax(0,1fr))}
   .wPanels {grid-template-columns:minmax(0,1fr)}

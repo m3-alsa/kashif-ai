@@ -73,9 +73,13 @@ function Desk({board:b,layout,edit,session,deny}:Props){
   const [saved,confirm]=useState(false);
   const [message,say]=useState("");
   const [replace,choose]=useState<Item>();
-  const only=q.get("only")==="1";
+  const only=q.get("only")==="1",expanded=q.has("inspect");
+  const solo=only||expanded;
   const dark=layout.theme==="dark",compact=layout.density==="compact";
-  const axis=q.get("axis")??"operation",filter=q.get("status")??"all",search=q.get("q")??"",task=q.get("task")??"";
+  // Router transitions can lag rapid keystrokes. The input updates synchronously.
+  // Gate remounts this view from the URL on history traversal.
+  const [search,find]=useState(q.get("q")??"");
+  const axis=q.get("axis")??"operation",filter=q.get("status")??"all",task=q.get("task")??"";
   const sort=q.get("sort")??"",desc=q.get("dir")==="down";
   const available=b.rows.filter(r=>!task||r.task_id===task);
   const tasks=new Map(b.rows.map(r=>[r.task_id,"#"+r.task_number+" · "+r.task_name]));
@@ -84,9 +88,13 @@ function Desk({board:b,layout,edit,session,deny}:Props){
   const initial=layout.pinned.filter(p=>p.engagement_id===b.id&&p.period_id===b.period_id).map(encode);
   const keys=q.has("panes")?(q.get("panes")||"").split(",").filter(Boolean).slice(0,2):initial;
   const pins=keys.map(key=>decode(b,key)).filter((p):p is Pin=>!!p);
+  const active=q.get("pane")==="1"&&pins.length===2?1:0;
   const change=(fields:Record<string,string>,replace=false)=>{
     const next=new URLSearchParams(q);
     for(const [k,v] of Object.entries(fields))if(v||k==="panes")next.set(k,v);else next.delete(k);
+    // Filter changes remount the grid. Never move focus out of the search field.
+    if(!("focus" in fields))next.delete("focus");
+    if("q" in fields)find(fields.q);
     navigate(next,{replace,preventScrollReset:true});
     say("");confirm(false);
   };
@@ -94,7 +102,9 @@ function Desk({board:b,layout,edit,session,deny}:Props){
     if(next.length===2&&next[0].operation_id===next[1].operation_id&&next[0].attempt_id===next[1].attempt_id){
       say("Choose a different attempt for comparison.");return;
     }
-    change({panes:next.map(encode).join(","),focus,only:only&&next.length?"1":""});
+    const pane=next.length===2&&focus&&next[1].operation_id===focus?"1":String(active);
+    change({panes:next.map(encode).join(","),focus,only:only&&next.length?"1":"",
+      inspect:expanded&&next.length>=pins.length?"1":"",pane:next.length===2?pane:""});
     choose(undefined);
   }
   function toggle(r:Item){
@@ -122,9 +132,11 @@ function Desk({board:b,layout,edit,session,deny}:Props){
   const shown={...layout,columns,widths:columns.map(c=>layout.widths[layout.columns.indexOf(c)]??142)};
   const back="?case="+b.id+"&period="+b.period_id;
   return <section className={"wDesk "+layout.theme+(compact?" wCompact":"")}>
-    <div className="wLine wCrumb"><Link to={(only?"/workspace":"/composer")+back}><ArrowLeft/>{only?"All operations":"Staged tasks"}</Link>
+    <div className="wLine wCrumb">{expanded?<button onClick={()=>change({inspect:"",focus:pins[active]?.operation_id??""})}>
+      <ArrowLeft/> Back to table</button>:<Link to={(only?"/workspace":"/composer")+back}>
+      <ArrowLeft/>{only?"All operations":"Staged tasks"}</Link>}
       <span className="wGrow">{b.name}</span><small><FlaskConical/> Synthetic runs · * Simulated fields</small></div>
-    {!only&&<>
+    {!solo&&<>
       <div className="wLine wTitle"><h1 className="wGrow">Operations workspace</h1>
         <button onClick={()=>customize({...layout,theme:dark?"light":"dark"})} aria-label="Toggle theme">{dark?<Sun/>:<Moon/>}</button>
         <button aria-pressed={compact} onClick={()=>customize({...layout,density:compact?"comfortable":"compact"})}>Compact</button>
@@ -156,13 +168,18 @@ function Desk({board:b,layout,edit,session,deny}:Props){
     {replace&&<div className="wLine wPrompt">Where should {tag(replace)} open?
       {pins.map((p,i)=><button key={i} onClick={()=>update(pins.map((v,j)=>i===j?makePin(b,replace,"status",replace.attempts[0]):v),replace.id)}>
         Replace {i?"B":"A"}</button>)}<button onClick={()=>choose(undefined)}>Cancel</button></div>}
-    <div className={"wPanels"+(only?" single":"")}>
+    {!only&&pins.length>0&&<div className={"wLine wSwitch"+(expanded?" open":"")}>
+      {pins.map((p,i)=><button key={i} data-pane={i} aria-pressed={active===i}
+        onClick={()=>change({pane:String(i)})}>{i?"B":"A"} · {tag(b.rows.find(r=>r.id===p.operation_id)!)}</button>)}
+      {!expanded&&<button className="primary" data-expand onClick={()=>change({inspect:"1"})}>Expand details</button>}
+    </div>}
+    <div className={"wPanels"+(solo?" single":"")} data-active={active}>
       {pins.map((pin,i)=>{
         const row=b.rows.find(r=>r.id===pin.operation_id)!;
         return <Panel key={i} index={i} board={b} pin={pin} row={row} outside={!rows.includes(row)}
           change={next=>update(next?pins.map((p,j)=>i===j?next:p):pins.filter((_,j)=>i!==j),next?"":row.id)}/>;
       })}
-      {pins.length<2&&!only&&<div className="wEmpty">{pins.length?"Pin a second operation to compare attempts.":"Pin an operation to inspect its status, timeline and outputs."}</div>}
+      {pins.length<2&&!solo&&<div className="wEmpty">{pins.length?"Pin a second operation to compare attempts.":"Pin an operation to inspect its status, timeline and outputs."}</div>}
     </div>
     {config&&<Columns layout={layout} set={customize} close={()=>configure(false)}/>}
   </section>;

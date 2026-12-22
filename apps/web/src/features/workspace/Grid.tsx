@@ -23,6 +23,7 @@ export function Grid({board,rows,layout,pins,toggle,sort,desc,order,focus,clear}
     if(focus)document.getElementById("w-"+focus)?.focus({preventScroll:true});
   },[focus]);
   const {columns,widths}=layout;
+  if(!board.rows.length)return <div className="wEmpty">No operations yet. Add a staged task to get started.</div>;
   if(!rows.length)return <div className="wEmpty">No operations match this view. <button onClick={clear}>Clear filters</button></div>;
   return <>
     {changed&&<button onClick={()=>hold(sorted.map(r=>r.id))}>Order changed · Apply new order</button>}
