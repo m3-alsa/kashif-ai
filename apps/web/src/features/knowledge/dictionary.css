@@ -1,0 +1,56 @@
+.glossary .heading p, .editionHeading p { margin-top:5px; font-size:.9rem }
+.dictionaryGrid { display:grid; grid-template-columns:245px minmax(0,1fr); gap:20px; align-items:start }
+.editions.box { padding:13px; gap:7px; max-height:70vh; overflow:auto }
+.editions h2 { font-size:1rem; padding:8px 11px 12px; border-bottom:1px solid var(--rule) }
+.editions a { border-radius:10px; padding:13px 12px; display:grid; gap:8px; color:var(--copy); border:1px solid transparent }
+.editions a:hover { background:var(--soft) }
+.editions a[aria-current] { background:#eef8ff; border-color:#a0d9f5; color:#045d8b }
+.editions a>span:first-child { display:flex; align-items:center; justify-content:space-between; gap:15px; font-weight:600; font-size:.94rem }
+.revisionStatus,.sealed,.labels>span { display:inline-flex; align-items:center; gap:5px; font-size:.78rem; font-weight:600; background:#edf2f8; color:#486079; border-radius:6px; padding:4px 8px; width:fit-content }
+.revisionStatus { text-transform:capitalize }
+.revisionStatus svg,.labels svg { width:14px; height:14px }
+.revisionStatus.published { background:#dcf6ee; color:#056447 }
+.revisionStatus.draft { background:#fff1d5; color:#824800 }
+.editionHeading,.termPanel .tools,.termPanel article { display:flex; gap:16px; padding:21px 24px; align-items:center; border-bottom:1px solid var(--rule) }
+.editionHeading { justify-content:space-between; flex-wrap:wrap }
+.editionHeading h2 { font-size:1.23rem }
+.editionHeading button { color:var(--accent); border-color:#96c9df }
+.termPanel .tools { background:var(--soft); padding-block:13px }
+.termPanel .search { width:min(100%,460px); background:var(--card) }
+.termPanel select { min-height:39px; border:1px solid var(--control); background:var(--card); padding:6px 11px; border-radius:8px; color:var(--copy); font-size:.88rem; max-width:36% }
+.termPanel article { align-items:flex-start }
+.termPanel article:last-of-type { border-bottom:none }
+.termPanel article:hover { background:var(--hover) }
+.termContent { min-width:0; flex:1; overflow-wrap:anywhere }
+.termContent p { color:var(--copy); margin:6px 0; white-space:pre-wrap; unicode-bidi:plaintext }
+.termContent code { font:.8rem Consolas,monospace; color:var(--muted) }
+.termContent .labels { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+.termContent .labels span { max-width:100%; overflow-wrap:anywhere }
+.termIcon { display:grid; place-items:center; background:#e5f4fd; color:#056c9f; border-radius:10px; width:40px; height:40px }
+.termIcon.alias,.labels .alias { background:#f1edff; color:#6044a6 }
+.termPanel .icon { color:var(--accent) }
+.termPanel .pagination button { width:auto; padding-inline:12px }
+.console dialog.termEditor { width:min(555px,95vw) }
+.termEditor .pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+.termEditor form[hidden] { display:none !important }
+.termEditor label { min-width:0 }
+.termEditor textarea { resize:vertical }
+.termEditor .exitEdit { display:grid; gap:20px }
+@media(max-width:900px) {
+  .dictionaryGrid { grid-template-columns:minmax(0,1fr); gap:12px }
+  .editions.box { display:flex; flex-direction:row; overflow-x:auto; padding:7px }
+  .editions h2 { display:none }
+  .editions a { padding:9px 12px; min-width:150px; gap:4px; flex:none }
+}
+@media(max-width:600px) {
+  .glossary .heading { align-items:flex-start; gap:14px }
+  .glossary .heading .actions { margin-left:auto; gap:8px }
+  .termPanel .tools { flex-wrap:wrap; gap:9px }
+  .editionHeading,.termPanel .tools,.termPanel article { padding:14px; gap:9px }
+  .termPanel .tools select { width:100%; max-width:100% }
+  .termIcon { display:none }
+  .termEditor .pair { grid-template-columns:minmax(0,1fr) }
+  .console dialog.termEditor { padding:16px }
+  .termContent .labels { gap:5px }
+  .termPanel .title { flex-wrap:wrap; gap:6px }
+}

@@ -4,6 +4,8 @@ import { ArrowRight, BookOpen, Fingerprint, FlaskConical, KeyRound, LogOut, Shie
 import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
+import { Library } from "lucide-react";
+import { DictionaryView } from "../knowledge/Dictionary";
 import "./access.css";
 
 
@@ -128,6 +130,7 @@ export function Access() {
   }
   const manager = session.user.role==="manager";
   const audit = pathname==="/audit";
+  const dictionary = pathname==="/dictionary";
   return <div className="light access console" key={session.period_id}>
     <header><Link to="/"><img src="/logo.png" alt="kashif AI"/></Link>
       <div><strong><bdi>{session.user.display_name}</bdi></strong><small>{session.user.role}</small></div>
@@ -137,13 +140,14 @@ export function Access() {
       {notice && <p role="status">{notice}</p>}
       <div className="accessLinks">
         {manager && <>
-          <Link to="/accounts" aria-current={!audit?"page":undefined}><Users/> Accounts</Link>
+          <Link to="/accounts" aria-current={!audit&&!dictionary?"page":undefined}><Users/> Accounts</Link>
           <Link to="/audit" aria-current={audit?"page":undefined}><ShieldCheck/> Audit log</Link>
           <a href="/api/v1/schema" target="_blank" rel="noopener"><BookOpen/> API schema</a>
         </>}
+        <Link to="/dictionary" aria-current={dictionary?"page":undefined}><Library/> Dictionary</Link>
         <Link to="/sample"><FlaskConical/> Sample workspace</Link>
       </div>
-      {manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
+      {dictionary ? <DictionaryView session={session}/> : manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
         <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}
     </main>
