@@ -38,6 +38,8 @@ module.exports=async function workspace(page){
   for(const width of [1440,1024,390]){
     await page.setViewport({width,height:940});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"workspace overflow "+width);
+    assert.ok(await page.evaluate(()=>[".wCrumb .wGrow",".wSummary .wGrow",".wTools select"].every(
+      selector=>document.querySelector(selector).getBoundingClientRect().width>=120)),"collapsed context or task filter "+width);
     if(process.env.CAPTURE_WORKSPACE==="1")await page.screenshot({
       path:"docs/.10x/reviews/d05-1-workspace-"+width+".png",fullPage:true});
   }

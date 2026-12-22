@@ -7,6 +7,9 @@
 .wGrow {flex:1;min-width:0;overflow-wrap:anywhere}
 .wDesk small,.wDesk p {color:var(--muted);font-size:.8rem}
 .wCrumb,.wFoot {font-size:.86rem;font-weight:600;color:var(--muted)}
+.wCrumb .wGrow {flex:1 1 155px}
+.wSummary .wGrow {flex:1 1 226px}
+.wDesk .wTools select {min-width:min(154px,100%)}
 .wCrumb :is(a,small),.wFoot a {display:inline-flex;align-items:center;gap:6px}
 .wCrumb small {color:var(--accent);background:var(--tint);padding:5px 10px;border-radius:5px}
 .wTitle h1 {font-size:1.65rem;letter-spacing:-.03em}
@@ -109,7 +112,9 @@
   .wDesk .wTabs button {padding-inline:5px;font-size:.77rem}
   .wScroll tr>*:first-child {position:static}
   .wScroll tr>th:first-child {position:sticky;left:auto}
-  .wDesk .wTools select {flex:1;min-width:0}
+  .wDesk .wSearch {flex-basis:100%}
+  .wDesk .wTools select {flex:1;max-width:none}
+  .wSummary {gap:4px}
   .wPanel>.wLine:first-child {padding:10px;gap:7px}
   .wDesk .wConfig {padding:12px}
   .wChoices input[type=range] {width:62px}
