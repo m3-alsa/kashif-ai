@@ -76,5 +76,9 @@ def exercise(write, manager, analyst, reviewer, other, path, period):
           "silent upgrade or retired pin hidden")
     status = "requests/"+str(key)+"?action=createTask"
     check(api(analyst,status,period=period)["result_ref"] == saved["id"],"lost receipt")
+    # A policy-only edit must not advance every pinned operation's version.
+    snapshot = api(analyst,route)["rows"]
+    put(dict(data,rows=[changed],dependencies=[],policy="stop_remaining"),200,3)
+    check(api(analyst,route)["rows"] == snapshot, "unrelated policy change bumped operation")
     print("D04.2: scoped drafts, replay, graph, options, reorder, removal and stale pins OK",flush=True)
     return route, status, data, key

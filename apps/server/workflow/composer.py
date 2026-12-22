@@ -1,4 +1,6 @@
 """Draft-only Workflow boundary. No job, file access or delivery side effect."""
+from uuid import uuid4
+
 from django.db import connection
 from django.db.models import Max, Prefetch
 
@@ -109,12 +111,23 @@ def save_graph(actor, case, pk, version, body):
             check_pin(row, pins.get(row["profile_version_id"]), previous.get(key), index)
 
     # Preallocate IDs so both FK endpoints and metadata are written with one task version step.
-    from uuid import uuid4
+    prior = task.summary["draft_rows"] if pk else {}
     mapped = {key:previous[key].pk if key in previous else uuid4() for key in rows}
     task.summary = {"draft_rows":{str(mapped[key]):dict(row_id=key, inputs=row.pop("inputs"))
                                    for key,row in rows.items()}}
     task.save()
-    Dependency.objects.filter(task=task).delete()
+    # Keep unchanged links and operation versions intact on policy-only updates.
+    remaining = {(mapped[child],mapped[parent]) for child,parent in edges}
+    affected, obsolete = set(), []
+    for edge in Dependency.objects.filter(task=task):
+        pair = (edge.consumer_operation_id, edge.provider_operation_id)
+        if pair in remaining:
+            remaining.remove(pair)
+        else:
+            obsolete.append(edge.pk)
+            affected.add(pair[0])
+    affected.update(child for child, _ in remaining)
+    Dependency.objects.filter(pk__in=obsolete).delete()
     Operation.objects.filter(task=task).exclude(pk__in=mapped.values()).delete()
     new, changed = [], []
     for pos, (key, row) in enumerate(rows.items(), 1):
@@ -122,6 +135,11 @@ def save_graph(actor, case, pk, version, body):
         if not op:
             new.append(Operation(id=mapped[key], task=task, engagement=case, position=pos, **row))
         else:
+            if (op.pk not in affected and op.position == pos and op.source == row["source"]
+                    and op.overrides == row["overrides"]
+                    and (str(op.profile_version_id) if op.profile_version_id else None) == row["profile_version_id"]
+                    and prior[str(op.pk)] == task.summary["draft_rows"][str(op.pk)]):
+                continue
             op.position, op.source, op.overrides = pos, row["source"], row["overrides"]
             op.profile_version_id = row["profile_version_id"]
             op.version += 1
@@ -132,8 +150,8 @@ def save_graph(actor, case, pk, version, body):
         Operation.objects.bulk_create(new)
         Operation.objects.bulk_update(changed, ["position","source","overrides","profile_version","version"])
         cursor.execute("SET CONSTRAINTS k_operation_uq1 IMMEDIATE")
-    Dependency.objects.bulk_create([Dependency(task=task, consumer_operation_id=mapped[child],
-        provider_operation_id=mapped[parent], required_output_role="@complete") for child,parent in edges])
+    Dependency.objects.bulk_create([Dependency(task=task, consumer_operation_id=child,
+        provider_operation_id=parent, required_output_role="@complete") for child,parent in remaining])
     if not visible(actor).filter(pk=case.pk, period=case.period).exists():
         raise Denied("forbidden")
     return task

@@ -93,7 +93,7 @@ def main():
     assign(other)
     api(analyst,task,expected=404)
     api(analyst,receipt,expected=403,period=first["id"])
-    check(api(other,task)["version"] == 3, "lost draft on handoff")
+    check(api(other,task)["version"] == 4, "lost draft on handoff")
     api(analyst, terms, expected=404)
     check(api(other, terms)["total"] == 3, "transfer lost dictionary")
     api(analyst,path+"/scope",expected=404)

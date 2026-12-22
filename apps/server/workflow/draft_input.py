@@ -79,7 +79,7 @@ def parse(body):
     try:
         graph.prepare()
     except CycleError:
-        raise Denied("dependency_cycle", 422, field="dependencies") from None
+        raise Denied("invalid", 422, field="dependencies") from None
     return rows, edges
 
 
