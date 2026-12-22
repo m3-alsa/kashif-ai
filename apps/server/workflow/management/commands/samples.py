@@ -7,6 +7,8 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections, transaction
 from django.db.models import Exists, OuterRef, Q
 
+from operations.inbox import task_notice
+from operations.records import measure
 from access.mandates import bump
 from access.models import Assignment, Engagement
 from access.services import lock_directory
@@ -51,6 +53,7 @@ def step(job_id,message):
                 sample.change(row,"paused","authority_or_reader",checkpoint={"done":row.progress_done})
         bump(task,state="waiting")
         sample.record(root,"waiting","authority_or_reader")
+        task_notice(task,f"{root.pk}:{root.last_seq}")
     else:
         sample.settle(task,root,rows)
     return "done"
@@ -103,6 +106,7 @@ class Command(BaseCommand):
         while True:
             try:
                 with broker.channel(sample.QUEUE) as ch:
+                    measure("ready",jobs.now())
                     while True:
                         close_old_connections()
                         if monotonic()>=next_repair:
@@ -111,4 +115,5 @@ class Command(BaseCommand):
                         if not cycle(ch):
                             ch.connection.sleep(.18)
             except broker.TRANSPORT_ERRORS:
-                sleep(2)
+                measure("unavailable",jobs.now())
+                sleep(5)

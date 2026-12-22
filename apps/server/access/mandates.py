@@ -104,6 +104,9 @@ def handoff(row, actor, data):
     Assignment.objects.filter(engagement=row, role=data["role"], ends_at=None).update(
         ends_at=at, version=F("version")+1)
     new = Assignment.objects.create(engagement=row, assigned_by=actor, starts_at=at, **data)
+    if row.status=="active":
+        from operations.inbox import deliver
+        deliver(new,"assignment_changed","assigned")
     bump(row)
     return new
 
@@ -124,6 +127,9 @@ def activate(row, permit, data):
         require(person and person.pk == data[role+"_assignment_id"] and person.starts_at <= now
                 and person.account.is_active and person.account.role == role)
     require(active["analyst"].account_id != active["reviewer"].account_id)
+    from operations.inbox import deliver
+    for period in active.values():
+        deliver(period,"assignment_started","assigned")
     return bump(row, status="active")
 
 

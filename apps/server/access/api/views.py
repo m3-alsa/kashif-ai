@@ -16,6 +16,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from evidence import api as readers
 from workflow import composer, interventions
 from knowledge.api import views as dictionary
+from operations import inbox
 from operations.models import AuditEvent
 from operations.records import access_event
 from access import services
@@ -79,6 +80,10 @@ def page(request, live, action, parent=None):
     if accounts:
         rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
         project = account
+    elif action == "alerts":
+        rows, project = inbox.Alert.objects.all(), inbox.alert
+    elif action == "notifications":
+        rows, project = inbox.inbox(request.actor), inbox.notice
     elif action == "attempts":
         rows, project = interventions.attempts(request, live, parent)
     elif action == "tasks":
@@ -134,7 +139,9 @@ def handle(request, action, pk):
         return workspace.snapshot(request,live,pk)
     if action in interventions.WRITES:
         return interventions.write(request, live, action, pk)
-    if action == "attempts":
+    if action in ("acknowledge","markRead"):
+        return inbox.write(request,live,action,pk)
+    if action in ("attempts","alerts","notifications"):
         return page(request,live,action,pk)
     if action in interventions.READS:
         return interventions.read(request,live,action,pk)
@@ -199,6 +206,8 @@ def endpoint(request, actions, pk=None):
     query = {"tasks":{"limit","cursor"}, "audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
+    if action in ("alerts","notifications"):
+        query = {"limit","cursor"}
     if action in (engagements.PAGES | readers.PAGES):
         query = {"limit","cursor"}
         if action in ("listClients","listEngagements"):

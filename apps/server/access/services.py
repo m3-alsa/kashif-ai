@@ -105,7 +105,7 @@ def authorize(request, action, period):
     if period is not None and period != str(live.id):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
-        shared = {"preferences", "saveLayout", "workspace",
+        shared = {"preferences", "saveLayout", "workspace", "notifications", "markRead",
                   "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
         if action in ("createTask", "replaceTask", "startSample", "taskAction", "operationAction"):

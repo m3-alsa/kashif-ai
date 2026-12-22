@@ -35,6 +35,8 @@ def measure(status, stamp, release="unknown"):
         component.release = release
         component.version += 1
         component.save(update_fields=["version", "release"])
+    from .inbox import broker_cycle
+    broker_cycle(component,status,stamp)
     HealthMeasurement.objects.create(
         component=component, measured_at=stamp, readiness=status,
         metrics={"contract_version": 1},

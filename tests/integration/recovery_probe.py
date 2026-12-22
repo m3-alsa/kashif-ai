@@ -45,6 +45,10 @@ def crash(point):
 
 def offline():
     require(broker.probe() == "unavailable", "broker was not stopped")
+    from operations.models import Alert, Notification
+    count=Notification.objects.filter(alert__isnull=False).count()
+    require(broker.probe()=="unavailable" and Alert.objects.count()==1 and count>0
+            and Notification.objects.filter(alert__isnull=False).count()==count, "repeated outage")
     key = uuid4()
     require(jobs.submit(key) == jobs.submit(key), "submission duplicated")
     require(broker.publish_one() == "unknown", "lost unavailable attempt")
@@ -56,6 +60,22 @@ def offline():
 def replay():
     """Crash both sides of the broker handoff and compare receipts on replay."""
     require(broker.probe() == "ready", "broker did not recover")
+    from operations.models import Alert, Notification
+    from operations.records import measure
+    first=Alert.objects.get()
+    require(first.acknowledged_at and first.resolved_at, "lost acknowledgement after recovery")
+    with transaction.atomic():
+        stamp=jobs.now()
+        measure("unavailable",stamp)
+        second=Alert.objects.get(cycle=2)
+        require(not second.acknowledged_at and not second.resolved_at, "cycle inherited acknowledgement")
+        for _ in range(2):
+            measure("unavailable",stamp+timedelta(days=1))
+        notices=Notification.objects.filter(alert=second)
+        require(notices.filter(kind="broker_reminder").count()==notices.filter(kind="broker_unavailable").count()>0,
+                "daily reminder not unique")
+        transaction.set_rollback(True)
+    print("D05.2: resolution, independent second cycle and daily deduplication OK",flush=True)
     job = Job.objects.get()
     crash("publisher-loss")
     require(PublishAttempt.objects.filter(outcome="unknown").count() == 2, "lost publish history")

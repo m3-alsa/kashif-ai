@@ -178,6 +178,7 @@ def main():
             manage("migrate", "workflow", "0002", "--noinput")
             manage("migrate", "workflow", "0003", "--noinput")
             manage("migrate", "access", "0005", "--noinput")
+            manage("migrate", "operations", "0002", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
             manage("migrate", "access", "zero", "--noinput")
@@ -213,12 +214,16 @@ def main():
                                  "k_job_event, k_outbox_event TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_job, k_attempt TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_effect TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_notification TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE (version,acknowledged_at,acknowledged_by_id) ON k_alert TO {}").format(runtime))
             worker = sql.Identifier(db + "_worker")
             conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_operation, k_task TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_attempt TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT ON k_engagement, k_assignment, k_scope_version, k_client, "
                                  "k_authorization, k_dependency, k_profile_version, k_reader_profile TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT (id,is_active) ON k_account TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT (id,is_active,role) ON k_account TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_notification TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (version,resolved_at) ON k_alert TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}").format(worker))
             conn.execute(sql.SQL(
                 "GRANT SELECT, INSERT, UPDATE ON k_job, k_job_lease, k_component, "
@@ -242,6 +247,7 @@ def main():
             mq = broker_settings()
             docker("stop", "broker")
             run("worker", recovery, "offline")
+            run("runtime", ROOT / "tests/integration/alerts_probe.py")
             docker("up", "-d", "--wait", "--wait-timeout", "120", "broker")
             mq = broker_settings()
             run("worker", recovery, "recover")

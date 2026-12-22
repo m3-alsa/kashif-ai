@@ -242,6 +242,8 @@ def settle(task, root, rows):
     else:
         state="waiting"
     if state!=task.state:
+        from operations.inbox import task_notice
         bump(task,state=state)
+        task_notice(task,f"{root.pk}:{root.last_seq+1}")
     status={"cancelled":"cancelled","completed":"done","partial":"done","failed":"failed","running":"queued"}
     record(root,status.get(state,"waiting"),state,delay=STEP if state=="running" else None)

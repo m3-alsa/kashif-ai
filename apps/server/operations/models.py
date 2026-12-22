@@ -33,6 +33,35 @@ class HealthMeasurement(Record):
         db_table = "k_health_measurement"
 
 
+class Alert(Versioned):
+    """One continuous incident. Only a healthy measurement can resolve the cycle."""
+    cause_key = models.CharField(max_length=128)
+    severity = models.CharField(max_length=32)
+    cycle = models.IntegerField()
+    component = reference(Component, null=True)
+    opened_at = models.DateTimeField()
+    acknowledged_by = reference("access.Account", null=True)
+    acknowledged_at = models.DateTimeField(null=True)
+    resolved_at = models.DateTimeField(null=True)
+    reason_code = models.CharField(max_length=96)
+
+    class Meta:
+        db_table = "k_alert"
+
+
+class Notification(Versioned):
+    """One minimal delivery per recipient and scoped event. No customer text."""
+    recipient = reference("access.Account")
+    alert = reference(Alert, null=True)
+    event_key = models.CharField(max_length=160)
+    kind = models.CharField(max_length=80)
+    object_ref = models.UUIDField(null=True)
+    read_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_notification"
+
+
 class AuditEvent(Record):
     """Minimal system action. Decision context belongs to Access in D03."""
 

@@ -6,6 +6,10 @@ urlpatterns = [
     for route, actions in [
         ("preferences", {"GET":"preferences", "PUT":"saveLayout"}),
         ("engagements/<uuid:pk>/workspace", {"GET":"workspace"}),
+        ("alerts", {"GET":"alerts"}),
+        ("alerts/<uuid:pk>/ack", {"POST":"acknowledge"}),
+        ("notifications", {"GET":"notifications"}),
+        ("notifications/<uuid:pk>/read", {"POST":"markRead"}),
         ("auth/csrf", {"GET":"csrf"}),
         ("auth/login", {"POST":"login"}),
         ("auth/session", {"GET":"session"}),
