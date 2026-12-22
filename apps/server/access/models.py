@@ -7,6 +7,7 @@ from django.db.models.functions import Lower, Now, Trim
 from django.db.models.lookups import GreaterThan
 
 from workflow.models import Record, Versioned, reference
+from .engagements import Assignment, Authorization, Client, Engagement, ScopeVersion
 
 
 class AccountManager(BaseUserManager):

@@ -59,7 +59,17 @@ def payload(request, action, schema=None):
     if not isinstance(data,dict) or set(data) - set(form.fields):
         raise Denied("invalid",422)
     for name,value in data.items():
-        expected = bool if name=="is_active" else str
+        field = form.fields[name]
+        if isinstance(field, serializers.ListField):
+            if not isinstance(value, list) or len(value) > 500:
+                raise Denied("invalid", 422, field=name)
+            try:
+                if any(not isinstance(item, str) or "\x00" in item or not item.encode("utf8") for item in value):
+                    raise Denied("invalid", 422, field=name)
+            except UnicodeError:
+                raise Denied("invalid", 422, field=name) from None
+            continue
+        expected = bool if isinstance(field, serializers.BooleanField) else str
         if type(value) is not expected or (expected is str and "\x00" in value):
             raise Denied("invalid",422,field=name)
         if expected is str:

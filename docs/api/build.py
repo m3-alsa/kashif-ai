@@ -300,6 +300,8 @@ models["DeliveryGrant"] = dict(models["Grant"], properties={
     **models["Grant"]["properties"], "purpose":{"const":"delivery"},
     "recipient_ref":kind("180"), "revoked_at":{"type":"null"}})
 models["DeliveryPreview"]["properties"]["grants"]["items"] = kind("DeliveryGrant")
+# Manager-only projections. Never include contract limits in delivery previews.
+models["Grant"]["properties"].update(grantor=kind("160"), scope=kind("+240"))
 condition("ImportRow", "disposition", ["reject"], ["reason"])
 models["ImportRow"]["allOf"][0]["then"]["properties"] = {"reason":kind("text")}
 condition("Review", "accepted", [False], ["reason"], ["notes"])

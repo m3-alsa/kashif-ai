@@ -14,5 +14,17 @@ urlpatterns = [
         ("requests/<uuid:pk>", {"GET":"requestStatus"}),
         ("audit", {"GET":"audit"}),
         ("schema", {"GET":"contract"}),
+        ("clients", {"GET":"listClients", "POST":"createClient"}),
+        ("clients/<uuid:pk>", {"PUT":"updateClient"}),
+        ("clients/<uuid:pk>/authorizations", {"GET":"grants", "POST":"grant"}),
+        ("authorizations/<uuid:pk>/revoke", {"POST":"revoke"}),
+        ("clients/<uuid:pk>/engagements", {"POST":"createEngagement"}),
+        ("engagements", {"GET":"listEngagements"}),
+        ("engagements/<uuid:pk>", {"GET":"engagement", "PUT":"editEngagement"}),
+        ("engagements/<uuid:pk>/scope", {"GET":"scope"}),
+        ("engagements/<uuid:pk>/scopes", {"POST":"addScope"}),
+        ("engagements/<uuid:pk>/assignments", {"GET":"assignments", "POST":"assign"}),
+        ("engagements/<uuid:pk>/activate", {"POST":"activate"}),
+        ("engagements/<uuid:pk>/cancel", {"POST":"cancelEngagement"}),
     ]
 ]

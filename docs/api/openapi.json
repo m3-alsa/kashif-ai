@@ -26003,6 +26003,23 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "grantor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "maxItems": 500
           }
         },
         "required": [
