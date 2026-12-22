@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { ArrowRight, BookOpen, Fingerprint, FlaskConical, KeyRound, LogOut, ShieldCheck, Users } from "lucide-react";
+import type { Session } from "../../../../../docs/api/contracts";
+import { api, explain, Fault } from "./api";
+import { Directory } from "./Directory";
+import "./access.css";
+
+function notifyTabs() {
+  const channel = new BroadcastChannel("kashif.access");
+  channel.postMessage("recheck");
+  channel.close();
+}
+
+function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Session|null)=>void}) {
+  const [error,setError] = useState("");
+  const [busy,setBusy] = useState(false);
+  async function submit(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    const fields = Object.fromEntries(new FormData(e.currentTarget));
+    try {
+      if (session) {
+        if (fields.confirm !== fields.replacement) return setError("The two passwords do not match.");
+        await api("auth/password",{method:"POST",period:session.period_id,version:session.user.version,
+          body:{current:fields.current,replacement:fields.replacement}});
+        onSuccess(null);
+      } else {
+        onSuccess(await api<Session>("auth/login",{method:"POST",body:fields}));
+      }
+    } catch (err) { setError(explain(err)); }
+    finally { setBusy(false); }
+  }
+  return <form className="credentials" onSubmit={submit}>
+    <span className="authIcon">{session ? <KeyRound/> : <Fingerprint/>}</span>
+    <h1>{session ? "Change password" : "Sign in"}</h1>
+    <p>{session ? "Use at least 15 characters. Sign in again after saving." : "Use your local kashif AI account."}</p>
+    {session ? <>
+      <label>Current password<input name="current" type="password" autoComplete="current-password" required maxLength={512}/></label>
+      <label>New password<input name="replacement" type="password" autoComplete="new-password" minLength={15} maxLength={512} required/></label>
+      <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={15} maxLength={512} required/></label>
+    </> : <>
+      <label>Login<input name="login" autoComplete="username" maxLength={150} required autoFocus/></label>
+      <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={512} required/></label>
+    </>}
+    {error && <p role="alert">{error}</p>}
+    <button type="submit" className="primary" disabled={busy}>{busy?"Please wait…":session?"Change password":"Sign in"}<ArrowRight/></button>
+  </form>;
+}
+
+export function Access() {
+  const [session,set] = useState<Session|null>();
+  const [notice,show] = useState("");
+  const [offline,fail] = useState(false);
+  const sequence = useRef(0);
+  const {pathname} = useLocation();
+  const go = useNavigate();
+  const check = useCallback(async()=>{
+    const id = ++sequence.current;
+    try {
+      const current = await api<Session>("auth/session");
+      if (id===sequence.current) { set(current); fail(false); }
+    } catch (e) {
+      if (id!==sequence.current) return;
+      set(null);
+      fail(!(e instanceof Fault && e.problem.code==="sign_in_required"));
+    }
+  },[]);
+  useEffect(()=>{
+    document.title = "Account · kashif AI";
+    const channel = new BroadcastChannel("kashif.access");
+    const hide = ()=>{ ++sequence.current; set(undefined); };
+    const reload = ()=>{hide(); void check();};
+    const visibility = ()=>document.hidden ? hide() : reload();
+    channel.onmessage = reload;
+    window.addEventListener("session-ended",reload);
+    window.addEventListener("pageshow",reload);
+    window.addEventListener("pagehide",hide);
+    document.addEventListener("visibilitychange",visibility);
+    const timer = setInterval(()=>{ if (!document.hidden) void check(); },15000);
+    void check();
+    return ()=>{
+      ++sequence.current;
+      channel.close();
+      clearInterval(timer);
+      window.removeEventListener("session-ended",reload);
+      window.removeEventListener("pageshow",reload);
+      window.removeEventListener("pagehide",hide);
+      document.removeEventListener("visibilitychange",visibility);
+    };
+  },[check]);
+
+  function transition(next:Session|null, message="") {
+    ++sequence.current;
+    set(next); show(message); fail(false);
+    notifyTabs();
+    if (!next) go("/login",{replace:true});
+    else if (pathname==="/login") go("/",{replace:true});
+  }
+  async function logout() {
+    try {
+      await api("auth/logout",{method:"POST",period:session?.period_id});
+      transition(null,"You signed out.");
+    } catch { show("Could not confirm sign-out. Check your session."); void check(); }
+  }
+  const signOut = <button data-logout onClick={logout}><LogOut/> Sign out</button>;
+  if (session===undefined) return <div className="light access loading" role="status">Checking session…</div>;
+  if (!session || session.user.must_change_password || pathname==="/password") {
+    return <div className="light access entry">
+      <section className="identity">
+        <img src="/logo.png" alt="kashif AI"/>
+        <div className="emblem" aria-hidden="true"><ShieldCheck/></div>
+        <span>Network Security Assessment Platform</span>
+      </section>
+      <main>
+        <div className="loginBox">
+          {notice&&<p role="status">{notice}</p>}
+          {offline ? <><h1>Connection unavailable</h1><button onClick={check}>Retry</button></> :
+          <Credentials key={session?.period_id ?? "guest"} session={session??undefined} onSuccess={s=>transition(s,s?"":"Password changed. Sign in again.")}/>}
+          <div className="accessLinks">{session ? <>
+            {signOut}{!session.user.must_change_password && <Link to="/">Cancel</Link>}
+          </> : <><Link to="/sample"><FlaskConical/> Sample workspace</Link><Link to="/readiness">System readiness</Link></>}</div>
+        </div>
+      </main>
+    </div>;
+  }
+  const manager = session.user.role==="manager";
+  const audit = pathname==="/audit";
+  return <div className="light access console" key={session.period_id}>
+    <header><Link to="/"><img src="/logo.png" alt="kashif AI"/></Link>
+      <div><strong><bdi>{session.user.display_name}</bdi></strong><small>{session.user.role}</small></div>
+      <Link to="/password" className="button"><KeyRound/> Password</Link>{signOut}
+    </header>
+    <main>
+      {notice && <p role="status">{notice}</p>}
+      <div className="accessLinks">
+        {manager && <>
+          <Link to="/accounts" aria-current={!audit?"page":undefined}><Users/> Accounts</Link>
+          <Link to="/audit" aria-current={audit?"page":undefined}><ShieldCheck/> Audit log</Link>
+          <a href="/api/v1/schema" target="_blank" rel="noopener"><BookOpen/> API schema</a>
+        </>}
+        <Link to="/sample"><FlaskConical/> Sample workspace</Link>
+      </div>
+      {manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
+      <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
+        <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}
+    </main>
+  </div>;
+}

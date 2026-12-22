@@ -1,0 +1,51 @@
+.access { min-height:100svh; color:var(--ink); background:var(--page) }
+.entry { display:grid; grid-template-columns: minmax(365px,42fr) 58fr; background:white }
+.identity { position:relative; isolation:isolate; overflow:hidden; background:radial-gradient(circle at 52% 45%,#105581,#0b2e54 47%,#091d39 87%); color:#c1ddf4; padding:clamp(32px,5vw,90px); display:flex; flex-direction:column; justify-content:space-between; gap:32px }
+.identity::before { content:""; position:absolute; inset:0; z-index:-1; background:radial-gradient(#9eeaff40 1px,transparent 1px) center/24px 24px; mask-image:linear-gradient(transparent,#000 46%,transparent) }
+.identity img { width:min(230px,80%) }
+.identity span { font-weight:500; font-size:.94rem }
+.emblem { width:min(215px,18vw); aspect-ratio:1; display:grid; place-items:center; align-self:center; border-radius:50%; color:#69eaff; background:#0b284e55; border:1px solid #8fe3ff66; box-shadow:0 0 0 33px #39beff09,0 0 0 34px #8fe3ff33,0 0 0 81px #39beff07,0 0 0 82px #8fe3ff29,0 0 0 149px #39beff06,0 0 0 150px #8fe3ff1f }
+.emblem svg { width:52%; height:52%; stroke-width:1.15 }
+.entry main { width:min(100%,500px); padding:40px }
+.loginBox, .access form:not(.toolbar) { display:grid; gap:19px }
+.authIcon { color:#0876a2; display:grid; place-items:center; width:52px; height:52px; border-radius:15px; background:#e6f7fd }
+.authIcon svg { width:30px; height:30px }
+.access p { color:var(--muted); line-height:1.55; font-size:.94rem }
+.credentials h1+p { margin:-12px 0 9px }
+.access form:not(.toolbar) label { font-size:.9rem; font-weight:600; display:grid; gap:8px }
+.access form:not(.toolbar) :is(input:not([type=checkbox]),textarea,select) { width:100%; border:1px solid #acbdcf; background:white; border-radius:8px; padding:10px 12px; font-size:1rem; font-weight:400; min-height:44px }
+.access form:not(.toolbar) .primary { min-height:45px; font-size:.94rem; margin-top:5px }
+.access .activeField { display:flex !important; align-items:center }
+.accessLinks { display:flex; align-items:center; gap:14px 24px; flex-wrap:wrap; margin-bottom:24px }
+.loginBox .accessLinks { justify-content:space-between; border-top:1px solid var(--rule); padding-top:20px; margin-bottom:0; margin-top:9px }
+.accessLinks a { display:inline-flex; gap:7px; align-items:center; font-size:.88rem; font-weight:600 }
+.accessLinks a:hover { text-decoration:underline }
+.accessLinks a[aria-current] { background:#dbeefa; padding:9px 12px; border-radius:9px }
+.access p[role] { border-radius:8px; padding:12px; background:#e3f4fb; color:#135679 }
+.access p[role=alert] { color:#932e3c; background:#fff0f1 }
+.console header { background:#0b2242; color:#fff; flex-wrap:wrap; padding-block:10px }
+.console header img { width:154px; display:block }
+.console header>div { margin-left:auto; text-align:right; overflow-wrap:anywhere }
+.console header small { color:#abcbeb; text-transform:capitalize; display:block }
+.console header :is(button,.button) { background:#ffffff0d; color:white; border-color:#ffffff40 }
+.console header :is(button,.button):hover { background:#ffffff20 }
+.console main { max-width:1300px }
+.console dialog { width:min(445px,95vw); max-height:92dvh; border:none; border-radius:16px; padding:25px; box-shadow:var(--shadow); color:var(--ink) }
+.console th { height:45px; font-size:.83rem }
+.console td { max-width:350px; white-space:normal; overflow-wrap:anywhere; padding-block:9px }
+.console td:last-child,.console th:last-child { width:auto; padding-right:20px }
+.loading { display:grid; place-items:center }
+@media(max-width:760px){
+  .entry { grid-template-columns:100%; grid-template-rows:auto 1fr }
+  .identity { padding:17px 25px; background:#0b2242 }
+  .identity img { width:154px }
+  .identity span,.emblem { display:none }
+  .entry main { padding:30px 24px }
+  .console header { gap:9px; padding:14px }
+  .console header>div { max-width:48% }
+  .console header a.button { margin-left:auto }
+  .console .toolbar .search { flex:1; width:auto }
+  .console .accessLinks { gap:14px }
+  .console th:first-child,.console td:first-child { min-width:165px }
+  .console table { min-width:590px }
+}

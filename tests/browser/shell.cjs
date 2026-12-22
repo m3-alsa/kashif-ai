@@ -182,7 +182,7 @@ async function main(){
     page.on('console', m => {if (m.type()==='error') console.error(m.text().slice(0,220));});
     page.on('pageerror', e => errors.push(e.message));
     for (const width of [1440, 1024, 390]) await journey(page, width);
-    await page.goto(base + '/', {waitUntil:'networkidle0'});
+    await page.goto(base + '/sample', {waitUntil:'networkidle0'});
     assert.ok(await page.$('nav a[aria-current="page"]'), 'Active workspace link');
     await verifyList(page,browser);
     await appearance(page);

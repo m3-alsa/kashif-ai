@@ -85,7 +85,7 @@ export function Workspace() {
   const location = useLocation();
   const {pathname, search: params} = location;
   const view = new URLSearchParams(params).get("view");
-  const section = pathname === "/" ? "findings" : pathname.split("/")[3] || "overview";
+  const section = pathname === "/sample" ? "findings" : pathname.split("/")[3] || "overview";
   const saved = view === "saved" && section === "findings";
   const review = view === "review" && section === "findings";
   const check = pathname === "/readiness";
@@ -125,6 +125,7 @@ export function Workspace() {
         {nav("In review",list+"?view=review",CircleDot,review,pending.length)}
       </nav>
       <div className="bottom">
+        {nav("Account","/",Building2,false)}
         {nav("System readiness","/readiness",Activity,check)}
         <Connection {...api}/>
       </div>

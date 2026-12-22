@@ -5,10 +5,14 @@ import { Workspace } from "./Workspace";
 import { Findings } from "./Findings";
 import { Readiness } from "../../Readiness";
 
-export const router = createBrowserRouter([{
+import { Access } from "../access/Access";
+
+export const router = createBrowserRouter([
+  ...["/", "/login", "/accounts", "/audit", "/password"].map(path=>({path, element:<Access/>})),
+  {
   element: <Workspace/>,
   children: [
-    {path:"/", element:<Findings/>},
+    {path:"/sample", element:<Findings/>},
     {path:base, element:<Directory mode="overview"/>},
     {path:base+"/assets", element:<Directory mode="assets"/>},
     {path:base+"/evidence", element:<Directory mode="evidence"/>},
