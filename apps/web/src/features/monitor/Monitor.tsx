@@ -7,6 +7,7 @@ import {api,Fault} from "../access/api";
 import {policies} from "../composer/data";
 import {available,captions,group,groups,intent,name,reason,stamp,terminal,title,type Intent,type Row,type Run} from "./data";
 import {Control} from "./Control";
+import {useJob} from "../live/channel";
 import "./monitor.css";
 
 export function Monitor({session}:{session:Session}){
@@ -28,6 +29,7 @@ function Board({id,period,caseId,analyst}:Route){
   const [search,find]=useState("");
   const [reverse,sort]=useState(false);
   const [tab,open]=useState("Operations");
+  const gap=useJob(run?.job_id,period,run?.last_seq);
   useEffect(()=>{
     let serial=0,timer:number;
     async function refresh(){
@@ -49,9 +51,21 @@ function Board({id,period,caseId,analyst}:Route){
         fail(e instanceof Fault?"Access changed or task unavailable.":"Could not verify the latest status.");
       }
     }
+    let delayed:number;
+    const update=()=>{clearTimeout(delayed);delayed=window.setTimeout(refresh,80);};
+    const guard=()=>{set(undefined);ask(undefined);void refresh();};
     void refresh();
+    window.addEventListener("live-operations",update);
+    window.addEventListener("live-revoked",guard);
+    window.addEventListener("offline",guard);
+    window.addEventListener("online",guard);
     document.addEventListener("visibilitychange",refresh);
-    return ()=>{++serial;clearTimeout(timer);document.removeEventListener("visibilitychange",refresh);};
+    return ()=>{++serial;clearTimeout(timer);clearTimeout(delayed);
+      window.removeEventListener("live-operations",update);
+      window.removeEventListener("live-revoked",guard);
+      window.removeEventListener("offline",guard);
+      window.removeEventListener("online",guard);
+      document.removeEventListener("visibilitychange",refresh);};
   },[id,caseId,period,generation]);
   if(error)return <div className="box"><p role="alert">{error}</p>
     <button onClick={()=>{fail("");reload(g=>g+1);}}>Retry</button><Link to="/engagements">Engagements</Link></div>;
@@ -75,6 +89,7 @@ function Board({id,period,caseId,analyst}:Route){
         <span>{policies[run.policy]}</span><span>{finished?"Final state":"Auto refresh"} · Event {run.last_seq}</span></div></div>
       <div className="mActions"><button aria-label="Refresh task" onClick={()=>reload(g=>g+1)}><RefreshCw/></button>{actions()}</div>
     </div>
+    {gap&&<p role="status">History gap · Recovered from a current job snapshot.</p>}
     {notice&&<p role="status">{notice} <button onClick={()=>notify("")}>Dismiss</button></p>}
     {run.last_reason==="authority_or_reader"&&<div className="mGap"><TriangleAlert/>Check assignment and reader availability before resuming.</div>}
     {(run.state==="pausing"||run.state==="cancelling")&&<p role="status">Waiting for a safe checkpoint. Completed blocks will be retained.</p>}

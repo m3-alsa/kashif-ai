@@ -4,7 +4,7 @@ import {title} from "../monitor/data";
 
 export type {Layout,Pin};
 export type HistoryItem=Pick<Attempt,"id"|"number"|"outcome"|"reason">&{
-  started:string; ended:string|null; updated:string|null; output_id:string;
+  started:string; ended:string|null; updated:string|null; output_id:string; job_id:string|null;
 };
 export type Item=Pick<Operation,"id"|"task_id"|"task_number"|"position"|"source"|"state"|"reason">&{
   task_name:string; release:string|null; profile:number|null; attempts:HistoryItem[];

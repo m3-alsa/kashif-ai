@@ -12,6 +12,8 @@ import "./access.css";
 import { Composer } from "../composer/Composer";
 import { Monitor } from "../monitor/Monitor";
 import {Workspace} from "../workspace/Workspace";
+import {Live} from "../live/channel";
+import {Inbox} from "../live/Inbox";
 
 
 function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Session|null)=>void}) {
@@ -150,7 +152,9 @@ export function Access() {
   const cases = pathname==="/engagements" || composer || monitor || workspace;
   const readers = pathname==="/integrations"||pathname.startsWith("/integrations/");
   return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
+    <Live>
     <header><Link to="/"><img src="/logo.png" alt="kashif AI"/></Link>
+      <Inbox session={session}/>
       <div><strong><bdi>{session.user.display_name}</bdi></strong><small>{session.user.role}</small></div>
       <Link to="/password" className="button"><KeyRound/> Password</Link>{signOut}
     </header>
@@ -173,5 +177,6 @@ export function Access() {
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
         <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}
     </main>
+    </Live>
   </div>;
 }

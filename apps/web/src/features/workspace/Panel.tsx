@@ -1,6 +1,7 @@
 import {ArrowUpRight,Clock3,ExternalLink,X} from "lucide-react";
 import {Link} from "react-router";
 import {title} from "../monitor/data";
+import {useJob} from "../live/channel";
 import {encode,fixture,makePin,source,tabs,tag,values,when,type Board,type Item,type Pin} from "./data";
 
 export function destination(b:Board,row:Item){
@@ -10,6 +11,7 @@ export function destination(b:Board,row:Item){
 type Props={board:Board;row:Item;pin:Pin;index:number;change:(next?:Pin)=>void;outside:boolean};
 export function Panel({board,row,pin,index,change,outside}:Props){
   const a=row.attempts.find(item=>item.id===pin.attempt_id);
+  const gap=useJob(a?.job_id??undefined,board.period_id);
   const tab=pin.tab;
   const cells=values(row);
   const href="/workspace?case="+board.id+"&period="+board.period_id+"&only=1&panes="+encode(pin);
@@ -32,6 +34,7 @@ export function Panel({board,row,pin,index,change,outside}:Props){
     </div>
     <div className="wTabs">{tabs.map(t=><button key={t} aria-pressed={tab===t} data-tab={t}
       disabled={t==="outputs"&&!a} onClick={()=>change(makePin(board,row,t,a))}>{title(t)}</button>)}</div>
+    {gap&&<p role="status">History gap · Current snapshot restored.</p>}
     <div className="wBody">
       {tab==="status"&&<><dl><dt>Operation</dt><dd>{cells.state}</dd><dt>Selected attempt</dt><dd>{status?title(status):"Not started"}</dd>
         <dt>Profile</dt><dd>{row.profile?"v"+row.profile:"Unknown"} · {row.release??"Unknown reader"}</dd>

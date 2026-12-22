@@ -35,6 +35,12 @@ module.exports = async function engagements(page,analyst) {
   await wait("[data-case-state=active]");
   const ctx=await page.browser().createBrowserContext();
   const staff=await ctx.newPage();
+  const received=new Set();
+  const debug=await staff.createCDPSession();
+  await debug.send("Network.enable");
+  debug.on("Network.webSocketFrameReceived",({response})=>{
+    received.add(JSON.parse(response.payloadData).type);
+  });
   try {
     await staff.goto(new URL("/engagements",page.url()).href,{waitUntil:"networkidle0"});
     await staff.type('[name=login]',"case-analyst");
@@ -49,6 +55,24 @@ module.exports = async function engagements(page,analyst) {
     await require("./composer.cjs")(staff);
     await require("./monitor.cjs")(staff);
     await require("./workspace.cjs")(staff);
+    await staff.waitForSelector('[data-link="Live"]',{timeout:12000});
+    await staff.click("[data-bell]");
+    const selector='[data-notice="sample_cancelled"]';
+    await staff.waitForSelector(selector);
+    await staff.click(selector+' [data-read]');
+    await staff.waitForSelector(selector+'[data-unread="false"]');
+    if(process.env.CAPTURE_LIVE==="1"){
+      for(const width of [1440,390]){
+        await staff.setViewport({width,height:940});
+        assert.ok(await staff.$eval(".liveInbox",d=>d.scrollWidth<=d.clientWidth),"inbox overflow");
+        await staff.screenshot({path:"docs/.10x/reviews/d05-2-inbox-"+width+".png"});
+      }
+    }
+    await staff.keyboard.press("Escape");
+    await staff.waitForFunction(()=>document.activeElement.hasAttribute("data-bell"));
+    assert.ok(received.has("ready")&&received.has("event")&&received.has("invalidate"),
+      "Missing websocket frames "+[...received].join(","));
+    console.log("D05.2: real socket ready/event/invalidate, persisted read, focus and responsive inbox OK");
     await page.bringToFront();
     await wait("[data-case-state=active]");
     await click("a[data-tasks]");
@@ -68,6 +92,9 @@ module.exports = async function engagements(page,analyst) {
     await wait("[data-permit=revoked]");
     await staff.bringToFront();
     await staff.waitForSelector('main [role=alert]',{timeout:20000});
+    await staff.click("[data-bell]");
+    await staff.waitForFunction(()=>document.querySelector(".liveInbox").textContent.includes("No notifications"));
+    assert.ok(!await staff.$("[data-notice]"),"stale notices");
     assert.ok(!await staff.$("[data-case-state],[data-composer],[data-monitor],[data-window],[data-operation]"));
   } finally {
     await ctx.close();

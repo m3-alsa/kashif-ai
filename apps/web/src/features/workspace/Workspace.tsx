@@ -28,8 +28,12 @@ function Gate({id,period,session}:{id:string;period:string;session:Session}){
   const [cycle,retry]=useState(0);
   const [blocked,block]=useState(true);
   useEffect(()=>{
-    let serial=0,timer:number;
+    let serial=0,timer:number,checking=false;
     async function refresh(reset=false){
+      // A live invalidation may arrive before the first preferences response.
+      // Never supersede a mandatory access check with a background read.
+      if(checking&&!reset)return;
+      if(reset)checking=true;
       const call=++serial;
       clearTimeout(timer);
       if(reset)block(true);
@@ -41,6 +45,7 @@ function Gate({id,period,session}:{id:string;period:string;session:Session}){
         const b=await api<Board>("engagements/"+id+"/workspace",{period});
         if(serial!==call)return;
         if(b.id!==id||b.period_id!==period)throw Error();
+        checking=false;
         if(initial)edit(prev=>prev??initial);
         set(b);block(false);fail("");
         timer=window.setTimeout(()=>void refresh(),3000);
@@ -51,11 +56,16 @@ function Gate({id,period,session}:{id:string;period:string;session:Session}){
       }
     }
     const guard=()=>void refresh(true);
-    const events=["offline","online","pageshow","popstate"];
+    let delayed:number;
+    const update=()=>{clearTimeout(delayed);delayed=window.setTimeout(()=>void refresh(),90);};
+    window.addEventListener("live-operations",update);
+    const events=["offline","online","pageshow","popstate","live-revoked"];
     events.forEach(name=>window.addEventListener(name,guard));
     document.addEventListener("visibilitychange",guard);
     guard();
-    return ()=>{++serial;clearTimeout(timer);events.forEach(name=>window.removeEventListener(name,guard));
+    return ()=>{++serial;clearTimeout(timer);clearTimeout(delayed);
+      window.removeEventListener("live-operations",update);
+      events.forEach(name=>window.removeEventListener(name,guard));
       document.removeEventListener("visibilitychange",guard);};
   },[id,period,cycle]);
   if(error)return <div className="box"><p role="alert">{error}</p>

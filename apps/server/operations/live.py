@@ -157,7 +157,7 @@ async def serve(scope,receive,send):
             previous,frames=await database(poll,key,streams,previous,request)
             for frame in frames:
                 job_id=frame.get("job_id") or frame.get("event",{}).get("job_id")
-                await database(recheck,key,job_id,streams[job_id][0] if job_id else None)
+                await database(recheck,key,job_id,streams[str(job_id)][0] if job_id else None)
                 await emit(frame)
             try:
                 msg=await asyncio.wait_for(receive(),1)
