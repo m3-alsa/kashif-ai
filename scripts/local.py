@@ -205,6 +205,9 @@ def main():
             run("runtime", ROOT / "tests/integration/dictionary_probe.py")
             run("runtime", ROOT / "tests/integration/engagement_probe.py")
             run("runtime", ROOT / "tests/integration/profile_probe.py")
+            health_probe = ROOT / "tests/integration/reader_health_probe.py"
+            run("migrator", health_probe, "seed")
+            run("runtime", health_probe, "verify")
             recovery = ROOT / "tests/integration/recovery_probe.py"
             mq = broker_settings()
             docker("stop", "broker")
