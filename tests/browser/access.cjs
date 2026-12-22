@@ -64,8 +64,8 @@ async function run() {
         await page.screenshot({path:"docs/.10x/reviews/d03-accounts.png",fullPage:true});
       }
       await require('./dictionary.cjs')(page);
-      await require('./engagements.cjs')(page,analyst);
       await require('./profiles.cjs')(page,analyst);
+      await require('./engagements.cjs')(page,analyst);
       await page.click('a[href="/audit"]');
       await wait('table tbody td');
       await page.click('[data-logout]');

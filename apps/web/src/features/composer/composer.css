@@ -1,0 +1,57 @@
+.composer:not([hidden]) {display:grid; gap:16px; overflow-wrap:anywhere}
+.composer :is(section,form,label,div,select,input) {min-width:0}
+.cBar,.cScope,.cActions,.cTask,.cTools,.cRow,.cBadge {display:flex; align-items:center; gap:12px}
+.cBar,.cTask,.cRow {justify-content:space-between; flex-wrap:wrap}
+.cBar>a {font-size:.9rem; font-weight:600}
+.cBar>span,.composer small {font-size:.84rem; color:#526883; font-weight:500}
+.cBar .cBadge {border-radius:7px; padding:7px 11px; background:#daeffa; color:#075c80; font-weight:600; gap:7px}
+.cScope {background:#123457; color:#daeaf9; font-size:.86rem; flex-wrap:wrap; border-radius:10px; padding:14px 18px; gap:10px 25px}
+.cScope strong {color:white; font-size:.97rem}
+.cScope span:last-child {margin-left:auto}
+.cTask {padding:14px; border:1px solid var(--rule); border-radius:10px}
+.cTask:hover {background:var(--hover)}
+.cTask span {font-size:.9rem; color:var(--copy)}
+.composer .cFields,.cLayout,.cPair,.cAdd {display:grid; gap:16px; align-items:start}
+.composer .cFields {grid-template-columns:1.45fr 1fr auto; align-items:end; padding:18px 22px}
+.cActions {flex-wrap:wrap; justify-content:flex-end}
+.cLayout {grid-template-columns:minmax(395px, .92fr) minmax(0, 1.08fr)}
+.cPair {grid-template-columns:1fr 2fr}
+.cAdd {grid-template-columns:repeat(2,1fr); gap:10px}
+.cAdd button {min-height:44px; padding:0 8px; background:var(--hover); color:#066493; border-color:#b7d9ed}
+.cList,.cPanel {gap:15px; padding:20px}
+.cRow {border:1px solid var(--control); border-radius:10px; padding:10px; gap:6px}
+.cRow.chosen {background:#eff9ff; border-color:#197eb1; box-shadow:inset 3px 0 #197eb1}
+.cPick {flex:1; text-align:left; justify-content:flex-start; background:transparent; border:0; white-space:normal; padding:3px; color:var(--ink); gap:11px}
+.cPick strong {font-size:.98rem}
+.cIndex {border-radius:8px; font-size:.86rem; padding:9px; background:#edf1f7; font-variant-numeric:tabular-nums}
+.chosen .cIndex {color:white; background:var(--accent)}
+.cPick small,.cRule small {display:block; margin-top:5px; color:#13695a}
+.cPick small+small {color:var(--muted)}
+.cPick svg,.cRule svg {width:15px; height:15px}
+.composer .cWarn {color:#935514}
+.cTools {gap:3px; margin-left:auto}
+.cTools button {width:34px; min-height:34px; padding:0; border-color:transparent; background:transparent}
+.cTools button:last-child {color:#983b4b}
+.cSettings {display:grid; gap:12px; background:var(--soft); padding:15px; border-radius:10px}
+.cSettings .cRule {grid-template-columns:1fr minmax(0,1.2fr); align-items:center}
+.cRule select:disabled {opacity:1; color:#596f88; background:#edf2f7!important}
+.cDeps {display:flex; flex-wrap:wrap; gap:8px 20px}
+.cDeps :is(h2,p) {width:100%}
+.cEmpty {align-items:center; text-align:center; padding:50px 28px}
+.cEmpty>svg {color:var(--accent); width:42px; height:42px}
+.composer dialog p {margin:12px 0 20px}
+@media(max-width:1000px){
+  .cLayout,.composer .cFields {grid-template-columns:1fr}
+  .cScope span:last-child {margin:0}
+  .cList {gap:10px}
+}
+@media(max-width:600px){
+  .composer .box {padding:14px}
+  .cPair,.cSettings .cRule {grid-template-columns:1fr}
+  .cTools {width:100%; justify-content:flex-end}
+  .cTools button {min-height:38px; width:40px}
+  .cAdd small {display:none}
+  .cScope {align-items:start; flex-direction:column}
+  .cSettings {padding:10px}
+  .cAdd button {font-size:.82rem; gap:6px}
+}

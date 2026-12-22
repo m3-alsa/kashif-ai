@@ -85,6 +85,8 @@ export function Engagements({session}:{session:Session}) {
             <h2><bdi>{j.name}</bdi> <span className={"caseTag "+j.status}>{j.status}</span></h2></div>
             {manager&&draft&&button("editEngagement",suspended)}</div>
           <p>{date(j.starts_at)} – {date(j.ends_at)}</p>
+          {(active || (manager && !draft)) && <div><Link className="button primary" data-tasks
+            to={"/composer?case="+j.id+"&period="+j.period_id}><ClipboardList/> Staged tasks</Link></div>}
           {j.dictionary_version_id&&<Link data-pinned to={"/dictionary?revision="+j.dictionary_version_id}>
             {draft?"Selected dictionary":"Pinned dictionary"}{j.dictionary_version_id===data.edition?.id?" · Revision "+data.edition.revision:""}
           </Link>}
