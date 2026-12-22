@@ -119,3 +119,54 @@ class PublishAttempt(Versioned):
 
     class Meta:
         db_table = "k_publish_attempt"
+
+
+class Task(Versioned):
+    """One draft and one concurrency token for its complete ordered graph."""
+
+    engagement = reference("access.Engagement")
+    number = models.BigIntegerField()
+    name = models.CharField(max_length=240)
+    creator = reference("access.Account")
+    policy = models.CharField(max_length=32, db_default="wait")
+    state = models.CharField(max_length=32, db_default="draft")
+    confirmation_id = models.UUIDField(null=True)
+    confirmed_at = models.DateTimeField(null=True)
+    summary = models.JSONField(null=True)
+
+    class Meta:
+        db_table = "k_task"
+
+
+class Operation(Versioned):
+    """Stable server identity, independent of the draft row key and display position."""
+
+    task = reference(Task)
+    engagement = reference("access.Engagement")
+    position = models.IntegerField()
+    source = models.CharField(max_length=80, null=True)
+    profile_version = reference("evidence.ProfileVersion", null=True)
+    overrides = models.JSONField(db_default={})
+    effective_values = models.JSONField(null=True)
+    state = models.CharField(max_length=32, db_default="draft")
+    progress_done = models.BigIntegerField(null=True)
+    progress_total = models.BigIntegerField(null=True)
+    unit = models.CharField(max_length=32, null=True)
+    reason = models.TextField(null=True)
+    checkpoint = models.JSONField(null=True)
+
+    class Meta:
+        db_table = "k_operation"
+
+
+class Dependency(Record):
+    """Both endpoints must belong to this task, enforced by two composite keys."""
+
+    task = reference(Task)
+    consumer_operation = reference(Operation)
+    provider_operation = models.ForeignKey(Operation, on_delete=models.PROTECT, related_name="+",
+                                         db_constraint=False, db_index=False)
+    required_output_role = models.CharField(max_length=80)
+
+    class Meta:
+        db_table = "k_dependency"

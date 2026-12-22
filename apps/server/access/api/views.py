@@ -14,6 +14,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
 from evidence import api as readers
+from workflow import composer
 from knowledge.api import views as dictionary
 from operations.models import AuditEvent
 from operations.records import access_event
@@ -78,6 +79,8 @@ def page(request, live, action, parent=None):
     if accounts:
         rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
         project = account
+    elif action == "tasks":
+        rows, project = composer.listing(request, live, parent)
     elif action in readers.PAGES:
         rows, project = readers.listing(request.actor, action, parent)
     elif action in engagements.PAGES:
@@ -116,7 +119,19 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    actor, live = services.authorize(request, action, period)
+    scoped_status = action == "requestStatus" and request.GET.get("action") in composer.WRITES
+    # Task commands use an assignment period. The session is still authenticated independently.
+    scoped = scoped_status or action in composer.WRITES
+    actor, live = services.authorize(request, action, None if scoped else period)
+    if scoped_status:
+        live = composer.assignment(actor, identifier(request, "X-Period-ID"))
+    if action in composer.WRITES:
+        expected = number(request.headers.get("X-Expected-Version",""),9007199254740991) if action == "replaceTask" else None
+        return composer.write(request, live, action, pk, expected)
+    if action == "task":
+        return composer.detail(request, live, pk)
+    if action == "tasks":
+        return page(request, live, action, pk)
     version = None
     if action in (readers.VERSIONED | engagements.VERSIONED) or action in ("changePassword","updateAccount","addEntry","editEntry","publishDictionary"):
         version = number(request.headers.get("X-Expected-Version",""),9007199254740991)
@@ -168,7 +183,7 @@ def endpoint(request, actions, pk=None):
     action = actions.get(request.method)
     if not action:
         return failure(ref, Denied("invalid",405))
-    query = {"audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
+    query = {"tasks":{"limit","cursor"}, "audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
              "requestStatus":{"action"}}.get(action,set())
     if action in (engagements.PAGES | readers.PAGES):
@@ -185,7 +200,8 @@ def endpoint(request, actions, pk=None):
                 return failure(ref, data)
             if action not in ("csrf","session") and not getattr(request,"replay",False):
                 access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None))
-            created = action in (engagements.CREATES | readers.CREATES) or action in {"createAccount", "createDictionary", "addEntry"}
+            created = action in (engagements.CREATES | readers.CREATES) or action in {
+                "createAccount", "createDictionary", "addEntry", "createTask"}
             response = reply(ref,data,201 if created else 200)
         return response
     except Denied as problem:

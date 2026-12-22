@@ -88,7 +88,8 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    if action in ("createAccount", "updateAccount", "assign", "activate", "createClient"):
+    if action in ("createAccount", "updateAccount", "assign", "activate", "createClient",
+                  "createTask", "replaceTask"):
         lock_directory()
     if not request.user.is_authenticated:
         raise Denied("sign_in_required")
@@ -104,7 +105,11 @@ def authorize(request, action, period):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
         shared = {"requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
-                  "readers", "profiles", "profile"}
+                  "readers", "profiles", "profile", "task", "tasks"}
+        if action in ("createTask", "replaceTask"):
+            if actor.role != Account.Role.ANALYST:
+                raise Denied("forbidden")
+            shared.add(action)
         if actor.must_change_password or (action not in shared and actor.role != Account.Role.MANAGER):
             raise Denied("forbidden")
     return actor, live

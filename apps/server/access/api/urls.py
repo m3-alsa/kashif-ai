@@ -20,6 +20,8 @@ urlpatterns = [
         ("authorizations/<uuid:pk>/revoke", {"POST":"revoke"}),
         ("clients/<uuid:pk>/engagements", {"POST":"createEngagement"}),
         ("engagements", {"GET":"listEngagements"}),
+        ("engagements/<uuid:pk>/tasks", {"GET":"tasks", "POST":"createTask"}),
+        ("tasks/<uuid:pk>", {"GET":"task", "PUT":"replaceTask"}),
         ("engagements/<uuid:pk>", {"GET":"engagement", "PUT":"editEngagement"}),
         ("engagements/<uuid:pk>/scope", {"GET":"scope"}),
         ("engagements/<uuid:pk>/scopes", {"POST":"addScope"}),
