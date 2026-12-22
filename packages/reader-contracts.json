@@ -1,0 +1,125 @@
+{
+  "nmap": {
+    "format": "xml",
+    "reader_release": "catalog-1.0",
+    "contract_version": 1,
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "host.address",
+        "host.status"
+      ],
+      "max_bytes": 16777216,
+      "options": [
+        {
+          "key": "sections",
+          "kind": "choice",
+          "choices": [
+            "hosts",
+            "hosts_services"
+          ],
+          "required": true,
+          "editable": true
+        },
+        {
+          "key": "missing_fields",
+          "kind": "choice",
+          "choices": [
+            "flag",
+            "reject"
+          ],
+          "required": true,
+          "editable": true
+        },
+        {
+          "key": "preserve_source",
+          "kind": "boolean",
+          "choices": [],
+          "required": true,
+          "editable": false
+        }
+      ]
+    },
+    "package_digest": "89fe8396e42bc5c7f0ba7774f5c7d7e448ce8a3f56bfb0772268a60b16788569",
+    "defaults": [
+      {
+        "key": "sections",
+        "value": "hosts_services"
+      },
+      {
+        "key": "missing_fields",
+        "value": "flag"
+      },
+      {
+        "key": "preserve_source",
+        "value": "true"
+      }
+    ],
+    "allowed_changes": [
+      "sections",
+      "missing_fields"
+    ]
+  },
+  "nuclei": {
+    "format": "jsonl",
+    "reader_release": "catalog-1.0",
+    "contract_version": 1,
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "template-id",
+        "matched-at"
+      ],
+      "max_bytes": 16777216,
+      "options": [
+        {
+          "key": "invalid_lines",
+          "kind": "choice",
+          "choices": [
+            "reject",
+            "partial_review"
+          ],
+          "required": true,
+          "editable": true
+        },
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "choices": [],
+          "required": true,
+          "editable": false
+        },
+        {
+          "key": "retain_metadata",
+          "kind": "boolean",
+          "choices": [],
+          "required": true,
+          "editable": true
+        }
+      ]
+    },
+    "package_digest": "3fca1ae4639027f42819866c1cbaefe43e8029c5c69525c9932ae23fa116aaf6",
+    "defaults": [
+      {
+        "key": "invalid_lines",
+        "value": "reject"
+      },
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "retain_metadata",
+        "value": "true"
+      }
+    ],
+    "allowed_changes": [
+      "invalid_lines",
+      "retain_metadata"
+    ]
+  }
+}

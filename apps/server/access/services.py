@@ -103,7 +103,8 @@ def authorize(request, action, period):
     if period is not None and period != str(live.id):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
-        shared = {"requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope"}
+        shared = {"requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
+                  "readers", "profiles", "profile"}
         if actor.must_change_password or (action not in shared and actor.role != Account.Role.MANAGER):
             raise Denied("forbidden")
     return actor, live

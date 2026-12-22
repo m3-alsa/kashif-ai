@@ -11,7 +11,7 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 ROOT_URLCONF = "config.urls"
 ASGI_APPLICATION = "config.asgi.application"
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth",
-                  "django.contrib.sessions", "rest_framework", "access", "workflow", "operations", "knowledge"]
+                  "django.contrib.sessions", "rest_framework", "access", "workflow", "operations", "knowledge", "evidence"]
 AUTH_USER_MODEL = "access.Account"
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

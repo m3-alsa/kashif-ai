@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
+from evidence import api as readers
 from knowledge.api import views as dictionary
 from operations.models import AuditEvent
 from operations.records import access_event
@@ -77,6 +78,8 @@ def page(request, live, action, parent=None):
     if accounts:
         rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
         project = account
+    elif action in readers.PAGES:
+        rows, project = readers.listing(request.actor, action, parent)
     elif action in engagements.PAGES:
         rows, project = engagements.listing(request.actor, live, action, parent, term)
     elif action == "audit":
@@ -115,7 +118,7 @@ def handle(request, action, pk):
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
     actor, live = services.authorize(request, action, period)
     version = None
-    if action in engagements.VERSIONED or action in ("changePassword","updateAccount","addEntry","editEntry","publishDictionary"):
+    if action in (readers.VERSIONED | engagements.VERSIONED) or action in ("changePassword","updateAccount","addEntry","editEntry","publishDictionary"):
         version = number(request.headers.get("X-Expected-Version",""),9007199254740991)
     if action == "session":
         return session(actor,live)
@@ -124,6 +127,12 @@ def handle(request, action, pk):
         services.sign_out(request,actor,live,change,version)
         request.target = actor
         return {"signed_out":True}
+    if action in readers.PAGES:
+        return page(request,live,action,pk)
+    if action == "profile":
+        return readers.detail(request,pk)
+    if action in (readers.VERSIONED | readers.CREATES):
+        return readers.write(request,live,action,pk,version)
     if action in engagements.WRITES:
         return engagements.write(request, live, action, pk, version)
     if action in ("engagement","scope"):
@@ -162,7 +171,7 @@ def endpoint(request, actions, pk=None):
     query = {"audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
              "requestStatus":{"action"}}.get(action,set())
-    if action in engagements.PAGES:
+    if action in (engagements.PAGES | readers.PAGES):
         query = {"limit","cursor"}
         if action in ("listClients","listEngagements"):
             query.add("q")
@@ -176,7 +185,7 @@ def endpoint(request, actions, pk=None):
                 return failure(ref, data)
             if action not in ("csrf","session") and not getattr(request,"replay",False):
                 access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None))
-            created = action in engagements.CREATES or action in {"createAccount", "createDictionary", "addEntry"}
+            created = action in (engagements.CREATES | readers.CREATES) or action in {"createAccount", "createDictionary", "addEntry"}
             response = reply(ref,data,201 if created else 200)
         return response
     except Denied as problem:

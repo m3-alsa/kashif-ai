@@ -17,4 +17,5 @@ urlpatterns = [
     path("health/ready/", ready),
     path("api/v1/", include("access.api.urls")),
     path("api/v1/", include("knowledge.api.urls")),
+    path("api/v1/", include("evidence.urls")),
 ]

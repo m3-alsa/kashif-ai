@@ -38,11 +38,10 @@ def unique_object(pairs):
     return result
 
 
-def payload(request, action, schema=None):
-    schema = schema or {"login":Credentials, "changePassword":PasswordChange,
-              "createAccount":NewAccount, "updateAccount":AccountChange}.get(action)
+def json_body(request, *, allow_empty=False):
+    """Apply the same size, content and duplicate-key policy to nested contracts."""
     try:
-        if not schema and not request.body:
+        if allow_empty and not request.body:
             return {}
         if request.content_type != "application/json":
             raise Denied("unsupported_format",415)
@@ -51,6 +50,15 @@ def payload(request, action, schema=None):
         raise Denied("too_large",413) from None
     except (ValueError,RecursionError):
         raise Denied("invalid",400) from None
+    if not isinstance(data, dict):
+        raise Denied("invalid", 422)
+    return data
+
+
+def payload(request, action, schema=None):
+    schema = schema or {"login":Credentials, "changePassword":PasswordChange,
+              "createAccount":NewAccount, "updateAccount":AccountChange}.get(action)
+    data = json_body(request, allow_empty=not schema)
     if not schema:
         if data != {}:
             raise Denied("invalid",422)
