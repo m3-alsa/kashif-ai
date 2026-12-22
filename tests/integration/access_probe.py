@@ -30,7 +30,7 @@ def api(c, route, data=None, expected=200, *, period=None, version=None, key=Non
     headers = {}
     if period:
         headers["X-Period-ID"] = period
-    if version:
+    if version is not None:
         headers["X-Expected-Version"] = str(version)
     if key:
         headers["Idempotency-Key"] = str(key)

@@ -90,7 +90,10 @@ def main():
     terms = "dictionaries/"+dictionary["id"]+"/entries"
     check(api(analyst, terms)["total"] == 3, "pinned terms inaccessible")
     api(other, terms, expected=404)
+    from workspace_probe import check_layout
+    stale_save = check_layout(analyst, other, path, first["id"])
     assign(other)
+    stale_save()
     api(analyst,task,expected=404)
     api(analyst,receipt,expected=403,period=first["id"])
     check(api(other,task)["version"] == 4, "lost draft on handoff")
@@ -98,6 +101,7 @@ def main():
     check(api(other, terms)["total"] == 3, "transfer lost dictionary")
     api(analyst,path+"/scope",expected=404)
     fresh = assign(analyst)
+    stale_save()
     check(fresh["id"]!=first["id"] and api(analyst,path)["period_id"]==fresh["id"], "old period reused")
     api(analyst,path,expected=403,period=first["id"])
     api(analyst,path+"/tasks",intent,403,period=first["id"],key=intent_key)

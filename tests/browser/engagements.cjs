@@ -48,6 +48,7 @@ module.exports = async function engagements(page,analyst) {
     await staff.waitForSelector('a[data-pinned]');
     await require("./composer.cjs")(staff);
     await require("./monitor.cjs")(staff);
+    await require("./workspace.cjs")(staff);
     await page.bringToFront();
     await wait("[data-case-state=active]");
     await click("a[data-tasks]");
@@ -67,7 +68,7 @@ module.exports = async function engagements(page,analyst) {
     await wait("[data-permit=revoked]");
     await staff.bringToFront();
     await staff.waitForSelector('main [role=alert]',{timeout:20000});
-    assert.ok(!await staff.$("[data-case-state],[data-composer],[data-monitor]"));
+    assert.ok(!await staff.$("[data-case-state],[data-composer],[data-monitor],[data-window],[data-operation]"));
   } finally {
     await ctx.close();
     await page.bringToFront();
