@@ -1,6 +1,6 @@
 // Temporary test identities only. Exercise the manager journey in the built app.
 const assert = require("node:assert/strict");
-module.exports = async function engagements(page) {
+module.exports = async function engagements(page,analyst) {
   const wait = selector=>page.waitForSelector(selector,{visible:true,timeout:8000});
   const click = async selector=>{await wait(selector); await page.click(selector);};
   const field = key=>'dialog[open] [name="'+key+'"]';
@@ -33,8 +33,30 @@ module.exports = async function engagements(page) {
   await wait("[data-case-state=active]");
   await page.reload({waitUntil:"networkidle0"});
   await wait("[data-case-state=active]");
-  await act("revoke",{reason:"End contract"});
-  await wait("[data-permit=revoked]");
+  const ctx=await page.browser().createBrowserContext();
+  const staff=await ctx.newPage();
+  try {
+    await staff.goto(new URL("/engagements",page.url()).href,{waitUntil:"networkidle0"});
+    await staff.type('[name=login]',"case-analyst");
+    await staff.type('[name=password]',analyst);
+    await staff.click('button[type=submit]');
+    await staff.waitForSelector(".caseList a");
+    await staff.click(".caseList a");
+    await staff.waitForSelector("[data-case-state=active]");
+    assert.ok(!await staff.$("[data-case-action]"));
+    assert.ok(await staff.$eval(".caseBlock",el=>el.textContent.includes("Finance")));
+    await staff.waitForSelector('a[data-pinned]');
+    await page.bringToFront();
+    await wait("[data-case-state=active]");
+    await act("revoke",{reason:"End contract"});
+    await wait("[data-permit=revoked]");
+    await staff.bringToFront();
+    await staff.waitForSelector('main [role=alert]',{timeout:20000});
+    assert.ok(!await staff.$("[data-case-state]"));
+  } finally {
+    await ctx.close();
+    await page.bringToFront();
+  }
   await act("cancelEngagement",{reason:"Cancelled by client"});
   await wait("[data-case-state=cancelled]");
   console.log("D03.3 browser: customer, grant, scope, staff, activate, reload, revoke, cancel OK");

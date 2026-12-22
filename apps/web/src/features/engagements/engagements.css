@@ -37,7 +37,7 @@
 .caseEditor fieldset { display:grid; gap:8px; padding:14px; border:1px solid var(--rule); border-radius:9px }
 @media(max-width:760px){
   .caseGrid { grid-template-columns:minmax(0,1fr); gap:12px }
-  .caseList.box { max-height:355px }
+  .caseList.box { max-height:clamp(420px,60svh,600px) }
   .cases .heading { flex-wrap:wrap }
   .cases .box,.caseBlock,.caseReadiness { padding:15px }
   .caseRow,.cases h2 { overflow-wrap:anywhere }

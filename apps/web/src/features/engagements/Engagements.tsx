@@ -85,6 +85,9 @@ export function Engagements({session}:{session:Session}) {
             <h2><bdi>{j.name}</bdi> <span className={"caseTag "+j.status}>{j.status}</span></h2></div>
             {manager&&draft&&button("editEngagement",suspended)}</div>
           <p>{date(j.starts_at)} – {date(j.ends_at)}</p>
+          {j.dictionary_version_id&&<Link data-pinned to={"/dictionary?revision="+j.dictionary_version_id}>
+            {draft?"Selected dictionary":"Pinned dictionary"}{j.dictionary_version_id===data.edition?.id?" · Revision "+data.edition.revision:""}
+          </Link>}
           {manager&&suspended&&<p role="alert">Access blocked. Check client status, authorization and dates.</p>}
           <div className="casePair">
             <section className="caseBlock"><h2><ShieldCheck/>Scope {s&&"· "+s.revision}</h2>

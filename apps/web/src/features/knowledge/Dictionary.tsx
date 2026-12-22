@@ -34,6 +34,7 @@ function RevisionState({value}:{value:Dictionary["state"]}) {
 export function DictionaryView({session}:{session:Session}) {
   const manager = session.user.role==="manager";
   const [params,navigate] = useSearchParams();
+  const accessCheck = manager ? undefined : session;
   const selected = params.get("revision");
   const [catalog,set] = useState<Catalog>();
   const [problem,fail] = useState("");
@@ -63,7 +64,7 @@ export function DictionaryView({session}:{session:Session}) {
     }
     void load().catch(error=>{if(!stale)fail(explain(error));});
     return ()=>{stale=true;};
-  },[selected,revision]);
+  },[selected,revision,accessCheck]);
 
   function refresh(id?:string) {
     edit(undefined); search(""); filter(""); more(20);

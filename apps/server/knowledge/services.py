@@ -10,9 +10,15 @@ State = Edition.State
 
 
 def visible_to(actor):
-    """Until assignments are available only managers can browse historical editions."""
+    """Keep a retired edition readable only while an authorized engagement pins it."""
+    from django.db.models import Q
+    from access.mandates import visible
+
     editions = Edition.objects.all()
-    return editions if actor.role == "manager" else editions.filter(state=State.PUBLISHED)
+    if actor.role == "manager":
+        return editions
+    pinned = visible(actor).values("dictionary_version_id")
+    return editions.filter(Q(state=State.PUBLISHED) | Q(state=State.RETIRED, pk__in=pinned))
 
 
 def lock_catalog():

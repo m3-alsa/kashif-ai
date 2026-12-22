@@ -44,8 +44,13 @@ def main():
     secret = secrets.token_urlsafe()
     bootstrap("ui-owner","Test Manager",secret)
     from access.models import Account
+    analyst_secret = secrets.token_urlsafe()
     for role in ("analyst", "reviewer"):
-        Account.objects.create_user("case-"+role, "Case "+role, role, secrets.token_urlsafe())
+        user = Account.objects.create_user("case-"+role, "Case "+role, role,
+                                           analyst_secret if role=="analyst" else secrets.token_urlsafe())
+        user.must_change_password = False
+        user.version += 1
+        user.save(update_fields=["must_change_password", "version"])
     with override_settings(ROOT_URLCONF=__name__), make_server(
         "127.0.0.1",0,application,handler_class=Quiet
     ) as http:
@@ -54,8 +59,8 @@ def main():
         try:
             env = {k:v for k,v in os.environ.items() if not k.startswith(("KASHIF_","DJANGO_"))}
             env.update(WEB_ORIGIN=f"http://127.0.0.1:{http.server_port}", KASHIF_TEST_UI="1")
-            subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret,
-                           text=True,check=True,cwd=ROOT,timeout=80)
+            subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret+"\n"+analyst_secret,
+                           text=True,check=True,cwd=ROOT,timeout=120)
         finally:
             http.shutdown()
             thread.join()

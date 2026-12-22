@@ -26,6 +26,8 @@ async function pages<T>(path:string) {
 
 /** Load only manager directories in the manager view. Pin staff links to their original interval. */
 export async function load(manager:boolean, clientId:string|null, id:string|null, period:string|null):Promise<Data> {
+  const uuid=/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+  if ([id,period,clientId].some(value=>value!==null&&!uuid.test(value))) throw new Error("Invalid link");
   const jobs = await pages<Engagement>("engagements");
   const job = id ? await api<Engagement>("engagements/"+id,{period:manager?undefined:period??undefined}) : undefined;
   const scope = job?.scope_id ? await api<Scope>("engagements/"+id+"/scope",{period:job.period_id}) : undefined;
