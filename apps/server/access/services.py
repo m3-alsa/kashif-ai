@@ -88,7 +88,7 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    if action in ("createAccount", "updateAccount", "assign", "activate", "createClient",
+    if action in ("createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout",
                   "createTask", "replaceTask", "startSample", "taskAction", "operationAction",
                   "cancelEngagement", "updateClient", "revoke", "toggleReader", "profileTransition"):
         lock_directory()
@@ -105,7 +105,8 @@ def authorize(request, action, period):
     if period is not None and period != str(live.id):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
-        shared = {"requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
+        shared = {"preferences", "saveLayout", "workspace",
+                  "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
         if action in ("createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:

@@ -21,7 +21,7 @@ from operations.records import access_event
 from access import services
 from access.models import Account, RequestRecord
 from access.services import Denied
-from . import engagements
+from . import engagements, workspace
 from .inputs import identifier, number, payload
 
 
@@ -128,6 +128,10 @@ def handle(request, action, pk):
     actor, live = services.authorize(request, action, None if scoped else period)
     if scoped_status:
         live = composer.assignment(actor, identifier(request, "X-Period-ID"))
+    if action in ("preferences","saveLayout"):
+        return workspace.preferences(request,live)
+    if action=="workspace":
+        return workspace.snapshot(request,live,pk)
     if action in interventions.WRITES:
         return interventions.write(request, live, action, pk)
     if action == "attempts":

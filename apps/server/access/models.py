@@ -10,6 +10,17 @@ from workflow.models import Record, Versioned, reference
 from .engagements import Assignment, Authorization, Client, Engagement, ScopeVersion
 
 
+class ViewPreference(Versioned):
+    """Presentation only. Window identifiers are reauthorized on every retrieval."""
+
+    account = reference("access.Account")
+    view_key = models.CharField(max_length=80)
+    layout = models.JSONField()
+
+    class Meta:
+        db_table = "k_view_preference"
+
+
 class DecisionContext(Record):
     """Immutable authority at the instant an assignment-scoped decision is accepted."""
 

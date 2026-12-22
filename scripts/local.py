@@ -177,6 +177,7 @@ def main():
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "workflow", "0002", "--noinput")
             manage("migrate", "workflow", "0003", "--noinput")
+            manage("migrate", "access", "0005", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
             manage("migrate", "access", "zero", "--noinput")
@@ -202,7 +203,7 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_client, k_authorization, "
                                  "k_engagement, k_assignment TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_scope_version TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_task TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_task, k_view_preference TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON k_operation TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, DELETE ON k_dependency TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_reader_profile, "
