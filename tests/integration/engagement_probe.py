@@ -1,0 +1,112 @@
+"""Exercise D03.3 through the restricted HTTP boundary on a disposable database."""
+from datetime import timedelta
+from uuid import uuid4
+
+from dictionary_probe import api, check, connection, identity
+from django.utils import timezone
+
+
+def main():
+    with connection.cursor() as cur:
+        cur.execute("SELECT current_database(),current_user")
+        check(cur.fetchone() == ("kashif_test", "kashif_test_runtime"), "unsafe target")
+    manager, session = identity("manager")
+    analyst, _ = identity("analyst")
+    other, _ = identity("analyst")
+    reviewer, _ = identity("reviewer")
+
+    def write(route, data, status=201, version=None, method="post", key=None):
+        return api(manager, route, data, status, period=session, key=key or uuid4(),
+                   version=version, method=method)
+
+    api(analyst, "clients", expected=403)
+    a, b = [write("clients", {"name":"Cedar", "reference":ref}) for ref in ("A", "B")]
+    check(api(manager, "clients?q=Cedar")["total"] == 2, "same name rejected")
+    write("clients", {"name":"Other", "reference":"A"}, 422)
+    client = "clients/" + a["id"]
+    change = dict(name="Cedar", active=True)
+    write(client, change, 200, 1, "put")
+    write(client, change, 409, 1, "put")
+    now = timezone.now()
+
+    def stamp(days):
+        return (now + timedelta(days=days)).isoformat().replace("+00:00", "Z")
+
+    grant = dict(contract_ref="REF", grantor="Board", purpose="assessment", scope=["Office"],
+                 starts_at=stamp(-2), ends_at=stamp(3))
+    grants = client + "/authorizations"
+    write(grants, dict(grant, purpose="delivery"), 422)
+    write(grants, dict(grant, scope=[1]), 422)
+    write(grants, dict(grant, ends_at=stamp(-3)), 422)
+    key = uuid4()
+    permit = write(grants, grant, key=key)
+    check(write(grants, grant, key=key) == permit, "grant replay")
+    foreign = write("clients/"+b["id"]+"/authorizations", grant)
+    delivery = write(grants, dict(grant, purpose="delivery", recipient_ref="A"))
+    check(api(manager, grants)["total"] == 2, "cross-client authorization")
+    dictionary = next(d for d in api(manager, "dictionaries")["items"] if d["state"]=="published")
+    body = dict(name="Review", reference="E", starts_at=stamp(-1), ends_at=stamp(1),
+                dictionary_version_id=dictionary["id"])
+    draft = write(client+"/engagements", body)
+    write("clients/"+b["id"]+"/engagements", body)
+    path = "engagements/"+draft["id"]
+
+    def current():
+        return api(manager, path)["version"]
+
+    write(path, body, 200, 1, "put")
+    api(manager, path+"/scope", expected=404)
+    scope = dict(authorization_id=permit["id"], limits=["Office"], exclusions=["Finance"])
+    for invalid in (dict(scope, authorization_id=foreign["id"]), dict(scope, authorization_id=delivery["id"]),
+                    dict(scope, limits=["Elsewhere"])):
+        write(path+"/scopes", invalid, 422, current())
+    selected = write(path+"/scopes", scope, version=current())
+    check(api(manager, path+"/scope")==selected, "missing pointer")
+    roster = path+"/assignments"
+
+    def assign(person, expected=201):
+        user = api(person,"auth/session")["user"]
+        return write(roster, dict(account_id=user["id"], role=user["role"], reason="Staffing"),
+                     expected, current())
+
+    first, second = assign(analyst), assign(reviewer)
+    activate = dict(scope_id=selected["id"], dictionary_version_id=dictionary["id"],
+                    analyst_assignment_id=first["id"], reviewer_assignment_id=second["id"])
+    check(api(analyst, "engagements")["total"]==0, "draft exposed")
+    api(reviewer, path, expected=404)
+    write(path+"/activate", dict(activate, analyst_assignment_id=str(uuid4())), 409, current())
+    write(path+"/activate", activate, 200, current())
+    write(path, body, 409, current(), "put")
+    check(api(analyst, "engagements?q=Cedar")["total"]==1, "unrestricted count")
+    check(api(reviewer,path+"/scope")==selected, "scope unavailable")
+    api(other,path,expected=404)
+    api(analyst,roster,expected=403)
+    check(api(analyst,path)["period_id"]==first["id"], "wrong period")
+    assign(other)
+    api(analyst,path+"/scope",expected=404)
+    fresh = assign(analyst)
+    check(fresh["id"]!=first["id"] and api(analyst,path)["period_id"]==fresh["id"], "old period reused")
+    api(analyst,path,expected=403,period=first["id"])
+    check(api(manager,roster)["total"]==4, "lost assignment history")
+    reason = {"reason":"Contract ended"}
+    revoke = "authorizations/"+permit["id"]+"/revoke"
+    write(revoke, reason, 200, 1)
+    write(revoke, reason, 409, 2)
+    api(analyst, path, expected=404)
+    check(api(reviewer,"engagements")["total"]==0, "revoked count")
+    assign(other, 409)
+    write(path+"/cancel", reason, 200, current())
+    check(all(a["ends_at"] for a in api(manager,roster)["items"]), "open periods")
+    new = write(grants, grant)
+    check(new["revision"]==2, "grant version")
+    draft = write(client+"/engagements", dict(body, reference="E2"))
+    path = "engagements/"+draft["id"]
+    write(path+"/scopes", dict(scope,authorization_id=new["id"]), version=1)
+    snapshot = current()
+    write("authorizations/"+new["id"]+"/revoke",reason,200,1)
+    write(path, body, 409, snapshot, "put")
+    print("D03.3: isolation, scope, activation, handoff, revocation and history OK",flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -195,6 +195,7 @@ def main():
                 return
             run("runtime", ROOT / "tests/integration/access_probe.py")
             run("runtime", ROOT / "tests/integration/dictionary_probe.py")
+            run("runtime", ROOT / "tests/integration/engagement_probe.py")
             recovery = ROOT / "tests/integration/recovery_probe.py"
             mq = broker_settings()
             docker("stop", "broker")
