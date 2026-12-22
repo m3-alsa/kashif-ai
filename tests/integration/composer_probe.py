@@ -69,6 +69,8 @@ def exercise(write, manager, analyst, reviewer, other, path, period):
           and not current["rows"][2]["overrides"], "shared overrides")
     check(current["rows"][1]["operation_id"] == original["rows"][0]["operation_id"]
           and current["dependencies"] == [edge], "lost identity")
+    from intervention_probe import exercise as interventions
+    interventions(analyst, reviewer, other, period, path, data)
     xml()
     put(dict(data,rows=[dict(changed,row_id=str(uuid4()))],dependencies=[]),422,2)
     result = put(dict(data,rows=[changed],dependencies=[]),200,2)
