@@ -18,6 +18,8 @@ async function run() {
       assert.ok(!await page.$('table'), 'No account data before login');
       assert.ok(await page.evaluate(()=>innerWidth>=document.documentElement.scrollWidth));
     }
+    await page.goto(base+'/composer',{waitUntil:'networkidle0'});
+    assert.ok(await page.$('input[autocomplete="username"]'), 'Sign-in required for task drafts');
     await page.goto(base+'/dictionary',{waitUntil:'networkidle0'});
     assert.ok(await page.$('input[autocomplete="username"]'), 'Sign-in required for dictionary');
     await page.goto(base+'/engagements',{waitUntil:'networkidle0'});

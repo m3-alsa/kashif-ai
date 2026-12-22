@@ -82,6 +82,8 @@ def main():
     api(other,path,expected=404)
     api(analyst,roster,expected=403)
     check(api(analyst,path)["period_id"]==first["id"], "wrong period")
+    from composer_probe import exercise
+    task, receipt, intent, intent_key = exercise(write, manager, analyst, reviewer, other, path, first["id"])
     # Publishing the next glossary must not substitute the terms pinned on activation.
     upcoming = write("dictionaries", {"reason":"New terminology"})
     latest = write("dictionaries/"+upcoming["id"]+"/publish", {"reason":"Approved"}, 200, 1)
@@ -89,12 +91,16 @@ def main():
     check(api(analyst, terms)["total"] == 3, "pinned terms inaccessible")
     api(other, terms, expected=404)
     assign(other)
+    api(analyst,task,expected=404)
+    api(analyst,receipt,expected=403,period=first["id"])
+    check(api(other,task)["version"] == 3, "lost draft on handoff")
     api(analyst, terms, expected=404)
     check(api(other, terms)["total"] == 3, "transfer lost dictionary")
     api(analyst,path+"/scope",expected=404)
     fresh = assign(analyst)
     check(fresh["id"]!=first["id"] and api(analyst,path)["period_id"]==fresh["id"], "old period reused")
     api(analyst,path,expected=403,period=first["id"])
+    api(analyst,path+"/tasks",intent,403,period=first["id"],key=intent_key)
     check(api(manager,roster)["total"]==4, "lost assignment history")
     reason = {"reason":"Contract ended"}
     revoke = "authorizations/"+permit["id"]+"/revoke"
