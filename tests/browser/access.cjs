@@ -50,6 +50,10 @@ async function run() {
       await page.type('[name=reason]','Review complete');
       await submit();
       await page.waitForFunction(()=>document.body.innerText.includes('Disabled'),{timeout:5000});
+      // Fixture-only screenshot. No real account data, credentials or browser storage.
+      if (process.env.CAPTURE_SAMPLE_UI==="1") {
+        await page.screenshot({path:"docs/.10x/reviews/d03-accounts.png",fullPage:true});
+      }
       await page.click('a[href="/audit"]');
       await wait('table tbody td');
       await page.click('[data-logout]');

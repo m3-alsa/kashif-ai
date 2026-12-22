@@ -6,11 +6,6 @@ import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
 import "./access.css";
 
-function notifyTabs() {
-  const channel = new BroadcastChannel("kashif.access");
-  channel.postMessage("recheck");
-  channel.close();
-}
 
 function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Session|null)=>void}) {
   const [error,setError] = useState("");
@@ -55,6 +50,7 @@ export function Access() {
   const [notice,show] = useState("");
   const [offline,fail] = useState(false);
   const sequence = useRef(0);
+  const peers = useRef<BroadcastChannel|null>(null);
   const {pathname} = useLocation();
   const go = useNavigate();
   const check = useCallback(async()=>{
@@ -74,6 +70,7 @@ export function Access() {
     const hide = ()=>{ ++sequence.current; set(undefined); };
     const reload = ()=>{hide(); void check();};
     const visibility = ()=>document.hidden ? hide() : reload();
+    peers.current = channel;
     channel.onmessage = reload;
     window.addEventListener("session-ended",reload);
     window.addEventListener("pageshow",reload);
@@ -83,6 +80,7 @@ export function Access() {
     void check();
     return ()=>{
       ++sequence.current;
+      peers.current = null;
       channel.close();
       clearInterval(timer);
       window.removeEventListener("session-ended",reload);
@@ -95,7 +93,9 @@ export function Access() {
   function transition(next:Session|null, message="") {
     ++sequence.current;
     set(next); show(message); fail(false);
-    notifyTabs();
+    // Reuse the subscriber so this tab cannot receive its own notification
+    // and unmount the first-password form just as the user starts typing.
+    peers.current?.postMessage("recheck");
     if (!next) go("/login",{replace:true});
     else if (pathname==="/login") go("/",{replace:true});
   }
