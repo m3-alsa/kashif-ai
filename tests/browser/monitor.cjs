@@ -34,6 +34,7 @@ module.exports=async function monitor(page){
   await click(".mTabs button:nth-child(3)");
   await wait(".mLog");
   await click(".mTabs button:first-child");
+  await wait('[data-details="3"] .mAttempt');
   for(const width of [1440,390]){
     await page.setViewport({width,height:930});
     assert.ok(await page.evaluate(()=>innerWidth>=document.documentElement.scrollWidth),"overflow "+width);
@@ -46,6 +47,9 @@ module.exports=async function monitor(page){
   await decide("cancel");
   await state("cancelled");
   await wait(".mGap");
+  await wait('[data-details="3"] .mAttempt');
+  if(process.env.CAPTURE_MONITOR==="1")await page.screenshot({
+    path:"docs/.10x/reviews/d04-3-cancelled-1440.png",fullPage:true});
   assert.ok(!await page.$("[data-action]"));
   console.log("D04.3 browser: sample, safe pause, reload, filters, decisions, events, resume and cancel OK");
 };
