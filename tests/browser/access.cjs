@@ -63,6 +63,7 @@ async function run() {
       }
       await require('./dictionary.cjs')(page);
       await require('./engagements.cjs')(page,analyst);
+      await require('./profiles.cjs')(page,analyst);
       await page.click('a[href="/audit"]');
       await wait('table tbody td');
       await page.click('[data-logout]');
