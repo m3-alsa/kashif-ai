@@ -1,0 +1,66 @@
+// Public boundary test. Authenticated steps run against a disposable fixture only.
+const assert = require('node:assert/strict');
+const puppeteer = require('puppeteer');
+const {randomBytes} = require('node:crypto');
+async function run() {
+  const browser = await puppeteer.launch({headless:true, executablePath:process.env.CHROME_PATH,
+    args:['--disable-background-networking','--no-first-run','--disable-sync']});
+  try {
+    const page = await browser.newPage();
+    const base = process.env.WEB_ORIGIN || 'http://127.0.0.1:4174';
+    const wait = selector=>page.waitForSelector(selector,{visible:true,timeout:6000});
+    const errors = [];
+    page.on('pageerror', e=>errors.push(e.message));
+    for (const width of [1440,390]) {
+      await page.setViewport({width,height:850});
+      await page.goto(base+'/accounts',{waitUntil:'networkidle0'});
+      assert.ok(await page.$('input[autocomplete="username"]'), 'Sign-in required for Accounts');
+      assert.ok(!await page.$('table'), 'No account data before login');
+      assert.ok(await page.evaluate(()=>innerWidth>=document.documentElement.scrollWidth));
+    }
+    if (process.env.KASHIF_TEST_UI === '1') {
+      const secret = randomBytes(22).toString('base64url');
+      async function submit() { await page.click('form button[type=submit]'); }
+      async function login(password) {
+        await wait('input[name=login]');
+        await page.type('input[name=login]', 'ui-owner');
+        await page.type('input[name=password]', password);
+        await submit();
+      }
+      const initial = require('node:fs').readFileSync(0,'utf8').trim();
+      await login(initial);
+      await wait('input[name=current]');
+      await page.type('input[name=current]',initial);
+      await page.type('input[name=replacement]',secret);
+      await page.type('input[name=confirm]',secret);
+      await submit();
+      await login(secret);
+      await wait('[data-create]');
+      await page.click('[data-create]');
+      await wait('input[name=temporary_password]');
+      await page.type('input[name=login]','ui-analyst');
+      await page.type('input[name=display_name]','UI Analyst');
+      await page.type('input[name=temporary_password]',randomBytes(21).toString('hex'));
+      await submit();
+      await page.waitForFunction(()=>document.body.innerText.includes('UI Analyst'),{timeout:5000});
+      await page.setViewport({width:1440,height:900});
+      await page.click('[aria-label="Edit ui-analyst"]');
+      await wait('input[name=is_active]');
+      await page.click('input[name=is_active]');
+      await page.type('[name=reason]','Review complete');
+      await submit();
+      await page.waitForFunction(()=>document.body.innerText.includes('Disabled'),{timeout:5000});
+      await page.click('a[href="/audit"]');
+      await wait('table tbody td');
+      await page.click('[data-logout]');
+      await wait('input[name=login]');
+      await page.goBack();
+      await wait('input[name=login]');
+      assert.ok(!await page.$('table'));
+      console.log('First password, sign-in, create, edit, audit, sign-out and Back OK');
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Private route blocked at 1440 and 390');
+  } finally { await browser.close(); }
+}
+run().catch(error=>{console.error(error);process.exitCode=1});

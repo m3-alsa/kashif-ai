@@ -175,6 +175,7 @@ def main():
                 "k_health_measurement TO {}").format(worker))
         if test:
             run("runtime", probe, "runtime", str(baseline))
+            run("runtime", ROOT / "tests/integration/access_probe.py")
             recovery = ROOT / "tests/integration/recovery_probe.py"
             mq = broker_settings()
             docker("stop", "broker")
