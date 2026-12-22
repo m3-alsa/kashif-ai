@@ -38,8 +38,8 @@ def unique_object(pairs):
     return result
 
 
-def payload(request, action):
-    schema = {"login":Credentials, "changePassword":PasswordChange,
+def payload(request, action, schema=None):
+    schema = schema or {"login":Credentials, "changePassword":PasswordChange,
               "createAccount":NewAccount, "updateAccount":AccountChange}.get(action)
     try:
         if not schema and not request.body:
@@ -56,7 +56,7 @@ def payload(request, action):
             raise Denied("invalid",422)
         return {}
     form = schema(data=data)
-    if not isinstance(data,dict) or set(data) != set(form.fields):
+    if not isinstance(data,dict) or set(data) - set(form.fields):
         raise Denied("invalid",422)
     for name,value in data.items():
         expected = bool if name=="is_active" else str

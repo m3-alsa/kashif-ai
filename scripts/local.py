@@ -157,6 +157,8 @@ def main():
             run("migrator", probe, "initial", str(baseline))
             manage("migrate", "operations", "0001", "--noinput")
             manage("migrate", "access", "0002", "--noinput")
+            manage("migrate", "knowledge", "0001", "--noinput")
+            manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
             manage("migrate", "access", "zero", "--noinput")
             run("migrator", probe, "empty")
@@ -176,6 +178,8 @@ def main():
                                  "k_active_session TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_request_record TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_audit_event TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_dictionary_version, "
+                                 "k_dictionary_entry TO {}").format(runtime))
             worker = sql.Identifier(db + "_worker")
             conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}").format(worker))
             conn.execute(sql.SQL(

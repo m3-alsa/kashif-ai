@@ -13,4 +13,8 @@ def ready(request):
     return JsonResponse({"ready": True})
 
 
-urlpatterns = [path("health/ready/", ready), path("api/v1/", include("access.api.urls"))]
+urlpatterns = [
+    path("health/ready/", ready),
+    path("api/v1/", include("access.api.urls")),
+    path("api/v1/", include("knowledge.api.urls")),
+]

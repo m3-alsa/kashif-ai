@@ -103,7 +103,8 @@ def authorize(request, action, period):
     if period is not None and period != str(live.id):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
-        if actor.must_change_password or (action != "requestStatus" and actor.role != Account.Role.MANAGER):
+        shared = {"requestStatus", "dictionaries", "entries"}
+        if actor.must_change_password or (action not in shared and actor.role != Account.Role.MANAGER):
             raise Denied("forbidden")
     return actor, live
 
@@ -135,9 +136,14 @@ def sign_out(request, account, live, change=None, version=None):
 
 
 def account_write(request, live, action, key, version, body, target_id):
-    """Replay only the authorized reference, even if the original mutation advanced version."""
+    return recorded_write(request, live, action, key, version, body, Account,
+                          lambda: apply_change(action, body, target_id, version))
+
+
+def recorded_write(request, live, action, key, version, body, model, apply):
+    """Authorize before calling. Replay references before checking a changed version."""
     actor = request.actor
-    fingerprint = digest("intent", json.dumps([action,request.path,version,body], sort_keys=True))
+    fingerprint = digest("intent", json.dumps([action,request.path,version,body], sort_keys=True, default=str))
     record, fresh = RequestRecord.objects.get_or_create(
         actor=actor, period_key=live.id, action=action, request_key=key,
         defaults={"body_digest":fingerprint},
@@ -148,17 +154,17 @@ def account_write(request, live, action, key, version, body, target_id):
         if record.state != "committed":
             raise Denied("pending" if record.state == "pending" else "invalid_transition",409)
         request.replay = True
-        return Account.objects.get(pk=record.result_ref)
+        return model.objects.get(pk=record.result_ref)
     # A validated but rejected decision must keep its key. The inner savepoint
     # rolls back account effects, while the outer transaction records the refusal.
     try:
         with transaction.atomic():
-            user = apply_change(action, body, target_id, version)
+            result = apply()
     except Denied as refusal:
         finish(record, "rejected", None)
         return refusal
-    finish(record, "committed", user.id)
-    return user
+    finish(record, "committed", result.pk)
+    return result
 
 
 def finish(record, state, reference):

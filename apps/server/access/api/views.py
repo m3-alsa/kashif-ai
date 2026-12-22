@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
+from knowledge.api import views as dictionary
 from operations.models import AuditEvent
 from operations.records import access_event
 from access import services
@@ -65,7 +66,7 @@ def audit_item(event):
                 action=event.action,result=event.result,reason_code=event.reason_code)
 
 
-def page(request, live, action):
+def page(request, live, action, parent=None):
     """A signed keyset cursor cannot be reused under a different search or session."""
     accounts = action == "listAccounts"
     size = number(request.GET.get("limit","30"),100)
@@ -74,10 +75,13 @@ def page(request, live, action):
         raise Denied("invalid",400)
     if accounts:
         rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
+        project = account
+    elif action == "audit":
+        rows, project = AuditEvent.objects.all(), audit_item
     else:
-        rows = AuditEvent.objects.all()
+        rows, project = dictionary.listing(request.actor, action, parent, term)
     total = rows.count()
-    scope = services.digest("cursor", json.dumps([str(live.pk),action,term,size]))
+    scope = services.digest("cursor", json.dumps([str(live.pk),action,str(parent),term,size]))
     if "cursor" in request.GET:
         cursor = request.GET["cursor"]
         try:
@@ -93,7 +97,7 @@ def page(request, live, action):
     if len(window)>size:
         last = window[size-1]
         after = signing.dumps([stamp(last.created_at),str(last.id)],salt=scope)
-    project = account if accounts else audit_item
+
     return dict(items=[project(row) for row in window[:size]], total=total,next_cursor=after)
 
 
@@ -108,7 +112,7 @@ def handle(request, action, pk):
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
     actor, live = services.authorize(request, action, period)
     version = None
-    if action in ("changePassword","updateAccount"):
+    if action in ("changePassword","updateAccount","addEntry","editEntry","publishDictionary"):
         version = number(request.headers.get("X-Expected-Version",""),9007199254740991)
     if action == "session":
         return session(actor,live)
@@ -117,8 +121,10 @@ def handle(request, action, pk):
         services.sign_out(request,actor,live,change,version)
         request.target = actor
         return {"signed_out":True}
-    if action in ("listAccounts","audit"):
-        return page(request,live,action)
+    if action in ("listAccounts","audit","dictionaries","entries"):
+        return page(request,live,action,pk)
+    if action in ("createDictionary","addEntry","editEntry","publishDictionary"):
+        return dictionary.write(request,live,action,pk,version)
     if action == "contract":
         spec = Path(__file__).resolve().parents[4] / "docs/api/openapi.json"
         return json.loads(spec.read_text(encoding="utf8"))
@@ -147,6 +153,7 @@ def endpoint(request, actions, pk=None):
     if not action:
         return failure(ref, Denied("invalid",405))
     query = {"audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
+             "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
              "requestStatus":{"action"}}.get(action,set())
     if set(request.GET)-query or any(len(values)!=1 for _,values in request.GET.lists()):
         return failure(ref,Denied("invalid",400))
@@ -158,7 +165,8 @@ def endpoint(request, actions, pk=None):
                 return failure(ref, data)
             if action not in ("csrf","session") and not getattr(request,"replay",False):
                 access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None))
-            response = reply(ref,data,201 if action=="createAccount" else 200)
+            created = action in {"createAccount", "createDictionary", "addEntry"}
+            response = reply(ref,data,201 if created else 200)
         return response
     except Denied as problem:
         error = problem
