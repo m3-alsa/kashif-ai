@@ -43,6 +43,9 @@ def main():
         re_path(r"^.*$", lambda request: FileResponse((dist/"index.html").open("rb")))]
     secret = secrets.token_urlsafe()
     bootstrap("ui-owner","Test Manager",secret)
+    from access.models import Account
+    for role in ("analyst", "reviewer"):
+        Account.objects.create_user("case-"+role, "Case "+role, role, secrets.token_urlsafe())
     with override_settings(ROOT_URLCONF=__name__), make_server(
         "127.0.0.1",0,application,handler_class=Quiet
     ) as http:
