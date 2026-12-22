@@ -22,6 +22,8 @@ async function run() {
     assert.ok(await page.$('input[autocomplete="username"]'), 'Sign-in required for dictionary');
     await page.goto(base+'/engagements',{waitUntil:'networkidle0'});
     assert.ok(await page.$('input[autocomplete="username"]'), 'Sign-in required for engagements');
+    await page.goto(base+'/integrations/nmap',{waitUntil:'networkidle0'});
+    assert.ok(await page.$('input[autocomplete="username"]'), 'Sign-in required for profiles');
     if (process.env.KASHIF_TEST_UI === '1') {
       await page.goto(base+'/accounts',{waitUntil:'networkidle0'});
       const secret = randomBytes(22).toString('base64url');
