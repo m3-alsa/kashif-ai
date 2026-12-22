@@ -47,10 +47,15 @@ module.exports = async function engagements(page,analyst) {
     assert.ok(await staff.$eval(".caseBlock",el=>el.textContent.includes("Finance")));
     await staff.waitForSelector('a[data-pinned]');
     await require("./composer.cjs")(staff);
+    await require("./monitor.cjs")(staff);
     await page.bringToFront();
     await wait("[data-case-state=active]");
     await click("a[data-tasks]");
-    await click("[data-task]");
+    await click("[data-task=cancelled]");
+    await wait("[data-monitor=cancelled]");
+    assert.ok(!await page.$("[data-action]"));
+    await page.goBack();
+    await click("[data-task=draft]");
     await wait("[data-composer]");
     assert.ok(!await page.$("[data-save-task],[data-add]"),"manager edit controls");
     assert.equal(await page.$$eval("[data-row]",items=>items.length),3);
@@ -62,7 +67,7 @@ module.exports = async function engagements(page,analyst) {
     await wait("[data-permit=revoked]");
     await staff.bringToFront();
     await staff.waitForSelector('main [role=alert]',{timeout:20000});
-    assert.ok(!await staff.$("[data-case-state],[data-composer]"));
+    assert.ok(!await staff.$("[data-case-state],[data-composer],[data-monitor]"));
   } finally {
     await ctx.close();
     await page.bringToFront();

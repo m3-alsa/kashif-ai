@@ -60,7 +60,7 @@ def main():
             env = {k:v for k,v in os.environ.items() if not k.startswith(("KASHIF_","DJANGO_"))}
             env.update(WEB_ORIGIN=f"http://127.0.0.1:{http.server_port}", KASHIF_TEST_UI="1")
             subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret+"\n"+analyst_secret,
-                           text=True,check=True,cwd=ROOT,timeout=120)
+                           text=True,check=True,cwd=ROOT,timeout=180)
         finally:
             http.shutdown()
             thread.join()

@@ -6,6 +6,7 @@ import {api,explain,Fault} from "../access/api";
 import {sources,type Source} from "../readers/library";
 import {draft,policies,problem,type CaseData} from "./data";
 import {RowPanel} from "./RowPanel";
+import {Launcher} from "../monitor/Launcher";
 
 type Props={data:CaseData;editable:boolean;base:string;denied:()=>void};
 export function Editor({data,editable,base,denied}:Props){
@@ -95,6 +96,9 @@ export function Editor({data,editable,base,denied}:Props){
       </div>
     </div>
     {error&&<p role="alert">{error}</p>}
+    {editable&&data.task&&<Launcher task={data.task} period={data.job.period_id} caseId={data.job.id}
+      blocked={dirty||locked?"Save changes first":!rows.length||missing?"Link each sample and reader first":
+        rows.length>50?"Sample runs support up to 50 operations":""}/>}
     <div className="cLayout">
       <section className="box cList">
         <div className="cBar"><h2>Operations · {rows.length}</h2><small aria-live="polite">

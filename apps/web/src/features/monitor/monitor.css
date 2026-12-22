@@ -1,0 +1,83 @@
+.monitor {display:grid;gap:17px;overflow-wrap:anywhere}
+.monitor :is(div,aside,section,button,input),.mLaunch {min-width:0}
+.mLine,.mMeta,.mActions,.mHeading,.mTabs,.mLaunch,.mSample,.mGap,.mDialog div,.mFind,.mEmpty,.mAttempt {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mLine,.mHeading {justify-content:space-between}
+.mLine>a {font-size:.9rem;font-weight:600}
+.mSample,.mMeta,.mHeading small {font-size:.82rem;color:#50647a;font-weight:500}
+.mSample {background:#e8eff6;padding:6px 10px;border-radius:6px}
+.mTitle h1 small {font-size:.87em;color:#627991}
+.mMeta {margin-top:9px;gap:8px 16px}
+.mMeta strong:before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:6px}
+.mMeta strong {color:var(--accent)}
+.mMeta strong[data-state=completed] {color:#007555}
+.mMeta strong:is([data-state=failed],[data-state=cancelled],[data-state=partial]) {color:#ad3c21}
+.mActions {gap:7px}
+.mActions button {padding:0 11px;min-height:36px}
+.mActions svg {width:15px}
+.mLaunch,.mGap {border-radius:9px;padding:12px 16px;font-size:.9rem;background:#e8f4fb;color:#125376}
+.mLaunch button {margin-left:auto;color:var(--accent)}
+.mGap {background:#fff2dc;color:#864214}
+.mMetrics {display:grid;grid-template-columns:repeat(6,1fr);box-shadow:var(--drop);border:1px solid var(--control);border-radius:10px;overflow:hidden}
+.monitor .all {--tone:#344b69;--light:#eef2f7}
+.monitor .active {--tone:#006c9e;--light:#e5f4ff}
+.monitor .queued {--tone:#674799;--light:#f1eafd}
+.monitor .ok {--tone:#006d52;--light:#dff7ed}
+.monitor .attention {--tone:#925000;--light:#fff2ce}
+.monitor .gaps {--tone:#ad333d;--light:#fde9e8}
+.mMetrics button {border:0;border-top:4px solid var(--tone);background:var(--light);border-radius:0;padding:15px 6px;flex-direction:column;gap:3px;color:var(--tone);white-space:normal}
+.mMetrics b {font-size:1.52rem;font-variant-numeric:tabular-nums}
+.mMetrics button[aria-pressed=true] {background:var(--tone);color:#fff}
+.mMetrics button:hover:not(:disabled) {color:var(--tone);background:white;border-color:var(--tone)}
+.mMetrics button:focus-visible {outline-offset:-4px}
+.mTabs {gap:3px;border-bottom:1px solid #cad7e5}
+.mTabs button {border:0;border-radius:0;border-bottom:3px solid transparent;background:none;font-size:.93rem;min-height:44px}
+.mTabs button[aria-pressed=true] {color:var(--accent);border-bottom-color:var(--accent)}
+.mLayout {display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,26%);gap:16px;align-items:start}
+.mCard {background:white;border:1px solid #d6e0eb;border-radius:9px;box-shadow:var(--drop);overflow:hidden}
+.mHeading {min-height:62px;padding:11px 17px;border-bottom:1px solid var(--rule)}
+.mHeading h2 {display:flex;align-items:center;font-size:1rem}
+.mFind {border:1px solid #b7c8d8;border-radius:6px;gap:5px;padding:0 9px;flex-wrap:nowrap;color:var(--muted)}
+.mFind input {height:35px;border:0;background:none;font-size:.86rem;width:180px;color:var(--ink)}
+.mScroll {overflow:auto}
+.monitor table {min-width:650px}
+.monitor th,.monitor td {padding:10px 12px;font-size:.84rem}
+.monitor th {height:41px;padding-block:0}
+.monitor td {cursor:pointer;height:74px}
+.monitor :is(td,th):first-child {min-width:166px;width:23%;padding-left:15px}
+.monitor tr[aria-selected=true] {background:#eef8fe;box-shadow:inset 4px 0 var(--accent)}
+.monitor tbody tr:hover {background:#f4faff}
+.monitor .mSelect {border:0;background:none;padding:0;color:#075c89;font-size:.86rem}
+.mPill {display:inline-block;padding:4px 9px;border-radius:5px;font-size:.78rem;font-weight:650;background:var(--light);color:var(--tone)}
+.monitor progress {display:block;accent-color:#0782a8;width:95px;height:10px}
+.mBody {display:grid;padding:18px;gap:13px}
+.mBody h3 {font-size:.91rem;border-top:1px solid var(--rule);padding-top:14px}
+.mAttempt {align-items:start;flex-wrap:nowrap;font-size:.87rem}
+.mAttempt small {display:block;margin-top:4px;color:var(--muted)}
+.mAttempt svg {color:var(--accent)}
+.mLog {display:grid;grid-template-columns:105px 1fr 2fr;padding:14px 18px;gap:12px;font-size:.9rem;border-bottom:1px solid var(--rule)}
+.mLog time {font-variant-numeric:tabular-nums;color:var(--muted)}
+.mEmpty {padding:30px 16px;color:var(--muted);justify-content:center}
+.mDialog>*,.mDialog>form>* {margin-block:7px}
+.mDialog div {justify-content:flex-end}
+.mDialog .mDanger {background:#ac2b38;color:white}
+.mDialog .mDanger:hover:not(:disabled) {background:#8d1926}
+.mDialog::backdrop {background:#0b223f69}
+.monitor [role=status] button {margin-left:10px;min-height:28px}
+@media(max-width:1060px){.mLayout {grid-template-columns:1fr}}
+@media(max-width:760px){
+ .mMetrics {grid-template-columns:repeat(3,1fr)}
+ .mMetrics button {font-size:.77rem;padding:10px 3px}
+ .mTabs button {padding:0 7px;font-size:.84rem;gap:4px}
+ .mTabs svg {display:none}
+ .mLog {grid-template-columns:90px 1fr}
+ .mLog span {grid-column:1/-1}
+ .mFind,.mFind input {width:100%}
+ .monitor table,.monitor tbody {display:block;min-width:0}
+ .monitor thead {display:none}
+ .monitor tr {display:grid;grid-template-columns:1.1fr 1fr;align-items:center;border-top:1px solid var(--rule);padding:8px 13px}
+ .console .monitor td,.console .monitor td:first-child {height:auto;min-width:0;width:auto;padding:4px 2px;border:0;font-size:.79rem}
+ .monitor td:last-child {display:none}
+ .monitor .mSelect {font-size:.8rem;white-space:normal;text-align:left}
+ .mHeading {padding:14px}
+ .mTitle h1 {font-size:1.52rem}
+}

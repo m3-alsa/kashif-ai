@@ -1,0 +1,157 @@
+import {useEffect,useState} from "react";
+import {Link,useSearchParams} from "react-router";
+import {Activity,ArrowLeft,ArrowUpDown,CheckCircle2,ChevronRight,ClipboardList,FileCode2,FileJson2,
+  FlaskConical,History,Layers3,Pause,Play,RefreshCw,Search,Square,TriangleAlert,Workflow} from "lucide-react";
+import type {Attempt,Delta,Session} from "../../../../../docs/api/contracts";
+import {api,Fault} from "../access/api";
+import {policies} from "../composer/data";
+import {available,captions,group,groups,intent,name,reason,stamp,terminal,title,type Intent,type Row,type Run} from "./data";
+import {Control} from "./Control";
+import "./monitor.css";
+
+export function Monitor({session}:{session:Session}){
+  const [params]=useSearchParams();
+  return <Board key={params.toString()} id={params.get("task")??""} caseId={params.get("case")??""}
+    period={params.get("period")??""} analyst={session.user.role==="analyst"}/>;
+}
+
+type Route={id:string;caseId:string;period:string;analyst:boolean};
+function Board({id,period,caseId,analyst}:Route){
+  const [run,set]=useState<Run>();
+  const [hidden,mask]=useState(false);
+  const [error,fail]=useState("");
+  const [generation,reload]=useState(0);
+  const [notice,notify]=useState("");
+  const [request,ask]=useState<Intent>();
+  const [selected,select]=useState("");
+  const [filter,show]=useState("all");
+  const [search,find]=useState("");
+  const [reverse,sort]=useState(false);
+  const [tab,open]=useState("Operations");
+  useEffect(()=>{
+    let serial=0,timer:number;
+    async function refresh(){
+      const call=++serial;
+      clearTimeout(timer);
+      if(document.hidden){mask(true);return;}
+      try{
+        const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+        if(![id,period,caseId].every(v=>uuid.test(v)))throw Error("Invalid link");
+        const snap=await api<Run>("tasks/"+id+"/monitor",{period});
+        if(call!==serial)return;
+        if(snap.engagement_id!==caseId)throw Error("Wrong engagement");
+        set(previous=>previous&&previous.last_seq>snap.last_seq?previous:snap);
+        mask(false);fail("");
+        timer=window.setTimeout(refresh,terminal.includes(snap.state)?10000:1300);
+      }catch(e){
+        if(call!==serial)return;
+        set(undefined);ask(undefined);mask(false);
+        fail(e instanceof Fault?"Access changed or task unavailable.":"Could not verify the latest status.");
+      }
+    }
+    void refresh();
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{++serial;clearTimeout(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[id,caseId,period,generation]);
+  if(error)return <div className="box"><p role="alert">{error}</p>
+    <button onClick={()=>{fail("");reload(g=>g+1);}}>Retry</button><Link to="/engagements">Engagements</Link></div>;
+  if(!run||hidden)return <p role="status">Checking task access…</p>;
+  const rows=run.rows.filter(r=>(filter==="all"||group(r)===filter)&&
+    [name(r),r.state,reason(r,run),"#"+r.position].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  if(reverse)rows.reverse();
+  const row=rows.find(r=>r.id===selected)??rows[0];
+  const finished=terminal.includes(run.state);
+  const actions=(target?:Row)=>analyst&&available(run,target).map(action=>
+    <button key={action} data-action={action} className={action==="cancel"?"danger":action==="resume"?"primary":""}
+      onClick={()=>ask(intent(run,action,target))}>
+      {action==="pause"?<Pause/>:action==="resume"?<Play/>:action==="cancel"?<Square/>:<RefreshCw/>}
+      {captions[action]}{action==="cancel"?(target?" row":" task"):""}</button>);
+  return <section className="monitor" data-monitor={run.state}>
+    <div className="mLine"><Link to={"/composer?case="+caseId+"&period="+period}><ArrowLeft/> Staged tasks</Link>
+      <span className="mSample"><FlaskConical/> Synthetic run · {title(run.scenario)}</span></div>
+    <div className="mLine mTitle"><div><h1><small>#{run.number}</small> {run.name}</h1>
+      <div className="mMeta"><strong data-state={run.state}>{title(run.state)}</strong>
+        <span>{policies[run.policy]}</span><span>{finished?"Final state":"Auto refresh"} · Event {run.last_seq}</span></div></div>
+      <div className="mActions"><button aria-label="Refresh task" onClick={()=>reload(g=>g+1)}><RefreshCw/></button>{actions()}</div>
+    </div>
+    {notice&&<p role="status">{notice} <button onClick={()=>notify("")}>Dismiss</button></p>}
+    {run.last_reason==="authority_or_reader"&&<div className="mGap"><TriangleAlert/>Check assignment and reader availability before resuming.</div>}
+    {(run.state==="pausing"||run.state==="cancelling")&&<p role="status">Waiting for a safe checkpoint. Completed blocks will be retained.</p>}
+    {run.rows.some(r=>group(r)==="gaps")&&<div className="mGap"><TriangleAlert/> Coverage is incomplete. Review cancelled and skipped rows.</div>}
+    <div className="mMetrics">{groups.map(([key,label])=><button key={key} className={key}
+      aria-pressed={tab==="Operations"&&filter===key} onClick={()=>{show(key);open("Operations");find("");}}>
+      <b>{run.rows.filter(r=>key==="all"||group(r)===key).length}</b>{label}</button>)}</div>
+    <div className="mTabs">{[["Operations",Layers3],["Decisions",History],["Events",Activity]].map(([text,Icon])=>
+      <button key={String(text)} aria-pressed={tab===text} onClick={()=>open(String(text))}>
+        <Icon/> {String(text)}</button>)}</div>
+    {tab==="Operations"?<div className="mLayout">
+      <div className="mCard">
+        <div className="mHeading"><h2><Workflow/> Operations <small>{rows.length} of {run.rows.length}</small></h2>
+          <label className="mFind"><Search/><input type="search" placeholder="Search operations" aria-label="Search operations"
+            value={search} onChange={e=>find(e.target.value)}/></label></div>
+        {!rows.length?<div className="mEmpty">No matching operations.
+          <button onClick={()=>{show("all");find("");}}>Clear filters</button></div>:
+        <div className="mScroll"><table><thead><tr><th><button onClick={()=>sort(!reverse)}>Operation <ArrowUpDown/></button></th>
+          <th>Status</th><th>Sample blocks</th><th>Depends on</th><th/></tr></thead>
+          <tbody>{rows.map(r=><tr key={r.id} data-position={r.position} aria-selected={r===row} onClick={()=>select(r.id)}>
+            <td><button className="mSelect" aria-pressed={r===row}>{r.source==="nmap"?<FileCode2/>:<FileJson2/>}
+              <span>#{r.position} · {name(r)}</span></button></td>
+            <td><span className={"mPill "+group(r)}>{r.reason==="unknown"?"Unknown":title(r.state)}</span>
+              {r.reason&&<small>{reason(r,run)}</small>}</td>
+            <td><progress max={r.total} value={r.done}/><small>{r.done} / {r.total}</small></td>
+            <td>{r.parents.map(p=>"#"+run.rows.find(o=>o.id===p)?.position).join(", ")||"Independent"}</td>
+            <td><ChevronRight/></td></tr>)}</tbody></table></div>}
+      </div>
+      {row&&<aside className="mCard" data-details={row.position}>
+        <div className="mHeading"><h2><ClipboardList/> Operation #{row.position}</h2>
+          <span className={"mPill "+group(row)}>{title(row.state)}</span></div>
+        <div className="mBody"><strong>{name(row)}</strong>
+          <p>{reason(row,run)||"Sample blocks committed"} · {row.done} / {row.total}</p>
+          <div className="mActions">{actions(row)}</div>
+          <h3>Attempts</h3>
+          <Attempts key={row.id} row={row} period={period}/>
+        </div>
+      </aside>}
+    </div>:tab==="Decisions"?<div className="mCard"><div className="mHeading"><h2>Last 30 decisions</h2></div>
+      {!run.decisions.length&&<p className="mEmpty">No interventions recorded.</p>}
+      {run.decisions.map(d=><div className="mLog" key={d.id}><time>{stamp(d.at)}</time>
+        <strong>{title(d.action)} · {d.operation_id?"#"+run.rows.find(r=>r.id===d.operation_id)?.position:"Task"}</strong>
+        <span><bdi>{d.actor}</bdi> · <bdi>{d.reason}</bdi></span></div>)}</div>:
+      <Events run={run} period={period}/>}
+    {request&&<Control request={request} run={run} period={period} close={msg=>{
+      ask(undefined);if(msg)notify(msg);reload(g=>g+1);
+    }}/>}
+  </section>;
+}
+
+function Attempts({row,period}:{row:Row;period:string}){
+  const [history,set]=useState<Attempt[]>();
+  useEffect(()=>{
+    let stale=false;
+    api<{items:Attempt[]}>("operations/"+row.id+"/attempts?limit=100",{period})
+      .then(d=>{if(!stale)set(d.items);}).catch(()=>{if(!stale)set(undefined);});
+    return ()=>{stale=true;};
+  },[row.id,row.state,row.reason,period]);
+  if(!history)return <p>Checking attempt history…</p>;
+  return history.length?<>{history.map(a=><div key={a.id} className="mAttempt">
+    {a.outcome==="completed"?<CheckCircle2/>:a.outcome!=="running"?<TriangleAlert/>:
+      row.state==="paused"?<Pause/>:<Activity/>}
+    <div><strong>#{a.number} · {a.outcome==="running"?title(row.state):title(a.outcome)}</strong>
+      <small>{a.ended_at?stamp(a.started_at)+" – "+stamp(a.ended_at):"Started "+stamp(a.started_at)}</small>
+      {a.reason&&<p>{a.reason}</p>}</div></div>)}</>:<p>No attempts yet.</p>;
+}
+
+function Events({run,period}:{run:Run;period:string}){
+  const [delta,set]=useState<Delta>();
+  useEffect(()=>{
+    let stale=false;
+    api<Delta>("jobs/"+run.job_id+"/events?after="+Math.max(0,run.last_seq-50),{period})
+      .then(d=>{if(!stale)set(d);}).catch(()=>{if(!stale)set(undefined);});
+    return ()=>{stale=true;};
+  },[run.job_id,run.last_seq,period]);
+  return <div className="mCard"><div className="mHeading"><h2>Latest 50 job events</h2></div>
+    {!delta?<p className="mEmpty">Checking job events…</p>:delta.mode==="snapshot"?<p className="mEmpty">History unavailable. Current state · {delta.snapshot?.state}</p>:
+      delta?.events.slice().reverse().map(e=><div key={e.event_id} className="mLog"><time>{stamp(e.occurred_at)}</time>
+        <strong>#{e.sequence} · {title(e.data.reason_code??e.category)}</strong><span>{title(e.data.state)}</span></div>)}
+  </div>;
+}

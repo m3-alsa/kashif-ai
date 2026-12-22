@@ -62,9 +62,10 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
     {selected?<Editor data={data} base={base} editable={analyst&&(!task||task.state==="draft")} denied={()=>fail(true)}/>:
     <div className="box">
       {!tasks.length&&<p>No staged tasks yet. {analyst&&"Create a task to organize saved-file operations."}</p>}
-      {tasks.map(t=><Link className="cTask" data-task key={t.id} to={base+"&task="+t.id}>
+      {tasks.map(t=><Link className="cTask" data-task={t.state} key={t.id}
+        to={(t.state==="draft"?base:base.replace("/composer","/monitor"))+"&task="+t.id}>
         <strong>#{t.number} · {t.name}</strong><span>{t.rows.length} {t.rows.length===1?"operation":"operations"} · {policies[t.policy]}</span>
-        <span>{t.state} · v{t.version} <ArrowRight/></span>
+        <span>{t.state!=="draft"&&"Monitor sample · "}{t.state} · v{t.version} <ArrowRight/></span>
       </Link>)}
     </div>}
   </section>;
