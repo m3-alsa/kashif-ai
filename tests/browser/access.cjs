@@ -18,7 +18,10 @@ async function run() {
       assert.ok(!await page.$('table'), 'No account data before login');
       assert.ok(await page.evaluate(()=>innerWidth>=document.documentElement.scrollWidth));
     }
+    await page.goto(base+'/dictionary',{waitUntil:'networkidle0'});
+    assert.ok(await page.$('input[autocomplete="username"]'), 'Sign-in required for dictionary');
     if (process.env.KASHIF_TEST_UI === '1') {
+      await page.goto(base+'/accounts',{waitUntil:'networkidle0'});
       const secret = randomBytes(22).toString('base64url');
       async function submit() { await page.click('form:not(.toolbar) button[type=submit]'); }
       async function login(password) {
@@ -54,6 +57,7 @@ async function run() {
       if (process.env.CAPTURE_SAMPLE_UI==="1") {
         await page.screenshot({path:"docs/.10x/reviews/d03-accounts.png",fullPage:true});
       }
+      await require('./dictionary.cjs')(page);
       await page.click('a[href="/audit"]');
       await wait('table tbody td');
       await page.click('[data-logout]');
