@@ -49,6 +49,7 @@ function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Sessio
 
 export function Access() {
   const [session,set] = useState<Session|null>();
+  const [masked,mask] = useState(false);
   const [notice,show] = useState("");
   const [offline,fail] = useState(false);
   const sequence = useRef(0);
@@ -64,6 +65,8 @@ export function Access() {
       if (id!==sequence.current) return;
       set(null);
       fail(!(e instanceof Fault && e.problem.code==="sign_in_required"));
+    } finally {
+      if (id===sequence.current) mask(false);
     }
   },[]);
   useEffect(()=>{
@@ -71,7 +74,12 @@ export function Access() {
     const channel = new BroadcastChannel("kashif.access");
     const hide = ()=>{ ++sequence.current; set(undefined); };
     const reload = ()=>{hide(); void check();};
-    const visibility = ()=>document.hidden ? hide() : reload();
+    // Preserve unsaved edits across tab changes. Reveal them only after the
+    // same session is verified. A different period remounts the entire console.
+    const visibility = ()=>{
+      if (document.hidden) { ++sequence.current; mask(true); }
+      else void check();
+    };
     peers.current = channel;
     channel.onmessage = reload;
     window.addEventListener("session-ended",reload);
@@ -94,7 +102,7 @@ export function Access() {
 
   function transition(next:Session|null, message="") {
     ++sequence.current;
-    set(next); show(message); fail(false);
+    set(next); show(message); fail(false); mask(false);
     // Reuse the subscriber so this tab cannot receive its own notification
     // and unmount the first-password form just as the user starts typing.
     peers.current?.postMessage("recheck");
@@ -131,7 +139,7 @@ export function Access() {
   const manager = session.user.role==="manager";
   const audit = pathname==="/audit";
   const dictionary = pathname==="/dictionary";
-  return <div className="light access console" key={session.period_id}>
+  return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <header><Link to="/"><img src="/logo.png" alt="kashif AI"/></Link>
       <div><strong><bdi>{session.user.display_name}</bdi></strong><small>{session.user.role}</small></div>
       <Link to="/password" className="button"><KeyRound/> Password</Link>{signOut}

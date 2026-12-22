@@ -23,6 +23,7 @@
 .accessLinks a[aria-current] { background:#dbeefa; padding:9px 12px; border-radius:9px }
 .access p[role] { border-radius:8px; padding:12px; background:#e3f4fb; color:#135679 }
 .access p[role=alert] { color:#932e3c; background:#fff0f1 }
+.console[hidden], .console[hidden] dialog { display:none !important }
 .console header { background:#0b2242; color:#fff; flex-wrap:wrap; padding-block:10px }
 .console header img { width:154px; display:block }
 .console header>div { margin-left:auto; text-align:right; overflow-wrap:anywhere }

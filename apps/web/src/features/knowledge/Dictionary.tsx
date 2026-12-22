@@ -75,6 +75,7 @@ export function DictionaryView({session}:{session:Session}) {
   const editable = manager && active?.state==="draft";
   const draft = editions.find(row=>row.state==="draft");
   const categories = [...new Set(terms.map(row=>row.category))].sort();
+  const aliases = terms.filter(t=>t.alias_of_id).length;
   const labels = new Map(terms.map(t=>[t.id,t.label]));
   const filtered = terms.filter(row=>(!category || row.category===category) &&
     [row.label,row.normalized_key,row.definition,row.category,labels.get(row.alias_of_id??"")]
@@ -105,7 +106,7 @@ export function DictionaryView({session}:{session:Session}) {
        <section className="termPanel tablePanel" data-state={active.state}>
          <div className="editionHeading">
            <div><div className="title"><h2>Revision {active.revision}</h2><RevisionState value={active.state}/></div>
-             <p>{terms.length} terms · {categories.length} categories · {terms.filter(t=>t.alias_of_id).length} aliases</p>
+             <p>{terms.length} {terms.length===1?"term":"terms"} · {categories.length} {categories.length===1?"category":"categories"} · {aliases} {aliases===1?"alias":"aliases"}</p>
            </div>
            {editable ? <button data-add-term onClick={()=>edit({kind:"add",edition:active})}><Plus/>Add term</button> :
              <span className="sealed"><LockKeyhole/> Read only</span>}
