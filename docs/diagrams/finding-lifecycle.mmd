@@ -1,0 +1,25 @@
+flowchart TD
+    obs["مشاهدات بأسانيد مستقلة"] --> id{"هل ثبت تطابق الهوية؟"}
+    id -->|التباس| review["مراجعة الربط أو الفصل"]
+    review --> f["نتيجة لها سجل زمني"]
+    id -->|حالة جديدة أو مطابقة واضحة| f
+    f -->|عند التسليم| snap["لقطة ثابتة ومراجعة وإصدار"]
+    snap --> archive["تقرير محفوظ وإغلاق التكليف"]
+    f -->|تأكيد فني| open["متابعة مفتوحة بمسؤول وموعد"]
+    open -->|طلب مستقل| risk["قبول مخاطر مفوّض ومؤقت"]
+    risk -->|انتهاء أو سحب| remind["مراجعة واحدة مع حفظ الموعد"]
+    remind --> open
+    open --> next{"هل يتوافر دليل إصلاح كافٍ؟"}
+    next -->|غياب أو نقص تغطية| gap["إظهار الفجوة واستمرار المتابعة"]
+    gap --> open
+    next -->|طلب تحقق| verify{"قرار المراجع"}
+    verify -->|إرجاع مسبب| open
+    verify -->|قبول موثق| fixed["إغلاق فني مثبت"]
+    fixed -->|ظهور جديد| returned{"تأكيد العودة؟"}
+    returned -->|نعم| cycle["دورة مرتبطة بالنتيجة نفسها"]
+    cycle --> open
+    returned -->|رفض مسبب| fixed
+    classDef stable fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef pending fill:#fef3c7,stroke:#b45309,color:#78350f
+    class archive,fixed stable
+    class risk,gap,review pending

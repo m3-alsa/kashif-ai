@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>kashif AI · قاموس البيانات</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f9;color:#182e43;font:15px/1.65 "Segoe UI",Tahoma,Arial,sans-serif}header,.bar,.chips,nav,.stats{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{background:#10293f;color:white;justify-content:space-between;padding:14px 3vw;border-bottom:3px solid #0ab296}a{color:#036960;text-decoration:none}header a{color:#c3eae6;font-size:14px}a:hover{text-decoration:underline}strong.logo{font-size:21px;letter-spacing:.3px}em{font-style:normal;color:#53dcc4}small{color:#54677c}header small{color:#bad1de}.wrap{max-width:1580px;margin:auto;display:grid;grid-template-columns:310px minmax(0,1fr);gap:24px;padding:24px}
+aside,section{background:white;border:1px solid #d9e2ea;border-radius:14px;overflow:hidden}aside{position:sticky;top:16px;align-self:start;padding:15px}h1,h2,h3,p{margin:0 0 10px}h1{font-size:19px}h2{font:600 24px/1.4 Consolas,monospace;overflow-wrap:anywhere}h3{font-size:17px}input,select,button{font:inherit;color:inherit;background:white;border:1px solid #cbd7e1;border-radius:8px;padding:7px 10px}input,select{width:100%;margin-bottom:9px}button{cursor:pointer;font-size:14px}button:hover{background:#f0f7fa}#list{max-height:calc(100vh - 290px);overflow:auto;min-height:180px;margin-top:6px;scrollbar-width:thin}#list a{display:block;padding:9px 10px;color:inherit;border-radius:8px;border-bottom:1px solid #edf2f5;overflow-wrap:anywhere}#list a:hover,#list a[aria-current=true]{background:#e3f6f2;color:#005e57;text-decoration:none}#list a[aria-current=true]{box-shadow:inset -3px 0 #009481}#list small{display:block;font-size:12px}main{min-width:0}section{margin-bottom:18px;padding:19px 22px}.bar{justify-content:space-between}.chips span,.chips a,.stats span{background:#edf3f8;color:#405e75;padding:3px 10px;border-radius:6px;font-size:13px}.chips a,.chips span.ok{background:#dff5ef;color:#096858}.stats{gap:7px}.stats span{color:#def7fa;background:#214257}.lead{border-top:4px solid #0d967f}.lead p{font-size:16px}.label{font-size:12px;color:#4e6579}code,bdi{font:14px/1.6 Consolas,monospace;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}code{display:inline-block;max-width:100%;text-align:left}.scroller{overflow:auto}table{border-spacing:0;border-collapse:collapse;width:100%;text-align:right;font-size:14px}th,td{padding:10px;border-bottom:1px solid #e3eaf0;vertical-align:top}td[dir=ltr]{text-align:left}th{background:#f1f6fa}tr:hover{background:#f5fbfa}.col{color:#075e62;font-weight:bold}.link{padding:9px 0;border-bottom:1px solid #e6edf0;overflow-wrap:anywhere;direction:ltr;text-align:left}.link small{display:block;font-family:Consolas,monospace}details{padding:6px 0}summary{cursor:pointer;font-weight:600}.empty{padding:12px;color:#5c7487}footer{padding:10px 0;color:#566e7e;overflow-wrap:anywhere}input:focus-visible,a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #44bda9;outline-offset:1px}
+@media(max-width:920px){.wrap{grid-template-columns:245px minmax(0,1fr);gap:12px;padding:12px}section{padding:15px}.stats{display:none}}
+@media(max-width:700px){.wrap{display:block}aside{position:static;margin-bottom:14px}#list{max-height:155px;min-height:50px}header{padding:10px 15px}.bar{gap:5px}h2{font-size:20px}td,th{padding:7px}table{min-width:600px}}
+@media print{header,aside,button,nav{display:none}.wrap{display:block;padding:0}section{border:none;padding:0}.scroller{overflow:visible}tr,.link{break-inside:avoid}}
+</style></head><body>
+<header><div class="bar"><strong class="logo" dir="ltr">kashif <em>AI</em></strong><small>مرجع البيانات · DB01</small></div><div class="stats" id="stats"></div>
+<nav><a id="erd" href="erd.html">مخطط الجدول</a><a href="README.md">دليل النماذج</a><a href="schema.sql">SQL</a><a href="checks.sql">الاختبارات</a></nav></header>
+<div class="wrap"><aside><div class="bar"><h1>قاموس البيانات</h1><button id="clear">مسح البحث</button></div>
+<label for="find" class="label">ابحث باسم الجدول أو الحقل أو القيد</label><input type="search" id="find" dir="auto" placeholder="مثل receipt_id أو تقرير">
+<select id="area" aria-label="الوحدة"><option value="">جميع الوحدات</option></select>
+<div class="bar"><small id="count" aria-live="polite"></small><small dir="ltr">Django 5.2</small></div><div id="list" dir="ltr"></div></aside>
+<main id="main"></main></div>
+<script type="application/json" id="db">__PAYLOAD__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),{tables,stats,digest}=JSON.parse($('db').textContent);
+const names=Object.keys(tables),areas={Access:'الوصول',Workflow:'سير العمل',Evidence:'الأدلة',Findings:'النتائج',Knowledge:'المعرفة',Remediation:'المتابعة',Reviews:'التقارير والمراجعة',Operations:'التشغيل'};
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const code=v=>'<code>'+esc(v)+'</code>';
+const link=n=>'<a href="#'+n+'">'+code(n)+'</a>';
+const title=(label,n)=>'<h3>'+label+' <small>('+n+')</small></h3>';
+const key=()=>Object.hasOwn(tables,location.hash.slice(1))?location.hash.slice(1):'k_engagement';
+const searchIndex=new Map(names.map(n=>[n,(n+' '+JSON.stringify(tables[n])).toLowerCase()]));
+$('stats').innerHTML=[stats.tables+' جدولًا',stats.fields+' حقلًا',stats.fk+' مفتاحًا خارجيًا'].map(x=>'<span>'+x+'</span>').join('');
+for(const [k,v] of Object.entries(areas)) $('area').add(new Option(v+' · '+k,k));
+function filter(){
+ const q=$('find').value.trim().toLowerCase(),a=$('area').value;
+ const chosen=names.filter(n=>(!a||tables[n].area===a)&&searchIndex.get(n).includes(q));
+ $('count').textContent=chosen.length+' من '+names.length;
+ $('list').innerHTML=chosen.map(n=>'<a href="#'+n+'" aria-current="'+(key()===n)+'">'+code(n)+'<small>'+tables[n].area+' · '+tables[n].stage+'</small></a>').join('')||'<div class="empty" dir="rtl">لا توجد جداول مطابقة. جرّب كلمة أقصر.</div>';
+}
+function reset(){$('area').value='';$('find').value='';filter()}
+function rules(list){return list.map(v=>'<div class="link">'+code(v)+'</div>').join('')||'<small>لا توجد بنود إضافية.</small>'}
+function draw(){
+ const name=key(),t=tables[name],cols=Object.entries(t.fields), incoming=[];
+ document.title=t.model+' · kashif AI';
+ $('erd').href='erd.html#'+t.area+'/'+name;
+ for(const n of names)for(const [label,l,d,r] of tables[n].links)if(d===name)incoming.push('<div class="link">'+link(n)+' '+code('('+l+') → ('+r+')')+'<small>'+label+'</small></div>');
+ let body='<section class="lead"><div class="bar"><h2 dir="ltr">'+name+'</h2><button id="print">طباعة الجدول</button></div><p>'+esc(t.note)+'</p><div class="chips"><span class="ok" dir="ltr">'+t.area.toLowerCase()+'.'+t.model+'</span><span>'+t.stage+'</span><span>السطر '+t.line+'</span>'+(t.immutable?'<span>إضافة فقط</span>':'')+(t.page==='-'?'':'<a href="../diagrams/kashif-atlas.html#p'+t.page.padStart(2,'0')+'">الأطلس · '+t.page+' ↗</a>')+'</div></section>';
+ body+='<section>'+title('الحقول ونماذج Django',cols.length)+'<div class="scroller"><table><thead><tr><th>العمود</th><th>نوع PostgreSQL</th><th>يقبل NULL</th><th>الافتراضي</th><th>الخاصية والنوع المقترح</th></tr></thead><tbody>';
+ for(const [col,definition] of cols){
+   const [sql,def]=definition.split(' DEFAULT '),pk=sql.includes('PRIMARY KEY'),[attr,kind]=t.orm[col],fk=t.links.find(f=>f[1]===col);
+   body+='<tr><td dir="ltr" class="col">'+code(col)+(pk?' · PK':'')+(fk?'<br>'+link(fk[2]):'')+'</td><td dir="ltr">'+code(sql.split(' ')[0])+'</td><td>'+(pk||sql.includes('NOT NULL')?'لا':'نعم')+'</td><td dir="ltr">'+code(def||'—')+'</td><td dir="ltr">'+code(attr)+'<br><small>'+code(kind)+'</small></td></tr>';
+ }
+ body+='</tbody></table></div></section>';
+ body+='<section>'+title('المفاتيح الخارجية',t.links.length)+t.links.map(([label,l,d,r])=>'<div class="link">'+code('('+l+') → ')+link(d)+' '+code('('+r+')')+'<small>'+label+' · ON DELETE NO ACTION</small></div>').join('')+'<details><summary>الإحالات الواردة ('+incoming.length+')</summary>'+incoming.join('')+'</details></section>';
+ body+='<section>'+title('قيود التفرّد والتحقق والاستبعاد',t.rules.length)+rules(t.rules)+'</section><section>'+title('الفهارس الإضافية',t.indexes.length)+rules(t.indexes)+'</section><section>'+title('المشغلات',t.triggers.length)+rules(t.triggers)+'</section>';
+ $('main').innerHTML=body+'<footer>نسخة مشتقة من <a href="schema.sql">schema.sql</a> · <bdi>'+digest.slice(0,16)+'</bdi></footer>';
+ $('print').onclick=()=>window.print();filter();
+ const active=$('list').querySelector('[aria-current=true]');
+ if(active)$('list').scrollTop=active.offsetTop-$('list').firstElementChild.offsetTop;
+}
+$('find').oninput=filter;$('area').onchange=filter;$('clear').onclick=reset;
+window.addEventListener('hashchange',()=>{draw();if(innerWidth<=700)$('main').scrollIntoView();else window.scrollTo(0,0)});
+draw();
+</script></body></html>

@@ -1,0 +1,7 @@
+services:
+  broker:
+    tmpfs:
+      - /var/lib/rabbitmq:size=192m
+  db:
+    tmpfs:
+      - /var/lib/postgresql/data:size=384m

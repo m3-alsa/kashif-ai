@@ -1,0 +1,25 @@
+{'tables': 83, 'fields': 892, 'fk': 380, 'indexes': 246, 'rules': 596, 'edges': 68}
+PostgreSQL 17.12 image sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+DDL sha256 a4f9bb67e6ac2177b517ef486339406e805429436e0f4354220992827f8c4f07
+DB01 expected rejections 23
+Multi-table cycles [('k_engagement', 'k_scope_version'), ('k_reading', 'k_reading_context')] self-links ['k_attempt', 'k_dictionary_entry', 'k_draft_version', 'k_match_decision', 'k_reference_revision']
+Validated FK 380 triggers 120 indexes 246 physical total 469 missing FK leading key 0
+DB03 rejected 22 of 22
+Valid correction, withdrawal, retirement and publication OK
+Django 5.2.20 psycopg 3.3.10 unmanaged projections 83 fields 892 JOIN + login CAS OK
+Blocked then resolved optimistic edit 0
+Blocked then resolved same draft 23505
+Blocked then resolved withdraw delivery grant 23514
+Blocked then resolved publish vs edit 23514
+Blocked then resolved lease transfer 23514
+Blocked then resolved competing readings 0
+{"path": "event replay", "indexes": ["k_job_event_uq1"], "rows": 50, "buffers": 4, "median_ms": 0.038}
+{"path": "operation list", "indexes": ["k_operation_ix1"], "rows": 50, "buffers": 33, "median_ms": 0.055}
+Pagination: two 17-row pages, identical timestamps, no gaps or duplicates
+{"path": "queue claim", "indexes": ["k_job_ix1"], "rows": 8, "buffers": 18, "median_ms": 0.067}
+{"path": "unread", "indexes": ["k_notification_ix1"], "rows": 30, "buffers": 32, "median_ms": 0.051}
+{"path": "retention without index", "indexes": [], "rows": 100, "buffers": 281, "median_ms": 3.444}
+{"path": "retention indexed", "indexes": ["k_notification_ix3"], "rows": 100, "buffers": 102, "median_ms": 0.083}
+Retention bytes 671744
+Temporary database stopped
+DB03 OK

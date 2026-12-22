@@ -1,0 +1,33 @@
+flowchart TD
+    ui["مساحة المدير والمحلل والمراجع"]
+    web["React · TypeScript · React Router"]
+    ui --> web
+    subgraph app["تطبيق Django واحد مقسّم إلى وحدات"]
+        api["واجهة الطلبات والتحقق والبث"]
+        authority["الهوية والتكليف والتفويض"]
+        modules["الأعمال والأدلة والنتائج والمعرفة"]
+        follow["المراجعة والتقرير والمتابعة والإدارة"]
+        tx["معاملة قصيرة عبر الوحدات المالكة"]
+        api --> authority
+        authority --> modules
+        authority --> follow
+        modules --> tx
+        follow --> tx
+    end
+    web -->|REST| api
+    api -.->|WebSocket| web
+    tx --> db[("PostgreSQL · الحالة والتدقيق وسجل الإرسال")]
+    db --> publisher["ناشر السجلات المعلّقة"]
+    publisher --> queue["RabbitMQ · مراجع الأعمال والأحداث"]
+    queue --> workers["عمّال خلفية من إصدار التطبيق"]
+    queue -.->|إشارة تحديث| api
+    workers -->|تثبيت عبر مالك البيانات| tx
+    workers --> reader["قارئ معزول دون شبكة أو قاعدة"]
+    workers --> model["نموذج محلي بسياق محدود"]
+    workers --> files[("مخزن خاص للأدلة والتقارير")]
+    files --> backup["نسخة متسقة واستعادة معزولة"]
+    db --> backup
+    classDef store fill:#e0f2fe,stroke:#0369a1,color:#0c4a6e
+    classDef isolated fill:#fef3c7,stroke:#b45309,color:#78350f
+    class db,files,backup store
+    class reader,model isolated

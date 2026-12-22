@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>kashif AI • مراجعة مساحتي الأدوات</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:80px}body{background:#e8eef5;color:#0b2242;margin:0;font:16px/1.5 "Segoe UI",Tahoma,Arial,sans-serif}
+nav{background:#0b2242;position:sticky;top:0;z-index:2;color:white;box-shadow:0 2px 6px #13274720}nav>div,main{width:min(1260px,94%);margin:auto}
+nav>div,header,.row,.bar,.menu,footer,.title,.shell,.stats,.split,.tags,.top{display:flex;align-items:center;gap:14px}
+nav>div{min-height:62px;gap:6px;justify-content:space-between}
+nav img{width:122px;max-height:51px;object-fit:contain}a{color:inherit;text-decoration:none}nav a{padding:5px 13px;border-radius:7px;color:#c2dbed;font-weight:600;font-size:14px}nav a:hover,nav a:focus{background:#1a4275;color:#fff}a:focus-visible,summary:focus-visible{outline:3px solid #00b4e6;outline-offset:3px}
+nav span{margin-inline-end:auto;color:#6af0e1;font:600 11px Consolas,monospace;letter-spacing:1px}main{padding:8px 0 55px}
+article{margin:28px 0 56px;break-inside:avoid}header{margin:0 0 16px;align-items:flex-start}h1,h2,h3,h4,p{margin:0}header strong{font:600 27px/1.3 Consolas,monospace;color:#236898;border-left:1px solid #acc1d4;padding-left:18px}h1,h2{font-size:23px;line-height:1.45}header p{color:#405774;margin-top:4px;font-size:15px}
+.board{--bg:#fff;--sub:#f5f8fc;--ink:#132c4d;--mut:#546981;--rule:#dce5f0;--accent:#075b9a;--tone:#e2f1ff;--ok:#086651;--okbg:#dff6ef;--note:#844605;--notebg:#fff2d8;--err:#a43237;--errbg:#ffedee;background:var(--bg);color:var(--ink);font-size:14px;border:1px solid var(--rule);border-radius:17px;overflow:hidden;box-shadow:0 9px 28px #0b224210}
+.dark{--bg:#0d1c30;--sub:#122640;--ink:#eaf4ff;--mut:#a7bfd9;--rule:#293f59;--accent:#61def0;--tone:#163952;--ok:#59ebc7;--okbg:#113f40;--note:#ffd38b;--notebg:#423424;--err:#ff9ca7;--errbg:#4a283c}
+.bar,footer,.title,.row,.split{justify-content:space-between}.bar{padding:13px 24px;font-size:13px;background:var(--sub);border-bottom:1px solid var(--rule);color:var(--mut)}
+.bar b{color:var(--ink)}.bar em{font-style:normal;margin:0 9px;color:var(--mut)}
+.demo{font:600 11px/1.45 Consolas,monospace;text-transform:uppercase;letter-spacing:1px;color:var(--accent)}
+.pad{padding:22px 26px}.title{align-items:center;margin-bottom:18px}.title p,.muted,small,footer{color:var(--mut)}
+.title p{margin-top:3px}h3{font-size:24px;line-height:1.3;letter-spacing:-.6px}h4{font-size:16px}
+.tag{display:inline-flex;gap:6px;align-items:center;background:var(--sub);color:var(--mut);border-radius:6px;font-size:12px;padding:4px 9px;white-space:nowrap;font-weight:600}
+.ok{color:var(--ok);background:var(--okbg)}.note{color:var(--note);background:var(--notebg)}.err{color:var(--err);background:var(--errbg)}.info{color:var(--accent);background:var(--tone)}
+.tag:before{content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{border:1px solid var(--rule);border-radius:12px;padding:18px 20px}.chip{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:11px;background:#153f70;color:#8ce8ff;font:700 18px Consolas,monospace}.nuc{background:#063d44;color:#65f0d7}
+.top{gap:12px;margin-bottom:14px}.top .tag{margin-left:auto}.top h4{font-size:18px}small{display:block;font-size:12px}.grid .row{padding:9px 0;border-top:1px solid var(--rule)}.row>span:first-child{color:var(--mut)}
+.box{overflow:auto;border:1px solid var(--rule);border-radius:10px}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}th,td{padding:11px 15px;border-bottom:1px solid var(--rule);font-variant-numeric:tabular-nums}th{color:var(--mut);background:var(--sub);font-size:11px;letter-spacing:.7px;text-transform:uppercase;font-weight:600}tr:last-child td{border-bottom:0}tr.selected td,.selected{background:var(--tone);color:var(--accent)}tr.selected td:first-child{box-shadow:inset 3px 0 var(--accent)}
+.code,code,time{font:13px/1.6 Consolas,"Courier New",monospace}.above{margin:20px 0 10px}
+footer{border-top:1px solid var(--rule);background:var(--sub);padding:12px 24px;font-size:12px}
+.menu{gap:24px;color:var(--mut);font-weight:600;border-bottom:1px solid var(--rule);margin-bottom:18px;overflow:auto}.menu span{white-space:nowrap;padding:0 1px 11px;border-bottom:3px solid transparent}.menu .active{color:var(--accent);border-color:var(--accent)}
+.shell{align-items:stretch;gap:0}.shell>aside{width:225px;background:var(--sub);border-right:1px solid var(--rule);padding:20px 15px}.shell>section{flex:1;min-width:0}.aside-item{padding:11px 12px;margin-bottom:5px;border-radius:8px;font-weight:600}.aside-item small{font-weight:400;margin-top:4px}
+.banner{margin-top:16px;border-radius:8px;padding:12px 14px;background:var(--sub);color:var(--mut);font-size:13px}.banner b{color:var(--ink)}.split{flex-wrap:wrap;margin:8px 0}.line{border-bottom:1px solid var(--rule);padding-bottom:12px;margin-bottom:14px}
+.stats{gap:10px;margin:12px 0 17px;flex-wrap:wrap}.stat{background:var(--sub);border:1px solid var(--rule);flex:1;min-width:85px;padding:10px 13px;border-radius:10px;font-weight:600}.stat b{font-size:23px;display:block;line-height:1.3}.stat small{text-transform:uppercase;letter-spacing:.4px;font-size:11px}
+details{border:1px solid var(--rule);border-radius:9px;padding:12px 15px;margin:12px 0 0}summary{cursor:pointer;color:var(--accent);font-weight:600}details p{padding-top:7px;color:var(--mut);font-size:13px}
+.log{background:#081427;color:#cde3fa;padding:14px 17px;border-radius:9px;font:13px/1.85 Consolas,monospace}.log time{color:#76dbcc;margin-right:14px}
+.sides{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-top:12px;align-items:start}.sides>div{min-width:0}
+.end{border-top:1px solid #bfccdc;padding-top:16px;color:#39526c}.end a{text-decoration:underline}
+@media(max-width:850px){.grid,.sides{grid-template-columns:1fr}.shell{display:block}.shell>aside{width:auto;display:flex;gap:5px;align-items:center;border:0;border-bottom:1px solid var(--rule);overflow:auto;padding:10px}.shell>aside>*{white-space:nowrap;flex:none}.aside-item{margin:0}.shell>aside .menu{margin:0;align-items:center;gap:12px}.menu span{padding:7px 0}.bar,.title,footer,.top,.row{flex-wrap:wrap;gap:8px}.top .tag{margin-left:0}.pad{padding:16px}.bar,footer{padding:11px 16px}nav>div{flex-wrap:wrap;padding:7px 0;gap:2px}nav a{font-size:12px;padding:5px 7px}nav span{display:none}nav img{width:88px}html{scroll-padding-top:104px}h1,h2{font-size:20px}h3{font-size:21px}.grid .row{font-size:13px}.card{padding:14px}.menu{gap:16px}header strong{font-size:20px;padding-left:10px}header p{font-size:14px}}
+@media print{nav,.end{display:none}body{background:white}main{width:100%}article{break-before:page;margin:0}article:first-child{break-before:auto}@page{size:A4 landscape;margin:10mm}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<nav aria-label="لوحات التصميم"><div dir="ltr">
+<img src="../../reference-review/kashif_ai_logo_package/03_responsive_ui_sizes/horizontal_ui/sidebar_compact_dark_h64.png" alt="kashif AI">
+<span>R2.4 &nbsp; / &nbsp; WORKSPACE STUDY</span>
+<a href="#overview">01 &nbsp; الإدارة</a><a href="#nmap">02 &nbsp; Nmap</a><a href="#diff">03 &nbsp; المقارنة</a><a href="#nuclei">04 &nbsp; Nuclei</a>
+</div></nav>
+<main>
+<article id="overview"><header><strong>01</strong><div><h1>كيف يميّز المدير الأداة عن قارئ مخرجاتها؟</h1><p>تصوّر للعرض ببيانات اصطناعية. تبقى حالة تشغيل الأداتين غير متحققة حتى لو كانت قراءة الملفات سليمة. لا تتصل هذه الوثيقة بأي خدمة.</p></div></header><div lang="en" dir="ltr" class="board"><div class="bar"><div><b>kashif AI</b><em>/</em>Administration <em>/</em> Tool integrations</div><span class="demo">Design study · Sample data</span></div>
+<div class="pad">
+<div class="title"><div><h3>Tool integrations</h3><p>2 sources · 3 retained outputs in the selected engagement</p></div><span class="tag info">Manager view</span></div>
+<div class="grid"><div class="card"><div class="top"><span class="chip ">Nm</span><div><h4>Nmap</h4><small>Saved inventory · XML</small></div><span class="tag ok">Reader enabled</span></div><div class="row"><span>Direct execution</span><b>Not verified</b></div><div class="row"><span>Reader availability</span><b>Enabled</b></div><div class="row"><span>Latest recorded health</span><b>Healthy</b></div><div class="row"><span>Last measurement</span><b><time>10:42 UTC</time></b></div></div><div class="card"><div class="top"><span class="chip nuc">Nu</span><div><h4>Nuclei</h4><small>Saved observations · JSONL</small></div><span class="tag note">Reader disabled</span></div><div class="row"><span>Direct execution</span><b>Not verified</b></div><div class="row"><span>Reader availability</span><b>Disabled by manager</b></div><div class="row"><span>Latest recorded health</span><b>Healthy · prior sample</b></div><div class="row"><span>Last measurement</span><b><time>10:31 UTC</time></b></div></div></div>
+<div class="row above"><h4>Recent processing activity</h4><span class="muted">E07 · Task 04</span></div>
+<div class="box"><table><thead><tr><th scope="col">Operation</th><th scope="col">Source</th><th scope="col">Platform activity</th><th scope="col">Receipt</th><th scope="col">Reading</th><th scope="col">Last event</th></tr></thead><tbody><tr><td>OP-01 · A1</td><td>Nmap</td><td>Inventory import</td><td>E07-EV-003</td><td><span class="tag ok">Complete</span></td><td>09:10 UTC</td></tr><tr><td>OP-02 · A1</td><td>Nmap</td><td>Inventory import</td><td>E07-EV-004</td><td><span class="tag note">Partial</span></td><td>10:18 UTC</td></tr><tr><td>OP-03 · A2</td><td>Nuclei</td><td>Result import</td><td>E07-EV-005</td><td><span class="tag ok">Complete</span></td><td>10:30 UTC</td></tr></tbody></table></div>
+</div>
+<footer><span>Reader availability affects new work. Saved records keep their original reader version.</span><span>Last administrative change · 10:39 UTC</span></footer></div></article>
+<article id="nmap"><header><strong>02</strong><div><h2>مساحة Nmap في تكليف المحلل</h2><p>من قائمة الأصول يراجع المحلل الخدمات وفق المخرج المحدد. تظهر القيمة الناقصة في موضعها مع سبب النقص، وتظل حدود التغطية ظاهرة.</p></div></header><div lang="en" dir="ltr" class="board"><div class="bar"><div><b>kashif AI</b><em>/</em>E07 <em>/</em> Task 04 <em>/</em> OP-02 <em>/</em> Nmap</div><span class="demo">Design study · Sample data</span></div>
+<div class="shell">
+<aside><div class="menu"><span class="active">Hosts</span><span>Services</span></div><div class="aside-item selected">Office workstation<small>AS-07 · 2 services</small></div><div class="aside-item">Document store<small>AS-08 · 1 service</small></div><div class="aside-item">Archive<small>AS-09 · No observations</small></div></aside>
+<section class="pad">
+<div class="title"><div><h3>Office workstation</h3><p>AS-07 · Attempt A1 · XML reader v3</p></div><span class="tag note">Partial coverage</span></div>
+<div class="menu"><span>Output</span><span class="active">Ports / Hosts</span><span>Topology</span><span>Host details</span><span>History</span></div>
+<div class="row above"><h4>Observed services</h4><span class="muted">Saved output · E07-EV-004</span></div>
+<div class="box"><table><thead><tr><th scope="col">Service</th><th scope="col">Transport</th><th scope="col">Version</th><th scope="col">Source status</th><th scope="col">Evidence</th></tr></thead><tbody><tr class="selected"><td>Web portal</td><td>TCP</td><td>2.1</td><td><span class="tag ok">Observed</span></td><td>Item 12</td></tr><tr><td>Time service</td><td>UDP</td><td>Not provided</td><td><span class="tag ok">Observed</span></td><td>Item 13</td></tr></tbody></table></div>
+<div class="banner"><b>1 incomplete observation</b> &nbsp;·&nbsp; Transport not recorded. The item is excluded from the confirmed service count.</div>
+<details open><summary>Evidence reference &nbsp; · &nbsp; Item 12</summary><p>Receipt E07-EV-004 &nbsp; / &nbsp; Reading 01 &nbsp; / &nbsp; Asset AS-07</p><p>Recorded at 10:12 UTC · Received at 10:16 UTC · Source value retained</p></details>
+</section></div>
+<footer><span>Source · Imported XML</span><span>Recorded state · 10:18 UTC</span></footer></div></article>
+<article id="diff"><header><strong>03</strong><div><h2>مقارنة مخرجين من المصدر نفسه</h2><p>الاسم الظاهر متطابق. يميّز المحلل كل طرف برقم العملية والمحاولة والإيصال. إذا نقصت التغطية، يظل غياب القيمة غير حاسم.</p></div></header><div lang="en" dir="ltr" class="board"><div class="bar"><div><b>kashif AI</b><em>/</em>E07 <em>/</em> Task 04 <em>/</em> Nmap <em>/</em> History</div><span class="demo">Design study · Sample data</span></div>
+<div class="pad">
+<div class="title"><div><h3>Compare saved outputs</h3><p>AS-07 · Office workstation · Two distinct receipts</p></div><span class="tag note">Coverage differs</span></div>
+<div class="grid">
+<div class="card"><div class="top"><span class="chip">A</span><div><h4>Office inventory</h4><small>OP-01 · Attempt A1 · E07-EV-003</small></div><span class="tag ok">Complete</span></div><div class="row"><span>Observed</span><b>09:04 UTC</b></div><div class="row"><span>Reader</span><b>XML v3</b></div></div><div class="card"><div class="top"><span class="chip">B</span><div><h4>Office inventory</h4><small>OP-02 · Attempt A1 · E07-EV-004</small></div><span class="tag note">Partial</span></div><div class="row"><span>Observed</span><b>10:12 UTC</b></div><div class="row"><span>Reader</span><b>XML v3</b></div></div></div>
+<div class="row above"><h4>Field comparison</h4><span class="muted">Three fields · Two receipts</span></div>
+<div class="box"><table><thead><tr><th scope="col">Field</th><th scope="col">A · Previous</th><th scope="col">B · Later</th><th scope="col">Interpretation</th></tr></thead><tbody><tr><td>Asset label</td><td>Office workstation</td><td>Office workstation</td><td><span class="tag info">Unchanged</span></td></tr><tr><td>Web portal version</td><td>2.0 · Item 08</td><td>2.1 · Item 12</td><td><span class="tag ok">Changed</span></td></tr><tr><td>Time service version</td><td>1.3 · Item 09</td><td>Not provided · Item 13</td><td><span class="tag note">Insufficient evidence</span></td></tr></tbody></table></div>
+<div class="banner"><b>Review needed.</b> The later file has incomplete coverage. It cannot establish that the service was removed or a finding resolved.</div>
+</div>
+<footer><span>Same asset · Different observation times</span><span>No change to earlier reports</span></footer></div></article>
+
+<article id="nuclei"><header><strong>04</strong><div><h2>مساحة Nuclei وسجل المعالجة</h2><p>تتوسع تفاصيل السجل المختار في مكانه. تظهر ستة سجلات في الملف، وأربع حالات بعد التوحيد. عند تعثر قراءة سابقة قبل اكتمالها يبقى العدد غير معلوم.</p></div></header><div lang="en" dir="ltr" class="board dark"><div class="bar"><div><b>kashif AI</b><em>/</em>E07 <em>/</em> Task 04 <em>/</em> Nuclei</div><span class="demo">Design study · Sample data</span></div>
+<div class="pad">
+<div class="title"><div><h3>Jobs</h3><p>Imported JSONL · 1 operation · 2 attempts</p></div><span class="tag info">Recorded activity</span></div>
+<div class="box"><table><thead><tr><th scope="col">Operation</th><th scope="col">Attempt</th><th scope="col">File processing</th><th scope="col">Source records</th><th scope="col">Receipt</th><th scope="col">Last event</th></tr></thead><tbody><tr><td>OP-03</td><td>A1</td><td><span class="tag err">Interrupted</span></td><td>Unknown</td><td>E07-EV-005</td><td>10:24 UTC</td></tr><tr class="selected"><td>OP-03</td><td>A2</td><td><span class="tag ok">Complete</span></td><td>6</td><td>E07-EV-005</td><td>10:30 UTC</td></tr></tbody></table></div>
+<div class="row above"><h4>Source severity · 6 records</h4><span class="muted">OP-03 / A2</span></div>
+<div class="stats"><div class="stat"><small>Critical</small><b style="color:#ffa7b0">0</b></div><div class="stat"><small>High</small><b style="color:#ffbc89">2</b></div><div class="stat"><small>Medium</small><b style="color:#ffdf85">2</b></div><div class="stat"><small>Low</small><b style="color:#71daf3">1</b></div><div class="stat"><small>Info</small><b style="color:#c3d7ed">0</b></div><div class="stat"><small>Unknown</small><b style="color:#e5edf8">1</b></div></div>
+<div class="menu"><span class="active">Findings · 4</span><span>Evidence · 1</span><span>Activity</span></div>
+<div class="sides">
+<div><div class="box"><table><thead><tr><th scope="col">Finding</th><th scope="col">Source rows</th><th scope="col">Assessment</th></tr></thead><tbody><tr class="selected"><td>F-27 · Policy review</td><td>2</td><td><span class="tag ok">Confirmed</span></td></tr><tr><td>F-18 · Record quality</td><td>2</td><td><span class="tag ok">Confirmed</span></td></tr><tr><td>F-19 · Label mismatch</td><td>1</td><td><span class="tag ok">Confirmed</span></td></tr><tr><td>F-20 · Incomplete record</td><td>1</td><td><span class="tag note">Potential</span></td></tr></tbody></table></div></div>
+<div class="card"><div class="split line"><h4>F-27 · Policy review</h4><span class="tag info">2 rows</span></div>
+<div class="row"><span>Source severity</span><b>High</b></div><div class="row"><span>Receipt</span><b>E07-EV-005</b></div><div class="row"><span>Record locations</span><b>Lines 1 and 4</b></div>
+<small>Both rows belong to E07-EV-005. This is a single-file example.</small></div>
+</div>
+<details open><summary>Processing log &nbsp; · &nbsp; A2</summary>
+<div class="log"><div><time>10:26:00</time>Saved file verified · E07-EV-005</div><div><time>10:28:17</time>6 / 6 records read</div><div><time>10:30:00</time>4 unique findings · 3 confirmed · 1 potential</div></div></details>
+</div>
+<footer><span>File history · Read-only view</span><span>Reader disabled later · 10:39 UTC</span></footer></div></article>
+<div class="end">هذه لوحات تصميم ثابتة لمراجعة عرض البيانات. الروابط العلوية تنقل بين اللوحات، ويمكن طيّ تفاصيل السند وسجل القراءة. <a href="#overview">العودة إلى البداية</a></div>
+</main></body></html>

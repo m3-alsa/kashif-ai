@@ -1,0 +1,23 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="atlas-source" content="{{HASH}}"><title>kashif AI   |   أطلس تصميم المنصة</title><style>
+*{box-sizing:border-box}body{margin:0;font:16px "Segoe UI",Arial,sans-serif;background:#e6eef4;color:#173754}aside{position:fixed;inset:0 0 0 auto;width:306px;background:#102d4a;color:white;display:flex;flex-direction:column}header{padding:20px 20px 10px;border-bottom:1px solid #395570}h1{font-size:22px;line-height:1.6;margin:0}h1 b{display:block;font-size:16px;color:#6fe5d0;direction:ltr;text-align:right}input{font:inherit;background:#1c4162;color:white;padding:9px 12px;border:1px solid #658198;border-radius:6px;width:100%;margin-top:14px}input::placeholder{color:#cbe2ee}nav{overflow:auto;flex:1;padding:0 12px 20px}h3{color:#6fe5d0;font:700 14px "Segoe UI";direction:ltr;text-align:right;margin:22px 12px 6px}a{color:inherit;text-decoration:none;display:flex;padding:10px;align-items:center;gap:12px;line-height:1.5;font-size:15px;border-radius:7px}a:hover,a.current{background:#215579}a b{color:#89ded5;font-size:14px}small{display:block;text-align:right;direction:ltr;color:#b2d0e7}main{margin-right:306px;padding:16px;direction:ltr}section{background:white;box-shadow:0 4px 16px #102d4a17;margin-bottom:22px;scroll-margin-top:16px}svg{display:block;width:100%;font-family:"Segoe UI",Arial,sans-serif}footer{display:flex;justify-content:space-between;padding:14px}button{border:1px solid #6591ad;color:white;font:inherit;background:#1c4162;border-radius:7px;cursor:pointer;padding:5px 10px}button:hover{background:#126e75}body.full aside{display:none}body.full main{margin:0}#menu{position:fixed;bottom:12px;right:12px;display:none}body.full #menu{display:block}body.big section{min-width:1390px}
+@media screen and (max-width:900px){aside{position:relative;width:100%;height:360px}main{margin:0;padding:5px}}
+@page{size:1440px 960px;margin:0}
+@media print{aside,#menu,body.full #menu{display:none}main{margin:0;padding:0}body{background:#fff}section{margin:0;box-shadow:none;break-after:page;break-inside:avoid;width:1440px;height:960px}section:last-child{break-after:auto}svg{width:1440px;height:960px}}
+</style><aside><header><h1><b>kashif AI   /   {{COUNT}}   ·   {{REV}}</b>أطلس تصميم المنصة</h1><input placeholder="ابحث عن وحدة أو مطلب أو كيان" aria-label="بحث في المخططات" type="search"></header><nav>{{NAV}}</nav><footer><button id="wide">إخفاء الفهرس</button><button id="zoom">تكبير</button><button onclick="print()">طباعة</button></footer></aside><button id="menu">الفهرس</button><main>{{PAGES}}</main>
+<script>
+const all=[...document.querySelectorAll('nav a')], sheets=[...document.querySelectorAll('section')],q=document.querySelector('input')
+q.oninput=()=>{
+ const term=q.value.trim().toLowerCase()
+ const exact=/^[ksd][0-9]+$/.test(term)
+ for(let a of all) a.hidden=exact?!a.dataset.codes.split(' ').includes(term):!a.dataset.desc.toLowerCase().includes(term)
+for(let h of document.querySelectorAll('h3')){let n=h.nextElementSibling;while(n&&n.hidden)n=n.nextElementSibling;h.hidden=!n||n.tagName==='H3'}}
+let active=0
+function update(){let idx=sheets.findIndex(s=>s.getBoundingClientRect().bottom>innerHeight*.32);active=Math.max(0,idx);all.forEach((a,i)=>a.classList.toggle('current',active===i))
+ const link=all[active],nav=link.parentElement
+ if(link.offsetTop-nav.offsetTop<nav.scrollTop || link.offsetTop-nav.offsetTop+link.offsetHeight>nav.scrollTop+nav.clientHeight)nav.scrollTop=link.offsetTop-nav.offsetTop-nav.clientHeight/2}
+window.addEventListener('scroll',update);update()
+function toggle(c){let s=sheets[active];document.body.classList.toggle(c);s.scrollIntoView()}
+document.querySelector('#menu').onclick=document.querySelector('#wide').onclick=()=>toggle('full')
+document.querySelector('#zoom').onclick=e=>{toggle('big');e.target.textContent=document.body.classList.contains('big')?'ملاءمة':'تكبير'}
+window.addEventListener('keydown',e=>{if(e.target===q||e.altKey||e.ctrlKey||e.metaKey)return;let d=e.key==='ArrowLeft'?1:e.key==='ArrowRight'?-1:0;if(d&&all[active+d]&&!document.body.classList.contains('big')){e.preventDefault();let i=active+d;while(all[i]?.hidden)i+=d;all[i]?.click()}})
+</script><style>[hidden]{display:none!important}</style></html>

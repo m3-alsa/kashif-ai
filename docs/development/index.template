@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>kashif AI · DEV01</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f7;color:#163146;font:16px/1.78 "Segoe UI",Tahoma,sans-serif}header{background:#10293f;color:white;padding:28px 0 24px;border-top:5px solid #22c8b3}main,header>div,nav>div{width:min(1060px,92%);margin:auto}h1{font-size:clamp(23px,4vw,34px);margin:8px 0}header strong{color:#67e4ca;letter-spacing:1px}header p{margin:0 0 12px;color:#d2e1ed}header a{color:#9ff3df;margin-inline-end:18px}
+nav{background:white;border-bottom:1px solid #cedade;position:sticky;top:0;z-index:1}nav>div{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0;align-items:center}
+input,button{font:inherit;border:1px solid #adc2c9;border-radius:7px;padding:5px 11px;background:white;color:#17394d}input{flex:1;min-width:140px}button,summary{cursor:pointer}button[aria-pressed=true]{color:white;background:#006e68;border-color:#006e68}output{font-size:14px}a{color:#006c65;text-underline-offset:4px;overflow-wrap:anywhere}article{background:white;margin:18px 0;padding:22px;border:1px solid #d5e2e6;border-radius:12px;scroll-margin-top:110px;overflow-wrap:anywhere}article:target{border:2px solid #007772}h2{font-size:21px;margin:0}article a{display:inline-block;max-width:100%;background:#eaf5f3;padding:2px 8px;margin:3px 1px;border-radius:5px;font-size:.91em;text-decoration:none}a:hover{text-decoration:underline}p{margin:9px 0}.meta{color:#496479}.proof{padding:12px;background:#f2f6fa;border-inline-start:3px solid #567d9c}details{border-top:1px solid #e0e9ee;margin-top:14px;padding-top:10px}summary{color:#006c65}code{display:block;direction:ltr;font-size:14px}#empty{padding:22px}main{padding-bottom:50vh}
+@media(max-width:840px){nav{position:static}input{flex-basis:100%}article{padding:15px;scroll-margin-top:10px}button{font-size:14px}h2{font-size:19px}}
+@media print{nav{display:none}article{break-inside:avoid}main{padding:0}}
+</style>
+<header><div><strong dir="ltr">kashif AI &nbsp; / &nbsp; DEV01</strong>
+<h1>خطة التطوير ومرجع الواجهات</h1>
+<p>٣١ مهمة مخططة في ١٢ مرحلة · الأرقام معرّفات للمراجعة. تظل K11 الخاصة بالتشغيل المباشر للأداتين مفتوحة. اللقطات من المشاريع المرجعية.</p>
+<a href="DEV01.md">دليل التنفيذ</a><a href="TOOLS-UI.md">رحلة المدير والمحلل</a><a href="TOOLING.md">الأدوات والمهارات</a><a href="../api/index.html">العقود</a><a href="../diagrams/tool-workspaces.html">لوحات R2.4</a></div></header>
+<nav><div><button data-tab="tasks">المهام</button><button data-tab="schema">الترحيلات</button><button data-tab="Z">Zenmap</button><button data-tab="N">Nuclei</button><button data-tab="all">الكل</button>
+<input type="search" placeholder="ابحث بعنوان أو عقد أو نموذج…" aria-label="بحث ضمن القسم" dir="auto"><output aria-live="polite"></output></div></nav>
+<main><p hidden id="empty">لا توجد مطابقة في هذا القسم. جرّب «الكل» أو امسح البحث.</p>
+<!-- cards -->
+</main>
+<script>
+const rows=[...document.querySelectorAll('article')],tabs=[...document.querySelectorAll('button')],q=document.querySelector('input');
+let group='tasks';
+function filter(){
+ const term=q.value.trim().toLowerCase();
+ for(const b of tabs)b.setAttribute('aria-pressed',b.dataset.tab===group);
+ let n=0;
+ for(const r of rows){
+  r.hidden=(group!=='all'&&r.dataset.group!==group)||!r.textContent.toLowerCase().includes(term);
+  if(!r.hidden)n++;
+ }
+ document.querySelector('output').textContent=n+' بطاقة';
+ document.getElementById('empty').hidden=n>0;
+}
+function render(){
+ const hash=location.hash.slice(1),target=rows.find(r=>r.id===hash),state=new URLSearchParams(hash);
+ group=target?.dataset.group||state.get('tab')||'tasks';
+ q.value=state.get('q')||'';
+ filter();
+ if(target){target.scrollIntoView();target.tabIndex=-1;target.focus({preventScroll:true})}else window.scrollTo(0,0);
+}
+function route(tab){return '#'+new URLSearchParams({tab,q:q.value});}
+for(const b of tabs)b.onclick=()=>{location.hash=route(b.dataset.tab)};
+q.oninput=()=>{history.replaceState(null,'',route(group));filter();window.scrollTo(0,0)};
+window.addEventListener('hashchange',render);
+render();
+</script></html>

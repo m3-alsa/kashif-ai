@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>kashif AI · دليل العقود</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.65 "Segoe UI",Tahoma,Arial,sans-serif;background:#f4f7f9;color:#182e43}
+header{background:#10293f;color:white;border-bottom:3px solid #0ab296;padding:12px 3vw;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+header strong{font-size:22px}header span{color:#53dcc4}a{color:#036960;text-decoration:none}a:hover{text-decoration:underline}header a{color:#c3eae6}header nav{margin-inline-start:auto;display:flex;gap:20px}
+.wrap{display:grid;grid-template-columns:minmax(335px,30%) minmax(0,1fr);padding:20px;gap:18px;max-width:1560px;margin:auto}
+aside,section{background:white;border:1px solid #d3e0e7;border-radius:12px;padding:18px;min-width:0}
+aside{position:sticky;top:12px;align-self:start}main{min-width:0}section{margin-bottom:14px}section:first-child{border-top:4px solid #0d967f}
+h1,h2,p{margin:0 0 8px}h1{font-size:22px}h2{font-size:18px}small,.muted{font-size:14px;color:#50657a}
+input,select,button{border:1px solid #aebfcb;border-radius:6px;color:inherit;background:white;min-height:44px;font:inherit;padding:6px 9px;min-width:0}
+input,select{width:100%}button,summary{cursor:pointer}button:hover,summary:hover{color:#005d51;background:#e3f6f2}
+:focus-visible{outline:3px solid #c47708;outline-offset:1px}
+.row{display:flex;align-items:center;gap:8px;margin:7px 0;flex-wrap:wrap}.row select{flex:1}.row button{margin-inline-start:auto}
+#list{max-height:calc(100vh - 374px);min-height:155px;overflow:auto;padding:3px}
+#list a{display:block;padding:10px;border-bottom:1px solid #e2e8ec;color:inherit;border-radius:5px}#list a[aria-current=true]{background:#dff5ef;box-shadow:inset -4px 0 #047666}
+code,bdi{display:inline-block;direction:ltr;unicode-bidi:isolate;font:15px/1.55 Consolas,monospace;overflow-wrap:anywhere;max-width:100%}
+.path{background:#edf3f8;padding:8px;border-radius:6px;direction:ltr;overflow-wrap:anywhere}.path code{font-size:17px}.method{font-weight:bold;color:#006452}.post{color:#7d4712}.put{color:#3154a3}
+.chip{display:inline-block;padding:4px 8px;background:#edf3f8;border-radius:5px;margin:3px;font-size:14px}
+details{border-bottom:1px solid #e2e8ec}summary{padding:9px 0;min-height:44px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7f9;padding:12px;font:14px/1.5 Consolas,monospace;direction:ltr}
+table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{text-align:right;padding:8px;overflow-wrap:anywhere;border-bottom:1px solid #e2e8ec}th{background:#edf3f8}th:last-child{width:25%}td[dir=ltr]{text-align:left}
+@media(max-width:800px){.wrap{display:block;padding:10px}aside{position:static;margin-bottom:12px}#list{max-height:190px}header{gap:8px}header nav{margin:0;width:100%}section,aside{padding:12px}.path code{font-size:15px}}
+</style>
+<header><strong dir="ltr">kashif <span>AI</span></strong>دليل عقود API02 · للمراجعة فقط<nav><a href="openapi.json">OpenAPI</a><a href="events.schema.json">الأحداث</a><a href="../database/dictionary.html">قاموس البيانات</a></nav></header>
+<div class="wrap"><aside><label for="query"><b>البحث في العمليات</b></label><input id="query" type="search" dir="auto" placeholder="الاسم أو الجدول أو J1 أو S28">
+<select id="journey" aria-label="الرحلة"><option value="">كل الرحلات</option></select>
+<div class="row"><select id="area" aria-label="الوحدة"><option value="">كل الوحدات</option></select><select id="role" aria-label="الدور"><option value="">كل الأدوار</option></select></div>
+<div class="row"><small id="total" aria-live="polite"></small><button id="clear">مسح المرشحات</button></div><nav id="list" aria-label="العقود"></nav></aside><main id="focus" tabindex="-1"></main></div>
+<script>
+const spec=__SPEC__;
+const names={manager:'المدير',analyst:'المحلل',reviewer:'المراجع',public:'قبل الدخول'};
+const flow=document.getElementById('journey');['العميل والتكليف','إنشاء المهمة','المتابعة الحية','الأدلة والخريطة','النتائج والإثراء','التقرير والتسليم','المتابعة والإصلاح','الإدارة والاسترداد'].forEach((label,i)=>flow.add(new Option('J'+(i+1)+' · '+label,'J'+(i+1))));
+const units={Access:'الوصول',Workflow:'سير العمل',Evidence:'الأدلة',Findings:'النتائج',Knowledge:'المعرفة',Remediation:'المتابعة',Reviews:'المراجعة',Operations:'التشغيل'};
+const $=id=>document.getElementById(id), q=$('query'),area=$('area'),role=$('role'),list=$('list'),main=$('focus'),models=spec.components.schemas;
+for(const [el,set] of [[role,names],[area,units]])for(const [k,v] of Object.entries(set))el.add(new Option(v,k));
+const all=Object.entries(spec.paths).flatMap(([url,actions])=>Object.entries(actions).map(([verb,a])=>({...a,url,verb})));
+const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const fmt=x=>x.$ref?.split('/').pop()||x.enum?.join(' | ')||x.format||x.type||String(x.const);
+const schema=x=>Object.values(x.content)[0].schema;
+const method=a=>'<bdi class="method '+a.verb+'">'+a.verb.toUpperCase()+'</bdi>';
+function describe(x,seen=new Set()){
+ const k=fmt(x); if(!x.$ref)return '<code>'+k+'</code>'; if(seen.has(k))return '';
+ seen.add(k); const d=models[k],nested=[...JSON.stringify(d).matchAll(/schemas\/(\w+)/g)].map(m=>describe({$ref:m[1]},seen)).join('');
+ return '<details><summary><code>'+k+'</code></summary><pre>'+escapeText(JSON.stringify(d,null,2))+'</pre></details>'+nested;
+}
+function display(a){
+ const code=Object.keys(a.responses).find(k=>k.startsWith('2')),resp=a.responses[code],v=a['x-version-source'];
+ const params=a.parameters.map(p=>'<tr><td dir="ltr">'+p.name+'</td><td dir="ltr">'+p.in+' · '+fmt(p.schema)+'</td><td>'+(p.required?'مطلوب':'اختياري')+'</td></tr>').join('');
+ main.innerHTML='<section><small>'+units[a.tags[0]]+' / '+a['x-requirement']+' · <bdi>'+a.operationId+'</bdi></small><h1>'+a.summary+'</h1><div class="path">'+method(a)+' <code>/api/v1'+a.url+'</code></div><div class="row">'+a['x-roles'].map(r=>'<span class="chip">'+names[r]+'</span>').join('')+'<bdi>'+Object.keys(a.security[0]||{}).join(' + ')+'</bdi></div><p>'+a.description+'</p>'+(v?'مصدر الإصدار المطلوب <code>'+v+'.'+a['x-version-field']+'</code>':'')+'</section>'+
+ '<section><h2>الطلب</h2>'+(params?'<table><tr><th>المعامل</th><th>الموضع والنوع</th><th>الشرط</th></tr>'+params+'</table>':'')+(a.requestBody?'<bdi>'+Object.keys(a.requestBody.content)[0]+'</bdi>'+describe(schema(a.requestBody)):'دون جسم طلب')+'</section>'+
+ '<section><h2>الاستجابة · '+code+'</h2><p>'+resp.description+'</p><bdi>'+Object.keys(resp.content)[0]+'</bdi> '+describe(schema(resp))+'<h2>حالات الرفض</h2>'+Object.entries(a.responses).filter(([k])=>k!==code).map(([k,r])=>'<span class="chip">'+k+' · '+r.description+'</span>').join('')+describe({$ref:'Problem'})+'</section>'+
+ '<section><h2>الجداول المرتبطة</h2>'+a['x-tables'].map(t=>'<a class="chip" href="../database/dictionary.html#'+t+'"><bdi>'+t+'</bdi></a>').join('')+'<h2>الرحلات</h2>'+a['x-journeys'].map(j=>'<a class="chip" href="#journey='+j+'">'+j+'</a>').join('')+'<h2>سيناريوهات القبول</h2><bdi>'+a['x-scenarios'].join(' · ')+'</bdi></section>';
+}
+function render(){
+ const state=new URLSearchParams(location.hash.slice(1));q.value=state.get('q')||'';area.value=state.get('area')||'';role.value=state.get('role')||'';flow.value=state.get('journey')||'';
+ const s=q.value.trim().toLowerCase();
+ const rows=all.filter(a=>(!flow.value||a['x-journeys'].includes(flow.value))&&(!area.value||a.tags[0]===area.value)&&(!role.value||a['x-roles'].includes(role.value))&&[a.summary,a.operationId,a.verb,a.url,a['x-requirement'],...a['x-journeys'],...a['x-tables'],...a['x-scenarios']].some(v=>/^[js]\d+$/.test(s)?v.toLowerCase()===s:v.toLowerCase().includes(s)));
+ const current=rows.find(a=>a.operationId===state.get('op'))||rows[0];
+ $('total').textContent=rows.length+' من '+all.length+' عملية';
+ list.replaceChildren();
+ for(const a of rows){
+  const link=document.createElement('a');state.set('op',a.operationId);link.href='#'+state;
+  link.setAttribute('aria-current',String(a===current));link.innerHTML=a.summary+'<br><bdi>'+method(a)+' '+a.operationId+'</bdi>';
+  link.onclick=()=>{if(matchMedia('(max-width:800px)').matches)setTimeout(()=>main.focus(),25)};
+  list.append(link);
+ }
+ if(!current){main.innerHTML='<section>لا توجد عمليات مطابقة. امسح المرشحات لاستعراض جميع العمليات.</section>';return}
+ display(current);
+ const el=list.querySelector('[aria-current=true]'); const dy=el.getBoundingClientRect().top-list.getBoundingClientRect().top;
+ if(dy<0||dy+el.clientHeight>list.clientHeight)list.scrollTop+=dy;
+}
+function change(){
+ const state=new URLSearchParams({q:q.value,journey:flow.value,area:area.value,role:role.value});
+ history.replaceState(null,'','#'+state);render();
+}
+flow.onchange=q.oninput=area.onchange=role.onchange=change;
+$('clear').onclick=()=>{q.value=flow.value=area.value=role.value='';change();q.focus()};
+window.onhashchange=()=>{render();if(!matchMedia('(max-width:800px)').matches)window.scrollTo(0,0)};
+render();
+</script></html>

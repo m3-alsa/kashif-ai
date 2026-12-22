@@ -1,0 +1,195 @@
+"""Manage dedicated local databases. Test clusters live only for one verification."""
+import argparse
+import hmac
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import tempfile
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVER = ROOT / "apps/server"
+sys.path.insert(0, str(SERVER))
+from config.environment import ENVIRONMENTS, environment_name
+
+
+def credentials(name):
+    """Test secrets never touch disk. Reuse local secrets only within one environment."""
+    path = ROOT / ".local" / f"{name}.json"
+    if name != "test" and path.is_file():
+        return json.loads(path.read_text(encoding="utf8"))
+    values = {key: secrets.token_urlsafe(48)
+              for key in ("admin", "migrator", "runtime", "django")}
+    if name != "test":
+        path.parent.mkdir(mode=0o700, exist_ok=True)
+        with path.open("x", encoding="utf8") as stream:
+            json.dump(values, stream)
+    return values
+
+
+def provision(db, port, keys):
+    """Use the transient bootstrap connection only to grant distinct local roles."""
+    import psycopg
+    from psycopg import sql
+
+    with psycopg.connect(host="127.0.0.1", port=port, dbname=db, user="postgres",
+                         password=keys["admin"], connect_timeout=5, sslmode="disable") as conn:
+        if conn.info.server_version // 10000 != 17 or conn.info.dbname != db:
+            raise RuntimeError("Unexpected database identity or version")
+        if db == "kashif_test" and conn.execute(
+            "SELECT 1 FROM pg_tables WHERE schemaname='public'"
+        ).fetchone():
+            raise RuntimeError("Test database must be fresh")
+        for suffix in ("migrator", "runtime", "worker"):
+            role = db + "_" + suffix
+            if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (role,)).fetchone():
+                conn.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                    sql.Identifier(role), sql.Literal(keys[suffix])))
+        owner, app = (sql.Identifier(db + "_" + s) for s in ("migrator", "runtime"))
+        conn.execute(sql.SQL("ALTER DATABASE {} OWNER TO {}").format(sql.Identifier(db), owner))
+        conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(app))
+        # Grant table access only after migrations. Django's migration history stays private.
+        print("PostgreSQL", conn.info.server_version, "database", db, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("environment", choices=ENVIRONMENTS)
+    modes = ("submit", "worker", "publisher", "status")
+    parser.add_argument("action", choices=["verify", "up", "stop", "serve", *modes])
+    parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
+    args = parser.parse_args()
+    if args.once and args.action not in ("publisher", "worker"):
+        parser.error("--once requires publisher or worker")
+    name = environment_name(args.environment)
+    test = name == "test"
+    if test != (args.action == "verify"):
+        parser.error("Only test verify may run a disposable migration cycle")
+    endpoint = subprocess.check_output(
+        ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], text=True
+    ).strip()
+    if os.environ.get("DOCKER_HOST") or not endpoint.startswith(("npipe://", "unix://")):
+        parser.error("A local Docker engine is required")
+    project = "kashif-" + name + ("-" + secrets.token_hex(8) if test else "")
+    db = "kashif_" + name
+    keys = credentials(name)
+    # Domain-separated keys keep existing D01.1 secrets and volumes compatible.
+    for purpose in ("worker", "broker"):
+        keys[purpose] = hmac.digest(keys["admin"].encode(), ("foundation:" + purpose).encode(),
+                                    "sha256").hex()
+    overlay = "test" if test else "persistent"
+    compose = ["docker", "compose", "--project-name", project, "-f", "infrastructure/compose.yaml",
+               "-f", f"infrastructure/compose.{overlay}.yaml"]
+    # Do not inherit an unrelated DSN, project override or PostgreSQL service file.
+    base = {k: v for k, v in os.environ.items()
+            if not k.startswith(("KASHIF_", "PG", "COMPOSE_", "DJANGO_"))}
+    # Stable local ports let long-lived workers reconnect after a container restart.
+    binding = {"test": "", "development": "15681", "demo": "15682"}[name]
+    docker_env = dict(base, KASHIF_DATABASE=db, KASHIF_BOOTSTRAP_PASSWORD=keys["admin"],
+                      KASHIF_MQ_BIND=binding,
+                      KASHIF_MQ_PASSWORD=keys["broker"])
+
+    def docker(*args, capture=False):
+        return subprocess.run([*compose, *args], env=docker_env, cwd=ROOT, check=True,
+                              stdout=subprocess.PIPE if capture else None, text=True).stdout
+
+    if args.action == "stop":
+        docker("stop", "db", "broker")
+        return
+    scratch = tempfile.TemporaryDirectory(prefix="kashif-check-") if test else None
+    try:
+        if args.action not in modes:
+            docker("up", "-d", "--wait", "--wait-timeout", "120", "db", "broker")
+        endpoint = docker("port", "db", "5432", capture=True).strip()
+        host, port = endpoint.rsplit(":", 1)
+        if host != "127.0.0.1" or not 1024 <= int(port) <= 65535:
+            raise RuntimeError("Unexpected database endpoint")
+        if args.action not in modes:
+            provision(db, port, keys)
+        common = dict(base, KASHIF_ENV=name, KASHIF_DB_PORT=port,
+                      KASHIF_SECRET_KEY=keys["django"], PYTHONUTF8="1")
+
+        def broker_settings():
+            address = docker("port", "broker", "5672", capture=True).strip()
+            host, port = address.rsplit(":", 1)
+            if host != "127.0.0.1" or not 1024 <= int(port) <= 65535:
+                raise RuntimeError("Unexpected broker endpoint")
+            release = "4.4.2"
+            if test:
+                actual = docker("exec", "-T", "broker", "rabbitmq-diagnostics", "-q",
+                                "server_version", capture=True).strip()
+                if actual != release:
+                    raise RuntimeError("Broker version differs from pinned release")
+                print("RabbitMQ", actual, flush=True)
+            return dict(KASHIF_MQ_PASSWORD=keys["broker"], KASHIF_MQ_PORT=port,
+                        KASHIF_MQ_RELEASE=release)
+
+        def run(role, file, *args):
+            env = dict(common, KASHIF_DB_ROLE=role, KASHIF_DB_PASSWORD=keys[role])
+            if role == "worker":
+                env.update(mq)
+            subprocess.run([sys.executable, "-B", str(file), *args], env=env, cwd=ROOT, check=True)
+
+        def manage(*args):
+            run("migrator", SERVER / "manage.py", *args)
+
+        if args.action in modes:
+            # Submit depends only on the database, even while the broker is stopped.
+            mq = {} if args.action == "submit" else broker_settings()
+            flags = ["--once"] if args.once else []
+            run("worker", SERVER / "manage.py", "foundation", args.action, *flags)
+            return
+
+        manage("check")
+        manage("makemigrations", "--check", "--dry-run")
+        if test:
+            manage("sqlmigrate", "access", "0001")
+            manage("migrate", "access", "0001", "--noinput")
+            probe = ROOT / "tests/integration/schema_probe.py"
+            baseline = Path(scratch.name) / "catalog.json"
+            run("migrator", probe, "initial", str(baseline))
+            manage("migrate", "operations", "0001", "--noinput")
+            manage("migrate", "workflow", "zero", "--noinput")
+            manage("migrate", "access", "zero", "--noinput")
+            run("migrator", probe, "empty")
+        manage("migrate", "--noinput")
+        manage("migrate", "--check")
+        import psycopg
+        from psycopg import sql
+        with psycopg.connect(host=host, port=port, dbname=db, user=db + "_migrator",
+                             password=keys["migrator"], connect_timeout=5, sslmode="disable") as conn:
+            # Django's development server checks migration history at startup.
+            conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}")
+                         .format(sql.Identifier(db + "_runtime")))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_account TO {}")
+                         .format(sql.Identifier(db + "_runtime")))
+            worker = sql.Identifier(db + "_worker")
+            conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}").format(worker))
+            conn.execute(sql.SQL(
+                "GRANT SELECT, INSERT, UPDATE ON k_job, k_job_lease, k_component, "
+                "k_outbox_event, k_publish_attempt TO {}").format(worker))
+            conn.execute(sql.SQL(
+                "GRANT SELECT, INSERT ON k_effect, k_job_event, k_audit_event, "
+                "k_health_measurement TO {}").format(worker))
+        if test:
+            run("runtime", probe, "runtime", str(baseline))
+            recovery = ROOT / "tests/integration/recovery_probe.py"
+            mq = broker_settings()
+            docker("stop", "broker")
+            run("worker", recovery, "offline")
+            docker("up", "-d", "--wait", "--wait-timeout", "120", "broker")
+            mq = broker_settings()
+            run("worker", recovery, "recover")
+        if args.action == "serve":
+            run("runtime", SERVER / "manage.py", "runserver", "127.0.0.1:8011", "--noreload")
+    finally:
+        if test:
+            # Unique per-run project, tmpfs only. Persistent projects never enter this block.
+            docker("down", "--timeout", "10")
+            scratch.cleanup()
+
+
+if __name__ == "__main__":
+    main()

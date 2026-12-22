@@ -1,0 +1,39 @@
+# Group|role|UI context|operations (alternatives are not mandatory steps)|acceptance condition
+J1|P|Sign in|csrf login|لا تُطرد الجلسة السليمة عند الفشل
+J1|M|Account|session changePassword logout|تغيير كلمة المرور يبطل الجلسة
+J1|M|Accounts|listAccounts createAccount updateAccount|مستخدم بدور واحد ولا مدير أخير معطّل
+J1|M|Clients|listClients createClient updateClient grants grant revoke|تفويض محدد بالعميل والغرض والوقت
+J1|M|Engagements|listEngagements createEngagement editEngagement engagement dictionaries addScope scope|مسودة ثم نطاق مثبت وقاموس منشور
+J1|M|Assignments|listAccounts assignments assign readiness activate cancelEngagement|شخصان مختلفان ونقل بفترة جديدة، والإلغاء فرع بديل
+J1|A|My engagements|listEngagements engagement scope|الإسناد الجديد لا يعيد مواد الفترة القديمة
+J2|M|Reader profiles|readers createReader createProfile editProfile profileTransition toggleReader|تعديل المسودة وحدها وسحب الثقة يمنع الاختيار
+J2|A|New task|readers profiles profile batches receipts tasks createTask|اختيارات مستقلة لمصدر مكرر مع خريطة هويات محفوظة
+J2|A|Task detail|task replaceTask preflight confirmTask requestStatus|لا إرسال جزئي عند فشل صف ولا أثر ثان عند ضياع الرد
+J2|A|Interventions|operation taskAction operationAction|التوقف عند نقطة آمنة والتخطي بسبب
+J3|A|Operations|operations operation attempts job events|مؤشر خاص بالعمل واسترجاع فجوة البث
+J3|A|Pinned outputs|outputs preferences saveLayout engagement|تحديد المحاولة والإيصال والعودة بعد إعادة التفويض
+J3|R|Notifications|notifications markRead|لا يصبح الإشعار المقروء إقرارًا بحادث
+J4|A|Evidence|createBatch uploadReceipt receipt receiptFile integrity prepareCopy job|إعادة تجهيز نسخة العمل دون تبديل الأصل
+J4|A|Readings|readings reinterpret observations compareReading applyReading|قراءة واحدة مطبقة للسياق مع الاحتفاظ بالتاريخ
+J4|A|Assets and map|assets services assetSources relations observation receipt|العودة إلى مصدر الحقل ولا نسبة خدمة بلا سند
+J5|A|Findings|findings summary finding occurrences decideFinding matches match compareBatch|فصل الحالة عن الظهور ومنع الإغلاق بالغياب
+J5|A|Dictionary suggestions|propose proposals|الاقتراح لا ينشر المصطلح
+J5|M|Dictionary|dictionaries createDictionary entries addEntry editEntry decideProposal publishDictionary|لا تعديل على قاموس منشور
+J5|M|Knowledge import|previewImport imports importRows applyImport revisions|المعاينة مستقلة والرجوع لا يمحو الإصدارات التالية
+J5|A|Priority|revisions enrich enrichmentHistory finding|الأولوية المشروطة بلا تعديل تلقائي للحكم
+J6|A|Working draft|draft saveDraft preview submitDraft submissions decision|إصلاح بعد الإرجاع ينتج إصدارًا جديدًا
+J6|R|Review queue|submissions submission snapshotItems decision review|لقطة واحدة وقرار واحد والإرجاع يتطلب سببًا
+J6|R|Local assistance|suggest suggestions cancelSuggestion suggestionItems chooseSuggestion|الاقتراح اختياري، لا تحرير للنص دون قرار
+J6|R|Report editor|reports editor editReport reportPreview issueReport job editions reportFile|صلاحية البصمة والإذن عند الاعتماد والتنزيل
+J6|M|Delivery|reports editions deliveryPreview reportTrace deliveries deliver readiness closeEngagement|يفشل الإغلاق مستقلًا عن التسليم
+J6|M|Correction request|requestCorrection corrections cancelCorrection|يظل الملف الحالي صالحًا عند إلغاء التصحيح
+J6|R|Correction editor|corrections editor editReport reportPreview applyCorrection|لا استبدال قبل تحقق النسخة البديلة
+J7|M|Follow-up assignments|policies policy startCycle cycleAssignments assignCycle reviseDue|يحفظ النقل الموعد الأصلي ولا يورث الأرشيف
+J7|A|Follow-up|cycles cycle history requestRisk risks submitProof|إثبات من تكليف مأذون مستقل ولا اعتماد ذاتي
+J7|M|Risk decisions|risks decideRisk revokeRisk|سند مستقل والنهاية لا تسجّل إصلاحًا
+J7|R|Verification|cycle proofs verifyProof confirmReturn history|المراجع مختلف عن المقدّم وعودة واحدة لكل ظهور
+J8|M|Administration|contract audit components measurements componentSettings updateComponent diagnostics|عرض مؤشرات عامة دون إعدادات حساسة
+J8|M|Incidents|alerts acknowledge notifications markRead|القراءة والإقرار وحل السبب أحداث منفصلة
+J8|M|Backup|locations schedules newSchedule updateSchedule backup backups backupStatus bundles|حزمة متحققة ووجهة معتمدة ولا تحويل خفي
+J8|M|Recovery|rediscover bundles restore restores restoreStatus checks|هدف معزول ولا فتح تلقائي بعد الاسترداد
+J8|M|Storage|cleanupPreview cleanup job|معاينة حديثة وإعادة فحص الأهلية قبل التنظيف

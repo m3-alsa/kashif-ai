@@ -1,0 +1,29 @@
+services:
+  broker:
+    image: rabbitmq:4-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151
+    hostname: foundation-broker
+    pull_policy: never
+    environment:
+      RABBITMQ_DEFAULT_USER: foundation
+      RABBITMQ_DEFAULT_PASS: ${KASHIF_MQ_PASSWORD:?run scripts/local.py}
+    ports:
+      - "127.0.0.1:${KASHIF_MQ_BIND:-}:5672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 4s
+      timeout: 10s
+      retries: 20
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    pull_policy: never
+    environment:
+      POSTGRES_PASSWORD: ${KASHIF_BOOTSTRAP_PASSWORD:?run scripts/local.py}
+      POSTGRES_DB: ${KASHIF_DATABASE:?missing local database name}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      timeout: 4s
+      retries: 30

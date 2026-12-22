@@ -1,0 +1,250 @@
+<!doctype html>
+<html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>kashif AI · DB02</title><style>
+*{box-sizing:border-box}body{margin:0;color:#192f47;background:#f2f6fa;font:15px/1.55 "Segoe UI",Tahoma,Arial,sans-serif}button,input,select{font:inherit;color:inherit;background:white;border:1px solid #cddae6;border-radius:8px;padding:6px 12px;cursor:pointer}button:hover,select:hover{background:#ecf5fa}a{color:#006d65;text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #31b8a9;outline-offset:1px}
+h1,h2,p{margin:0}h1{font-size:18px}h2{font-size:17px}header,.bar,.row,nav,.tools{display:flex;align-items:center;gap:11px}header,.bar,.row{justify-content:space-between}header{background:#0d273e;color:white;padding:14px 24px;border-bottom:3px solid #1aab98}nav a{color:#d3f1f0}strong.logo{font-size:21px;letter-spacing:.35px}em{font-style:normal;color:#54dcc9}header .tools span{border-right:1px solid #607283;padding-right:12px;color:#c6d9e8}.bar{padding:10px 20px;background:white;border-bottom:1px solid #d9e4eb;flex-wrap:wrap}.tools{gap:6px;flex-wrap:wrap}.bar button{min-width:38px}.bar button.on{background:#e8f7f4;border-color:#3b9b90;color:#04695f}#scale{text-align:center;min-width:54px;font-weight:600;font-variant-numeric:tabular-nums}.search{position:relative}#q{width:262px;cursor:text}#matches{position:absolute;top:44px;right:0;width:min(350px,88vw);max-height:56vh;overflow:auto;z-index:9;background:white;border-radius:10px;box-shadow:0 8px 30px #142e4930}#matches a{display:block;padding:7px 15px;direction:ltr;border-bottom:1px solid #dde5ec}#matches a:hover{background:#edf8f6}small{color:#566e83}code,bdi{font:14px/1.5 Consolas,monospace;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}
+#app{height:100dvh;display:flex;flex-direction:column}main{flex:1;display:flex;min-height:0;direction:ltr}#board{flex:1;min-width:0;overflow:hidden;position:relative;touch-action:none;cursor:grab;background:radial-gradient(#d7e2ee .8px,transparent .8px) 0 0/20px 20px}#board.moving{cursor:grabbing}#board svg{display:block;user-select:none;width:100%;height:100%}
+aside{background:white;width:min(378px,35vw);direction:rtl;overflow:auto;border-left:1px solid #d5e1ec;padding:16px}aside h2{font-size:20px}aside p{margin:9px 0;color:#465d72}aside .action{border:1px solid #c9ddd9;background:#eff9f7;padding:8px 12px;border-radius:8px;display:block;text-align:center;margin:10px 0}.rel{display:block;direction:ltr;padding:9px;border:1px solid #d4e0e9;border-radius:9px;margin:8px 0;background:#f9fbfd;overflow-wrap:anywhere}.rel:hover,.rel.hot{background:#e5f6f3;border-color:#50ac9c}.rel b,.rel small{display:block}.rel small{font:12px/1.45 Consolas,monospace}.rel b{font-size:13px;color:#314b65}.rel code{display:block;font-size:13px}.rel a{display:block;margin-top:6px}.rel span{font-size:12px;color:#096557}.rel button{width:100%;margin-top:6px;font-size:13px}details{margin-top:12px}summary{font-weight:600;cursor:pointer}details>code{display:block;text-align:left;margin-top:6px;padding:7px;background:#f1f5f9}.tags{display:flex;gap:6px;flex-wrap:wrap}.tags span{padding:3px 8px;border-radius:6px;background:#edf3f8;font-size:13px}
+footer{border-top:1px solid #d6e3ed;padding:8px 20px;background:white;font-size:13px;color:#47637b;display:flex;gap:17px;flex-wrap:wrap}footer b{color:#0a7269}footer #hint{margin-right:auto}#paper{display:none}
+svg text{font-family:"Segoe UI",Tahoma,Arial,sans-serif;fill:#192f47}svg .mono{font-family:Consolas,"Liberation Mono",monospace}svg .selectable{cursor:pointer}svg .selectable:hover>.surface{stroke:#028474;stroke-width:3;fill:#e5f6ef}svg .line{fill:none;stroke-linejoin:round}svg .route:hover .line{stroke:#df7e11;stroke-width:4}svg .muted{opacity:.35}
+@media(max-width:760px){header{padding:8px 10px}header .tools span,header nav a:last-child,#hint,#fittext{display:none}.bar{padding:6px;gap:6px}.bar .tools{gap:4px}.bar button,.bar select,.bar input{padding:5px 7px;font-size:13px}#q{width:44vw}select{max-width:50vw;text-overflow:ellipsis}.bar .tools:first-child{width:100%;justify-content:space-between}#matches{right:auto;left:0}main{flex-direction:column}aside{border-top:1px solid #ceddea;width:100%;max-height:37vh;padding:12px}footer{gap:6px;font-size:11px;padding:5px}header .logo{font-size:17px}header a{white-space:nowrap}#matrix,#print{display:none}header nav{gap:7px}#app header .tools{flex-wrap:nowrap}header nav{font-size:13px}h1{font-size:15px}}
+@page{size:594mm 420mm;margin:10mm}
+@media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}#app{display:none}#paper{display:block}body{background:white}.sheet{height:399mm;break-after:page;display:flex;flex-direction:column;padding:6mm 7mm}.sheet:last-child{break-after:avoid}.sheet h1{font-size:34px}.sheet .band{font-size:22px;border-bottom:3px solid #0a8175;padding-bottom:12px;margin-bottom:12px}.sheet .foot{margin-top:auto;border-top:1px solid #bdcbd7;padding-top:10px;font-size:18px}.sheet svg{display:block;width:100%;height:343mm;direction:ltr}.ledger{border-collapse:collapse;direction:ltr;width:100%;text-align:left;table-layout:fixed}.ledger td,.ledger th{padding:9px 10px;border-bottom:1px solid #d4dee7;overflow-wrap:anywhere;vertical-align:middle}.ledger td{font:18px/1.18 Consolas,monospace}.ledger td b{color:#07675d}.ledger th{font:600 19px "Segoe UI",sans-serif;background:#e6f0f6}.ledger tr:nth-child(even){background:#f5f8fb}}
+</style></head><body>
+<div id="app">
+<header><div class="tools"><strong class="logo" dir="ltr">kashif <em>AI</em></strong><span dir="ltr">DB02</span><h1>مخططات قاعدة البيانات</h1></div>
+<nav><a href="dictionary.html">قاموس البيانات</a><a href="https://www.figma.com/board/6b2wEGQ1CCJWOnJxbEqm2P">FigJam ↗</a><a href="README.md">دليل DB01</a></nav></header>
+<div class="bar"><div class="tools"><select id="area" aria-label="نطاق المخطط"><option value="all">00 · المخطط الشامل</option><option value="matrix">مصفوفة العلاقات</option></select>
+<div class="search"><input id="q" dir="auto" placeholder="ابحث باسم جدول، حقل، قيد…" type="search" autocomplete="off" aria-label="بحث"><div id="matches" hidden></div></div></div>
+<div class="tools"><button id="matrix">مصفوفة العلاقات</button><button id="back" hidden>الشامل</button><button id="clear" hidden>إلغاء التحديد</button><button id="fit" title="ملاءمة المخطط">ملاءمة</button><div class="tools" dir="ltr"><button id="minus" aria-label="تصغير">−</button><span id="scale"></span><button id="plus" aria-label="تكبير">+</button></div><button id="print">طباعة الأطلس</button></div></div>
+<main><div id="board" tabindex="0" aria-label="مخطط قابل للسحب والتكبير"></div><aside id="detail" hidden></aside></main>
+<footer><span><b>PK</b> أساسي</span><span><b>FK</b> خارجي</span><span><b>UK</b> فريد منفرد</span><span><b>?</b> يقبل NULL</span><span><b>↗</b> مرجع خارجي</span><span id="hint">اختر جدولًا لإظهار علاقاته، واسحب للتنقل أو استخدم عجلة الفأرة للتكبير.</span></footer></div><div id="paper"></div>
+<script id="database" type="application/json">__PAYLOAD__</script>
+<script>
+'use strict';
+const $=s=>document.getElementById(s), board=$('board'),detail=$('detail');
+const {tables:T,groups:G,edges:E,stats:S,head:H,row:R,width:W,digest}=JSON.parse($('database').textContent);
+const modules=Object.keys(G),names=Object.keys(T),ns='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const txt=(x,y,s,size=16,fill='#20384d',anchor='start',weight=400,cls='mono')=>'<text class="'+cls+'" x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+size+'" font-weight="'+weight+'" style="fill:'+fill+'">'+esc(s)+'</text>';
+const box=(x,y,w,h,bg,rad=0,stroke='none',sw=1,cls='')=>'<rect class="'+cls+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+rad+'" fill="'+bg+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
+const go=(area,n='',fk='')=>'#'+[area,n,fk].filter(Boolean).join('/');
+const jump=(area,n,fk)=>{location.hash=go(area,n,fk)};
+const startSvg=(w,h)=>'<svg xmlns="'+ns+'" dir="ltr" viewBox="0 0 '+w+' '+h+'" data-w="'+w+'" data-h="'+h+'"><g id="scene">';
+const closeSvg='</g></svg>';
+const color=n=>G[T[n].area].color;
+const caption=(a)=>a==='all'?'الشامل':a==='matrix'?'مصفوفة العلاقات':G[a].title;
+for(const [a,g] of Object.entries(G))$('area').add(new Option(g.code+' · '+g.title+' / '+a,a));
+const adjacent=(e,n)=>e.src===n||e.dest===n;
+function read(){
+ const [a,n,tag]=location.hash.slice(1).split('/'),area=(a==='matrix'||modules.includes(a))?a:'all';
+ const selected=names.includes(n)&&(area==='all'||T[n].area===area)?n:'';
+ return [area,selected,selected?E.find(e=>e.label===tag&&adjacent(e,selected)):null];
+}
+function overview(n='',edge=null){
+ const positions={},cw=338,ch=462,dx=390,dy=520;let parts='',lines='';
+ const selected=edge?[edge]:n?E.filter(e=>adjacent(e,n)&&!e.multi):[];
+ const related=new Set(selected.flatMap(e=>[e.src,e.dest]));
+ const title=(x,s)=>txt(x,35,s,19,'#35546c','start',600,'');
+ parts+=title(20,'DB02   /   PostgreSQL 17')+title(438,S.tables+' tables')+title(677,S.fields+' fields')+title(895,S.fk+' foreign keys')+title(1240,E.filter(e=>e.multi).length+' compound keys');
+ modules.forEach((a,i)=>{
+   const g=G[a],x=22+(i%4)*dx,y=64+Math.floor(i/4)*dy,group=names.filter(k=>T[k].area===a);
+   parts+=box(x,y,cw,ch,'#fff',12,'#cfdae3',1.5)+'<g class="selectable" data-area="'+a+'">'+box(x,y,cw,70,g.color,10)+box(x,y+45,cw,25,g.color)
+     +txt(x+15,y+29,g.code+'  '+a,21,'#fff','start',600,'')+txt(x+cw-14,y+29,'↗',22,'#fff','end',600,'')
+     +txt(x+16,y+54,group.length+' tables     '+g.fields+' cols     '+g.fk+' FK',15,'#e3f2fa')+'</g>';
+   group.forEach((k,j)=>{
+    const yy=y+77+j*29,highlight=n===k||related.has(k);
+    positions[k]={x,y:yy+14};
+    parts+='<g class="selectable" data-table="'+k+'"><title>'+esc(T[k].note)+'</title>'+box(x+4,yy,cw-8,28,highlight?(n===k?g.color:'#d9f4ee'):j%2?'#f2f6f9':'#fff',3,'none',1,'surface')
+      +txt(x+14,yy+19,k,16,n===k?'#fff':highlight?'#066556':'#1c3446','start',highlight?700:400)
+      +txt(x+cw-14,yy+19,T[k].cols.length,14,n===k?'#fff':'#537088','end')+'</g>';
+   });
+ });
+ let seen=new Set();
+ for(const e of selected){
+  const key=e.src+':'+e.dest;if(seen.has(key))continue;seen.add(key);
+  const p=positions[e.src],q=positions[e.dest],s=p.x<=q.x?1:-1,t=p.x===q.x?s:-s;
+  const x=p.x+(s===1?cw:0),xx=q.x+(t===1?cw:0),a=x+s*(9+seen.size%4*3),b=xx+t*(9+seen.size%4*3);
+  let points=[[x,p.y],[a,p.y]];
+  if(p.x===q.x)points.push([a,q.y+(e.src===e.dest?9:0)]);
+  else if(Math.abs(p.x-q.x)===dx)points.push([a,q.y]);
+  else {let y=64+ch+12+(seen.size%8)*5;points.push([a,y],[b,y],[b,q.y]);}
+  points.push([xx,q.y+(e.src===e.dest?9:0)]);
+  lines+=route(e,points,true);
+ }
+ return startSvg(1552,1065)+parts+lines+closeSvg;
+}
+function route(e,points,accent){
+ const last=points.at(-1),prev=points.at(-2),sign=prev[0]<last[0]?1:-1;
+ const [x,y]=last,[ax,ay]=points[0],c=accent?'#bb560c':color(e.src);
+ return '<g class="route selectable" data-edge="'+e.i+'"><title>'+esc(e.label+' · '+e.a.join(', ')+' → '+e.dest+' ('+e.b.join(', ')+')')+'</title><polyline points="'+points.join(' ')+'" class="line" stroke="'+c+'" stroke-width="'+(accent?3.5:2.4)+'" opacity="'+(accent?1:.76)+'" '+(e.parent==='0..1'?'stroke-dasharray="8 5"':'')+'/><circle cx="'+ax+'" cy="'+ay+'" r="3.8" fill="'+c+'"/><path d="M'+x+' '+y+' l'+(-sign*10)+' -5 v10 Z" fill="'+c+'"/></g>';
+}
+function matrix(active=''){
+ const cellW=133,cellH=79,startX=208,startY=133;
+ let html=startSvg(1435,865);
+ html+=txt(28,42,'DB02    /    Foreign keys by module',26,'#16344b','start',700,'');
+ html+=txt(29,78,'Source ↓     /     Target →',17,'#53687b');
+ html+=txt(1377,42,'كل صف يمثل الوحدة صاحبة المفتاح، وكل عمود يمثل الوحدة المرجعية',24,'#16344b','end',600,'');
+ html+=txt(1377,78,'الرقم الأعلى هو الإجمالي، والسطر الثاني يبيّن المفرد والمركّب على الترتيب',18,'#526776','end',400,'');
+ const groups=modules.concat('Total'),area=(key)=>T[key].area;
+ groups.forEach((name,i)=>{
+   let c=G[name]?.color||'#203b52';
+   html+=txt(28,startY+cellH*i+44,name,20,c,'start',600,'');
+   html+=txt(startX+i*cellW+cellW/2,116,name,17,c,'middle',600,'');
+   groups.forEach((other,j)=>{
+     const es=E.filter(e=>(name==='Total'||area(e.src)===name)&&(other==='Total'||area(e.dest)===other));
+     const both=es.filter(e=>e.multi).length;
+     const x=startX+j*cellW,y=startY+i*cellH,id=name+'-'+other,enabled=i!==8&&j!==8&&es.length>0;
+     const dark=enabled&&i===j,fg=dark?'#fff':es.length?'#0c425a':'#a1b2bf',small=dark?'#f0f9ff':'#46647c';
+     html+='<g'+(enabled?' class="selectable" data-pair="'+id+'"':'')+'><title>'+name+' → '+other+' · '+es.length+' FK</title>'+
+       box(x+3,y+3,cellW-6,cellH-6,dark?c:i===8||j===8?'#dae5ed':es.length?'#ccece7':'#fff',7,id===active?'#e98735':'#cfdae6',id===active?4:1)+
+       txt(x+cellW/2,y+37,es.length||'·',25,fg,'middle',700,'')+
+       (es.length?txt(x+cellW/2,y+60,(es.length-both)+' + '+both,16,small,'middle'):'')+'</g>';
+   });
+ });
+ return html+closeSvg;
+}
+function showPair(){
+ const [a,b]=location.hash.slice(1).split('/')[1]?.split('-')||[];
+ const es=E.filter(e=>T[e.src].area===a&&T[e.dest].area===b);
+ detail.hidden=!es.length;
+ if (!es.length){detail.innerHTML='';return}
+ const sorted=es.slice().sort((x,y)=>x.src.localeCompare(y.src)||x.i-y.i);
+ detail.innerHTML='<div class="row"><h2 dir="ltr"><bdi>'+a+' → '+b+'</bdi></h2><button id="hide" aria-label="إغلاق">×</button></div>'+
+   '<p>المفاتيح الخارجية حسب جدول المصدر، وعددها '+es.length+'. اختر اسم الجدول لفتح موضع القيد.</p>'+
+   sorted.map(e=>'<div class="rel"><small>'+e.label+'</small><a href="'+go(T[e.src].area,e.src,e.label)+'">'+e.src+'</a><code>('+e.a.join(', ')+')</code><a href="'+go(T[e.dest].area,e.dest,e.label)+'">→ '+e.dest+'</a><code>('+e.b.join(', ')+')</code></div>').join('');
+ $('hide').onclick=()=>jump('matrix');detail.scrollTop=0;
+}
+function diagram(area,n='',edge=null){
+ if(area==='matrix')return matrix(location.hash.split('/')[1]);
+ if(area==='all')return overview(n,edge);
+ const g=G[area],near=new Set(),selection=edge?[edge]:E.filter(e=>adjacent(e,n));
+ for(const e of selection){near.add(e.src);near.add(e.dest)}
+ const parts=[],strong=[],faint=[];
+ for(const [j,pts] of g.paths){
+  const e=E[j],hot=edge?(e.src===edge.src&&e.dest===edge.dest&&edge.a[0]===e.a[0]):adjacent(e,n);
+  if(!n||hot)(hot?strong:faint).push(route(e,pts,hot));
+ }
+ for(const [name,p] of Object.entries(g.cards)){
+  const t=T[name],active=name===n,c=g.color;
+  const rows=t.cols.map((f,j)=>{
+   const y=H+j*R;
+   let fk=t.out.map(i=>E[i]).find(e=>!e.multi&&e.a[0]===f.n);
+   const hot=edge?((name===edge.src&&edge.a.includes(f.n))||(name===edge.dest&&edge.b.includes(f.n))):(fk&&fk.dest===n);
+   const mark=[f.pk?'PK':'',fk?'FK':'',f.uk?'UK':''].filter(Boolean).join(' ');
+   return '<g class="selectable" '+(fk?'data-edge="'+fk.i+'"':'data-table="'+name+'"')+'><title>'+esc(f.n+' · '+f.type+(f.null?' NULL':' NOT NULL')+(fk?' → '+fk.dest:''))+'</title>'+
+      box(1,y,W-2,R,hot?'#ffe7c4':j%2?'#f2f6fa':'#ffffff',0,'none',1,'surface')+
+      txt(11,y+19,mark,14,f.pk?'#906116':c,'start',700)+txt(65,y+19,f.n+(f.null?'?':''),16,hot?'#994509':'#172e44','start',fk?600:400)+
+      txt(292,y+19,f.type,15,'#4a6579')+(fk?txt(W-10,y+19,(fk.cross?'↗ ':'')+fk.dest.slice(2),14,color(fk.dest),'end',600):'')+'</g>';
+  }).join('');
+  parts.push('<g transform="translate('+p.x+' '+p.y+')" data-card="'+name+'"'+(n&&!active&&!near.has(name)?' class="muted"':'')+'>'+
+      box(0,0,W,p.h,'#fff',10,active?'#c45f0e':'#a5baca',active?5:1.5)+
+      '<g class="selectable" data-table="'+name+'">'+box(0,0,W,H,c,9)+box(0,H-14,W,14,c)+
+      txt(14,25,name,20,'white','start',700)+txt(W-12,25,t.stage,16,'white','end')+
+      txt(14,46,t.model+'   /   '+t.cols.length+' cols   /   '+t.out.length+' FK',14,'#def3fb')+'</g>'+rows+'</g>');
+ }
+ return startSvg(g.width,g.height)+faint.join('')+parts.join('')+strong.join('')+closeSvg;
+}
+function panel(area,n,edge){
+ detail.hidden=!n;if(!n){detail.innerHTML='';return}
+ const t=T[n],g=G[t.area];
+ const relationship=e=>{
+   const next=e.src===n?e.dest:e.src;
+   return '<div class="rel '+(edge===e?'hot':'')+'" data-rel="'+e.i+'"><small>'+e.label+'</small>'+
+    '<b>'+e.src+' <span>('+e.children+')</span></b><code>('+e.a.join(', ')+')</code>'+
+    '<b>→ '+e.dest+' <span>('+e.parent+')</span></b><code>('+e.b.join(', ')+')</code>'+
+    '<button data-edge="'+e.i+'">'+(e.multi?'تحديد المفتاح المركب':'تحديد العلاقة')+'</button>'+
+    '<a href="'+go(T[next].area,next,e.label)+'">'+next+' ↗</a></div>';
+ };
+ const list=(arr,title,open)=>'<details '+(open?'open':'')+'><summary>'+title+' ('+arr.length+')</summary>'+arr.map(i=>relationship(E[i])).join('')+'</details>';
+ const rest=arr=>arr.filter(i=>i!==edge?.i);
+ const unique=t.keys.map(x=>'('+x.join(', ')+')').concat(t.indexes.filter(s=>s.includes(' UNIQUE ')));
+ detail.innerHTML='<div class="row"><h2 dir="ltr"><bdi>'+n+'</bdi></h2><button id="hide" aria-label="إغلاق">×</button></div>'+
+   '<div class="tags"><span>'+g.title+'</span><span>'+t.stage+'</span><span>'+t.cols.length+' حقلًا</span></div><p>'+esc(t.note)+'</p>'+
+   '<a class="action" href="'+go(area==='all'?t.area:'all',n,edge?.label)+'">'+(area==='all'?'فتح مخطط '+g.title:'عرض الروابط بين الوحدات')+'</a>'+
+   '<div class="row"><a href="dictionary.html#'+n+'">القاموس والقيود</a>'+(t.page!=='-'?'<a href="../diagrams/kashif-atlas.html#p'+t.page.padStart(2,'0')+'">الأطلس A02 ↗</a>':'')+'</div>'+
+   '<p><small>الأعداد بجانب كل جدول تبيّن تعدديته في العلاقة. يقرأ السهم من الحقل المرجعي إلى المفتاح الأب.</small></p>'+
+   (edge?relationship(edge):'')+list(rest(t.out),edge&&edge.src===n?'بقية المفاتيح الصادرة':'المفاتيح الصادرة',!edge&&t.out.length>0)+list(rest(t.inc),edge&&edge.dest===n?'بقية المفاتيح الواردة':'المفاتيح الواردة',!edge&&!t.out.length)+
+   '<details><summary>التفرّد ('+unique.length+')</summary>'+unique.map(u=>'<code>'+esc(u)+'</code>').join('')+'</details>';
+ $('hide').onclick=()=>jump(area);detail.scrollTop=0;
+}
+let scale=1,ox=0,oy=0,sz=[1,1],last='',lastN='',drag=null,suppress=false;
+function paint(){
+ const svg=board.firstElementChild;
+ svg.setAttribute('viewBox',[-ox/scale,-oy/scale,board.clientWidth/scale,board.clientHeight/scale].join(' '));
+ $('scale').textContent=Math.round(scale*100)+'%';
+}
+function fit(){
+ scale=Math.min((board.clientWidth-8)/sz[0],(board.clientHeight-8)/sz[1]);
+ ox=(board.clientWidth-sz[0]*scale)/2;oy=(board.clientHeight-sz[1]*scale)/2;paint();
+}
+function zoom(by,x=board.clientWidth/2,y=board.clientHeight/2){
+ const next=Math.min(3.2,Math.max(.06,by*scale));
+ ox=x-(x-ox)*next/scale;oy=y-(y-oy)*next/scale;scale=next;paint();
+}
+function draw(){
+ const [a,n,e]=read();
+ $('area').value=a;$('back').hidden=a==='all';$('clear').hidden=!n;
+ if(a==='matrix')showPair();else panel(a,n,e);$('matrix').hidden=a!=='all';
+ board.innerHTML=diagram(a,n,e);
+ const svg=board.firstElementChild;sz=[+svg.dataset.w,+svg.dataset.h];document.title=(n||caption(a))+' · DB02 · kashif AI';
+ if(a==='matrix'||a!==last||lastN!==n){
+  fit();
+  if(n&&a!=='all'){
+   const p=G[a].cards[n];scale=Math.min(1.25,(board.clientWidth-30)/W,(board.clientHeight-30)/p.h);
+   ox=board.clientWidth/2-(p.x+W/2)*scale;oy=board.clientHeight/2-(p.y+p.h/2)*scale;paint();
+  }
+ }else paint();
+ last=a;lastN=n;
+}
+function activate(ev){
+ const target=ev.target.closest('[data-area],[data-table],[data-edge],[data-pair]');if(!target||suppress)return;
+ const [a,n]=read(),d=target.dataset;
+ if(d.pair)jump('matrix',d.pair);
+ else if(d.area)jump(d.area);
+ else if(d.table)jump(a,d.table);
+ else {const e=E[+d.edge];jump(a,n&&adjacent(e,n)?n:e.src,e.label)}
+}
+board.addEventListener('click',activate);detail.addEventListener('click',activate);
+board.onpointerdown=e=>{suppress=false;drag=[e.clientX,e.clientY,ox,oy]};
+board.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(!suppress&&Math.hypot(dx,dy)<5)return;suppress=true;board.setPointerCapture(e.pointerId);board.classList.add('moving');ox=drag[2]+dx;oy=drag[3]+dy;paint()};
+board.onpointerup=board.onpointercancel=()=>{drag=null;board.classList.remove('moving');setTimeout(()=>suppress=false,0)};
+board.addEventListener('wheel',e=>{e.preventDefault();const r=board.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.x,e.clientY-r.y)},{passive:false});
+$('matrix').onclick=()=>jump('matrix');$('fit').onclick=fit;$('plus').onclick=()=>zoom(1.3);$('minus').onclick=()=>zoom(1/1.3);
+$('area').onchange=e=>jump(e.target.value);$('back').onclick=()=>jump('all');$('clear').onclick=()=>jump(read()[0]);
+function search(){
+ const q=$('q').value.trim().toLowerCase(),results=$('matches');
+ results.hidden=!q;if(!q)return;
+ const rows=names.flatMap(n=>{
+  const t=T[n],e=t.out.map(i=>E[i]).find(e=>e.label===q);
+  const col=t.cols.find(c=>c.n.includes(q))?.n;
+  if(!e&&!col&&![n,t.note,t.model,t.area].join(' ').toLowerCase().includes(q))return [];
+  return [{n,score:e?0:n===q?1:n.includes(q)?2:3,href:go(t.area,n,e?.label),desc:e?.label||col||t.area}];
+ }).sort((a,b)=>a.score-b.score);
+ results.innerHTML=rows.map(r=>'<a href="'+r.href+'"><code>'+r.n+'</code> <small> · '+esc(r.desc)+'</small></a>').join('')||'<p style="padding:10px">لا توجد نتائج</p>';
+}
+$('q').oninput=search;$('q').onfocus=search;$('q').onkeydown=e=>{if(e.key==='Enter')$('matches').querySelector('a')?.click()};
+$('matches').onclick=()=>{$('matches').hidden=true;$('q').value=''};
+document.addEventListener('click',e=>{if(!e.target.closest('.search'))$('matches').hidden=true});
+window.onkeydown=e=>{if(e.key==='Escape'){if(!$('matches').hidden)$('matches').hidden=true;else jump(read()[0])}if(e.target===board){if(e.key==='+'||e.key==='=')zoom(1.3);if(e.key==='-')zoom(.75);if(e.key==='0')fit()}};
+window.addEventListener('resize',fit);window.onhashchange=draw;draw();
+
+function sheets(){
+ let count=0;
+ const page=(title,sub,content,foot)=>'<section class="sheet"><div class="band row"><h1>'+title+'</h1><span dir="ltr">'+sub+'</span></div>'+content+'<div class="row foot"><span>'+foot+'</span><span dir="ltr">kashif AI    /    DB02     ·     '+digest.slice(0,10)+'    /    '+String(++count).padStart(2,'0')+'</span></div></section>';
+ let html=page('فهرس المخططات العلائقية','00    /    Physical schema',overview(),'تلي المصفوفة ثمانية مخططات، ثم سجل المفاتيح الخارجية كاملًا. الرقم يمين كل جدول هو عدد حقوله.');
+ html+=page('مصفوفة العلاقات','00    /    Foreign key matrix',matrix(),'خلايا القطر تمثل المفاتيح الداخلية. بقية الخلايا تمثل المفاتيح العابرة للوحدات. يجمع الهامش المفاتيح الصادرة والواردة.');
+ for(const [a,g] of Object.entries(G))html+=page(g.title,g.code+'    /    '+a+'     ·     '+g.fields+' fields     ·     '+g.fk+' foreign keys',diagram(a),'السهم نحو الجدول الأب. الخط المتقطع لمرجع اختياري. ↗ مرجع من وحدة أخرى. علامة ? لحقل يقبل NULL. يتبع سجل القيود المركبة.');
+ for(const [a,g] of Object.entries(G)){
+  const all=E.filter(e=>T[e.src].area===a);
+  for(let i=0;i<all.length;i+=18){
+   const rows=all.slice(i,i+18).map(e=>'<tr><td>'+e.label+'</td><td><b>'+e.src+'</b><br>'+e.a.join(', ')+'</td><td>'+e.children+' → '+e.parent+'</td><td><b>'+e.dest+'</b><br>'+e.b.join(', ')+'</td><td>'+T[e.dest].area+'</td></tr>');
+   const ledger='<table class="ledger"><colgroup><col style="width:21%"><col style="width:29%"><col style="width:10%"><col style="width:30%"><col style="width:10%"></colgroup><thead><tr><th>Constraint</th><th>Child · referencing columns</th><th>Child → Parent</th><th>Parent · referenced columns</th><th>Owner</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+   html+=page('مفاتيح '+g.title,g.code+' / '+a+'  ·  '+(i+1)+'–'+(i+rows.length)+' / '+all.length,ledger,'يتطابق كل عمود مع نظيره بالترتيب نفسه. يصف العدد بجوار كل طرف تعدديته. تنطبق قاعدة ON DELETE NO ACTION على جميع المفاتيح.');
+  }
+ }
+ $('paper').innerHTML=html;
+}
+window.addEventListener('beforeprint',sheets);window.addEventListener('afterprint',()=>{$('paper').innerHTML=''});
+$('print').onclick=()=>window.print();
+</script></body></html>

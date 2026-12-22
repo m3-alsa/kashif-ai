@@ -1,0 +1,13 @@
+[project]
+name = "kashif-ai"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "django>=5.2.20,<5.3",
+  "djangorestframework>=3.16,<4",
+  "pika>=1.3.2,<2",
+  "psycopg[binary]>=3.2,<4",
+]
+
+[tool.uv]
+package = false

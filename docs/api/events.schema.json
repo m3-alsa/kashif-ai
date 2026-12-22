@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "kashif AI /ws/v1/",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Subscribe"
+    },
+    {
+      "$ref": "#/$defs/ServerFrame"
+    }
+  ],
+  "$defs": {
+    "Subscribe": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "subscribe",
+            "unsubscribe"
+          ]
+        },
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "period_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "after": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "job_id",
+        "period_id",
+        "after"
+      ],
+      "additionalProperties": false
+    },
+    "Progress": {
+      "type": "object",
+      "properties": {
+        "done": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "percent": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "done",
+        "total",
+        "unit",
+        "percent"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": {
+            "done": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "pattern": "\\S"
+            }
+          }
+        },
+        {
+          "properties": {
+            "done": {
+              "type": "null"
+            },
+            "total": {
+              "type": "null"
+            },
+            "percent": {
+              "type": "null"
+            }
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "total": {
+                "enum": [
+                  0,
+                  null
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "percent": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "EventData": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "pattern": "\\S"
+        },
+        "progress": {
+          "$ref": "#/$defs/Progress"
+        },
+        "output_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "reason_code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "\\S"
+        },
+        "attempt_id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "Event": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "contract_version": {
+          "const": 1
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "progress",
+            "state",
+            "output",
+            "incident"
+          ]
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "correlation_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "engagement_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "data": {
+          "$ref": "#/$defs/EventData"
+        }
+      },
+      "required": [
+        "event_id",
+        "job_id",
+        "sequence",
+        "contract_version",
+        "category",
+        "occurred_at",
+        "correlation_id",
+        "engagement_id",
+        "entity_id",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "Update": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "event"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        }
+      },
+      "required": [
+        "type",
+        "event"
+      ],
+      "additionalProperties": false
+    },
+    "CatchUp": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ready"
+        },
+        "job_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "through": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "type",
+        "job_id",
+        "through"
+      ],
+      "additionalProperties": false
+    },
+    "Refresh": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "invalidate"
+        },
+        "topic": {
+          "type": "string",
+          "enum": [
+            "notifications",
+            "operations"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "topic"
+      ],
+      "additionalProperties": false
+    },
+    "Revoked": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "revoked"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "session_ended",
+            "permission_changed"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "ServerFrame": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Update"
+        },
+        {
+          "$ref": "#/$defs/CatchUp"
+        },
+        {
+          "$ref": "#/$defs/Refresh"
+        },
+        {
+          "$ref": "#/$defs/Revoked"
+        }
+      ]
+    }
+  }
+}

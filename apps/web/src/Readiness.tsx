@@ -1,0 +1,67 @@
+import { useEffect, useState } from "react";
+import { useOutletContext } from "react-router";
+
+type Status = "checking" | "ready" | "unavailable";
+
+const messages = {
+  checking: "Checking the local API and database…",
+  ready: "The API can read the account schema.",
+  unavailable: "Could not confirm database access. Check the local server and try again.",
+};
+
+/** One bounded request shared by the sidebar, mobile drawer and diagnostics page. */
+export function useReadiness() {
+  const [status, setStatus] = useState<Status>("checking");
+  const [checkedAt, setCheckedAt] = useState("");
+
+  useEffect(() => {
+    if (status !== "checking") {
+      const timer = setTimeout(() => setStatus("checking"), 30_000);
+      return () => clearTimeout(timer);
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    let active = true;
+    async function check() {
+      let result: Status = "unavailable";
+      try {
+        const response = await fetch("/health/ready/", {
+          cache: "no-store", signal: controller.signal,
+        });
+        if (response.ok && (await response.json())?.ready === true) result = "ready";
+      } catch {
+        // A network failure must never leave an earlier success visible.
+      } finally {
+        clearTimeout(timeout);
+        if (active) {
+          setCheckedAt(new Date().toLocaleTimeString("en-GB"));
+          setStatus(result);
+        }
+      }
+    }
+    void check();
+    return () => { active = false; controller.abort(); clearTimeout(timeout); };
+  }, [status]);
+  return {status, checkedAt, refresh: () => setStatus("checking")};
+}
+
+export function Readiness() {
+  const {status, checkedAt, refresh} = useOutletContext<ReturnType<typeof useReadiness>>();
+
+  return (
+    <main>
+      <section className="box readiness">
+        <small className="eyebrow">Local API · PostgreSQL</small>
+        <h1 tabIndex={-1}>System readiness</h1>
+        <p role="status" className={status}>{messages[status]}</p>
+        <footer className="actions">
+          <span>{status !== "checking" && "Last check · " + checkedAt}</span>
+          <button className="primary" disabled={status === "checking"} onClick={refresh}>
+            Check again
+          </button>
+        </footer>
+      </section>
+    </main>
+  );
+}
+

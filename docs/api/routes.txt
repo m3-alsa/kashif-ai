@@ -1,0 +1,191 @@
+# action route operation roles version-target input output tables scenarios | title | rule
+[Access K01]
+G auth/csrf csrf P - - Csrf active_session 1|تهيئة حماية الطلبات|يصدر رمزًا مقنّعًا لنفس الأصل قبل الدخول
+P auth/login login P - Credentials Session account,active_session 1,14|تسجيل الدخول|يرفض الفشل دون طرد جلسة قائمة
+G auth/session session MAR - - Session account,active_session 1,14|استعادة الجلسة|يطابق جيل الجلسة وحالة الحساب
+P auth/logout logout MAR - - SignedOut active_session 1,14|إبطال الجلسة|يغلق اشتراكات جميع تبويبات الجلسة
+P auth/password changePassword MAR account PasswordChange SignedOut account,active_session 1|تغيير كلمة المرور|يتحقق من الحالية ويبطل الجلسة
+G accounts listAccounts M - - *Account account 1|إدارة الحسابات|لا يُرجع أسرار الدخول
+C accounts createAccount M - NewAccount Account account 1|إنشاء حساب|يفرض تغيير كلمة المرور الأولية
+U accounts/{id} updateAccount M account AccountChange Account account,active_session 14,28|تعديل حساب أو تعطيله|يحمي آخر مدير ويمنع بقاء جلسة حساب معطل
+G clients listClients M - - *Client client 1|قائمة العملاء|البحث داخل نطاق الإدارة
+C clients createClient M - NewClient Client client 1|تسجيل عميل|مرجع فريد مستقل عن الاسم
+U clients/{id} updateClient M client EditClient Client client 1|تحديث العميل|يرفض الإصدار السابق
+G clients/{id}/authorizations grants M - - *Grant authorization 28|التفويضات|يحصرها في العميل المختار
+C clients/{id}/authorizations grant M - GrantInput Grant authorization 28|تسجيل سند|المستلم إلزامي للتسليم وحده
+P authorizations/{id}/revoke revoke M authorization Reason Grant authorization 28|سحب تفويض|لا يعاد فتح السند المسحوب
+G engagements listEngagements MAR - - *Engagement engagement,assignment 1,14|التكليفات المأذونة|حصر قبل العد وإخفاء مسودات المدير
+C clients/{id}/engagements createEngagement M - EngagementInput Engagement engagement 1|حفظ مسودة تكليف|لا تمنح المسودة صلاحية عمل
+G engagements/{id} engagement MAR - - Engagement engagement,assignment 1,14|سياق التكليف|يعيد فترة الإسناد الحالية
+U engagements/{id} editEngagement M engagement EngagementInput Engagement engagement 28|تحرير مسودة التكليف|لا توسعة بعد الاعتماد
+G engagements/{id}/scope scope MAR - - Scope scope_version 1|قراءة النطاق|يمرر الحدود اللازمة للدور فقط
+C engagements/{id}/scopes addScope M engagement ScopeInput Scope scope_version,authorization 28|تثبيت إصدار نطاق|يطابق العميل وسند التقييم
+G engagements/{id}/assignments assignments M - - *Assignment assignment 14|سجل الإسناد|يحتفظ بالفترات المنتهية
+C engagements/{id}/assignments assign M engagement AssignmentInput Assignment assignment,engagement 14,28|إسناد أو استبدال|يغلق الفترة السابقة ويصدر هوية جديدة دون تداخل
+P engagements/{id}/activate activate M engagement Activation Engagement engagement,assignment,scope_version 1,28|اعتماد التكليف|فترة صالحة وقاموس منشور وشخصان مختلفان
+P engagements/{id}/close closeEngagement M engagement Reason Engagement engagement,delivery,followup_assignment 6,26|إغلاق التكليف|يتطلب تسليم الساري وإسناد المتابعة ولا يسجل التسليم مرتين
+P engagements/{id}/cancel cancelEngagement M engagement Reason Engagement engagement 28|إلغاء التكليف|لا يمحو الأعمال السابقة ويوقف القبول الجديد
+G preferences preferences MAR - - Layout view_preference 13,27|تخطيط مساحة العمل|تفضيلات الشخص بلا محتوى أو أسرار
+U preferences saveLayout MAR view_preference LayoutInput Layout view_preference 13,27|حفظ الأعمدة والنوافذ|النسخة صفر للإنشاء فقط وإعادة فحص مراجع النوافذ عند الفتح
+G requests/{id} requestStatus MAR - - Outcome request_record,decision_context 2,28|استعلام حصيلة طلب|المعرف مفتاح الطلب ويشترط الفعل والفترة والفاعل نفسه
+[Workflow K02]
+G engagements/{id}/tasks tasks MAR - - *Task task 2|مهام التكليف|قراءة ضمن التكليف
+C engagements/{id}/tasks createTask A - TaskInput DraftSaved task,operation,dependency 2,30|إنشاء مهمة مرحلية|يحفظ الصفوف الناقصة بمعرفاتها المؤقتة ويعيد مشكلاتها
+G tasks/{id} task MAR - - Task task,operation,dependency 2|تفاصيل المهمة|يعيد الرسم الكامل دون أسرار
+U tasks/{id} replaceTask A task TaskInput DraftSaved task,operation,dependency 2,30|حفظ المسودة|استبدال كامل لمسودة واحدة مع كشف دورة التبعيات
+Q tasks/{id}/confirm confirmTask A task Confirmation Confirmed task,operation,dependency,job,outbox_event 2,8,10,30|تأكيد معالجة المدخلات المحفوظة|تثبيت النسخ وفحص كل الصفوف والتبعيات قبل قبول أي صف
+Q tasks/{id}/actions taskAction A task TaskAction Accepted task,workflow_decision,job 9|إيقاف آمن أو استئناف أو إلغاء|القبول لا يعني بلوغ نقطة التوقف
+Q operations/{id}/actions operationAction A operation OperationAction Accepted operation,workflow_decision,job 2,9,10|تدخل على عملية|يسبب التخطي ويمنع إعادة الأثر المجهول
+G jobs/{id} job MAR - - Job job 10,12|حالة العمل|تتبع أهلية مالك العمل ولو لم يكن له تكليف
+G jobs/{id}/events events MAR - - Delta job,job_event 12,14,35|استعادة الأحداث|تسلسل ضمن العمل أو لقطة صريحة إذا انتهى التاريخ
+[Workflow K03]
+G engagements/{id}/operations operations MAR - - *Operation operation,job,task,attempt,reader_profile,profile_version,component,health_measurement,reading,receipt,operation_input,output,integrity_check 13,27,30|جدول العمليات|صف لكل عملية بعد الحصر مع المؤشر الأخير لعملها الحالي
+G operations/{id} operation MAR - - Operation operation,job,task,attempt,reader_profile,profile_version,component,health_measurement,reading,receipt,operation_input,output,integrity_check 13,34|نافذة العملية|فصل التقدم المقاس عن الحصيلة
+G operations/{id}/attempts attempts MAR - - *Attempt attempt 13,35|محاولات العملية|كل محاولة مستقلة وتبقى السابقة
+[Evidence K04]
+G attempts/{id}/outputs outputs MAR - - *Output output 3,33,35|مخرجات المحاولة|لا يدمج الملفات المتشابهة بالاسم
+G engagements/{id}/batches batches MAR - - *Batch batch 21|دفعات الأدلة|يفصل الرصد عن الاستلام
+C engagements/{id}/batches createBatch A - BatchInput Batch batch 3,21|تسجيل دفعة خارجية|وقت الرصد ومنطقته أو سبب الغياب
+C batches/{id}/receipts uploadReceipt A batch Upload Receipt receipt,batch 3,35|إيداع أصل|يحسب الخادم البصمة والطول قبل الإيصال
+G batches/{id}/receipts receipts MAR - - *Receipt receipt 3,33|إيصالات الدفعة|هوية مستقلة لكل ملف
+G receipts/{id}/file receiptFile MAR - - Binary receipt,integrity_check 3,28|تنزيل أصل مأذون|تحقق جديد من الإذن وسلامة البايتات
+Q receipts/{id}/copies prepareCopy A - Reason Accepted working_copy,integrity_check,job 3,15|تجهيز نسخة عمل|لا تعديل للأصل عند الفشل
+G receipts/{id}/readings readings MAR - - *Reading reading,reading_context,reading_issue 16|القراءات السابقة|فصل سياق كل مدخل
+Q receipts/{id}/readings reinterpret A - ReadInput Accepted reading,reading_context,operation_input,job 15,16|إعادة تفسير أصل محفوظ|القارئ منشور وموثوق ولا إيصال جديد
+G readings/{id}/observations observations MAR - - *Observation observation 4,34|مشاهدات القراءة|يعرض القيم المأذونة مع الموضع
+G readings/{id}/comparison compareReading MAR - - Comparison reading,reading_context 16|مقارنة القراءة بالسارية|يربط هوية المقارنة بالإصدار والفترة والمحتوى
+P readings/{id}/apply applyReading A reading_context Apply Applied reading,reading_context,application_decision 16,35|تطبيق قراءة|قرار ومؤشر في التزام واحد وسبب للنقص المسموح
+[Evidence K09]
+G readers readers MAR - - *Reader reader_profile,component,health_measurement 30,32|القارئات المتاحة|القراءة لا تثبت تشغيل أداة
+C readers createReader M - NewReader Reader reader_profile 32|تعريف قارئ ملفات|رمز فريد ومصدر معروف
+U readers/{id} toggleReader M reader_profile Availability Reader reader_profile 30,32|إتاحة قارئ|الإتاحة مستقلة عن عينة الصحة
+G readers/{id}/versions profiles MAR - - *Profile profile_version 30|نسخ القارئ|القيم المسموحة فقط
+C readers/{id}/versions createProfile M reader_profile ProfileInput Profile profile_version 30|مسودة إصدار قراءة|تطابق الحزمة المحلية وسجل صيغها
+P profiles/{id}/transition profileTransition M profile_version Publication Profile profile_version 16,30|نشر أو تقاعد أو سحب ثقة|لا تحرير لمحتوى منشور
+[Findings K05]
+G engagements/{id}/assets assets MAR - - *Asset asset,asset_source 4,33|الأصول|تقتصر على أصول ذات سند في التكليف
+G assets/{id}/services services MAR - - *Service service,asset_source 4,33|خدمات أصل|يتحقق من الأصل والسند
+G engagements/{id}/relations relations MAR - - *Relation asset_relation,relation_source 33|علاقات الخريطة|فصل المرصود عن المستنتج
+G engagements/{id}/findings findings MAR - - *Finding finding,occurrence 4,34|النتائج الموحدة|لا تخلط عدد الظهورات بعدد الحالات الفريدة
+G findings/{id}/occurrences occurrences MAR - - *Occurrence occurrence,field_source,observation 4,22,35|سند حقول النتيجة|يحصر الظهورات في الفترة والتكليف المأذون
+P findings/{id}/decisions decideFinding A finding Verdict Finding finding,finding_decision,occurrence 4,22|توثيق حكم فني|سند من النتيجة نفسها وسبب وإصدار متوقع
+C findings/{id}/matches match A finding Match Result match_decision,finding 22|دمج أو فصل أو فك مطابقة|نفس العميل والأصل ونسختان مع أثر سابق للفك
+C batches/{id}/comparisons compareBatch A batch Baseline BatchDiff batch_comparison,occurrence 21|مقارنة دفعتين|التكافؤ شرط الغياب ولا إغلاق تلقائي
+[Knowledge K05]
+G dictionaries dictionaries MAR - - *Dictionary dictionary_version 29|إصدارات القاموس|المسودات للمدير
+C dictionaries createDictionary M - Reason Dictionary dictionary_version 29|بدء مسودة قاموس|رقم جديد مستقل
+G dictionaries/{id}/entries entries MAR - - *Entry dictionary_entry 29|مصطلحات الإصدار|يلتزم بنسخة التكليف
+C dictionaries/{id}/entries addEntry M dictionary_version EntryInput Entry dictionary_entry 29|إضافة مصطلح|لا حلقات في الأسماء البديلة
+U entries/{id} editEntry M dictionary_entry EntryInput Entry dictionary_entry,dictionary_version 29|تعديل مصطلح|القاموس مسودة تحت قفل النشر
+P dictionaries/{id}/publish publishDictionary M dictionary_version Reason Dictionary dictionary_version 29|نشر القاموس|التحقق من كل البدائل وتثبيت النسخة
+G proposals proposals MAR - - *Proposal dictionary_proposal 29|مقترحات المصطلحات|صاحب الاقتراح أو المدير
+C proposals propose AR - ProposalInput Proposal dictionary_proposal 29|اقتراح مصطلح|لا أثر مباشر على القاموس
+P proposals/{id}/decision decideProposal M dictionary_proposal ProposalDecision Proposal dictionary_proposal,dictionary_entry 29|حسم اقتراح|مرجع مدخل للقبول والدمج
+C knowledge/previews previewImport M - ImportFile Import knowledge_batch,knowledge_row 29|معاينة استيراد CSV|يفصل الإضافات والتكرار والرفض ولا ينشر
+G knowledge/batches imports M - - *Import knowledge_batch 29|سجل دفعات المعرفة|عرض البصمة والأعداد
+G knowledge/batches/{id}/rows importRows M - - *ImportRow knowledge_row 29|فروق الصفوف|سبب لكل رفض
+P knowledge/batches/{id}/decision applyImport M knowledge_batch ImportDecision Import knowledge_batch,reference_revision 29|تطبيق أو إلغاء أو عكس|الرجوع بإصدار تالٍ دون محو السند
+G knowledge/revisions revisions MAR - - *Reference reference_revision 29|معرفة مرجعية|قيمة مسندة لإصدار
+C findings/{id}/enrichments enrich A finding Enrich Result enrichment,reference_revision 29|ربط إثراء|لا تغيير للحكم الفني
+[Remediation K08]
+C clients/{id}/deadline-policies policy M - Policy Result deadline_policy 23|اعتماد سياسة المهل|إصدار جديد بتقويم ومنطقة
+G followups cycles MAR - - *Cycle followup_cycle,followup_assignment 23|متابعات المستخدم|حق المتابعة مستقل عن الأرشيف
+C findings/{id}/followups startCycle M finding CycleInput Cycle followup_cycle,occurrence 23,26|فتح دورة|ظهور مؤسس ودورة مفتوحة واحدة للنطاق
+C followups/{id}/assignments assignCycle M followup_cycle Owner Result followup_assignment 23,28|نقل المسؤولية|يبقي الموعد ويغلق الفترة السابقة
+C followups/{id}/due-changes reviseDue M followup_cycle Due Cycle due_change 23|تغيير الموعد|سبب وتاريخ سابق مع بقاء الأصل
+G followups/{id}/risks risks MAR - - *Risk risk_acceptance 24|سجل الاستثناءات|لا إخفاء للحالة المفتوحة
+C followups/{id}/risks requestRisk A followup_cycle RiskInput Risk risk_acceptance 24|طلب قبول مخاطر|لا تداخل في المدد المقبولة
+P risks/{id}/decision decideRisk M risk_acceptance RiskDecision Risk risk_acceptance,authorization 24|قرار المخاطر|تفويض مستقل ومنع الاعتماد الذاتي وسند للقبول
+P risks/{id}/revoke revokeRisk M risk_acceptance Reason Risk risk_acceptance 24|سحب قبول قائم|لا تعديل للموعد الأصلي
+G followups/{id}/proofs proofs MAR - - *Proof verification 25|الإثباتات|فترة متابعة سارية
+C followups/{id}/proofs submitProof A followup_cycle ProofInput Proof verification,receipt 25|تقديم إثبات|دليل مأذون للمقارنة
+P followups/{id}/verifications verifyProof R followup_cycle Verification Proof verification,followup_cycle 25|التحقق الفني|مراجع متابعة غير مقدم الدليل وسند مطابق وإصداران
+C followups/{id}/returns confirmReturn R followup_cycle Return ReturnResult return_decision,followup_cycle 25|تقرير العودة|ظهور جديد ودورة مغلقة وإنشاء دورة واحدة عند القبول
+[Reviews K06]
+G engagements/{id}/draft draft A - - Draft working_draft 5|مسودة المحلل|المحرر المسند حاليًا
+U engagements/{id}/draft saveDraft A working_draft DraftInput Draft working_draft 5,27|حفظ مسودة|صفر للإنشاء فقط ولا تغيير للإصدارات المسلمة
+G engagements/{id}/preview preview A - - Preview working_draft,occurrence 5|فحص الجاهزية|هوية معاينة مشتقة من المحتوى والنسخ والأهلية
+C engagements/{id}/submissions submitDraft A working_draft SubmissionInput Submission draft_version,snapshot,snapshot_item 5,35|تسليم إصدار جديد|إعادة فحص السند وتجميد القيم والمراجع معًا
+G engagements/{id}/submissions submissions MAR - - *Submission draft_version,snapshot 5|سجل الإصدارات|لا يعاد توليد اللقطة من الحالي
+G submissions/{id}/items snapshotItems MAR - - *FrozenItem snapshot_item 5,35|بنود اللقطة|مواضع الأدلة وقت التسليم
+G submissions/{id}/decision decision MAR - - Decision review_decision,review_note 5|قرار المراجعة|الحصول على الملاحظات المأذونة
+C submissions/{id}/decision review R draft_version Review Decision review_decision,review_note,snapshot,report 5,6,28|قبول أو إرجاع|رقم الإصدار ولقطة مطابقة وسبب عند الإرجاع وقبول واحد
+G engagements/{id}/reports reports MAR - - *Report report 26|تقارير التكليف|إخفاء التحرير الجاري عن غير المراجع
+G reports/{id}/editor editor R - - Editor report,recommendation 6,17|نص التحرير|يلزم قبول وسند تحرير ساري
+U reports/{id}/editor editReport R report ReportInput Editor report,recommendation 6,17|تحرير التقرير|يحفظ النص اليدوي ولا يعتمد الاقتراح تلقائيًا
+Q reports/{id}/issue issueReport R report IssueReport Accepted report,report_version,job 6,26|اعتماد إصدار Word|بعد تحقق الملف فقط ويطابق بصمة المعاينة
+G reports/{id}/versions editions MR - - *Edition report_version 26|أثر الإصدارات|لا نص أو ملف للإصدار المستبدل
+G reports/{id}/file reportFile MR - - Word report_version,authorization 6,26,28|تنزيل النسخة الحالية|هوية إصدار مطلوبة وفحص جديد قبل الإتاحة
+C reports/{id}/corrections requestCorrection M report Correction CorrectionState report_correction 26|طلب تصحيح|سبب ونسخة سارية على المرجع نفسه
+Q corrections/{id}/apply applyCorrection R report_correction Replacement Accepted report_correction,report_version,job 26|اعتماد البديل|يبقى القديم ساريًا حتى ينجح الاستبدال الذري
+G reports/{id}/deliveries deliveries M - - *Delivery delivery 6,26|سجل التسليم|بصمة المستلم والإصدار التاريخي
+C reports/{id}/deliveries deliver M report DeliveryInput Delivery delivery,authorization,report_version 6,26,28|تسجيل استلام|مطابقة السند والمستلم والبصمة وأوقات الطلب والإتاحة والاستلام
+[Reviews K07]
+Q decisions/{id}/suggestions suggest R - SuggestInput SuggestionAccepted suggestion_request,job 6,17|اقتراح محلي|قرار قبول واحد ولا طلب ناجح سابق
+G decisions/{id}/suggestions suggestions R - - *Suggestion suggestion_request 17|سجل الاقتراحات|يظهر الفشل والمهلة
+P suggestions/{id}/cancel cancelSuggestion R suggestion_request Reason Suggestion suggestion_request 17|إلغاء الطلب|لا ينشر نتيجة متأخرة
+G suggestions/{id}/items suggestionItems R - - *SuggestionItem suggestion_item 6,17|بنود الاقتراح|بند من اللقطة نفسها
+P suggestion-items/{id}/choice chooseSuggestion R suggestion_item Choice SuggestionItem suggestion_item,recommendation 6,17|تثبيت اختيار بشري|نص بديل عند التحرير فقط
+[Operations K09]
+G components components M - - *Component component,health_measurement 18,32|حالة المكونات|الإتاحة الإدارية منفصلة عن الجاهزية وزمن العينة
+G components/{id}/measurements measurements M - - *Measurement health_measurement 18|مراقبة الموارد|المجهول ليس صفرًا
+U components/{id} updateComponent M component Settings Component component 18,32|تحديث مكوّن|إعدادات علنية من قائمة معتمدة دون مسارات أو أسرار
+G audit audit M - - *Audit audit_event,decision_context 28|سجل التدقيق|مراجع منقحة بلا مواد العملاء
+G alerts alerts M - - *Alert alert 18|الحوادث|الدورة الجديدة مستقلة عن السابقة
+P alerts/{id}/ack acknowledge M alert Ack Alert alert 18|إقرار حادث|مطابقة الدورة ولا يحل السبب
+G notifications notifications MAR - - *Notice notification 14|إشعارات المستلم|لا محتوى بعد سحب الأهلية
+P notifications/{id}/read markRead MAR notification ReadNotice Notice notification 14|تسجيل القراءة|للمستلم فقط دون إقرار الحادث
+G backup-schedules schedules M - - *Schedule backup_schedule 7|جدولة النسخ|لا أسرار للوجهة
+C backup-schedules newSchedule M - ScheduleInput Schedule backup_schedule 7|إضافة جدول|الوجهة مسجلة مسبقًا
+U backup-schedules/{id} updateSchedule M backup_schedule ScheduleInput Schedule backup_schedule 7|تعديل جدول|احتفاظ موجب ويوم للأسبوعي
+Q backups backup M - BackupInput BackupAccepted backup_attempt,job 7,19|نسخة يدوية|النجاح بعد تحقق مستقل
+G backups backups M - - *Backup backup_attempt 7|محاولات النسخ|الفشل لا ينتج حزمة موثوقة
+G bundles bundles M - - *Bundle backup_bundle,manifest_item 7,19|حزم النسخ|مراجع وبصمات دون مفاتيح
+Q bundles/rediscover rediscover M - Manifest Accepted backup_bundle,manifest_item,job 19|فحص بيان معزول|لا اختلاق محاولة نسخ
+Q bundles/{id}/restores restore M backup_bundle RestoreInput RestoreAccepted restore_attempt,job 7,19|استرداد معزول|منع الهدف الحي والتحقق من البصمة
+G restores/{id} restoreStatus M - - Restore restore_attempt 19|حالة الاسترداد|لا فتح تلقائي عند النجاح
+G restores/{id}/checks checks M - - *Check restore_check 19|مطابقة الاسترداد|سحب الإذن والتصحيح والأعمال الأحدث قبل أي فتح
+G schema contract M - - Spec account 1|وصف API01|ملف محلي للمدير دون أمثلة من بيانات العمل
+[Reviews K06]
+G reports/{id}/preview reportPreview R - - ReportPreview report,recommendation 6,26|معاينة التقرير الإنجليزي|ربط البصمة بإصدار النص والقالب والبنود واللقطة
+G reports/{id}/delivery-preview deliveryPreview M - - DeliveryPreview report_version,authorization 6,28|التحقق من أهلية تسليم النسخة|حصر المستلمين المأذونين ولا إنشاء لتسليم
+G reports/{id}/corrections corrections MR - - *CorrectionState report_correction 26|متابعة طلب التصحيح|مراجع حالية وسبب دون محتوى النسخة المستبدلة
+[Remediation K08]
+G clients/{id}/deadline-policies policies M - - *PolicyView deadline_policy 23|اختيار سياسة مهل|يقتصر على العميل نفسه
+[Remediation K08]
+G followups/{id}/history history MAR - - *CycleEvent followup_assignment,due_change,risk_acceptance,verification,return_decision 23,25|سجل المتابعة|يحجب تفاصيل التكليف السابق دون إذن منفصل
+[Findings K05]
+G engagements/{id}/summary summary MAR - - Summary occurrence,finding,reading 34|حصيلة السجلات والحالات|يبقي المجهول فارغًا ويحسب المؤكد على مستوى الحالة
+[Operations K09]
+G diagnostics diagnostics M - - Diagnostics job,job_lease,outbox_event,publish_attempt,effect 10,11,18|مؤشرات التعافي|أعداد مجمعة ووقت القياس دون حمولة أو معرف عامل
+[Access K01]
+G engagements/{id}/readiness readiness M - - Readiness engagement,assignment,scope_version,authorization,dictionary_version,delivery,followup_assignment 1,6,26,28|موانع الاعتماد والإغلاق|بيانات للقرار فقط ولا تغني عن الفحص عند الكتابة
+[Workflow K02]
+G tasks/{id}/preflight preflight A - - Preflight task,operation,dependency,operation_input,receipt,profile_version 2,8,30|معاينة تأكيد المهمة|يحسب أثر السياسة والنسخ وأسباب المنع لكل صف دون حجز أو إرسال
+[Evidence K04]
+G receipts/{id} receipt MAR - - Receipt receipt 3,33,35|تفاصيل الإيصال من رابط مباشر|تقييد الإيصال بالتكليف وفترة العرض
+G receipts/{id}/integrity integrity MAR - - *Integrity working_copy,integrity_check,receipt 3,15|سلامة الأصل ونسخ العمل|يعرض آخر نتيجة لكل نسخة مع وقتها ولا يكشف التخزين
+G observations/{id} observation MAR - - Observation observation,reading 4,22,35|الانتقال إلى موضع المشاهدة|الموضع المأذون في القراءة المحددة دون استبدال الإحالة التاريخية
+[Evidence K09]
+G profiles/{id} profile MAR - - Profile profile_version,reader_profile 16,30|استعادة الإصدار المحدد|السابق مرئي للتفسير فقط وتُستبعد المسودة من غير المدير
+U profiles/{id} editProfile M profile_version ProfileInput Profile profile_version 30|تحرير مسودة القارئ|طالب النسخة يحرر مسودة فقط والتغيير لا يبدل منشورًا
+[Findings K05]
+G findings/{id} finding MAR - - Finding finding,occurrence 4,22,27|استعادة النتيجة في سياقها|يشترط ظهورًا مأذونًا ويحجب بقية التكليفات
+G assets/{id}/sources assetSources MAR - - *AssetFact asset_source,asset,service,observation 4,33|سند الأصل والخدمة|يُظهر موضع الحقل في الدليل المسموح
+G findings/{id}/matches matches MAR - - *MatchView match_decision,finding 22|تاريخ المطابقة|يحتاج رؤية الطرفين معًا قبل كشف القرار السابق
+[Knowledge K05]
+G findings/{id}/enrichments enrichmentHistory MAR - - *EnrichmentView enrichment,reference_revision,finding 29|تفسير الأولوية والإثراء|نسخة المرجع والقاعدة وقت التطبيق دون إعادة كتابة حكم
+[Reviews K06]
+G submissions/{id} submission MAR - - SnapshotView draft_version,snapshot,review_decision 5,26,35|رأس اللقطة المسلّمة|نسخة ملخص المحلل والفجوات والأسانيد المجمدة دون جلب النص الحالي
+G reports/{id}/trace reportTrace M - - *Trace report_version,delivery,decision_context,audit_event 26,28|معاينة سجل التسليم المنقح|ترشيح خاص بالمستلم المقصود ولا يعرض سجل الإدارة أو نسخة ملف قديمة
+P corrections/{id}/cancel cancelCorrection M report_correction Reason CorrectionState report_correction,report_version 26|إلغاء طلب تصحيح معلّق|تحت قفل التصحيح قبل تثبيت البديل ولا يمس الساري
+[Remediation K08]
+G followups/{id} cycle MAR - - Cycle followup_cycle,followup_assignment 23,24,25|استعادة المتابعة من رابط|يفحص فترة متابعة مستقلة ويعرض الموعد الأصلي
+G followups/{id}/assignments cycleAssignments M - - *CycleAssignment followup_assignment 23,28|سجل مسؤولية المتابعة|يعرض فترات منفصلة للمالك والمراجع
+[Operations K09]
+G storage/locations locations M - - *Location component 7,19|الوجهات والأهداف المعزولة المسجلة|مراجع من الإعداد المحلي دون المسارات أو أسرار الاتصال
+G restores restores M - - *Restore restore_attempt,job 7,19|سجل محاولات الاسترداد|تتبّع المحاولة بعد انقطاع العميل
+G backups/{id} backupStatus M - - Backup backup_attempt,backup_bundle,job 7,19|التحقق من حصيلة النسخ|لا حزمة متاحة قبل نجاح التحقق
+G components/{id}/settings componentSettings M - - SettingsView component 18,32|إعدادات المكوّن القابلة للتعديل|عرض القيم العامة والافتراضيات فقط
+G storage/cleanup-preview cleanupPreview M - - CleanupPreview working_copy,backup_bundle 7,18,19|معاينة التنظيف|يفصل المؤهل عن المحمي ويحفظ آخر النسخ السليمة
+Q storage/cleanup cleanup M - CleanupRequest Accepted working_copy,backup_bundle,job 7,18,19|تأكيد التنظيف|يُعاد التحقق من الأهلية والبصمة ويُستبعد أي مورد أصبح مستخدمًا

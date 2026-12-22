@@ -1,0 +1,10 @@
+services:
+  broker:
+    volumes:
+      - messages:/var/lib/rabbitmq
+  db:
+    volumes:
+      - data:/var/lib/postgresql/data
+volumes:
+  data:
+  messages:
