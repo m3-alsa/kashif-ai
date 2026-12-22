@@ -119,6 +119,12 @@ def read(request,live,action,pk):
         return dict(mode="snapshot",through=job.last_seq,snapshot=view,events=[],has_more=False)
     through=after+len(events)
     return dict(mode="events",through=through,snapshot=None,has_more=through<job.last_seq,
-        events=[dict(event_id=e.pk,job_id=job.pk,sequence=e.sequence,contract_version=e.contract_version,
-            category=e.category,occurred_at=e.occurred_at,correlation_id=job.effect_key,
-            engagement_id=job.engagement_id,entity_id=job.owner_ref,data=e.data) for e in events])
+        events=[event_frame(job,e) for e in events])
+
+
+def event_frame(job,event):
+    """One representation shared by REST recovery and live notifications."""
+    return dict(event_id=event.pk, job_id=job.pk, sequence=event.sequence,
+                contract_version=event.contract_version, category=event.category,
+                occurred_at=event.occurred_at, correlation_id=job.effect_key,
+                engagement_id=job.engagement_id, entity_id=job.owner_ref, data=event.data)

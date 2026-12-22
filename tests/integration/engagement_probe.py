@@ -94,7 +94,10 @@ def main():
     stale_save = check_layout(analyst, other, path, first["id"])
     from alerts_probe import handoff
     stale_read = handoff(analyst,other)
+    from stream_probe import check_stream
+    stale_socket = check_stream(analyst,path,first["id"])
     assign(other)
+    stale_socket()
     stale_read()
     check(api(other,"notifications")["total"]>0,"replacement not notified")
     stale_save()
@@ -105,6 +108,7 @@ def main():
     check(api(other, terms)["total"] == 3, "transfer lost dictionary")
     api(analyst,path+"/scope",expected=404)
     fresh = assign(analyst)
+    stale_socket()
     stale_read()
     stale_save()
     check(fresh["id"]!=first["id"] and api(analyst,path)["period_id"]==fresh["id"], "old period reused")

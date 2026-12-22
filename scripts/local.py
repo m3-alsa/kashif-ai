@@ -256,7 +256,7 @@ def main():
         if args.action == "bootstrap":
             run("runtime", SERVER / "manage.py", "bootstrap_manager")
         if args.action == "serve":
-            run("runtime", SERVER / "manage.py", "runserver", "127.0.0.1:8011", "--noreload")
+            run("runtime", SERVER / "serve.py")
     finally:
         if test:
             # Unique per-run project, tmpfs only. Persistent projects never enter this block.

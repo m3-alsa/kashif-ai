@@ -88,13 +88,15 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    if action in ("createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout",
+    if action in ("createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "startSample", "taskAction", "operationAction",
                   "cancelEngagement", "updateClient", "revoke", "toggleReader", "profileTransition"):
         lock_directory()
     if not request.user.is_authenticated:
         raise Denied("sign_in_required")
-    actor = Account.objects.select_for_update().get(pk=request.user.pk)
+    # Workers hold a task lock before inserting a recipient FK. NO KEY UPDATE still
+    # serializes account writes but permits that FK check while a monitor waits on the task.
+    actor = Account.objects.select_for_update(no_key=True).get(pk=request.user.pk)
     request.actor = actor
     live = ActiveSession.objects.filter(
         account=actor, epoch=actor.session_epoch, expires_at__gt=timezone.now(),

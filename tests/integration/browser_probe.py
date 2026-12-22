@@ -5,23 +5,17 @@ import secrets
 import subprocess
 import sys
 from threading import Thread
-from wsgiref.simple_server import make_server, WSGIRequestHandler
+import socket
+import uvicorn
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "apps/server"))
 os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
-from django.core.wsgi import get_wsgi_application
-
-application = get_wsgi_application()
+from config.asgi import application
 from django.conf import settings
 from django.db import connection
 from django.test import override_settings
 from access.services import bootstrap
-
-
-class Quiet(WSGIRequestHandler):
-    def log_message(self, *args):
-        pass
 
 
 def main():
@@ -51,18 +45,20 @@ def main():
         user.must_change_password = False
         user.version += 1
         user.save(update_fields=["must_change_password", "version"])
-    with override_settings(ROOT_URLCONF=__name__), make_server(
-        "127.0.0.1",0,application,handler_class=Quiet
-    ) as http:
-        thread = Thread(target=http.serve_forever, daemon=True)
+    with override_settings(ROOT_URLCONF=__name__), socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+        sock.listen()
+        http = uvicorn.Server(uvicorn.Config(application, lifespan="off", proxy_headers=False,
+                                            ws="websockets-sansio",access_log=False,log_level="error"))
+        thread = Thread(target=http.run,kwargs={"sockets":[sock]},daemon=True)
         thread.start()
         try:
             env = {k:v for k,v in os.environ.items() if not k.startswith(("KASHIF_","DJANGO_"))}
-            env.update(WEB_ORIGIN=f"http://127.0.0.1:{http.server_port}", KASHIF_TEST_UI="1")
+            env.update(WEB_ORIGIN=f"http://127.0.0.1:{sock.getsockname()[1]}", KASHIF_TEST_UI="1")
             subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret+"\n"+analyst_secret,
                            text=True,check=True,cwd=ROOT,timeout=180)
         finally:
-            http.shutdown()
+            http.should_exit=True
             thread.join()
 
 

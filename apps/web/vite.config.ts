@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 
 // Preserve the browser Host header so Django can validate the same-origin CSRF token.
 const proxy = {
+  "/ws/v1/": { target: "ws://127.0.0.1:8011", ws: true },
   "/health/ready/": { target: "http://127.0.0.1:8011" },
   "/api/v1/": { target: "http://127.0.0.1:8011" },
 };

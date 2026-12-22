@@ -7,7 +7,8 @@ from access import services
 from access.mandates import found, require, visible
 from access.models import ViewPreference
 from workflow.interventions import authorized
-from workflow.models import Attempt, JobEvent, Operation
+from workflow.models import Attempt, Job, JobEvent, Operation
+from workflow.sample import CHILD
 from .inputs import identifier, json_body, number
 
 VIEW = "operations"
@@ -105,10 +106,11 @@ def snapshot(request, live, pk):
     updates = dict(JobEvent.objects.filter(job__engagement_id=pk,job__attempt_id__isnull=False)
                    .values("job__attempt_id").annotate(latest=Max("occurred_at"))
                    .values_list("job__attempt_id","latest"))
+    jobs = dict(Job.objects.filter(engagement_id=pk,owner_type=CHILD).values_list("attempt_id","id"))
     rows = []
     for op in operations:
         profile = op.profile_version
-        history = [dict(id=a.pk, number=a.number, started=a.started_at, ended=a.ended_at,
+        history = [dict(id=a.pk, job_id=jobs.get(a.pk), number=a.number, started=a.started_at, ended=a.ended_at,
                         outcome=a.outcome, reason=a.reason, updated=updates.get(a.pk), output_id=sample_output(a.pk))
                    for a in op.attempt_set.all()]
         rows.append(dict(id=op.pk, task_id=op.task_id, task_number=op.task.number, task_name=op.task.name,
