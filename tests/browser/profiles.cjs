@@ -46,6 +46,7 @@ module.exports=async function profiles(page,analyst) {
     await page.select("select[name=setting]",source==="nmap"?"hosts":"partial_review");
     await click("[data-save-profile]");
     await wait("[data-profile-state=draft]");
+    await wait(".rCompare .changed");
     if(source==="nuclei") await capture("jsonl");
     await publish();
     await page.goto(pinned,{waitUntil:"networkidle0"});

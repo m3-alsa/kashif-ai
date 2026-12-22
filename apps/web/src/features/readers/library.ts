@@ -1,0 +1,65 @@
+import registry from "../../../../../packages/reader-contracts.json";
+import type {Profile,Reader,ProfileInput,Session} from "../../../../../docs/api/contracts";
+import {api} from "../access/api";
+
+export type Source = keyof typeof registry;
+export type {Profile,Reader,ProfileInput,Session};
+export const sources = {
+  nmap:{name:"Nmap",title:"Reading profiles",format:"XML",description:"Choose host and service sections and how to handle incomplete records."},
+  nuclei:{name:"Nuclei",title:"Result templates",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
+};
+export const packages = registry as Record<Source,ProfileInput>;
+const captions:Record<string,string>={hosts_services:"Hosts and services",true:"Yes",false:"No",flag:"Flag for review",reject:"Reject file"};
+export const label=(key:string)=>captions[key]??key.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
+export const time=(stamp:string|null)=>stamp?new Date(stamp).toLocaleString("en-GB"):"No measurement";
+export const base=(source:Source)=>"/integrations/"+source;
+export function link(source:Source,reader:string,revision?:string,view?:string){
+  const query=new URLSearchParams({reader});
+  if(revision)query.set("revision",revision);
+  if(view)query.set("view",view);
+  return base(source)+"?"+query;
+}
+
+async function pages<T>(path:string) {
+  const items:T[]=[];
+  let cursor:string|null=null;
+  do {
+    const result:{items:T[];next_cursor:string|null}=await api(path+"?limit=100"+(cursor?"&cursor="+encodeURIComponent(cursor):""));
+    items.push(...result.items);
+    cursor=result.next_cursor;
+  } while(cursor);
+  return items;
+}
+
+export type Library={readers:Reader[];reader?:Reader;versions:Profile[];selected?:Profile};
+
+export async function load(source:Source|undefined,readerId:string|null,revision:string|null):Promise<Library> {
+  const readers=await pages<Reader>("readers");
+  if(!source)return {readers,versions:[]};
+  const matches=readers.filter(r=>r.source===source);
+  const reader=readerId?matches.find(r=>r.id===readerId):matches[0];
+  if((readerId||revision)&&!reader)throw new Error("Reader unavailable");
+  if(!reader)return {readers,versions:[]};
+  const versions=await pages<Profile>("readers/"+reader.id+"/versions");
+  versions.sort((a,b)=>b.revision-a.revision);
+  const id=revision??versions[0]?.id;
+  // Redirecting a historical link to the latest publication would change its meaning.
+  if(id&&!versions.some(v=>v.id===id)) throw new Error("Revision unavailable");
+  const selected=id?await api<Profile>("profiles/"+id):undefined;
+  if(selected&&(selected.profile_id!==reader.id||selected.version!==versions.find(v=>v.id===id)?.version))
+    throw new Error("Revision changed");
+  return {readers,reader,versions,selected};
+}
+
+/** Verify the static catalog at the UI boundary too. The server repeats all checks. */
+export function compatible(source:Source,p:ProfileInput|Profile) {
+  const pkg=packages[source], spec=p.input_spec;
+  return pkg.reader_release===p.reader_release && pkg.contract_version===p.contract_version &&
+    pkg.format===p.format && Number.isSafeInteger(spec.max_bytes) && spec.max_bytes>0 &&
+    spec.max_bytes<=pkg.input_spec.max_bytes &&
+    pkg.input_spec.options.every(rule=>{
+      const value=p.defaults.find(v=>v.key===rule.key)?.value;
+      return value!==undefined && (rule.kind==="boolean"?["true","false"].includes(value):rule.choices.includes(value)) &&
+        (rule.editable || (value==="true"&&!p.allowed_changes.includes(rule.key)));
+    });
+}

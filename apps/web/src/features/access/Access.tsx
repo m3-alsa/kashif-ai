@@ -4,7 +4,8 @@ import { ArrowRight, BookOpen, Fingerprint, FlaskConical, KeyRound, LogOut, Shie
 import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
-import { Library, BriefcaseBusiness } from "lucide-react";
+import { Library, BriefcaseBusiness, Blocks } from "lucide-react";
+import { ReadingLibrary } from "../readers/ReadingLibrary";
 import { Engagements } from "../engagements/Engagements";
 import { DictionaryView } from "../knowledge/Dictionary";
 import "./access.css";
@@ -141,6 +142,7 @@ export function Access() {
   const audit = pathname==="/audit";
   const dictionary = pathname==="/dictionary";
   const cases = pathname==="/engagements";
+  const readers = pathname==="/integrations"||pathname.startsWith("/integrations/");
   return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <header><Link to="/"><img src="/logo.png" alt="kashif AI"/></Link>
       <div><strong><bdi>{session.user.display_name}</bdi></strong><small>{session.user.role}</small></div>
@@ -150,15 +152,16 @@ export function Access() {
       {notice && <p role="status">{notice}</p>}
       <div className="accessLinks">
         {manager && <>
-          <Link to="/accounts" aria-current={!audit&&!dictionary&&!cases?"page":undefined}><Users/> Accounts</Link>
+          <Link to="/accounts" aria-current={!audit&&!dictionary&&!cases&&!readers?"page":undefined}><Users/> Accounts</Link>
           <Link to="/audit" aria-current={audit?"page":undefined}><ShieldCheck/> Audit log</Link>
           <a href="/api/v1/schema" target="_blank" rel="noopener"><BookOpen/> API schema</a>
         </>}
         <Link to="/dictionary" aria-current={dictionary?"page":undefined}><Library/> Dictionary</Link>
         <Link to="/engagements" aria-current={cases?"page":undefined}><BriefcaseBusiness/> {manager?"Clients & engagements":"My engagements"}</Link>
+        <Link to="/integrations" aria-current={readers?"page":undefined}><Blocks/> Tool integrations</Link>
         <Link to="/sample"><FlaskConical/> Sample workspace</Link>
       </div>
-      {cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> : manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
+      {readers ? <ReadingLibrary session={session}/> : cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> : manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
         <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}
     </main>
