@@ -28,7 +28,7 @@ export async function api<T>(path:string, options:Options={}):Promise<T> {
   const headers = new Headers();
   if (options.period) headers.set("X-Period-ID",options.period);
   if (options.key) headers.set("Idempotency-Key",options.key);
-  if (options.version) headers.set("X-Expected-Version",String(options.version));
+  if (options.version!==undefined) headers.set("X-Expected-Version",String(options.version));
   if (options.method) {
     const token = await api<Csrf>("auth/csrf");
     headers.set("X-CSRFToken",token.csrf_token);

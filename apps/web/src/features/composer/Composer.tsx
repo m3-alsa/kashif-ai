@@ -54,6 +54,7 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
     </div>
     <div className="cBar">
       <h1>{task?"Task #"+task.number:selected?"New staged task":"Staged tasks"}</h1>
+      {!selected&&<Link className="button" data-workspace to={base.replace("/composer","/workspace")}>Operations workspace</Link>}
       {!selected&&analyst&&<Link className="button primary" data-new-task to={base+"&task=new"}><Plus/> New task</Link>}
       {selected&&<span className="cBadge"><Layers3/> {analyst?"Draft editor":"Read only"} · Sample inputs</span>}
     </div>

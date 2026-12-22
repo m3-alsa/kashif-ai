@@ -68,6 +68,7 @@ function Board({id,period,caseId,analyst}:Route){
       {captions[action]}{action==="cancel"?(target?" row":" task"):""}</button>);
   return <section className="monitor" data-monitor={run.state}>
     <div className="mLine"><Link to={"/composer?case="+caseId+"&period="+period}><ArrowLeft/> Staged tasks</Link>
+      <Link className="button" data-workspace to={"/workspace?case="+caseId+"&period="+period+"&task="+id}>Operations workspace</Link>
       <span className="mSample"><FlaskConical/> Synthetic run · {title(run.scenario)}</span></div>
     <div className="mLine mTitle"><div><h1><small>#{run.number}</small> {run.name}</h1>
       <div className="mMeta"><strong data-state={run.state}>{title(run.state)}</strong>

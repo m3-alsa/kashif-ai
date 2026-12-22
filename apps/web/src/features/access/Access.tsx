@@ -11,6 +11,7 @@ import { DictionaryView } from "../knowledge/Dictionary";
 import "./access.css";
 import { Composer } from "../composer/Composer";
 import { Monitor } from "../monitor/Monitor";
+import {Workspace} from "../workspace/Workspace";
 
 
 function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Session|null)=>void}) {
@@ -145,7 +146,8 @@ export function Access() {
   const dictionary = pathname==="/dictionary";
   const composer = pathname==="/composer";
   const monitor = pathname==="/monitor";
-  const cases = pathname==="/engagements" || composer || monitor;
+  const workspace = pathname==="/workspace";
+  const cases = pathname==="/engagements" || composer || monitor || workspace;
   const readers = pathname==="/integrations"||pathname.startsWith("/integrations/");
   return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <header><Link to="/"><img src="/logo.png" alt="kashif AI"/></Link>
@@ -165,7 +167,7 @@ export function Access() {
         <Link to="/integrations" aria-current={readers?"page":undefined}><Blocks/> Tool integrations</Link>
         <Link to="/sample"><FlaskConical/> Sample workspace</Link>
       </div>
-      {monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
+      {workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>

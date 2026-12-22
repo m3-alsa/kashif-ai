@@ -1,0 +1,108 @@
+.console main:has(.wDesk) {max-width:1560px}
+.wDesk {display:grid;gap:16px;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums}
+.wDesk.dark {padding:18px;border-radius:16px}
+.wDesk :is(button,.button) {padding-inline:11px;min-height:35px}
+.wDesk svg {width:16px;height:16px;flex:none}
+.wLine {display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+.wGrow {flex:1;min-width:0;overflow-wrap:anywhere}
+.wDesk small,.wDesk p {color:var(--muted);font-size:.8rem}
+.wCrumb,.wFoot {font-size:.86rem;font-weight:600;color:var(--muted)}
+.wCrumb :is(a,small),.wFoot a {display:inline-flex;align-items:center;gap:6px}
+.wCrumb small {color:var(--accent);background:var(--tint);padding:5px 10px;border-radius:5px}
+.wTitle h1 {font-size:1.65rem;letter-spacing:-.03em}
+.wMetrics {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.wDesk .wMetrics button {display:grid;justify-content:start;text-align:left;gap:4px;padding:12px 16px;
+  white-space:normal;box-shadow:var(--drop);color:var(--muted);font-size:.8rem;position:relative}
+.wMetrics strong {font-size:1.4rem;color:var(--ink);line-height:1.15}
+.wMetrics button:after {content:"";width:8px;height:8px;border-radius:50%;background:var(--dot,#8a98a9);position:absolute;right:13px;top:16px}
+.wDesk .gap {--dot:#dc5860}
+.wDesk .waiting {--dot:#de982b}
+.wDesk .done {--dot:#199874}
+.wDesk .active {--dot:#169ad6}
+.wDesk button[aria-pressed=true] {background:var(--tint);border-color:var(--accent);color:var(--accent)}
+.wDesk .wMetrics button[aria-pressed=true] {background:#11375d;color:#daefff;border-color:#11375d}
+.wMetrics button[aria-pressed=true] strong {color:white}
+.wCard,.wPanel,.wEmpty {background:var(--card);border:1px solid var(--rule);border-radius:12px;box-shadow:var(--drop);overflow:hidden}
+.wTools {padding:12px 16px;gap:12px}
+.wTabs {display:flex;gap:2px;min-width:0}
+.wDesk .wTabs button {background:transparent;color:var(--muted);border:none;border-radius:6px;font-size:.82rem}
+.wDesk .wTabs button[aria-pressed=true] {background:var(--tint);color:var(--accent)}
+.wDesk .wSearch {display:flex;align-items:center;background:var(--soft);padding-inline:10px;gap:7px;
+  min-width:min(230px,100%);color:var(--muted);border:1px solid var(--control);border-radius:8px}
+.wDesk .wSearch input {border:none;background:transparent;min-width:0;width:100%;padding:8px 2px;color:var(--ink);font-size:.84rem}
+.wDesk select {background:var(--card);color:var(--ink);border:1px solid var(--control);max-width:min(245px,100%);padding:8px;border-radius:7px;font-size:.84rem}
+.wScroll {overflow:auto;max-height:390px;scroll-padding:45px 12px 0 230px}
+.wScroll table {table-layout:fixed;min-width:100%}
+.wDesk .wScroll :is(td,th) {min-width:0;width:auto;padding-inline:12px;overflow-wrap:anywhere}
+.wScroll th {position:sticky;top:0;z-index:2;border-top:1px solid var(--rule)}
+.wScroll th button {padding:0;white-space:normal}
+.wScroll tr {background:var(--card)}
+.wScroll tr[aria-selected=true] {background:var(--hover)}
+.wScroll tr>*:first-child {position:sticky;left:0;z-index:1;box-shadow:1px 0 var(--rule)}
+.wScroll td:first-child {background:inherit}
+.wScroll th:first-child {z-index:3}
+.wScroll .wName {display:grid;gap:2px;text-align:left;background:none;color:var(--ink);border:none;padding:0}
+.wName small {font-weight:400}
+.wScroll .wPin {padding:7px;min-height:30px}
+.wDesk.wCompact .wScroll td {height:46px;padding-block:4px;font-size:.8rem}
+.wLetter {display:inline-grid;place-items:center;color:white;background:#106fa4;width:24px;height:24px;border-radius:6px;font-size:.8rem}
+.wScroll .wLetter {margin-left:auto}
+.wPanel[data-slot="1"] .wLetter {background:#6351aa}
+.wBadge {display:inline-flex;align-items:center;gap:6px;font-size:.81rem;font-weight:600}
+.wBadge:before {content:"";width:8px;height:8px;background:var(--dot,#8a98a9);border-radius:50%}
+.wScroll progress {display:block;width:90%;height:7px;accent-color:#1084b6}
+.wSummary,.wFoot {padding:10px 16px;border-top:1px solid var(--rule);background:var(--soft);justify-content:space-between}
+.wPanels {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.wPanels.single {grid-template-columns:minmax(0,1fr)}
+.wPanel {display:flex;flex-direction:column}
+.wPanel>.wLine:first-child {padding:16px 18px 10px;gap:12px}
+.wPanel h2,.wConfig h2 {font-size:1rem}
+.wPanel h2 small {margin-left:6px}
+.wPanel>.wLine:first-child :is(button,.button) {padding:7px;min-height:30px}
+.wAttempt {padding:0 18px 10px;justify-content:space-between}
+.wPanel .wTabs {padding:0 12px;gap:5px;border-bottom:1px solid var(--rule)}
+.wPanel .wTabs button {border-radius:0;border-bottom:2px solid transparent}
+.wPanel .wTabs button[aria-pressed=true] {border-color:var(--accent);background:transparent}
+.wBody {padding:17px 18px;min-height:133px;flex:1;font-size:.86rem;overflow-wrap:anywhere}
+.wBody code {display:block;margin:10px 0;background:var(--soft);border:1px solid var(--rule);color:var(--accent);padding:10px;border-radius:6px}
+.wBody dl {display:grid;grid-template-columns:auto 1fr;gap:7px 20px}
+.wBody dt {color:var(--muted)}
+.wBody dd {margin:0}
+.wBody ol {margin:0;padding:0}
+.wBody li {display:flex;align-items:center;gap:9px;padding:6px 0;flex-wrap:wrap}
+.wBody li svg {color:var(--accent)}
+.wBody time {color:var(--muted);margin-left:auto;font-size:.8rem}
+.wFoot small {overflow-wrap:anywhere}
+.wEmpty {padding:28px;text-align:center;color:var(--muted);border-style:dashed;align-content:center}
+.wPrompt {padding:12px;background:var(--tint);border-radius:10px}
+.console .wConfig {width:min(610px,96vw);background:var(--card);padding:20px}
+.wConfig::backdrop {background:#091b3959}
+.wConfig>.wLine {justify-content:space-between}
+.wConfig p {margin:8px 0}
+.wChoices {margin:15px 0;max-height:52vh;overflow:auto}
+.wChoices .wLine {padding:4px;border-top:1px solid var(--rule)}
+.wChoices label {display:flex;align-items:center;gap:7px;font-size:.86rem}
+.wChoices input[type=range] {width:100px;padding:0}
+.wChoices button {padding:5px;min-height:29px}
+@media(max-width:960px){
+  .wMetrics {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wPanels {grid-template-columns:minmax(0,1fr)}
+  .wTitle h1 {flex-basis:100%}
+}
+@media(max-width:600px){
+  .wDesk {gap:10px}
+  .wDesk.dark {padding:8px}
+  .wDesk .wMetrics button {padding:9px;font-size:.72rem}
+  .wMetrics strong {font-size:1.12rem}
+  .wDesk .wTitle button {font-size:.76rem;padding-inline:7px}
+  .wDesk .wTabs {width:100%;gap:0;justify-content:space-between;padding:0}
+  .wDesk .wTabs button {padding-inline:5px;font-size:.77rem}
+  .wScroll tr>*:first-child {position:static}
+  .wScroll tr>th:first-child {position:sticky;left:auto}
+  .wDesk .wTools select {flex:1;min-width:0}
+  .wPanel>.wLine:first-child {padding:10px;gap:7px}
+  .wDesk .wConfig {padding:12px}
+  .wChoices input[type=range] {width:62px}
+  .wChoices .wLine {gap:4px}
+  .wChoices .wLine>svg {display:none}
+}
