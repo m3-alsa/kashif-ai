@@ -149,6 +149,27 @@ def account_write(request, live, action, key, version, body, target_id):
             raise Denied("pending" if record.state == "pending" else "invalid_transition",409)
         request.replay = True
         return Account.objects.get(pk=record.result_ref)
+    # A validated but rejected decision must keep its key. The inner savepoint
+    # rolls back account effects, while the outer transaction records the refusal.
+    try:
+        with transaction.atomic():
+            user = apply_change(action, body, target_id, version)
+    except Denied as refusal:
+        finish(record, "rejected", None)
+        return refusal
+    finish(record, "committed", user.id)
+    return user
+
+
+def finish(record, state, reference):
+    record.state = state
+    record.result_ref = reference
+    record.finished_at = timezone.now()
+    record.version += 1
+    record.save(update_fields=["state","result_ref","finished_at","version"])
+
+
+def apply_change(action, body, target_id, version):
     if action == "createAccount":
         login = body["login"].strip().lower()
         if Account.objects.filter(login=login).exists():
@@ -175,9 +196,4 @@ def account_write(request, live, action, key, version, body, target_id):
         user.is_active = body["is_active"]
         user.version += 1
         user.save(update_fields=["display_name","is_active","version","session_epoch"])
-    record.state = "committed"
-    record.result_ref = user.id
-    record.finished_at = timezone.now()
-    record.version += 1
-    record.save(update_fields=["state","result_ref","finished_at","version"])
     return user

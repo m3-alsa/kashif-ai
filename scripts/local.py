@@ -104,7 +104,9 @@ def main():
     scratch = tempfile.TemporaryDirectory(prefix="kashif-check-") if test else None
     try:
         if args.action not in modes:
-            docker("up", "-d", "--wait", "--wait-timeout", "120", "db", "broker")
+            # Browser-only checks do not submit jobs. Avoid starting a second broker.
+            services = ["db"] if args.browser else ["db", "broker"]
+            docker("up", "-d", "--wait", "--wait-timeout", "120", *services)
         endpoint = docker("port", "db", "5432", capture=True).strip()
         host, port = endpoint.rsplit(":", 1)
         if host != "127.0.0.1" or not 1024 <= int(port) <= 65535:
@@ -186,8 +188,8 @@ def main():
             run("runtime", probe, "runtime", str(baseline))
             if args.browser:
                 run("runtime", ROOT / "tests/integration/browser_probe.py")
-            else:
-                run("runtime", ROOT / "tests/integration/access_probe.py")
+                return
+            run("runtime", ROOT / "tests/integration/access_probe.py")
             recovery = ROOT / "tests/integration/recovery_probe.py"
             mq = broker_settings()
             docker("stop", "broker")

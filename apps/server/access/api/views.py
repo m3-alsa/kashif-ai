@@ -132,8 +132,11 @@ def handle(request, action, pk):
         return dict(state=record.state,result_ref=record.result_ref,finished_at=stamp(record.finished_at))
     if action in ("createAccount","updateAccount"):
         key = identifier(request,"Idempotency-Key")
-        request.target = services.account_write(request,live,action,key,version,payload(request,action),pk)
-        return account(request.target)
+        result = services.account_write(request,live,action,key,version,payload(request,action),pk)
+        if isinstance(result, Denied):
+            return result
+        request.target = result
+        return account(result)
     raise Denied("not_found",404)
 
 
@@ -150,6 +153,9 @@ def endpoint(request, actions, pk=None):
     try:
         with transaction.atomic():
             data = handle(request,action,pk)
+            if isinstance(data, Denied):
+                access_event(ref, action, "denied", request.actor, reason=data.code)
+                return failure(ref, data)
             if action not in ("csrf","session") and not getattr(request,"replay",False):
                 access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None))
             response = reply(ref,data,201 if action=="createAccount" else 200)

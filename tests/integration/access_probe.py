@@ -108,7 +108,12 @@ def main():
     for path in ("accounts","audit","schema"):
         api(a,path,expected=403)
     url = "accounts/"+item["id"]
-    api(b,url,edit,409,period=period,key=uuid4(),version=1,method="put")
+    rejected = uuid4()
+    api(b,url,edit,409,period=period,key=rejected,version=1,method="put")
+    refused = api(b,f"requests/{rejected}?action=updateAccount",period=period)
+    check(refused["state"]=="rejected" and refused["result_ref"] is None, "missing refusal receipt")
+    conflict = api(b,url,edit,409,period=period,key=rejected,version=4,method="put")
+    check(conflict["code"]=="key_conflict","a refused key was reused for a new edit")
     token = uuid4()
     for _ in range(2):
         disabled = api(b,url,edit,period=period,key=token,version=4,method="put")

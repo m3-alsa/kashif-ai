@@ -20,7 +20,7 @@ async function run() {
     }
     if (process.env.KASHIF_TEST_UI === '1') {
       const secret = randomBytes(22).toString('base64url');
-      async function submit() { await page.click('form button[type=submit]'); }
+      async function submit() { await page.click('form:not(.toolbar) button[type=submit]'); }
       async function login(password) {
         await wait('input[name=login]');
         await page.type('input[name=login]', 'ui-owner');
