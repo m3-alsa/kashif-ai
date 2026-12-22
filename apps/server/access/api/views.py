@@ -14,7 +14,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
 from evidence import api as readers
-from workflow import composer
+from workflow import composer, interventions
 from knowledge.api import views as dictionary
 from operations.models import AuditEvent
 from operations.records import access_event
@@ -79,6 +79,8 @@ def page(request, live, action, parent=None):
     if accounts:
         rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
         project = account
+    elif action == "attempts":
+        rows, project = interventions.attempts(request, live, parent)
     elif action == "tasks":
         rows, project = composer.listing(request, live, parent)
     elif action in readers.PAGES:
@@ -119,12 +121,19 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    scoped_status = action == "requestStatus" and request.GET.get("action") in composer.WRITES
+    assignment_writes = composer.WRITES | interventions.WRITES
+    scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
-    scoped = scoped_status or action in composer.WRITES
+    scoped = scoped_status or action in assignment_writes
     actor, live = services.authorize(request, action, None if scoped else period)
     if scoped_status:
         live = composer.assignment(actor, identifier(request, "X-Period-ID"))
+    if action in interventions.WRITES:
+        return interventions.write(request, live, action, pk)
+    if action == "attempts":
+        return page(request,live,action,pk)
+    if action in interventions.READS:
+        return interventions.read(request,live,action,pk)
     if action in composer.WRITES:
         expected = number(request.headers.get("X-Expected-Version",""),9007199254740991) if action == "replaceTask" else None
         return composer.write(request, live, action, pk, expected)
@@ -185,7 +194,7 @@ def endpoint(request, actions, pk=None):
         return failure(ref, Denied("invalid",405))
     query = {"tasks":{"limit","cursor"}, "audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
-             "requestStatus":{"action"}}.get(action,set())
+             "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in (engagements.PAGES | readers.PAGES):
         query = {"limit","cursor"}
         if action in ("listClients","listEngagements"):
@@ -202,7 +211,8 @@ def endpoint(request, actions, pk=None):
                 access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None))
             created = action in (engagements.CREATES | readers.CREATES) or action in {
                 "createAccount", "createDictionary", "addEntry", "createTask"}
-            response = reply(ref,data,201 if created else 200)
+            status = 202 if action in interventions.ACTIONS else 201 if created or action=="startSample" else 200
+            response = reply(ref,data,status)
         return response
     except Denied as problem:
         error = problem

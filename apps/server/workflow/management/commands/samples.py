@@ -1,0 +1,111 @@
+"""One local, fair, sample-only scheduler. AMQP never carries user data or options."""
+from datetime import timedelta
+from time import monotonic,sleep
+
+from django.conf import settings
+from django.core.management.base import BaseCommand
+from django.db import close_old_connections, transaction
+from django.db.models import Exists, OuterRef, Q
+
+from access.mandates import bump
+from access.models import Assignment, Engagement
+from access.services import lock_directory
+from workflow import broker, jobs, outbox, sample
+from workflow.envelope import decode
+from workflow.models import Job, OutboxEvent, Task
+
+
+def eligible(task, rows):
+    """Recheck live authority and trust on every block. Supersession preserves a trusted pin."""
+    now=jobs.now()
+    case=Engagement.objects.filter(pk=task.engagement_id,status="active",client__active=True,
+        starts_at__lte=now,ends_at__gt=now,scope_version__effective_at__lte=now,
+        scope_version__authorization__revoked_at__isnull=True,scope_version__authorization__purpose="assessment",
+        scope_version__authorization__starts_at__lte=now,scope_version__authorization__ends_at__gt=now)
+    grant=Assignment.objects.filter(engagement_id=task.engagement_id,role="analyst",account__is_active=True,
+        starts_at__lte=now,ends_at=None)
+    return case.exists() and grant.exists() and all(r.profile_version.profile.active and
+        r.profile_version.state in ("published","retired") for r in rows if r.state not in sample.FINAL)
+
+
+@transaction.atomic
+def step(job_id,message):
+    """A cursor consumes at most one delivery. A later command supersedes earlier wake-ups."""
+    lock_directory()
+    root=Job.objects.filter(pk=job_id,owner_type=sample.ROOT,queue=sample.QUEUE,contract_version=1).first()
+    if not root:
+        return "invalid"
+    task=Task.objects.select_for_update().get(pk=root.owner_ref,engagement_id=root.engagement_id)
+    root=Job.objects.select_for_update().get(pk=job_id)
+    sent=OutboxEvent.objects.filter(job=root,message_id=message,topic=sample.QUEUE).first()
+    if not sent:
+        return "invalid"
+    if root.state!="queued" or not root.jobevent_set.filter(pk=sent.event_ref,sequence=root.last_seq).exists():
+        return "duplicate"
+    if root.available_at>jobs.now():
+        return "busy"
+    rows=list(task.operation_set.select_related("profile_version__profile").order_by("position"))
+    if task.state!="cancelling" and not eligible(task,rows):
+        bump(task,state="waiting")
+        sample.record(root,"waiting","authority_or_reader")
+    else:
+        sample.settle(task,root,rows)
+    return "done"
+
+
+@transaction.atomic
+def recover():
+    """A confirmed message lost with a broker can be reissued at its original cursor."""
+    now=jobs.now()
+    recent=OutboxEvent.objects.filter(job_id=OuterRef("pk"),topic=sample.QUEUE).filter(
+        Q(confirmed_at__isnull=True)|Q(confirmed_at__gt=now-timedelta(seconds=30)))
+    root=Job.objects.select_for_update(skip_locked=True).filter(~Exists(recent),owner_type=sample.ROOT,
+            state="queued",available_at__lte=now).order_by("available_at").first()
+    if root:
+        sample.dispatch(root,root.jobevent_set.get(sequence=root.last_seq))
+
+
+def cycle(ch):
+    attempt=outbox.reserve(sample.QUEUE)
+    if attempt:
+        broker.send(ch,attempt.outbox)
+        outbox.record(attempt,"confirmed")
+    method, props, body=ch.basic_get(sample.QUEUE,auto_ack=False)
+    if not method:
+        return False
+    try:
+        delivery=decode(body,props.message_id)
+    except ValueError:
+        ch.basic_reject(method.delivery_tag,requeue=False)
+        return True
+    state=step(*delivery)
+    if state in ("done","duplicate"):
+        if state=="done" and settings.ENVIRONMENT=="test":
+            # Redeliver precisely the same AMQP message before acknowledging it.
+            if not method.redelivered:
+                ch.basic_reject(method.delivery_tag,requeue=True)
+                return True
+            raise RuntimeError("Duplicate delivery advanced a checkpoint")
+        ch.basic_ack(method.delivery_tag)
+    else:
+        ch.basic_reject(method.delivery_tag,requeue=state=="busy")
+    return True
+
+
+class Command(BaseCommand):
+    help="Process neutral sample checkpoints on an isolated queue"
+
+    def handle(self,*args,**kwargs):
+        next_repair=0
+        while True:
+            try:
+                with broker.channel(sample.QUEUE) as ch:
+                    while True:
+                        close_old_connections()
+                        if monotonic()>=next_repair:
+                            recover()
+                            next_repair=monotonic()+10
+                        if not cycle(ch):
+                            ch.connection.sleep(.18)
+            except broker.TRANSPORT_ERRORS:
+                sleep(2)

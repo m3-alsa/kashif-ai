@@ -170,3 +170,36 @@ class Dependency(Record):
 
     class Meta:
         db_table = "k_dependency"
+
+
+class WorkflowDecision(Record):
+    """An intervention is independent of its later outcome at a safe point."""
+
+    engagement = reference("access.Engagement")
+    task = reference(Task)
+    operation = reference(Operation, null=True)
+    request = reference("access.RequestRecord")
+    actor = reference("access.Account")
+    authority = reference("access.DecisionContext")
+    action = models.CharField(max_length=32)
+    reason = models.TextField(null=True)
+    expected_version = models.BigIntegerField()
+
+    class Meta:
+        db_table = "k_workflow_decision"
+
+
+class Attempt(Versioned):
+    """Only a fresh execution increments the number. Resumption preserves the attempt."""
+
+    operation = reference(Operation)
+    engagement = reference("access.Engagement")
+    number = models.IntegerField()
+    previous = reference("self", null=True)
+    reason = models.TextField(null=True)
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True)
+    outcome = models.CharField(max_length=32, db_default="running")
+
+    class Meta:
+        db_table = "k_attempt"

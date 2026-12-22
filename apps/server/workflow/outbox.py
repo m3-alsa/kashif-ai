@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import F, OuterRef, Subquery
 
 from .envelope import QUEUE, VERSION
 from .jobs import now
@@ -9,13 +10,19 @@ from .models import OutboxEvent, PublishAttempt
 
 
 @transaction.atomic(durable=True)
-def reserve():
+def reserve(topic=QUEUE):
     """Persist the attempt first. A crash leaves an unknown outcome and a bounded hold."""
     stamp = now()
-    row = (OutboxEvent.objects.select_for_update(skip_locked=True)
-           .filter(topic=QUEUE, contract_version=VERSION, job__isnull=False,
-                   available_at__lte=stamp, confirmed_at__isnull=True)
-           .order_by("available_at", "pk").first())
+    ready = OutboxEvent.objects.select_for_update(skip_locked=True, of=("self",)).filter(
+        topic=topic, contract_version=VERSION, job__isnull=False, available_at__lte=stamp, confirmed_at__isnull=True)
+    if topic==QUEUE:
+        row = ready.order_by("available_at","pk").first()
+    else:
+        # Pick the least recently served engagement first, then its oldest eligible item.
+        last = PublishAttempt.objects.filter(outbox__topic=topic,
+            outbox__job__engagement_id=OuterRef("job__engagement_id")).order_by("-sent_at")
+        row = ready.annotate(served=Subquery(last.values("sent_at")[:1])).order_by(
+            F("served").asc(nulls_first=True),"available_at","pk").first()
     if not row:
         return None
     attempt = PublishAttempt.objects.create(outbox=row, sent_at=stamp, outcome="unknown")

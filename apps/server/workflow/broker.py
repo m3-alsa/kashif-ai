@@ -14,7 +14,7 @@ TRANSPORT_ERRORS = (pika.exceptions.AMQPError, OSError)
 
 
 @contextmanager
-def channel():
+def channel(queue=QUEUE):
     """Keep the broker loopback-only. Never put credentials into connection URLs."""
     params = pika.ConnectionParameters(
         host="127.0.0.1", port=int(os.environ["KASHIF_MQ_PORT"]),
@@ -25,9 +25,9 @@ def channel():
     connection = pika.BlockingConnection(params)
     try:
         ch = connection.channel()
-        ch.queue_declare(queue=QUARANTINE, durable=True)
-        ch.queue_declare(queue=QUEUE, durable=True, arguments={
-            "x-dead-letter-exchange": "", "x-dead-letter-routing-key": QUARANTINE,
+        ch.queue_declare(queue=queue+".rejected", durable=True)
+        ch.queue_declare(queue=queue, durable=True, arguments={
+            "x-dead-letter-exchange": "", "x-dead-letter-routing-key": queue+".rejected",
         })
         ch.confirm_delivery()
         yield ch
@@ -51,7 +51,7 @@ def probe():
 def send(ch, row):
     """Mandatory routing and publisher confirms keep unroutable data pending."""
     ch.basic_publish(
-        exchange="", routing_key=QUEUE, mandatory=True, body=encode(row.job_id),
+        exchange="", routing_key=row.topic, mandatory=True, body=encode(row.job_id),
         properties=pika.BasicProperties(delivery_mode=2, content_type="application/json",
                                         message_id=str(row.message_id)),
     )

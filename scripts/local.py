@@ -57,7 +57,7 @@ def provision(db, port, keys):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("environment", choices=ENVIRONMENTS)
-    modes = ("submit", "worker", "publisher", "status")
+    modes = ("submit", "worker", "publisher", "status", "samples")
     parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
@@ -104,8 +104,8 @@ def main():
     scratch = tempfile.TemporaryDirectory(prefix="kashif-check-") if test else None
     try:
         if args.action not in modes:
-            # Browser-only checks do not submit jobs. Avoid starting a second broker.
-            services = ["db"] if args.browser else ["db", "broker"]
+            # Browser fixtures now exercise the dedicated synthetic workflow queue.
+            services = ["db", "broker"]
             docker("up", "-d", "--wait", "--wait-timeout", "120", *services)
         endpoint = docker("port", "db", "5432", capture=True).strip()
         host, port = endpoint.rsplit(":", 1)
@@ -137,6 +137,18 @@ def main():
                 env.update(mq)
             subprocess.run([sys.executable, "-B", str(file), *args], env=env, cwd=ROOT, check=True)
 
+        def sample_probe(file):
+            # Start a restricted worker only in the disposable project. No web credentials are shared.
+            env = dict(common, KASHIF_DB_ROLE="worker", KASHIF_DB_PASSWORD=keys["worker"], **mq)
+            with subprocess.Popen([sys.executable, "-B", str(SERVER/"manage.py"), "samples"],
+                                  env=env, cwd=ROOT) as process:
+                try:
+                    run("runtime", ROOT / "tests/integration" / file)
+                    if process.poll() is not None:
+                        raise RuntimeError("Sample worker exited")
+                finally:
+                    process.terminate()
+
         def manage(*args):
             run("migrator", SERVER / "manage.py", *args)
 
@@ -144,7 +156,10 @@ def main():
             # Submit depends only on the database, even while the broker is stopped.
             mq = {} if args.action == "submit" else broker_settings()
             flags = ["--once"] if args.once else []
-            run("worker", SERVER / "manage.py", "foundation", args.action, *flags)
+            if args.action=="samples":
+                run("worker", SERVER / "manage.py", "samples")
+            else:
+                run("worker", SERVER / "manage.py", "foundation", args.action, *flags)
             return
 
         manage("check")
@@ -161,6 +176,7 @@ def main():
             manage("migrate", "access", "0003", "--noinput")
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "workflow", "0002", "--noinput")
+            manage("migrate", "workflow", "0003", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
             manage("migrate", "access", "zero", "--noinput")
@@ -192,7 +208,16 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_reader_profile, "
                                  "k_profile_version TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_component, k_health_measurement TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_workflow_decision, "
+                                 "k_job_event, k_outbox_event TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_job, k_attempt TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_effect TO {}").format(runtime))
             worker = sql.Identifier(db + "_worker")
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_operation, k_task TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_attempt TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT ON k_engagement, k_assignment, k_scope_version, k_client, "
+                                 "k_authorization, k_dependency, k_profile_version, k_reader_profile TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT (id,is_active) ON k_account TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}").format(worker))
             conn.execute(sql.SQL(
                 "GRANT SELECT, INSERT, UPDATE ON k_job, k_job_lease, k_component, "
@@ -203,7 +228,8 @@ def main():
         if test:
             run("runtime", probe, "runtime", str(baseline))
             if args.browser:
-                run("runtime", ROOT / "tests/integration/browser_probe.py")
+                mq = broker_settings()
+                sample_probe("browser_probe.py")
                 return
             run("runtime", ROOT / "tests/integration/access_probe.py")
             run("runtime", ROOT / "tests/integration/dictionary_probe.py")
@@ -211,7 +237,6 @@ def main():
             health_probe = ROOT / "tests/integration/reader_health_probe.py"
             run("migrator", health_probe, "seed")
             run("runtime", health_probe, "verify")
-            run("runtime", ROOT / "tests/integration/engagement_probe.py")
             recovery = ROOT / "tests/integration/recovery_probe.py"
             mq = broker_settings()
             docker("stop", "broker")
@@ -219,6 +244,7 @@ def main():
             docker("up", "-d", "--wait", "--wait-timeout", "120", "broker")
             mq = broker_settings()
             run("worker", recovery, "recover")
+            sample_probe("engagement_probe.py")
         if args.action == "bootstrap":
             run("runtime", SERVER / "manage.py", "bootstrap_manager")
         if args.action == "serve":

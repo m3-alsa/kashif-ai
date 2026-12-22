@@ -89,7 +89,8 @@ def sign_in(request, login, password):
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
     if action in ("createAccount", "updateAccount", "assign", "activate", "createClient",
-                  "createTask", "replaceTask"):
+                  "createTask", "replaceTask", "startSample", "taskAction", "operationAction",
+                  "cancelEngagement", "updateClient", "revoke", "toggleReader", "profileTransition"):
         lock_directory()
     if not request.user.is_authenticated:
         raise Denied("sign_in_required")
@@ -105,8 +106,8 @@ def authorize(request, action, period):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
         shared = {"requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
-                  "readers", "profiles", "profile", "task", "tasks"}
-        if action in ("createTask", "replaceTask"):
+                  "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
+        if action in ("createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:
                 raise Denied("forbidden")
             shared.add(action)
@@ -169,6 +170,7 @@ def recorded_write(request, live, action, key, version, body, model, apply):
     except Denied as refusal:
         finish(record, "rejected", None)
         return refusal
+    record.context_id = getattr(request,"decision_context_id",None)
     finish(record, "committed", result.pk)
     return result
 
@@ -178,7 +180,7 @@ def finish(record, state, reference):
     record.result_ref = reference
     record.finished_at = timezone.now()
     record.version += 1
-    record.save(update_fields=["state","result_ref","finished_at","version"])
+    record.save(update_fields=["state","result_ref","finished_at","version","context_id"])
 
 
 def apply_change(action, body, target_id, version):

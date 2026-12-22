@@ -10,6 +10,24 @@ from workflow.models import Record, Versioned, reference
 from .engagements import Assignment, Authorization, Client, Engagement, ScopeVersion
 
 
+class DecisionContext(Record):
+    """Immutable authority at the instant an assignment-scoped decision is accepted."""
+
+    client = reference(Client)
+    engagement = reference(Engagement, null=True)
+    authorization = reference(Authorization)
+    scope_version = reference(ScopeVersion, null=True)
+    assignment = reference(Assignment, null=True)
+    followup_assignment_id = models.UUIDField(null=True)
+    actor = reference("access.Account")
+    actor_role = models.CharField(max_length=32)
+    decided_at = models.DateTimeField()
+    action = models.CharField(max_length=80)
+
+    class Meta:
+        db_table = "k_decision_context"
+
+
 class AccountManager(BaseUserManager):
     """Create only explicit product identities; never persist raw passwords."""
 
