@@ -82,7 +82,15 @@ def main():
     api(other,path,expected=404)
     api(analyst,roster,expected=403)
     check(api(analyst,path)["period_id"]==first["id"], "wrong period")
+    # Publishing the next glossary must not substitute the terms pinned on activation.
+    upcoming = write("dictionaries", {"reason":"New terminology"})
+    latest = write("dictionaries/"+upcoming["id"]+"/publish", {"reason":"Approved"}, 200, 1)
+    terms = "dictionaries/"+dictionary["id"]+"/entries"
+    check(api(analyst, terms)["total"] == 3, "pinned terms inaccessible")
+    api(other, terms, expected=404)
     assign(other)
+    api(analyst, terms, expected=404)
+    check(api(other, terms)["total"] == 3, "transfer lost dictionary")
     api(analyst,path+"/scope",expected=404)
     fresh = assign(analyst)
     check(fresh["id"]!=first["id"] and api(analyst,path)["period_id"]==fresh["id"], "old period reused")
@@ -99,6 +107,8 @@ def main():
     check(all(a["ends_at"] for a in api(manager,roster)["items"]), "open periods")
     new = write(grants, grant)
     check(new["revision"]==2, "grant version")
+    api(analyst,terms,expected=404)
+    body["dictionary_version_id"] = latest["id"]
     draft = write(client+"/engagements", dict(body, reference="E2"))
     path = "engagements/"+draft["id"]
     write(path+"/scopes", dict(scope,authorization_id=new["id"]), version=1)
