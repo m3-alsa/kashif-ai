@@ -46,6 +46,9 @@ def step(job_id,message):
         return "busy"
     rows=list(task.operation_set.select_related("profile_version__profile").order_by("position"))
     if task.state!="cancelling" and not eligible(task,rows):
+        for row in rows:
+            if row.state in ("running","pausing"):
+                sample.change(row,"paused","authority_or_reader",checkpoint={"done":row.progress_done})
         bump(task,state="waiting")
         sample.record(root,"waiting","authority_or_reader")
     else:

@@ -245,6 +245,7 @@ def main():
             mq = broker_settings()
             run("worker", recovery, "recover")
             sample_probe("engagement_probe.py")
+            run("worker", ROOT / "tests/integration/fairness_probe.py")
         if args.action == "bootstrap":
             run("runtime", SERVER / "manage.py", "bootstrap_manager")
         if args.action == "serve":

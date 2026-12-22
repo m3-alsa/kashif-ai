@@ -71,11 +71,21 @@ def exercise(analyst, reviewer, other, period, path, source):
         check(cur.fetchone()==(3,), "decision replay")
     task = start("failure")
     failed = wait(task,lambda s:s["rows"][1]["state"]=="failed")
+    check(failed["rows"][0]["state"]=="paused","wait policy did not protect independent work")
     op = "operations/"+failed["rows"][1]["id"]
     action(op,failed["rows"][1],"retry")
     wait(task,lambda s:s["state"]=="completed")
     history = api(analyst,op+"/attempts",period=period)["items"]
     check(len(history)==2 and history[0]["previous_id"]==history[1]["id"], "broken retry chain")
+    task = start("failure")
+    failed = wait(task,lambda s:s["state"]=="waiting" and s["rows"][1]["state"]=="failed")
+    action("operations/"+failed["rows"][1]["id"],failed["rows"][1],"skip")
+    end=wait(task,lambda s:s["state"]=="partial")
+    check(end["rows"][2]["reason"]=="dependency_lost","manual skip erased blocked dependency")
+    task = start("transient")
+    auto=wait(task,lambda s:s["state"]=="completed")
+    attempts=api(analyst,"operations/"+auto["rows"][1]["id"]+"/attempts",period=period)["items"]
+    check(len(attempts)==2 and attempts[0]["reason"]=="temporary","missing automatic retry")
     task = start("unknown")
     unknown = wait(task,lambda s:s["rows"][1]["reason"]=="unknown")
     op = "operations/"+unknown["rows"][1]["id"]

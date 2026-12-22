@@ -102,7 +102,8 @@ def read(request,live,action,pk):
                    for d in task.workflowdecision_set.select_related("actor").order_by("-created_at")[:30]]
         return dict(id=task.pk,engagement_id=task.engagement_id,name=task.name,number=task.number,
             policy=task.policy,state=task.state,version=task.version,scenario=task.summary["sample"],
-            rows=rows,job_id=root.pk,last_seq=root.last_seq,decisions=decisions)
+            rows=rows,job_id=root.pk,last_seq=root.last_seq,decisions=decisions,
+            last_reason=root.jobevent_set.get(sequence=root.last_seq).data["reason_code"])
     job=found(Job.objects.select_for_update().filter(engagement_id__in=visible(request.actor),
               owner_type__in=(sample.ROOT,sample.CHILD)),pk=pk)
     authorized(request,live,job.engagement_id)

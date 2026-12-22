@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import F, OuterRef, Subquery
+from django.db.models.functions import Extract
 
 from .envelope import QUEUE, VERSION
 from .jobs import now
@@ -18,11 +19,13 @@ def reserve(topic=QUEUE):
     if topic==QUEUE:
         row = ready.order_by("available_at","pk").first()
     else:
-        # Pick the least recently served engagement first, then its oldest eligible item.
+        # Give each engagement a turn. Within a turn, each minute of age offsets
+        # one priority level, so new urgent items cannot starve older work forever.
         last = PublishAttempt.objects.filter(outbox__topic=topic,
             outbox__job__engagement_id=OuterRef("job__engagement_id")).order_by("-sent_at")
+        rank = Extract("available_at","epoch") + F("job__priority") * 60
         row = ready.annotate(served=Subquery(last.values("sent_at")[:1])).order_by(
-            F("served").asc(nulls_first=True),"available_at","pk").first()
+            F("served").asc(nulls_first=True),rank,"available_at","pk").first()
     if not row:
         return None
     attempt = PublishAttempt.objects.create(outbox=row, sent_at=stamp, outcome="unknown")

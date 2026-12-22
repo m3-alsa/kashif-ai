@@ -3,13 +3,9 @@ from datetime import timedelta
 from uuid import uuid4
 
 from django.conf import settings
-from django.db import transaction
 from django.db.models import Max
 
 from access.mandates import bump, require
-from access.models import Assignment, Authorization, Client, Engagement
-from access.services import Denied
-from evidence.models import ReaderProfile
 from . import jobs
 from .models import Attempt, Dependency, Effect, Job, JobEvent, JobLease, Operation, OutboxEvent, Task
 
@@ -47,6 +43,7 @@ def launch(draft, case, context, request_id, scenario):
     original = list(draft.operation_set.select_related("profile_version__profile").order_by("position"))
     require(0 < len(original) <= 50,"rows")
     number = Task.objects.filter(engagement=case).aggregate(n=Max("number"))["n"]+1
+    # The caller holds the directory lock shared with publication and withdrawal.
     ids = {op.pk:uuid4() for op in original}
     metadata = draft.summary["draft_rows"]
     summary = dict(sample=scenario, size=len(original), source=str(draft.pk),
@@ -105,7 +102,7 @@ def intervene(task, root, rows, op, action, reason):
         else:
             state="cancelling"
     else:
-        require(task.state!="paused" and op.state not in FINAL | {"cancelling"})
+        require(task.state!="paused" and op.state not in FINAL | {"cancelling","paused"})
         state="running"
         if action=="cancel":
             change(op,"cancelling","cancel_requested")
@@ -124,6 +121,11 @@ def intervene(task, root, rows, op, action, reason):
             bump(attempt,outcome="completed",ended_at=jobs.now())
             change(op,"completed")
             record(job,"done","matched_receipt",op=op)
+    if state=="running" and not any(r.state=="failed" or r.reason=="unknown" for r in rows):
+        for r in rows:
+            if r.state=="paused" and r.reason=="decision":
+                require(r.checkpoint and r.checkpoint["done"]==r.progress_done)
+                change(r,"running")
     bump(task,state=state)
     record(root,"queued",action+"_requested",delay=timedelta())
 
@@ -208,6 +210,12 @@ def settle(task, root, rows):
         for op in lost:
             change(op,"skipped","dependency_lost")
     held=task.state=="pausing" or (failed and task.policy=="wait") or any(r.reason=="unknown" for r in rows)
+    if held and task.state!="pausing":
+        for op in rows:
+            if op.state=="running":
+                change(op,"paused","decision",checkpoint={"done":op.progress_done})
+                child=Job.objects.get(operation_id=op.pk,attempt_id=op.attempt_set.get(outcome="running").pk)
+                record(child,"waiting","decision",op=op)
     free=CAPACITY-sum(r.state=="running" for r in rows)
     for op in rows:
         if op.state not in ("queued","waiting") or op.reason=="unknown":
@@ -229,7 +237,7 @@ def settle(task, root, rows):
         state="paused"
     elif failed and task.policy=="stop_remaining":
         state="failed"
-    elif any(r.state=="running" or r.reason=="backoff" for r in rows):
+    elif not held and any(r.state=="running" or r.reason=="backoff" for r in rows):
         state="running"
     else:
         state="waiting"
