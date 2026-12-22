@@ -34,6 +34,9 @@ module.exports = async function dictionary(page) {
   await add("Endpoint","نقطة تقديم الخدمة",true);
   await add("Gateway","A device connecting separate networks.");
   await click('[aria-label="Edit Gateway"]');
+  await wait(field("definition"));
+  await page.focus(field("definition"));
+  await page.keyboard.press("End");
   await type("definition"," Recorded in the asset inventory.");
   await commit();
   await page.waitForFunction(()=>document.body.innerText.includes("asset inventory"));
@@ -56,8 +59,31 @@ module.exports = async function dictionary(page) {
   await page.type('input[aria-label="Search terms"]',"Gateway");
   await page.waitForFunction(()=>document.querySelectorAll("[data-term]").length===1);
   await page.setViewport({width:1440,height:900});
+  // A second tab can publish while the first still has a dirty term.
+  await click('[aria-label="Edit Gateway"]');
+  await type("definition","Temporary wording");
+  const other = await page.browser().newPage();
+  try {
+    await other.bringToFront();
+    await other.goto(page.url(),{waitUntil:"networkidle0"});
+    await other.waitForSelector("[data-publish]");
+    await other.click("[data-publish]");
+    await other.waitForSelector(field("reason"));
+    await other.type(field("reason"),"Second publication");
+    await other.click("dialog[open] button[type=submit]");
+    await other.waitForSelector("[data-state=published]");
+  } finally {
+    await other.close();
+    await page.bringToFront();
+  }
+  await wait(field("definition"));
+  await click("dialog[open] button[type=submit]");
+  await wait("dialog[open] [role=alert]");
+  assert.ok(await page.$eval(field("definition"),el=>el.value.includes("Temporary wording")));
+  await page.keyboard.press("Escape");
+  await click("dialog .exitEdit .danger");
   await page.goBack();
-  await wait("[data-state=published]");
+  await wait("[data-state=retired]");
   assert.equal(page.url(),published);
-  console.log("Dictionary create, alias, edit, publish, clone, search, history and layout OK");
+  console.log("Dictionary create, alias, edit, publish, clone, search, history, layout and cross-tab conflict OK");
 };
