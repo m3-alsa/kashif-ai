@@ -38,6 +38,9 @@ def main():
     secret = secrets.token_urlsafe()
     bootstrap("ui-owner","Test Manager",secret)
     from access.models import Account
+    from operations.models import Alert, Notification
+    Notification.objects.create(recipient=Account.objects.get(login="ui-owner"),
+        alert=Alert.objects.get(cause_key="test.broker"),event_key="test.broker:1",kind="broker_unavailable")
     analyst_secret = secrets.token_urlsafe()
     for role in ("analyst", "reviewer"):
         user = Account.objects.create_user("case-"+role, "Case "+role, role,

@@ -235,6 +235,7 @@ def main():
             run("runtime", probe, "runtime", str(baseline))
             if args.browser:
                 mq = broker_settings()
+                run("worker", ROOT / "tests/integration/recovery_probe.py", "browser-incident")
                 sample_probe("browser_probe.py")
                 return
             run("runtime", ROOT / "tests/integration/access_probe.py")

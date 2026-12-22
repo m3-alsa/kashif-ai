@@ -188,7 +188,12 @@ def main():
                        "has_table_privilege(current_user, 'k_account', 'SELECT')")
         require(cursor.fetchone() == ("kashif_test", "kashif_test_worker", False), "unsafe probe")
     mode = sys.argv[1]
-    if mode == "offline":
+    if mode == "browser-incident":
+        from operations.models import Alert
+        # Independent of the real broker. The development worker never sees this test fixture.
+        Alert.objects.create(cause_key="test.broker",cycle=1,opened_at=jobs.now(),
+                             severity="critical",reason_code="broker_unavailable")
+    elif mode == "offline":
         offline()
     elif mode == "publisher-loss":
         # Intercept the real broker frame before the publishing client observes it.

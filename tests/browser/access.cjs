@@ -67,6 +67,25 @@ async function run() {
       if (process.env.CAPTURE_SAMPLE_UI==="1") {
         await page.screenshot({path:"docs/.10x/reviews/d03-accounts.png",fullPage:true});
       }
+      await page.click("[data-bell]");
+      await wait('[data-notice="broker_unavailable"]');
+      await page.click('[data-notice="broker_unavailable"] button:last-of-type:not([data-read])');
+      await wait("[data-ack]");
+      await page.click('[data-feed="Latest"]');
+      await wait('[data-notice="broker_unavailable"][data-unread=false]');
+      await wait(".liveHot");
+      await page.click(".liveHot");
+      await wait("[data-ack]");
+      if(process.env.CAPTURE_LIVE==="1")
+        await page.screenshot({path:"docs/.10x/reviews/d05-2-incident.png"});
+      await page.click("[data-ack]");
+      await page.waitForFunction(()=>document.querySelector("[data-ack]")?.textContent.includes("Confirm cycle"));
+      await page.click("[data-ack]");
+      await page.waitForFunction(()=>document.querySelector(".liveInbox article")?.textContent.includes("Acknowledged"));
+      assert.ok(await page.$eval(".liveInbox article",el=>el.textContent.includes("Waiting for recovery")));
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("dialog[open]",{hidden:true});
+      console.log("D05.2: reading left incident unacknowledged, explicit ack left it open OK");
       await require('./dictionary.cjs')(page);
       await require('./profiles.cjs')(page,analyst);
       await require('./engagements.cjs')(page,analyst);
