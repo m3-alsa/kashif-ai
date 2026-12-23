@@ -84,6 +84,8 @@ def main():
     check(api(analyst,path)["period_id"]==first["id"], "wrong period")
     import evidence_probe
     old_download = evidence_probe.exercise(analyst, reviewer, other, path, first["id"])
+    import reading_probe
+    source = reading_probe.exercise(write, analyst, reviewer, other, path, first["id"])
     from composer_probe import exercise
     task, receipt, intent, intent_key = exercise(write, manager, analyst, reviewer, other, path, first["id"])
     # Publishing the next glossary must not substitute the terms pinned on activation.
@@ -99,6 +101,7 @@ def main():
     from stream_probe import check_stream
     stale_socket = check_stream(analyst,path,first["id"])
     assign(other)
+    api(analyst,source,expected=404)
     check(old_download().status_code == 404, "transfer retained file access")
     stale_socket()
     stale_read()

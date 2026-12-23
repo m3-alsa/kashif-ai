@@ -106,7 +106,7 @@ def read(request,live,action,pk):
             rows=rows,job_id=root.pk,last_seq=root.last_seq,decisions=decisions,
             last_reason=root.jobevent_set.get(sequence=root.last_seq).data["reason_code"])
     job=found(Job.objects.select_for_update().filter(engagement_id__in=visible(request.actor),
-              owner_type__in=(sample.ROOT,sample.CHILD,COPY)),pk=pk)
+              owner_type__in=(sample.ROOT,sample.CHILD,COPY,"evidence.read")),pk=pk)
     authorized(request,live,job.engagement_id)
     request.target=job
     view=dict(id=job.pk,state=job.state,version=job.version,last_seq=job.last_seq)

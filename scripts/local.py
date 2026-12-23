@@ -182,6 +182,7 @@ def main():
             manage("migrate", "operations", "0002", "--noinput")
             manage("migrate", "evidence", "0002", "--noinput")
             manage("migrate", "operations", "0003", "--noinput")
+            manage("migrate", "evidence", "0003", "--noinput")
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
@@ -225,7 +226,14 @@ def main():
             worker = sql.Identifier(db + "_worker")
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_batch TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_receipt, k_working_copy, k_integrity_check TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_receipt TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (current_reading_id, version) "
+                                 "ON k_reading_context TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_observation, k_reading_issue TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_receipt, k_batch, k_reading_context TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE (state, counts, ended_at, version) "
+                                 "ON k_reading TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_observation, k_reading_issue TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT (id, actor_id, period_key) ON k_request_record TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_working_copy TO {}").format(worker))
             conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_integrity_check TO {}").format(worker))

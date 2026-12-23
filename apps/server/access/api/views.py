@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
-from evidence import api as readers, files
+from evidence import api as readers, files, readings
 from workflow import composer, interventions
 from knowledge.api import views as dictionary
 from operations import inbox
@@ -89,6 +89,8 @@ def page(request, live, action, parent=None):
         rows, project = interventions.attempts(request, live, parent)
     elif action == "tasks":
         rows, project = composer.listing(request, live, parent)
+    elif action in readings.PAGES:
+        rows, project = readings.listing(request, live, action, parent)
     elif action in files.PAGES:
         rows, project = files.listing(request, live, action, parent)
     elif action in components.PAGES:
@@ -133,13 +135,17 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    assignment_writes = composer.WRITES | interventions.WRITES | files.WRITES
+    assignment_writes = composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     scoped = scoped_status or action in assignment_writes
     actor, live = services.authorize(request, action, None if scoped else period)
     if scoped_status:
         live = composer.assignment(actor, identifier(request, "X-Period-ID"))
+    if action in readings.PAGES:
+        return page(request, live, action, pk)
+    if action in readings.WRITES or action in ("observation", "compareReading"):
+        return readings.detail(request, live, action, pk)
     if action in components.DETAIL:
         return components.detail(request, live, action, pk)
     if action in (files.PAGES | components.PAGES):
@@ -223,7 +229,7 @@ def endpoint(request, actions, pk=None):
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):
         query = {"limit","cursor"}
-    if action in (engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES):
+    if action in (engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES):
         query = {"limit","cursor"}
         if action in ("listClients","listEngagements"):
             query.add("q")
@@ -244,7 +250,7 @@ def endpoint(request, actions, pk=None):
             created = action in (engagements.CREATES | readers.CREATES) or action in {
                 "createBatch", "uploadReceipt",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
-            status = 202 if action in interventions.ACTIONS or action == "prepareCopy" else 201 if created or action=="startSample" else 200
+            status = 202 if action in interventions.ACTIONS or action in ("prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)
         return response
     except Denied as problem:

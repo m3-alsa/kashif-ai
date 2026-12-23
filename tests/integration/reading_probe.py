@@ -1,0 +1,129 @@
+"""Run only from the disposable engagement probe. Exercise both Docker readers."""
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from pathlib import Path
+from time import monotonic, sleep
+from uuid import uuid4
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connections
+from dictionary_probe import api, check
+from evidence.contracts import PACKAGES
+from evidence.isolation import run
+
+
+def exercise(write, analyst, reviewer, other, case, period):
+    csv = (Path(__file__).parents[1]/"fixtures/e08-availability.csv").read_bytes()
+    check(len(run("csv", csv, {})["rows"])==2, "CSV sandbox unavailable")
+    batch = api(analyst, case+"/batches", dict(reference="Readings", source="Saved reports",
+        precision_kind="unknown", missing_reason="External", coverage=["Office"], completeness="partial"),
+        201, period=period, key=uuid4())
+
+    def publish(source, code, partial=False):
+        reader = write("readers", dict(code=code, name=code, source=source))
+        spec = deepcopy(PACKAGES[source])
+        if partial:
+            spec["defaults"][0]["value"] = "partial_review"
+        draft = write("readers/"+reader["id"]+"/versions", spec, version=reader["version"])
+        return write("profiles/"+draft["id"]+"/transition", dict(reason="QA", state="published"),
+                     200, draft["version"])
+
+    def deposit(name, data, version):
+        url = "/api/v1/batches/"+batch["id"]+"/receipts"
+        response = analyst.post(url, {"file":SimpleUploadedFile(name,data)}, secure=True,
+            headers={"Idempotency-Key":str(uuid4()), "X-Period-ID":period, "X-Expected-Version":str(version),
+                     "X-CSRFToken":api(analyst,"auth/csrf")["csrf_token"]})
+        check(response.status_code==201,"reading fixture admission")
+        ref = "receipts/"+response.json()["id"]
+        api(analyst, ref+"/copies", {"reason":"Inspect"}, 202, period=period, key=uuid4())
+        end = monotonic()+20
+        while monotonic()<end:
+            if any(i["copy_kind"]=="working" and i["outcome"]=="verified"
+                   for i in api(analyst, ref+"/integrity")["items"]):
+                return ref
+            sleep(.25)
+        raise AssertionError("copy unavailable")
+
+    def submit(ref, profile, context=None, status=202):
+        body = dict(profile_version_id=profile["id"], reason="Compare saved evidence")
+        if context:
+            body["context_id"] = context
+        key = uuid4()
+        result = api(analyst,ref+"/readings",body,status,period=period,key=key)
+        if status==202:
+            check(api(analyst,ref+"/readings",body,202,period=period,key=key)==result,"duplicate interpretation")
+            return result["job_id"]
+
+    def wait(ref, job, expected):
+        end = monotonic()+60
+        while monotonic()<end:
+            row = next(r for r in api(analyst,ref+"/readings")["items"] if r["job_id"]==job)
+            if row["state"]!="running":
+                check(row["state"]==expected, str(row["issues"]))
+                return row
+            sleep(.5)
+        raise AssertionError("reader did not settle")
+
+    xml = publish("nmap","qa.xml")
+    strict = publish("nuclei","qa.strict")
+    lenient = publish("nuclei","qa.partial",True)
+    original = b'{"template-id":"Q","matched-at":"example.test"}\n{}\n'
+    lines = deposit("report.jsonl",original,1)
+    hosts = deposit("report.xml",b'<nmaprun><host><address addr="192.0.2.1"/><status state="up"/></host></nmaprun>',2)
+    submit(lines,xml,status=422)
+    bad = submit(lines,strict)
+    good = submit(hosts,xml)
+    rejected = wait(lines,bad,"failed")
+    complete = wait(hosts,good,"complete")
+    check(rejected["count"] is None and complete["count"]==1,"contamination")
+    check(analyst.get("/api/v1/"+lines+"/file",secure=True,headers={"X-Period-ID":period}).content==original,"changed original")
+    url = "readings/"+complete["id"]
+    item = api(reviewer,url+"/observations")["items"][0]
+    source = "observations/"+item["id"]
+    check(api(reviewer,source)==item and item["field_sources"],"missing source")
+    api(other,source,expected=404)
+    api(other,url+"/comparison",expected=404)
+    api(reviewer,url+"/apply",{},403,period=period,key=uuid4(),version=1)
+    ctx = rejected["context_id"]
+    submit(hosts,xml,ctx,404)
+    partial = wait(lines,submit(lines,lenient,ctx),"partial")
+    check(partial["issues"][0]["path"]=="line 2" and partial["count"]==1,"lost rejection")
+    path = "readings/"+partial["id"]
+    before = api(analyst,path+"/comparison",period=period)
+    check(before["differences"],"no diff")
+    body = dict(comparison_id=before["comparison_id"],accept_partial=True)
+    api(analyst,path+"/apply",body,422,version=1,period=period,key=uuid4())
+    body["reason"]="Missing record noted"
+    api(analyst,path+"/apply",dict(body,comparison_id=str(uuid4())),409,version=1,period=period,key=uuid4())
+    token = uuid4()
+    selected = api(analyst,path+"/apply",body,version=1,period=period,key=token)
+    check(api(analyst,path+"/apply",body,version=1,period=period,key=token)==selected,"apply replay")
+    api(analyst,path+"/apply",body,409,version=1,period=period,key=uuid4())
+    candidates = [wait(lines,submit(lines,lenient,ctx),"partial") for _ in range(2)]
+    def decision(r):
+        route = "readings/"+r["id"]
+        comp = api(analyst, route+"/comparison",period=period)
+        check(not comp["differences"] and comp["context_version"]==2, "context drift")
+        return route+"/apply", dict(body,comparison_id=comp["comparison_id"])
+
+    decisions = list(map(decision,candidates))
+    csrf = api(analyst,"auth/csrf")["csrf_token"]
+    def race(pair):
+        try:
+            route, values = pair
+            return analyst.post("/api/v1/"+route,values,secure=True,content_type="application/json",
+                headers={"X-CSRFToken":csrf, "X-Period-ID":period, "X-Expected-Version":"2",
+                         "Idempotency-Key":str(uuid4())}).status_code
+        finally:
+            connections.close_all()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        check(sorted(pool.map(race,decisions))==[200,409],"two decisions committed")
+    history = api(analyst,lines+"/readings")["items"]
+    check(sum(r["applied"] for r in history)==1 and all(r["context_version"]==3 for r in history),"pointer mismatch")
+    fresh = api(analyst,path+"/comparison")
+    write("profiles/"+lenient["id"]+"/transition",dict(reason="QA trust",state="revoked"),200,lenient["version"])
+    api(analyst,path+"/apply",dict(body,comparison_id=fresh["comparison_id"]),409,version=3,period=period,key=uuid4())
+    submit(lines,lenient,status=409)
+    check(api(analyst,lines+"/readings")["total"]==4,"new receipt or lost history")
+    print("D06.3: isolated XML/JSONL/CSV, failed vs partial, provenance, concurrency, stale apply and trust OK",flush=True)
+    return source

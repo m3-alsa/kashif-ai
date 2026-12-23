@@ -88,7 +88,7 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    if action in ("createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
+    if action in ("reinterpret", "applyReading", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "startSample", "taskAction", "operationAction",
                   "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition"):
@@ -108,10 +108,10 @@ def authorize(request, action, period):
     if period is not None and period != str(live.id):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
-        shared = {"batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
+        shared = {"readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
                   "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
-        if action in ("createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
+        if action in ("reinterpret", "applyReading", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:
                 raise Denied("forbidden")
             shared.add(action)

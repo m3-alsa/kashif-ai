@@ -9,6 +9,7 @@ from django.db import close_old_connections, transaction
 from django.db.models import Exists, OuterRef, Q
 
 from evidence.custody import prepare_next
+from evidence.processor import ReaderLanes
 from operations.health import Sampler
 from operations.inbox import task_notice
 from operations.records import measure
@@ -107,6 +108,7 @@ class Command(BaseCommand):
     def handle(self,*args,**kwargs):
         next_repair=0
         sampler = Sampler()
+        readers = ReaderLanes()
         while True:
             try:
                 with broker.channel(sample.QUEUE) as ch:
@@ -117,6 +119,7 @@ class Command(BaseCommand):
                             recover()
                             next_repair=monotonic()+10
                         prepare_next()
+                        readers.tick()
                         busy = cycle(ch)
                         if monotonic() >= next_broker:
                             measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))

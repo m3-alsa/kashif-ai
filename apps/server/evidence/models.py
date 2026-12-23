@@ -107,3 +107,81 @@ class IntegrityCheck(Record):
 
     class Meta:
         db_table = "k_integrity_check"
+
+
+class ReadingContext(Versioned):
+    """A selection belongs to one import or operation input, never to a whole batch."""
+    receipt = reference(Receipt)
+    engagement = reference("access.Engagement")
+    input_id = models.UUIDField(null=True)
+    import_ref = models.UUIDField(null=True)
+    current_reading = reference("Reading", null=True)
+
+    class Meta:
+        db_table = "k_reading_context"
+
+
+class Reading(Versioned):
+    """One execution of a pinned profile. Terminal results are immutable."""
+    context = reference(ReadingContext)
+    receipt = reference(Receipt)
+    engagement = reference("access.Engagement")
+    batch = reference(Batch)
+    job = reference("workflow.Job")
+    input_id = models.UUIDField(null=True)
+    operation = reference("workflow.Operation", null=True)
+    independent_reason = models.TextField(null=True)
+    source = models.CharField(max_length=80)
+    profile_version = reference(ProfileVersion)
+    reader_release = models.CharField(max_length=80)
+    state = models.CharField(max_length=32, db_default="running")
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True)
+    counts = models.JSONField(null=True)
+
+    class Meta:
+        db_table = "k_reading"
+
+
+class ApplicationDecision(Record):
+    """Append-only selection paired with a context revision at commit time."""
+    context = reference(ReadingContext)
+    revision = models.BigIntegerField()
+    previous = reference(Reading, null=True)
+    selected = models.ForeignKey(Reading, on_delete=models.PROTECT, db_constraint=False,
+                                 db_index=False, related_name="selections")
+    engagement = reference("access.Engagement")
+    authority = reference("access.DecisionContext")
+    reason = models.TextField()
+    decided_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "k_application_decision"
+
+
+class Observation(Record):
+    """A record and per-field locators inside the original receipt."""
+    reading = reference(Reading)
+    engagement = reference("access.Engagement")
+    batch = reference(Batch)
+    ordinal = models.BigIntegerField()
+    kind = models.CharField(max_length=48)
+    locator = models.JSONField()
+    raw_value = models.JSONField()
+    normalized = models.JSONField()
+    observed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_observation"
+
+
+class ReadingIssue(Record):
+    """Redacted diagnostics explain gaps without echoing raw customer data."""
+    reading = reference(Reading)
+    code = models.CharField(max_length=64)
+    locator = models.JSONField()
+    impact = models.CharField(max_length=32)
+    detail = models.TextField()
+
+    class Meta:
+        db_table = "k_reading_issue"

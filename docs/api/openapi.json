@@ -28700,6 +28700,14 @@
             "minItems": 0,
             "maxItems": 500
           },
+          "field_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
           "observed_at": {
             "anyOf": [
               {
@@ -28719,6 +28727,7 @@
           "kind",
           "locator",
           "normalized",
+          "field_sources",
           "observed_at"
         ],
         "additionalProperties": false

@@ -1,0 +1,60 @@
+"""Start a short-lived offline reader with only the bundled program mounted."""
+import json
+from pathlib import Path
+import subprocess
+from uuid import uuid4
+
+from .reader import failure, MAX_ISSUES, MAX_ROWS, TYPES, text
+
+IMAGE = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
+
+
+def checked(result):
+    """Treat container output as untrusted, including field names and locations."""
+    rows, issues, state = result["rows"], result["issues"], result["state"]
+    if not isinstance(rows, list) or not isinstance(issues, list) or len(rows)>MAX_ROWS or len(issues)>MAX_ISSUES:
+        raise ValueError
+    if state != ("partial" if rows and issues else "failed" if issues else "complete"):
+        raise ValueError
+    allowed = {"host":{"address","status"}, "service":{"address","port","state","protocol","service"},
+               "result":{"template-id","matched-at","info.name","info.severity"}}
+    for row in rows:
+        text(row["locator"])
+        keys = row["fields"].keys()
+        if not keys or keys != row["paths"].keys() or not keys <= allowed[row["kind"]]:
+            raise ValueError
+        for key in keys:
+            text(row["fields"][key])
+            text(row["paths"][key])
+    for issue in issues:
+        text(issue["locator"])
+        if issue["code"] not in {"empty_input","invalid_record","invalid_document","row_limit","size_limit","issue_limit"}:
+            raise ValueError
+    return result
+
+
+def run(source, data, options):
+    """No host vault, session, Docker socket, or application secrets enter the container."""
+    if source not in TYPES:
+        return failure("unsupported_reader")
+    name = "kashif-reader-" + uuid4().hex
+    args = ["docker", "run", "--rm", "--pull=never", "--name", name, "-i",
+            "--network=none", "--read-only", "--user=65534:65534", "--cap-drop=ALL",
+            "--security-opt=no-new-privileges", "--pids-limit=12", "--memory=192m",
+            "--memory-swap=192m", "--cpus=1", "--ulimit=cpu=10:12", "--log-driver=none",
+            "--mount", f"type=bind,source={Path(__file__).with_name('reader.py').resolve()},target=/reader.py,readonly",
+            IMAGE, "python", "-I", "-B", "/reader.py", source]
+    try:
+        response = subprocess.run(args, input=json.dumps(options).encode()+b"\n"+data, timeout=40,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
+        if len(response.stdout) > 16 * 1024 * 1024:
+            return failure("output_limit")
+        return checked(json.loads(response.stdout))
+    except subprocess.TimeoutExpired:
+        try:
+            subprocess.run(["docker", "kill", name], timeout=8, capture_output=True)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        return failure("reader_timeout")
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError, KeyError, RecursionError):
+        return failure("reader_unavailable")
