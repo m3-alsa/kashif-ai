@@ -32,11 +32,11 @@ export async function api<T>(path:string, options:Options={}):Promise<T> {
   if (options.method) {
     const token = await api<Csrf>("auth/csrf");
     headers.set("X-CSRFToken",token.csrf_token);
-    headers.set("Content-Type","application/json");
+    if (!(options.body instanceof FormData)) headers.set("Content-Type","application/json");
   }
   const response = await fetch("/api/v1/"+path, {
     method:options.method, credentials:"same-origin", cache:"no-store", headers,
-    signal:AbortSignal.timeout(15000), body:JSON.stringify(options.body),
+    signal:AbortSignal.timeout(15000), body:options.body instanceof FormData ? options.body : JSON.stringify(options.body),
   });
   const data = await response.json();
   if (!response.ok) {

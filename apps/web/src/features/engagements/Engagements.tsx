@@ -87,6 +87,7 @@ export function Engagements({session}:{session:Session}) {
           <p>{date(j.starts_at)} – {date(j.ends_at)}</p>
           {(active || (manager && !draft)) && <div><Link className="button primary" data-tasks
             to={"/composer?case="+j.id+"&period="+j.period_id}><ClipboardList/> Staged tasks</Link></div>}
+            {active&&<Link className="button" data-files to={"/files?case="+j.id+"&period="+j.period_id}><FileCheck2/> Evidence files</Link>}
             {active&&<Link className="button" data-workspace to={"/workspace?case="+j.id+"&period="+j.period_id}>Operations workspace</Link>}
             {j.dictionary_version_id&&<Link data-pinned to={"/dictionary?revision="+j.dictionary_version_id}>
             {draft?"Selected dictionary":"Pinned dictionary"}{j.dictionary_version_id===data.edition?.id?" · Revision "+data.edition.revision:""}

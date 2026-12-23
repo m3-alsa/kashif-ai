@@ -1,0 +1,51 @@
+// Submit synthetic XML in memory. Never choose a file from the user's device.
+const assert=require("node:assert/strict");
+module.exports=async function files(page){
+  const wait=selector=>page.waitForSelector(selector,{visible:true,timeout:14000});
+  const click=async selector=>{await wait(selector);await page.click(selector);};
+  const submit="dialog[open] button[type=submit]";
+  const size=page.viewport();
+  await click("[data-files]");
+  await click("[data-batch-new]");
+  for(const [name,value] of Object.entries({reference:"Office-01",source:"Client archive",
+        coverage:"Office",missing_reason:"Time not supplied"})){
+    await page.type("dialog[open] [name="+name+"]",value);
+  }
+  await click(submit);
+  await wait("[data-upload]");
+  for(const number of [1,2]){
+    await click("[data-upload]");
+    await wait('input[type=file]');
+    await page.$eval("input[type=file]",(input,n)=>{
+      const files=new DataTransfer();
+      files.items.add(new File(['<nmaprun><sample id="'+n+'"/></nmaprun>'],"office.xml",{type:"application/xml"}));
+      input.files=files.files;
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    },number);
+    await click(submit);
+    await wait('[data-selected="'+number+'"]');
+    await wait('[data-outcome="verified"]');
+  }
+  await click('[data-receipt="1"] a');
+  await wait('[data-selected="1"]');
+  await page.goBack();
+  await wait('[data-selected="2"]');
+  await click("[data-copy]");
+  await wait("dialog[open] [name=reason]");
+  await page.type("dialog[open] [name=reason]","Verify the working copy");
+  await click(submit);
+  await page.waitForFunction(()=>document.querySelectorAll('[data-outcome="verified"]').length===2);
+  await page.reload();
+  await wait('[data-selected="2"]');
+  assert.equal((await page.$$("[data-receipt]")).length,2);
+  for(const width of [1440,390]){
+    await page.setViewport({width,height:950});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"files overflow");
+    if(width===390)assert.ok(await page.$eval(".fileTable",el=>el.scrollWidth<=el.clientWidth),"table overflow");
+    if(process.env.CAPTURE_FILES)await page.screenshot({path:"docs/.10x/reviews/d06-1-files-"+width+".png",fullPage:true});
+  }
+  if(size)await page.setViewport(size);
+  await click(".evidence>a");
+  await wait("[data-case-state=active]");
+  console.log("D06.1: external batch, same names, back, working copy, reload and phone OK");
+};

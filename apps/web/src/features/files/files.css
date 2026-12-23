@@ -1,0 +1,44 @@
+.evidence,.fileBody,.console .fileDialog fieldset { display:grid; gap:18px; min-width:0 }
+.evidence { grid-template-columns:minmax(0,1fr) }
+.evidence>a,.evidence h2,.fileBar,.fileBar>div,.fileCheck,.fileLayout aside a { display:flex; align-items:center; gap:10px }
+.evidence>a { width:fit-content; font-size:.9rem; overflow-wrap:anywhere }
+.fileBar,.fileCheck { flex-wrap:wrap; justify-content:space-between }
+.fileBar>div { flex-wrap:wrap }
+.fileLayout { display:grid; grid-template-columns:minmax(194px,23%) minmax(0,1fr); gap:20px; align-items:start }
+.fileLayout aside { gap:6px; padding:14px; max-height:70vh; overflow:auto }
+.fileLayout aside h2 { padding:10px }
+.fileLayout aside a { border-radius:8px; padding:14px 12px; color:var(--ink) }
+.fileLayout small { font-size:.83rem; color:var(--muted); font-weight:400 }
+.fileLayout aside small,.fileHash code { display:block; margin-top:5px }
+.fileLayout aside a[aria-current],.fileTable .chosen { background:#e6f4fc; box-shadow:inset 3px 0 #03799e }
+.fileLayout aside a:hover,.fileTable tr:hover { background:#edf6fc }
+.fileBody .box { min-width:0; gap:14px }
+.fileBody .fileTable { max-height:340px; overflow:auto; border:1px solid var(--rule); border-radius:9px }
+.fileTable td a { display:block; white-space:normal; min-width:150px; max-width:260px; font-weight:600 }
+.fileHash { padding:14px; background:#f2f6fa; border-radius:8px; font-size:.9rem; color:var(--copy) }
+.fileHash code { font-size:.84rem; line-height:1.6; overflow-wrap:anywhere }
+.fileCheck { border-top:1px solid var(--rule); padding-top:12px; font-size:.88rem }
+.fileCheck strong { min-width:135px }
+.fileCheck span { border-radius:6px; color:#983019; background:#ffebe4; padding:4px 9px; text-transform:capitalize }
+.fileCheck[data-outcome=verified] span { color:#076252; background:#d8f7ef }
+.fileCheck small { margin-left:auto }
+.console .fileDialog { width:min(560px,94vw) }
+.console .fileDialog fieldset { border:0; padding:0; margin:0 }
+.filePair { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.fileDialog label { min-width:0 }
+@media(max-width:760px){
+  .fileLayout,.filePair { grid-template-columns:minmax(0,1fr) }
+  .fileLayout aside { max-height:200px }
+  .console .fileTable table { min-width:0; white-space:normal }
+  .fileTable thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  .fileTable tbody,.fileTable tr { display:grid; min-width:0 }
+  .fileTable tr { grid-template-columns:1fr auto; padding:10px 14px; gap:6px; border-bottom:1px solid var(--rule) }
+  .console .fileTable td { display:block; min-width:0; border:0; padding:0; font-size:.81rem }
+  .console .fileTable td:first-child,.fileTable td:last-child { grid-column:1/-1 }
+  .fileTable td:first-child a { min-width:0; max-width:none; font-size:.92rem }
+  .fileTable td:nth-child(3)::after { content:" bytes" }
+  .fileTable td:last-child::before { content:"SHA-256 · " }
+  .fileCheck small { margin:0; width:100% }
+  .fileLayout .fileBody .box { padding:15px }
+  .fileBar>div { gap:7px }
+}
