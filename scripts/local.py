@@ -58,7 +58,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("environment", choices=ENVIRONMENTS)
     modes = ("submit", "worker", "publisher", "status", "samples")
-    parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", *modes])
+    parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
     args = parser.parse_args()
@@ -114,6 +114,7 @@ def main():
         if args.action not in modes:
             provision(db, port, keys)
         common = dict(base, KASHIF_ENV=name, KASHIF_DB_PORT=port,
+                      KASHIF_EVIDENCE_ROOT=str(Path(scratch.name) / "vault" if test else ROOT / ".local" / name / "vault"),
                       KASHIF_SECRET_KEY=keys["django"], PYTHONUTF8="1")
 
         def broker_settings():
@@ -179,6 +180,8 @@ def main():
             manage("migrate", "workflow", "0003", "--noinput")
             manage("migrate", "access", "0005", "--noinput")
             manage("migrate", "operations", "0002", "--noinput")
+            manage("migrate", "evidence", "0002", "--noinput")
+            manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
             manage("migrate", "access", "zero", "--noinput")
@@ -217,6 +220,12 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_notification TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (version,acknowledged_at,acknowledged_by_id) ON k_alert TO {}").format(runtime))
             worker = sql.Identifier(db + "_worker")
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_batch TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_receipt, k_working_copy, k_integrity_check TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_receipt TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT (id, actor_id, period_key) ON k_request_record TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_working_copy TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_integrity_check TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_operation, k_task TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_attempt TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT ON k_engagement, k_assignment, k_scope_version, k_client, "
@@ -254,6 +263,9 @@ def main():
             run("worker", recovery, "recover")
             sample_probe("engagement_probe.py")
             run("worker", ROOT / "tests/integration/fairness_probe.py")
+        if args.action == "check-files":
+            run("runtime", SERVER / "manage.py", "shell", "-c",
+                "from evidence.custody import discrepancies; print(discrepancies())")
         if args.action == "bootstrap":
             run("runtime", SERVER / "manage.py", "bootstrap_manager")
         if args.action == "serve":

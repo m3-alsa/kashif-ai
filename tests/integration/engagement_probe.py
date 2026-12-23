@@ -82,6 +82,8 @@ def main():
     api(other,path,expected=404)
     api(analyst,roster,expected=403)
     check(api(analyst,path)["period_id"]==first["id"], "wrong period")
+    import evidence_probe
+    old_download = evidence_probe.exercise(analyst, reviewer, other, path, first["id"])
     from composer_probe import exercise
     task, receipt, intent, intent_key = exercise(write, manager, analyst, reviewer, other, path, first["id"])
     # Publishing the next glossary must not substitute the terms pinned on activation.
@@ -97,6 +99,7 @@ def main():
     from stream_probe import check_stream
     stale_socket = check_stream(analyst,path,first["id"])
     assign(other)
+    check(old_download().status_code == 404, "transfer retained file access")
     stale_socket()
     stale_read()
     check(api(other,"notifications")["total"]>0,"replacement not notified")
@@ -108,6 +111,7 @@ def main():
     check(api(other, terms)["total"] == 3, "transfer lost dictionary")
     api(analyst,path+"/scope",expected=404)
     fresh = assign(analyst)
+    check(old_download().status_code == 403, "old link usable on return")
     stale_socket()
     stale_read()
     stale_save()

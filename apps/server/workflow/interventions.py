@@ -5,6 +5,7 @@ from access.api.inputs import identifier, json_body, number
 from access.mandates import found, require, visible
 from access.models import Assignment, Client, DecisionContext, Engagement, RequestRecord
 from access.services import Denied, recorded_write, require_version
+from evidence.custody import COPY
 from . import jobs, sample
 from .models import Attempt, Job, Operation, Task, WorkflowDecision
 
@@ -105,7 +106,7 @@ def read(request,live,action,pk):
             rows=rows,job_id=root.pk,last_seq=root.last_seq,decisions=decisions,
             last_reason=root.jobevent_set.get(sequence=root.last_seq).data["reason_code"])
     job=found(Job.objects.select_for_update().filter(engagement_id__in=visible(request.actor),
-              owner_type__in=(sample.ROOT,sample.CHILD)),pk=pk)
+              owner_type__in=(sample.ROOT,sample.CHILD,COPY)),pk=pk)
     authorized(request,live,job.engagement_id)
     request.target=job
     view=dict(id=job.pk,state=job.state,version=job.version,last_seq=job.last_seq)

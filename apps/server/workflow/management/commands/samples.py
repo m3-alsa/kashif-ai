@@ -1,4 +1,4 @@
-"""One local, fair, sample-only scheduler. AMQP never carries user data or options."""
+"""Local scheduler for synthetic tasks and independent file copies. AMQP never carries user data or options."""
 from datetime import timedelta
 from time import monotonic,sleep
 
@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand
 from django.db import close_old_connections, transaction
 from django.db.models import Exists, OuterRef, Q
 
+from evidence.custody import prepare_next
 from operations.inbox import task_notice
 from operations.records import measure
 from access.mandates import bump
@@ -112,6 +113,7 @@ class Command(BaseCommand):
                         if monotonic()>=next_repair:
                             recover()
                             next_repair=monotonic()+10
+                        prepare_next()
                         if not cycle(ch):
                             ch.connection.sleep(.18)
             except broker.TRANSPORT_ERRORS:
