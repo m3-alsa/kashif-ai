@@ -1,5 +1,6 @@
 """Local scheduler for synthetic tasks and independent file copies. AMQP never carries user data or options."""
 from datetime import timedelta
+import os
 from time import monotonic,sleep
 
 from django.conf import settings
@@ -118,7 +119,7 @@ class Command(BaseCommand):
                         prepare_next()
                         busy = cycle(ch)
                         if monotonic() >= next_broker:
-                            measure("ready", jobs.now())
+                            measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))
                             next_broker = monotonic() + 30
                         sampler.tick()
                         if not busy:

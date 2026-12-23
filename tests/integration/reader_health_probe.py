@@ -33,8 +33,10 @@ def main():
                 check(exc.__cause__.sqlstate=="23505", "unexpected component error")
             else:
                 raise AssertionError("ambiguous health link accepted")
-            for offset, state in ((120,"unavailable"),(age,"ready")):
+            # Delayed delivery must not make an older sample the head of the history.
+            for offset, state in ((age,"ready"),(120,"unavailable")):
                 HealthMeasurement.objects.create(component=component, readiness=state, metrics={},
+                    cpu_pct=0 if offset==120 else None,
                     measured_at=timezone.now()-timedelta(minutes=offset))
         return
 
@@ -53,21 +55,34 @@ def main():
     check(not first["active"] and first["stale"] and not second["stale"], "catalog sync")
     route = "components/" + second["id"]
     for role in ("analyst", "reviewer"):
-        other, _ = identity(role)
+        other, other_period = identity(role)
+        api(other, route, dict(active=False, reason="maintenance", values=[]), expected=403,
+            period=other_period, method="put", key=uuid4(), version=second["version"])
         for url in ("components", "diagnostics", route+"/settings", route+"/impact", route+"/measurements"):
             api(other, url, expected=403)
     settings = api(manager, route+"/settings")
     check(settings["values"] == settings["defaults"] and "fixture-internal" not in str(settings), "secret")
-    check(api(manager, route+"/measurements")["items"][0]["cpu_pct"] is None, "invented CPU")
+    page = api(manager, route+"/measurements?limit=1")
+    check(page["items"][0]["cpu_pct"] is None and page["items"][0]["readiness"]=="ready", "invented CPU or reordered")
+    cursor = page["next_cursor"]
+    older = api(manager, route+"/measurements?limit=1&cursor="+cursor)
+    check(older["items"][0]["cpu_pct"]==0 and not older["next_cursor"], "zero or continuation lost")
+    api(manager, "components/"+first["id"]+"/measurements?limit=1&cursor="+cursor, expected=400)
+    api(manager, route+"/impact?limit=1&cursor="+cursor, expected=400)
     check("unconfirmed" in api(manager, "diagnostics"), "missing counts")
     def put(values, status=200, key=None, version=second["version"], active=False):
         return api(manager, route, dict(active=active, reason="maintenance", values=values),
                    expected=status, period=period, method="put", version=version, key=key or uuid4())
     put([dict(key="reader_profile_id", value="test")], 422)
+    put([dict(key="sample_interval_seconds", value="300")], 422)
+    check(api(manager, route+"/settings")==settings, "invalid input mutated policy")
     patch = [dict(key="sample_interval_seconds", value="15")]
     token = uuid4()
     updated = put(patch, key=token)
     check(put(patch, key=token)==updated, "replayed changes")
+    changes = api(manager, route+"/settings")["history"]
+    check(changes[0]["reason"]=="maintenance" and changes[0]["version"]==updated["version"], "missing reason")
+    check(sum(c["version"]==updated["version"] for c in changes)==1, "duplicate audit")
     put([], 409)
     put([], 409, key=token)
     check(not updated["active"] and updated["readiness"]=="ready", "availability conflated")

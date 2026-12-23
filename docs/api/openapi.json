@@ -19888,7 +19888,10 @@
         ],
         "x-tables": [
           "k_component",
-          "k_health_measurement"
+          "k_health_measurement",
+          "k_reader_profile",
+          "k_profile_version",
+          "k_operation"
         ],
         "x-requirement": "K09",
         "x-scenarios": [
@@ -25561,7 +25564,9 @@
           "manager"
         ],
         "x-tables": [
-          "k_component"
+          "k_component",
+          "k_audit_event",
+          "k_account"
         ],
         "x-requirement": "K09",
         "x-scenarios": [
@@ -30395,6 +30400,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "linked": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "reader_id": {
             "type": "string",
             "format": "uuid"
@@ -32773,6 +32783,67 @@
           }
         ]
       },
+      "MonitorOption": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "sample_interval_seconds",
+              "stale_after_seconds"
+            ]
+          },
+          "value": {
+            "type": "string",
+            "enum": [
+              "15",
+              "30",
+              "60",
+              "120",
+              "300",
+              "600"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "key": {
+                  "const": "sample_interval_seconds"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "value": {
+                  "enum": [
+                    "15",
+                    "30",
+                    "60"
+                  ]
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "value": {
+                  "enum": [
+                    "120",
+                    "300",
+                    "600"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
       "Settings": {
         "type": "object",
         "properties": {
@@ -32782,16 +32853,44 @@
           "values": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Option"
+              "$ref": "#/components/schemas/MonitorOption"
             },
             "minItems": 0,
-            "maxItems": 500
+            "maxItems": 2,
+            "uniqueItems": true,
+            "allOf": [
+              {
+                "contains": {
+                  "properties": {
+                    "key": {
+                      "const": "sample_interval_seconds"
+                    }
+                  }
+                },
+                "minContains": 0,
+                "maxContains": 1
+              },
+              {
+                "contains": {
+                  "properties": {
+                    "key": {
+                      "const": "stale_after_seconds"
+                    }
+                  }
+                },
+                "minContains": 0,
+                "maxContains": 1
+              }
+            ]
           },
           "reason": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 4000,
-            "pattern": "\\S"
+            "enum": [
+              "maintenance",
+              "quality_review",
+              "monitoring_policy",
+              "return_to_service"
+            ]
           }
         },
         "required": [
@@ -33843,6 +33942,61 @@
         ],
         "additionalProperties": false
       },
+      "ComponentChange": {
+        "type": "object",
+        "properties": {
+          "actor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "\\S"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 96,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "actor",
+          "occurred_at",
+          "action",
+          "version",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
       "SettingsView": {
         "type": "object",
         "properties": {
@@ -33854,7 +34008,7 @@
           "values": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Option"
+              "$ref": "#/components/schemas/MonitorOption"
             },
             "minItems": 0,
             "maxItems": 500
@@ -33862,7 +34016,15 @@
           "defaults": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Option"
+              "$ref": "#/components/schemas/MonitorOption"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComponentChange"
             },
             "minItems": 0,
             "maxItems": 500
@@ -33871,7 +34033,8 @@
         "required": [
           "version",
           "values",
-          "defaults"
+          "defaults",
+          "history"
         ],
         "additionalProperties": false
       },

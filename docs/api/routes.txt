@@ -127,7 +127,7 @@ P suggestions/{id}/cancel cancelSuggestion R suggestion_request Reason Suggestio
 G suggestions/{id}/items suggestionItems R - - *SuggestionItem suggestion_item 6,17|بنود الاقتراح|بند من اللقطة نفسها
 P suggestion-items/{id}/choice chooseSuggestion R suggestion_item Choice SuggestionItem suggestion_item,recommendation 6,17|تثبيت اختيار بشري|نص بديل عند التحرير فقط
 [Operations K09]
-G components components M - - *Component component,health_measurement 18,32|حالة المكونات|الإتاحة الإدارية منفصلة عن الجاهزية وزمن العينة
+G components components M - - *Component component,health_measurement,reader_profile,profile_version,operation 18,32|حالة المكونات|الإتاحة الإدارية منفصلة عن الجاهزية وزمن العينة
 G components/{id}/impact componentImpact M - - *ComponentImpact component,operation,task,profile_version,engagement 30,32|الأعمال المرتبطة|العمليات وإصداراتها المثبتة دون تغيير السجل
 G components/{id}/measurements measurements M - - *Measurement health_measurement 18|مراقبة الموارد|المجهول ليس صفرًا
 U components/{id} updateComponent M component Settings Component component 18,32|تحديث مكوّن|إعدادات علنية من قائمة معتمدة دون مسارات أو أسرار
@@ -187,6 +187,6 @@ G followups/{id}/assignments cycleAssignments M - - *CycleAssignment followup_as
 G storage/locations locations M - - *Location component 7,19|الوجهات والأهداف المعزولة المسجلة|مراجع من الإعداد المحلي دون المسارات أو أسرار الاتصال
 G restores restores M - - *Restore restore_attempt,job 7,19|سجل محاولات الاسترداد|تتبّع المحاولة بعد انقطاع العميل
 G backups/{id} backupStatus M - - Backup backup_attempt,backup_bundle,job 7,19|التحقق من حصيلة النسخ|لا حزمة متاحة قبل نجاح التحقق
-G components/{id}/settings componentSettings M - - SettingsView component 18,32|إعدادات المكوّن القابلة للتعديل|عرض القيم العامة والافتراضيات فقط
+G components/{id}/settings componentSettings M - - SettingsView component,audit_event,account 18,32|إعدادات المكوّن القابلة للتعديل|عرض القيم العامة والافتراضيات فقط
 G storage/cleanup-preview cleanupPreview M - - CleanupPreview working_copy,backup_bundle 7,18,19|معاينة التنظيف|يفصل المؤهل عن المحمي ويحفظ آخر النسخ السليمة
 Q storage/cleanup cleanup M - CleanupRequest Accepted working_copy,backup_bundle,job 7,18,19|تأكيد التنظيف|يُعاد التحقق من الأهلية والبصمة ويُستبعد أي مورد أصبح مستخدمًا

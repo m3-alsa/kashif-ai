@@ -152,7 +152,7 @@ Report id:uid reference:80 version:pos decision_id:uid current_id:uid? correctio
 Edition id:uid revision:pos sha256:digest issued_at:time replaced_at:time?
 Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time available_at:time received_at:time sha256:digest receipt_ref:160
 ComponentImpact id:uid engagement_id:uid engagement:240 task_id:uid task:240 task_state:32 position:pos revision:pos release:80 state:32
-Component id:uid reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
+Component id:uid linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
 Measurement measured_at:time cpu_pct:pct? memory_bytes:num? free_bytes:num? readiness:ready|degraded|unavailable|unknown
 Audit id:uid actor_id:uid? occurred_at:time action:120 result:allowed|denied|failed reason_code:80?
 Notice id:uid kind:80 alert_id:uid? read_at:time? created_at:time version:pos object_ref:uid?
@@ -220,7 +220,8 @@ DeliveryPreview report_version_id:uid sha256:digest grants:*Grant
 DeliveryInput authorization_id:uid report_version_id:uid sha256:digest recipient_ref:180 requested_at:time available_at:time received_at:time receipt_ref:160
 SuggestInput snapshot_id:uid items:+uid
 Choice choice:kept|edited|rejected body?:text
-Settings active:flag values:*Option reason:text
+MonitorOption key:sample_interval_seconds|stale_after_seconds value:15|30|60|120|300|600
+Settings active:flag values:*MonitorOption reason:maintenance|quality_review|monitoring_policy|return_to_service
 Ack cycle:pos
 ReadNotice read:flag
 ScheduleInput destination_ref:uid cadence:daily|weekly weekday?:pos local_time:5 zone:64 keep_count:pos enabled:flag
@@ -245,13 +246,25 @@ SnapshotView submission:Submission summary:text gaps:*text can_accept:flag block
 Trace edition_id:uid action:80 occurred_at:time role:manager|analyst|reviewer reference_id:uid
 CycleAssignment id:uid role:owner|reviewer account_id:uid starts_at:time ends_at:time? permissions:+80 version:pos
 Location id:uid label:160 purpose:backup|isolated_restore available:flag
-SettingsView version:pos values:*Option defaults:*Option
+ComponentChange actor:180 occurred_at:time action:80 version:pos? reason:96?
+SettingsView version:pos values:*MonitorOption defaults:*MonitorOption history:*ComponentChange
 CleanupPreview digest:digest expires_at:time eligible_bytes:num protected_bytes:num
 CleanupRequest digest:digest confirmed:flag reason:text
 RestoreAccepted job_id:uid state:queued|waiting restore_id:uid
 BackupAccepted job_id:uid state:queued|waiting backup_id:uid
 SuggestionAccepted job_id:uid state:queued|waiting request_id:uid
 """)
+
+
+models["MonitorOption"]["allOf"] = [{
+    "if": {"properties": {"key": {"const": "sample_interval_seconds"}}},
+    "then": {"properties": {"value": {"enum": ["15", "30", "60"]}}},
+    "else": {"properties": {"value": {"enum": ["120", "300", "600"]}}},
+}]
+models["Settings"]["properties"]["values"].update(maxItems=2, uniqueItems=True, allOf=[
+    {"contains": {"properties": {"key": {"const": key}}}, "minContains": 0, "maxContains": 1}
+    for key in ("sample_interval_seconds", "stale_after_seconds")
+])
 
 
 def condition(model, key, values, yes, no=()):

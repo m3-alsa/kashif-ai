@@ -111,7 +111,7 @@ for number, label in re.findall(r"^\| S(\d+) \| ([^|]+)\|", strategy, re.M):
     scenarios.setdefault(number, rendered)
 stages = dict(re.findall(r"^\| (D\d\d) \| ([^|]+)\|", strategy, re.M))
 require(len(stages) == 12 and len(tables) == 83, "stage or database drift")
-require(len(api) == len(ops) == 165, "operation drift")
+require(len(api) == len(ops) == 166, "operation drift")
 require(len(tasks) == 31 and len(views) == 31, "review changes in task or screen inventory")
 require({k[:3] for k in tasks} == stages.keys(), "stage coverage")
 require({i for row in tasks.values() for i in row[4].split()} ==
@@ -192,5 +192,5 @@ if args.check:
     require(read(target) == html, "regenerate development/index.html")
 else:
     target.write_text(html, encoding="utf-8", newline="\n")
-print(f"DEV01 OK | {len(tasks)} tasks | 165 operations | 35 scenarios | {len(deferred)} deferred FKs "
+print(f"DEV01 OK | {len(tasks)} tasks | {len(ops)} operations | 35 scenarios | {len(deferred)} deferred FKs "
       f"| {len(views)} view groups | 41 images | references={args.references}")

@@ -102,6 +102,8 @@ def page(request, live, action, parent=None):
     else:
         rows, project = dictionary.listing(request.actor, action, parent, term)
     total = rows.count()
+    # A backfilled sample belongs at its measurement time, regardless of insertion order.
+    order = "measured_at" if action == "measurements" else "created_at"
     scope = services.digest("cursor", json.dumps([str(live.pk),action,str(parent),term,size]))
     if "cursor" in request.GET:
         cursor = request.GET["cursor"]
@@ -110,14 +112,14 @@ def page(request, live, action, parent=None):
                 raise ValueError
             date, pk = signing.loads(cursor, salt=scope, max_age=900)
             at = parse_datetime(date)
-            rows = rows.filter(Q(created_at__lt=at) | Q(created_at=at,pk__gt=pk))
+            rows = rows.filter(Q(**{order+"__lt":at}) | Q(**{order:at},pk__gt=pk))
         except (ValueError,signing.BadSignature):
             raise Denied("invalid_cursor",400) from None
-    window = list(rows.order_by("-created_at","pk")[:size+1])
+    window = list(rows.order_by("-"+order,"pk")[:size+1])
     after = None
     if len(window)>size:
         last = window[size-1]
-        after = signing.dumps([stamp(last.created_at),str(last.id)],salt=scope)
+        after = signing.dumps([stamp(getattr(last,order)),str(last.id)],salt=scope)
 
     return dict(items=[project(row) for row in window[:size]], total=total,next_cursor=after)
 

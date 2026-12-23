@@ -1,4 +1,5 @@
 """Manager-only projections and versioned changes to local reader policy."""
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from access.api.inputs import identifier, json_body, number
@@ -6,7 +7,7 @@ from access.services import Denied, recorded_write, require_version
 from evidence.models import ReaderProfile
 from evidence.services import change, find
 from workflow.models import Effect, Job, JobLease, Operation, OutboxEvent
-from .models import Component, HealthMeasurement
+from .models import AuditEvent, Component, HealthMeasurement
 from .public import exposed, parse_options
 from .registry import measured, stale
 
@@ -15,14 +16,16 @@ DETAIL = {"componentSettings", "updateComponent", "diagnostics"}
 REASONS = {"maintenance", "quality_review", "monitoring_policy", "return_to_service"}
 
 
-def component_view(row, readers):
+def component_view(row, readers, counts=None):
     result = dict(id=row.pk, code=row.code, kind=row.kind, release=row.release,
                   active=row.active, version=row.version, contract_version=row.contract_version,
                   readiness=row.last_state or "unknown", measured_at=row.last_time, stale=stale(row))
     if row.kind == "reader":
         reader = readers.get(row.settings.get("reader_profile_id"))
         if reader:
-            result.update(reader_id=reader.pk, reader_name=reader.name, source=reader.source)
+            total = (counts.get(reader.pk, 0) if counts is not None else
+                     Operation.objects.filter(profile_version__profile=reader).count())
+            result.update(reader_id=reader.pk, reader_name=reader.name, source=reader.source, linked=total)
     return result
 
 
@@ -43,7 +46,9 @@ def impact_view(row):
 def listing(action, pk):
     if action == "components":
         readers = {str(r.pk): r for r in ReaderProfile.objects.only("name", "source")}
-        return measured(), lambda row: component_view(row, readers)
+        counts = dict(Operation.objects.exclude(profile_version=None).values_list(
+            "profile_version__profile_id").annotate(total=Count("pk")))
+        return measured(), lambda row: component_view(row, readers, counts)
     row = find(Component.objects, pk=pk)
     if action == "measurements":
         return HealthMeasurement.objects.filter(component=row), health_view
@@ -62,6 +67,18 @@ def diagnostics():
                 committed_effects=Effect.objects.count())
 
 
+def history(row, link):
+    """Return the latest successful policy changes. Never include user-provided free text."""
+    targets = Q(object_type="component", object_ref=row.pk, action="updateComponent")
+    if link:
+        targets |= Q(object_type="reader_profile", object_ref=link, action="toggleReader")
+    events = AuditEvent.objects.filter(targets, result="allowed").select_related("actor").order_by(
+        "-occurred_at", "id")[:8]
+    return [dict(actor=e.actor.display_name if e.actor else "System", occurred_at=e.occurred_at,
+                 action=e.action, version=e.object_version, reason=e.reason_code if e.reason_code in REASONS else None)
+            for e in events]
+
+
 def detail(request, live, action, pk):
     if action == "diagnostics":
         return diagnostics()
@@ -71,7 +88,7 @@ def detail(request, live, action, pk):
     if action == "componentSettings":
         request.target = current
         return dict(version=current.version, values=exposed(current.settings) if editable else [],
-                    defaults=exposed({}) if editable else [])
+                    defaults=exposed({}) if editable else [], history=history(current, link if editable else None))
     if not editable:
         raise Denied("forbidden")
     body = json_body(request)
