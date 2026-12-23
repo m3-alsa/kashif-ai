@@ -3,6 +3,7 @@ import {Link,useSearchParams} from "react-router";
 import {ArrowLeft,Copy,Download,FileCheck2,FolderOpen,Plus,RefreshCw,Upload} from "lucide-react";
 import type {Batch,Engagement,Integrity,Job,Receipt,Session} from "../../../../../docs/api/contracts";
 import {api} from "../access/api";
+import {Readings} from "./Readings";
 import {Deposit} from "./Deposit";
 import "./files.css";
 
@@ -133,6 +134,8 @@ export function Files({session}:{session:Session}){
       </section>}
       </div>
     </div>
+    {receipt&&<Readings key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}
+      verified={original?.outcome==="verified"&&checks.some(x=>x.copy_kind==="working"&&x.outcome==="verified")} refresh={refresh}/>}
     {dialog&&<Deposit mode={dialog.mode} engagement={id} period={period} batch={dialog.source.batch} receipt={dialog.source.receipt}
       close={()=>show(undefined)} saved={result=>{
         show(undefined);

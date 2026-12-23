@@ -18,7 +18,7 @@ module.exports=async function files(page){
     await wait('input[type=file]');
     await page.$eval("input[type=file]",(input,n)=>{
       const files=new DataTransfer();
-      files.items.add(new File(['<nmaprun><sample id="'+n+'"/></nmaprun>'],"office.xml",{type:"application/xml"}));
+      files.items.add(new File(['<nmaprun><host><address addr="192.0.2.'+n+'"/><status state="up"/></host><host/></nmaprun>'],"office.xml",{type:"application/xml"}));
       input.files=files.files;
       input.dispatchEvent(new Event("change",{bubbles:true}));
     },number);
@@ -46,6 +46,38 @@ module.exports=async function files(page){
     if(process.env.CAPTURE_FILES)await page.screenshot({path:"docs/.10x/reviews/d06-1-files-"+width+".png",fullPage:true});
   }
   if(size)await page.setViewport(size);
+  await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.options.length>1);
+  const choice=await page.$eval("[data-profile-choice]",el=>el.options[1].value);
+  await page.select("[data-profile-choice]",choice);
+  await page.type("[data-read-reason]","Inspect saved report");
+  await click("[data-start-reading]:enabled");
+  await page.waitForSelector("[data-reading-state=partial]",{timeout:60000});
+  await click("[data-observation] summary");
+  await wait(".readField");
+  assert.ok((await page.$eval(".readField code",el=>el.textContent)).includes("@addr"));
+  await click("[data-compare]");
+  await wait("[data-apply]");
+  assert.ok(await page.$eval("[data-apply]",el=>el.disabled));
+  await click("[data-comparison] input");
+  await page.type("[data-comparison] textarea","One host incomplete. Preserve the gap.");
+  await click("[data-comparison] button:not([data-apply])");
+  await click("[data-compare]");
+  await wait("[data-apply]");
+  assert.ok(await page.$eval("[data-apply]",el=>el.disabled),"new comparison needs fresh consent");
+  assert.equal(await page.$eval("[data-comparison] textarea",el=>el.value),"");
+  await click("[data-comparison] input");
+  await page.type("[data-comparison] textarea","One host incomplete. Preserve the gap.");
+  for(const width of [1440,390]){
+    await page.setViewport({width,height:950});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"reading overflow");
+    if(process.env.CAPTURE_READINGS)await page.screenshot({path:"docs/.10x/reviews/d06-3-comparison-"+width+".png",fullPage:true});
+  }
+  if(size)await page.setViewport(size);
+  await click("[data-apply]");
+  await wait("[data-applied]");
+  await page.reload({waitUntil:"domcontentloaded"});
+  await wait("[data-applied]");
+  console.log("D06.3 browser: verified copy, partial result, field locator, comparison, acceptance and reload OK");
   await click(".evidence>a");
   await wait("[data-case-state=active]");
   console.log("D06.1: external batch, same names, back, working copy, reload and phone OK");

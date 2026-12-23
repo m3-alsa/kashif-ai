@@ -1,0 +1,31 @@
+.readPanel,.readReview,.readHistory,.readForm,.readCompare {display:grid;min-width:0;gap:14px;grid-template-columns:minmax(0,1fr)}
+.readPanel h3 {font-size:1rem;letter-spacing:-.015em}
+.readPanel small {display:block;color:#526780;font-size:.81rem;font-weight:400}
+.readPanel code {font-size:.8rem;color:#395877;overflow-wrap:anywhere}
+.readForm {grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;padding:16px;background:var(--soft);border-radius:10px}
+.readForm label {display:grid;gap:7px;font-size:.86rem;font-weight:600;min-width:0}
+.readForm input,.readForm select,.readCompare textarea {border:1px solid #b2c3d7;padding:9px 10px;min-height:40px;width:100%;min-width:0;border-radius:8px;background:white;font-weight:400}
+.readLayout {display:grid;grid-template-columns:minmax(195px,23%) minmax(0,1fr);align-items:start;gap:24px}
+.readHistory {max-height:440px;overflow:auto;gap:6px}
+.readHistory h3 {padding:10px 12px}
+.readHistory a {padding:12px 14px;border-radius:8px;color:var(--copy);display:grid;gap:5px;font-size:.88rem}
+.readHistory a:hover {background:var(--soft)}
+.readHistory a[aria-current] {box-shadow:inset 3px 0 #0478a2;background:#e9f5ff;color:#115681}
+.readLayout .readApplied {color:#006954;background:#ddf8ef;font-weight:600;padding:5px 9px;font-size:.82rem;width:fit-content;border-radius:7px}
+.readIssues {padding:14px;background:#fff4dd;color:#794110;border-radius:8px;max-height:190px;overflow:auto}
+.readIssues p {margin-top:5px}
+.readCompare {padding:18px;background:#eff7ff;border:1px solid #c3dcef;border-radius:10px}
+.readCompare textarea {min-height:80px}
+.readField,.readDiff {display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:12px;border-top:1px solid var(--rule);font-size:.86rem;padding:10px 0;overflow-wrap:anywhere}
+.readItem {padding:12px 15px;border-radius:9px;border:1px solid var(--rule)}
+.readItem summary {cursor:pointer;font-weight:600}
+.readItem summary code {margin-left:14px;font-weight:400}
+.readItem[open] summary {margin-bottom:12px}
+@media(max-width:760px){
+ .readPanel .readForm,.readLayout,.readField,.readDiff {grid-template-columns:minmax(0,1fr)}
+ .readHistory {max-height:215px}
+ .readField,.readDiff {gap:5px}
+ .readItem summary code {display:block;margin:6px 0 0}
+ .readCompare {padding:12px}
+ .readCompare .fileBar button {flex-grow:1}
+}

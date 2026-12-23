@@ -1,0 +1,3 @@
+{"template-id":"example-A","matched-at":"https://example.test","info":{"name":"Synthetic observation","severity":"info"}}
+{"template-id":"example-B","info":{"name":"Missing required field"}}
+{"template-id":"example-C","matched-at":"https://example.test/review","info":{"name":"Second observation","severity":"info"}}
