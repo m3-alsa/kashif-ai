@@ -40,6 +40,12 @@ pnpm --dir apps/web preview
 .\.venv\Scripts\python.exe -B scripts/local.py development stop
 ```
 
+## مراجعة D06.4
+
+بعد تجهيز الملفات كما في D06.3، افتح [التكليفات](http://127.0.0.1:4174/engagements) بحساب المحلل. اختر **Staged tasks** ثم **New task**. أضف عمليات واختر لكل صف إصدارًا منشورًا وإيصالًا من **Saved evidence**. احفظ المسودة ثم اختر **Review task** وراجع سياسة التعثر وحالة كل صف. يثبت **Confirm processing** الإعدادات ويفتح المتابعة. عند ضياع الرد استخدم **Check outcome**. في **Operations workspace** ثبّت عمليتين وافتح **Outputs** ثم **Inspect reading** لكل منهما.
+
+لا تُقبل مدخلات **Training only** في التأكيد. تبقى محاكاة التدريب منفصلة للمسودات الاصطناعية بالكامل. راجع [سيناريوهات المراجعة](tests/D06.4.md).
+
 ## مراجعة D06.3
 
 شغّل الخادم وعامل `development samples` والمعاينة من الدليل. يحتاج العامل إلى Docker Desktop لحاويات Linux وصورة Python المحددة في [isolation.py](apps/server/evidence/isolation.py) محليًا. يرفض العامل تنزيل صورة أثناء القراءة. يختار المدير إعدادات القارئ وينشر إصداره في **Tool integrations**.
