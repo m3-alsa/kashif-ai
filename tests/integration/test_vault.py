@@ -1,0 +1,39 @@
+"""No credentials or customer files. Exercise the byte boundary on a private test root."""
+from hashlib import sha256
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from uuid import uuid4
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps/server"))
+from evidence.vault import Vault, classify
+
+
+class VaultTests(unittest.TestCase):
+    def test_copy_tampering_never_changes_source(self):
+        with TemporaryDirectory() as folder:
+            vault = Vault(Path(folder))
+            data = b'{"sample":1}\n'
+            expected = sha256(data).hexdigest()
+            original, copy = uuid4(), uuid4()
+            vault.put("original", original, data)
+            vault.put("working", copy, data)
+            with self.assertRaises(FileExistsError):
+                vault.put("original", original, b"new")
+            vault.path("working", copy).write_bytes(data.replace(b"1", b"2"))
+            self.assertIsNone(vault.inspect("working", copy, expected)[2])
+            self.assertEqual(vault.inspect("working", copy, expected)[0], "mismatch")
+            self.assertEqual(vault.inspect("original", original, expected)[2], data)
+            self.assertEqual(vault.inspect("original", uuid4(), expected)[0], "missing")
+            self.assertEqual(set(vault.keys("original")), {original})
+
+    def test_reject_wrong_type_and_unsafe_input(self):
+        self.assertEqual(classify("a.xml", b"<nmaprun/>"), "application/xml")
+        self.assertEqual(classify("a.csv", b"x,y\n1,2\n"), "text/csv")
+        self.assertEqual(classify("a.jsonl", b'{"ok":true}\n'), "application/x-ndjson")
+        for name, data in [("../a.csv",b"x,y"),("x.xml", b"<!DOCTYPE x><x/>"),
+                           ("a.jsonl",b"[]"),("x.xml",b"<broken>"),("a.csv",b"\x00"),
+                           ("a.jsonl",b""),("a.exe",b"a,b")]:
+            with self.assertRaises(ValueError):
+                classify(name, data)
