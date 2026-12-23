@@ -76,6 +76,7 @@ module.exports = async function engagements(page,analyst) {
     console.log("D05.2: real socket ready/event/invalidate, persisted read, focus and responsive inbox OK");
     await page.bringToFront();
     await wait("[data-case-state=active]");
+    await require("./components.cjs")(page);
     await click("a[data-tasks]");
     await click("[data-task=cancelled]");
     await wait("[data-monitor=cancelled]");

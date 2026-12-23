@@ -9,7 +9,7 @@ import { Access } from "../access/Access";
 
 export const router = createBrowserRouter([
   ...["/", "/login", "/accounts", "/audit", "/password", "/dictionary", "/engagements",
-    "/files", "/workspace", "/monitor", "/composer", "/integrations", "/integrations/:source"].map(path=>({path, element:<Access/>})),
+    "/components", "/files", "/workspace", "/monitor", "/composer", "/integrations", "/integrations/:source"].map(path=>({path, element:<Access/>})),
   {
   element: <Workspace/>,
   children: [

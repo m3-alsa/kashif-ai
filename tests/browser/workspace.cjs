@@ -2,7 +2,8 @@
 const assert=require("node:assert/strict");
 module.exports=async function workspace(page){
   const wait=s=>page.waitForSelector(s,{visible:true,timeout:9000});
-  const click=async s=>{await wait(s);await page.click(s);};
+  // Live refresh can replace a sortable header between lookup and the click.
+  const click=s=>page.locator(s).setTimeout(9000).click();
   const ids=()=>page.$$eval("[data-window]",els=>els.map(e=>e.dataset.window));
   await click("a[data-workspace]");
   await click('[data-pin="1"]');

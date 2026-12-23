@@ -26,7 +26,7 @@ function Cards({readers}:{readers:Reader[]}) {
 function Health({reader:r}:{reader:Reader}){
   return <div className="readerHealth">
     <span><Activity/> {r.active?"Enabled":"Disabled"}</span>
-    <span>Health · {label(r.health.readiness)}{r.health.stale&&r.health.measured_at?" (stale)":""}</span>
+    <span>Health · {r.health.stale?"Unknown":label(r.health.readiness)}{r.health.stale&&r.health.measured_at?" (last "+r.health.readiness+", stale)":""}</span>
     <span>{time(r.health.measured_at)}</span>
     {r.health.current_release&&<span>Release {r.health.current_release}</span>}
   </div>;
@@ -160,6 +160,7 @@ export function ReadingLibrary({session}:{session:Session}){
               </div>}
             </div>
             <Health reader={reader}/>
+            {manager&&<Link to={"/components?reader="+reader.id}><Activity/> Component settings and history</Link>}
           </section>
           {editor?<Editor key={key} source={source} reader={reader} period={session.period_id} original={view==="new"?undefined:selected}
             saved={saved} cancel={()=>navigate(link(source,reader.id,id??undefined))}/>:

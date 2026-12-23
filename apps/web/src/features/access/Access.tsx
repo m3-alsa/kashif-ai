@@ -4,7 +4,8 @@ import { ArrowRight, BookOpen, Fingerprint, FlaskConical, KeyRound, LogOut, Shie
 import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
-import { Library, BriefcaseBusiness, Blocks } from "lucide-react";
+import {Components} from "../components/Components";
+import { Activity, Library, BriefcaseBusiness, Blocks } from "lucide-react";
 import { ReadingLibrary } from "../readers/ReadingLibrary";
 import { Engagements } from "../engagements/Engagements";
 import { DictionaryView } from "../knowledge/Dictionary";
@@ -150,6 +151,7 @@ export function Access() {
   const composer = pathname==="/composer";
   const monitor = pathname==="/monitor";
   const workspace = pathname==="/workspace";
+  const components = pathname==="/components";
   const files = pathname==="/files";
   const cases = files || pathname==="/engagements" || composer || monitor || workspace;
   const readers = pathname==="/integrations"||pathname.startsWith("/integrations/");
@@ -164,7 +166,8 @@ export function Access() {
       {notice && <p role="status">{notice}</p>}
       <div className="accessLinks">
         {manager && <>
-          <Link to="/accounts" aria-current={!audit&&!dictionary&&!cases&&!readers?"page":undefined}><Users/> Accounts</Link>
+          <Link to="/accounts" aria-current={!audit&&!dictionary&&!cases&&!readers&&!components?"page":undefined}><Users/> Accounts</Link>
+          <Link to="/components" aria-current={components?"page":undefined}><Activity/> Components</Link>
           <Link to="/audit" aria-current={audit?"page":undefined}><ShieldCheck/> Audit log</Link>
           <a href="/api/v1/schema" target="_blank" rel="noopener"><BookOpen/> API schema</a>
         </>}
@@ -173,7 +176,8 @@ export function Access() {
         <Link to="/integrations" aria-current={readers?"page":undefined}><Blocks/> Tool integrations</Link>
         <Link to="/sample"><FlaskConical/> Sample workspace</Link>
       </div>
-      {files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
+      {components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
+      files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>

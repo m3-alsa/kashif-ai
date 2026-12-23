@@ -52,7 +52,8 @@ def main():
         sock.bind(("127.0.0.1",0))
         sock.listen()
         http = uvicorn.Server(uvicorn.Config(application, lifespan="off", proxy_headers=False,
-                                            ws="websockets-sansio",access_log=False,log_level="error"))
+                                            ws="websockets-sansio",access_log=False,log_level="error",
+                                            timeout_graceful_shutdown=5))
         thread = Thread(target=http.run,kwargs={"sockets":[sock]},daemon=True)
         thread.start()
         try:
@@ -62,7 +63,10 @@ def main():
                            text=True,check=True,cwd=ROOT,timeout=360)
         finally:
             http.should_exit=True
-            thread.join()
+            # A pending test socket must not prevent reporting the original browser failure.
+            thread.join(timeout=10)
+            if thread.is_alive():
+                raise RuntimeError("Test HTTP server did not shut down")
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ export function link(source:Source,reader:string,revision?:string,view?:string){
   return base(source)+"?"+query;
 }
 
-async function pages<T>(path:string) {
+export async function pages<T>(path:string) {
   const items:T[]=[];
   let cursor:string|null=null;
   do {
