@@ -18,6 +18,7 @@ from workflow import composer, interventions
 from knowledge.api import views as dictionary
 from operations import inbox
 from operations.models import AuditEvent
+from operations import components
 from operations.records import access_event
 from access import services
 from access.models import Account, RequestRecord
@@ -90,6 +91,8 @@ def page(request, live, action, parent=None):
         rows, project = composer.listing(request, live, parent)
     elif action in files.PAGES:
         rows, project = files.listing(request, live, action, parent)
+    elif action in components.PAGES:
+        rows, project = components.listing(action, parent)
     elif action in readers.PAGES:
         rows, project = readers.listing(request.actor, action, parent)
     elif action in engagements.PAGES:
@@ -135,7 +138,9 @@ def handle(request, action, pk):
     actor, live = services.authorize(request, action, None if scoped else period)
     if scoped_status:
         live = composer.assignment(actor, identifier(request, "X-Period-ID"))
-    if action in files.PAGES:
+    if action in components.DETAIL:
+        return components.detail(request, live, action, pk)
+    if action in (files.PAGES | components.PAGES):
         return page(request, live, action, pk)
     if action in files.WRITES:
         return files.write(request, live, action, pk)
@@ -216,7 +221,7 @@ def endpoint(request, actions, pk=None):
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):
         query = {"limit","cursor"}
-    if action in (engagements.PAGES | readers.PAGES | files.PAGES):
+    if action in (engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES):
         query = {"limit","cursor"}
         if action in ("listClients","listEngagements"):
             query.add("q")
@@ -229,7 +234,8 @@ def endpoint(request, actions, pk=None):
                 access_event(ref, action, "denied", request.actor, reason=data.code)
                 return failure(ref, data)
             if action not in ("csrf","session") and not getattr(request,"replay",False):
-                access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None))
+                access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None),
+                             reason=getattr(request, "audit_reason", None))
             if action == "receiptFile":
                 data["X-Correlation-ID"] = str(ref)
                 return data

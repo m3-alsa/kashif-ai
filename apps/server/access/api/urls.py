@@ -6,6 +6,12 @@ urlpatterns = [
     for route, actions in [
         ("preferences", {"GET":"preferences", "PUT":"saveLayout"}),
         ("engagements/<uuid:pk>/workspace", {"GET":"workspace"}),
+        ("components", {"GET":"components"}),
+        ("components/<uuid:pk>", {"PUT":"updateComponent"}),
+        ("components/<uuid:pk>/measurements", {"GET":"measurements"}),
+        ("components/<uuid:pk>/impact", {"GET":"componentImpact"}),
+        ("components/<uuid:pk>/settings", {"GET":"componentSettings"}),
+        ("diagnostics", {"GET":"diagnostics"}),
         ("alerts", {"GET":"alerts"}),
         ("alerts/<uuid:pk>/ack", {"POST":"acknowledge"}),
         ("notifications", {"GET":"notifications"}),

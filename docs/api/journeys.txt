@@ -32,7 +32,7 @@ J7|M|Follow-up assignments|policies policy startCycle cycleAssignments assignCyc
 J7|A|Follow-up|cycles cycle history requestRisk risks submitProof|إثبات من تكليف مأذون مستقل ولا اعتماد ذاتي
 J7|M|Risk decisions|risks decideRisk revokeRisk|سند مستقل والنهاية لا تسجّل إصلاحًا
 J7|R|Verification|cycle proofs verifyProof confirmReturn history|المراجع مختلف عن المقدّم وعودة واحدة لكل ظهور
-J8|M|Administration|contract audit components measurements componentSettings updateComponent diagnostics|عرض مؤشرات عامة دون إعدادات حساسة
+J8|M|Administration|contract audit components componentImpact measurements componentSettings updateComponent diagnostics|عرض مؤشرات عامة دون إعدادات حساسة
 J8|M|Incidents|alerts acknowledge notifications markRead|القراءة والإقرار وحل السبب أحداث منفصلة
 J8|M|Backup|locations schedules newSchedule updateSchedule backup backups backupStatus bundles|حزمة متحققة ووجهة معتمدة ولا تحويل خفي
 J8|M|Recovery|rediscover bundles restore restores restoreStatus checks|هدف معزول ولا فتح تلقائي بعد الاسترداد

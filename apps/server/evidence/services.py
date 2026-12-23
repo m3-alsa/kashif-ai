@@ -4,6 +4,7 @@ from django.db.models import Max
 from django.utils import timezone
 
 from access.services import Denied, require_version
+from operations.registry import Component, register
 from .contracts import inputs, validate
 from .models import ProfileVersion, ReaderProfile
 
@@ -59,7 +60,9 @@ def decide(actor, action, pk, data, version):
         code = data["code"].lower()
         if ReaderProfile.objects.filter(code=code).exists():
             raise Denied("invalid", 422, field="code")
-        return ReaderProfile.objects.create(manager=actor, **dict(data,code=code))
+        reader = ReaderProfile.objects.create(manager=actor, **dict(data,code=code))
+        register(reader)
+        return reader
 
     editing = action in ("editProfile", "profileTransition")
     parent = find(ProfileVersion.objects.only("profile_id"), pk=pk).profile_id if editing else pk
@@ -67,6 +70,9 @@ def decide(actor, action, pk, data, version):
     if not editing:
         require_version(reader, version)
         if action == "toggleReader":
+            component = find(Component.objects.select_for_update(), kind="reader",
+                             settings__reader_profile_id=str(reader.pk))
+            change(component, active=data["active"])
             return change(reader, active=data["active"])
         rows = ProfileVersion.objects.filter(profile=reader)
         if rows.filter(state="draft").exists():

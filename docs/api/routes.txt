@@ -128,6 +128,7 @@ G suggestions/{id}/items suggestionItems R - - *SuggestionItem suggestion_item 6
 P suggestion-items/{id}/choice chooseSuggestion R suggestion_item Choice SuggestionItem suggestion_item,recommendation 6,17|تثبيت اختيار بشري|نص بديل عند التحرير فقط
 [Operations K09]
 G components components M - - *Component component,health_measurement 18,32|حالة المكونات|الإتاحة الإدارية منفصلة عن الجاهزية وزمن العينة
+G components/{id}/impact componentImpact M - - *ComponentImpact component,operation,task,profile_version,engagement 30,32|الأعمال المرتبطة|العمليات وإصداراتها المثبتة دون تغيير السجل
 G components/{id}/measurements measurements M - - *Measurement health_measurement 18|مراقبة الموارد|المجهول ليس صفرًا
 U components/{id} updateComponent M component Settings Component component 18,32|تحديث مكوّن|إعدادات علنية من قائمة معتمدة دون مسارات أو أسرار
 G audit audit M - - *Audit audit_event,decision_context 28|سجل التدقيق|مراجع منقحة بلا مواد العملاء

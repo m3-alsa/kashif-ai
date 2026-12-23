@@ -74,7 +74,8 @@ export type SuggestionItem = { "id": string, "item_id": string, "proposal": stri
 export type Report = { "id": string, "reference": string, "version": number, "decision_id": string, "current_id": string | null, "correction_id": string | null, "snapshot_id": string }
 export type Edition = { "id": string, "revision": number, "sha256": string, "issued_at": string, "replaced_at": string | null }
 export type Delivery = { "id": string, "report_version_id": string, "recipient_ref": string, "requested_at": string, "available_at": string, "received_at": string, "sha256": string, "receipt_ref": string }
-export type Component = { "id": string, "code": string, "kind": string, "active": boolean, "release": string, "readiness": "ready" | "degraded" | "unavailable" | "unknown", "stale": boolean, "measured_at": string | null, "version": number, "contract_version": number }
+export type ComponentImpact = { "id": string, "engagement_id": string, "engagement": string, "task_id": string, "task": string, "task_state": string, "position": number, "revision": number, "release": string, "state": string }
+export type Component = { "id": string, "reader_id"?: string, "reader_name"?: string, "source"?: string, "code": string, "kind": string, "active": boolean, "release": string, "readiness": "ready" | "degraded" | "unavailable" | "unknown", "stale": boolean, "measured_at": string | null, "version": number, "contract_version": number }
 export type Measurement = { "measured_at": string, "cpu_pct": number | null, "memory_bytes": number | null, "free_bytes": number | null, "readiness": "ready" | "degraded" | "unavailable" | "unknown" }
 export type Audit = { "id": string, "actor_id": string | null, "occurred_at": string, "action": string, "result": "allowed" | "denied" | "failed", "reason_code": string | null }
 export type Notice = { "id": string, "kind": string, "alert_id": string | null, "read_at": string | null, "created_at": string, "version": number, "object_ref": string | null }
@@ -214,6 +215,7 @@ export type DeliveryPage = { "items": Array<Delivery>, "total": number, "next_cu
 export type SuggestionPage = { "items": Array<Suggestion>, "total": number, "next_cursor": string | null }
 export type SuggestionItemPage = { "items": Array<SuggestionItem>, "total": number, "next_cursor": string | null }
 export type ComponentPage = { "items": Array<Component>, "total": number, "next_cursor": string | null }
+export type ComponentImpactPage = { "items": Array<ComponentImpact>, "total": number, "next_cursor": string | null }
 export type MeasurementPage = { "items": Array<Measurement>, "total": number, "next_cursor": string | null }
 export type AuditPage = { "items": Array<Audit>, "total": number, "next_cursor": string | null }
 export type AlertPage = { "items": Array<Alert>, "total": number, "next_cursor": string | null }
@@ -357,6 +359,7 @@ export interface Operations {
   suggestionItems: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionItemPage } }
   chooseSuggestion: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Choice, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: SuggestionItem } }
   components: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ComponentPage } }
+  componentImpact: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ComponentImpactPage } }
   measurements: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: MeasurementPage } }
   updateComponent: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Settings, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Component } }
   audit: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: AuditPage } }

@@ -151,7 +151,8 @@ SuggestionItem id:uid item_id:uid proposal:text choice:pending|kept|edited|rejec
 Report id:uid reference:80 version:pos decision_id:uid current_id:uid? correction_id:uid? snapshot_id:uid
 Edition id:uid revision:pos sha256:digest issued_at:time replaced_at:time?
 Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time available_at:time received_at:time sha256:digest receipt_ref:160
-Component id:uid code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
+ComponentImpact id:uid engagement_id:uid engagement:240 task_id:uid task:240 task_state:32 position:pos revision:pos release:80 state:32
+Component id:uid reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
 Measurement measured_at:time cpu_pct:pct? memory_bytes:num? free_bytes:num? readiness:ready|degraded|unavailable|unknown
 Audit id:uid actor_id:uid? occurred_at:time action:120 result:allowed|denied|failed reason_code:80?
 Notice id:uid kind:80 alert_id:uid? read_at:time? created_at:time version:pos object_ref:uid?

@@ -1,13 +1,9 @@
 """Eight API02 operations for local reading definitions, independent of file ingestion."""
-from datetime import timedelta
-
-from django.db.models import OuterRef, Subquery
-from django.utils import timezone
+from operations.registry import measured, stale
 from rest_framework import serializers as s
 
 from access.api.inputs import identifier, json_body, payload
 from access.services import Denied, recorded_write
-from operations.models import Component, HealthMeasurement
 from .contracts import PACKAGES, inputs
 from .models import ProfileVersion, ReaderProfile
 from .services import available, decide, find
@@ -38,17 +34,14 @@ def reader_view(row, links):
     component = links.get(str(row.pk))
     stamp = component.last_time if component else None
     health = dict(active=row.active, readiness=component.last_state if stamp else "unknown",
-                  measured_at=stamp, stale=not stamp or stamp < timezone.now()-timedelta(minutes=5),
+                  measured_at=stamp, stale=stale(component),
                   current_release=component.release if component else None)
     return dict(id=row.pk, name=row.name, code=row.code, source=row.source, active=row.active,
                 version=row.version, health=health)
 
 
 def health_links():
-    measurements = HealthMeasurement.objects.filter(component_id=OuterRef("pk")).order_by("-measured_at","id")
-    rows = Component.objects.filter(kind="reader", settings__has_key="reader_profile_id").annotate(
-        last_time=Subquery(measurements.values("measured_at")[:1]),
-        last_state=Subquery(measurements.values("readiness")[:1]))
+    rows = measured().filter(kind="reader", settings__has_key="reader_profile_id")
     return {row.settings["reader_profile_id"]:row for row in rows
             if isinstance(row.settings.get("reader_profile_id"), str)}
 

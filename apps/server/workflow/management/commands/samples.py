@@ -8,6 +8,7 @@ from django.db import close_old_connections, transaction
 from django.db.models import Exists, OuterRef, Q
 
 from evidence.custody import prepare_next
+from operations.health import Sampler
 from operations.inbox import task_notice
 from operations.records import measure
 from access.mandates import bump
@@ -104,17 +105,23 @@ class Command(BaseCommand):
 
     def handle(self,*args,**kwargs):
         next_repair=0
+        sampler = Sampler()
         while True:
             try:
                 with broker.channel(sample.QUEUE) as ch:
-                    measure("ready",jobs.now())
+                    next_broker = 0
                     while True:
                         close_old_connections()
                         if monotonic()>=next_repair:
                             recover()
                             next_repair=monotonic()+10
                         prepare_next()
-                        if not cycle(ch):
+                        busy = cycle(ch)
+                        if monotonic() >= next_broker:
+                            measure("ready", jobs.now())
+                            next_broker = monotonic() + 30
+                        sampler.tick()
+                        if not busy:
                             ch.connection.sleep(.18)
             except broker.TRANSPORT_ERRORS:
                 measure("unavailable",jobs.now())

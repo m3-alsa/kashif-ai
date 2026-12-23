@@ -91,7 +91,7 @@ def authorize(request, action, period):
     if action in ("createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "startSample", "taskAction", "operationAction",
-                  "cancelEngagement", "updateClient", "revoke", "toggleReader", "profileTransition"):
+                  "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition"):
         lock_directory()
     if not request.user.is_authenticated:
         raise Denied("sign_in_required")

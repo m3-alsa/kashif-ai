@@ -181,6 +181,7 @@ def main():
             manage("migrate", "access", "0005", "--noinput")
             manage("migrate", "operations", "0002", "--noinput")
             manage("migrate", "evidence", "0002", "--noinput")
+            manage("migrate", "operations", "0003", "--noinput")
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
@@ -212,7 +213,9 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT, DELETE ON k_dependency TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_reader_profile, "
                                  "k_profile_version TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_component, k_health_measurement TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_health_measurement TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (active,settings,version) ON k_component TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT (released_at,expires_at) ON k_job_lease TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_workflow_decision, "
                                  "k_job_event, k_outbox_event TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_job, k_attempt TO {}").format(runtime))
