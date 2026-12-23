@@ -109,6 +109,35 @@ class IntegrityCheck(Record):
         db_table = "k_integrity_check"
 
 
+class Output(Versioned):
+    """An attempt's source reference, never a second deposit of the input file."""
+    attempt = reference("workflow.Attempt")
+    engagement = reference("access.Engagement")
+    role = models.CharField(max_length=80)
+    ordinal = models.IntegerField(db_default=1)
+    required = models.BooleanField(db_default=True)
+    state = models.CharField(max_length=32, db_default="expected")
+    receipt = reference(Receipt, null=True)
+    reason = models.TextField(null=True)
+
+    class Meta:
+        db_table = "k_output"
+
+
+class OperationInput(Record):
+    """Only confirmation creates an immutable link between an operation and its receipt."""
+    operation = reference("workflow.Operation")
+    engagement = reference("access.Engagement")
+    receipt = reference(Receipt)
+    role = models.CharField(max_length=80)
+    accepted_output = reference(Output, null=True)
+    accepted_attempt = reference("workflow.Attempt", null=True)
+    accepted_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "k_operation_input"
+
+
 class ReadingContext(Versioned):
     """A selection belongs to one import or operation input, never to a whole batch."""
     receipt = reference(Receipt)

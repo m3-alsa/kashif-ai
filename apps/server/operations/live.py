@@ -18,7 +18,7 @@ from access.models import ActiveSession
 from access.services import Denied, digest
 from workflow.interventions import event_frame
 from workflow.models import Job, Operation
-from workflow.sample import ROOT, CHILD
+from workflow.sample import ROOTS, CHILD
 from .inbox import Alert, inbox
 
 
@@ -71,7 +71,7 @@ def permitted(live, job_id, period):
             raise Denied("permission_changed")
     else:
         case=case.filter(period=period)
-    job=Job.objects.filter(pk=job_id,owner_type__in=(ROOT,CHILD),engagement_id__in=case).first()
+    job=Job.objects.filter(pk=job_id,owner_type__in=(*ROOTS,CHILD,"evidence.read"),engagement_id__in=case).first()
     if not job:
         raise Denied("permission_changed")
     return job

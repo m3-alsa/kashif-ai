@@ -90,7 +90,7 @@ def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
     if action in ("reinterpret", "applyReading", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
-                  "createTask", "replaceTask", "startSample", "taskAction", "operationAction",
+                  "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
                   "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition"):
         lock_directory()
     if not request.user.is_authenticated:
@@ -108,10 +108,10 @@ def authorize(request, action, period):
     if period is not None and period != str(live.id):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
-        shared = {"readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
+        shared = {"operations", "operation", "outputs", "readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
                   "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
-        if action in ("reinterpret", "applyReading", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
+        if action in ("confirmTask", "preflight", "reinterpret", "applyReading", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:
                 raise Denied("forbidden")
             shared.add(action)

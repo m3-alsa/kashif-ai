@@ -83,7 +83,7 @@ def line_items(content, options):
 
 
 def csv_items(content, options):
-    rows = csv.reader(io.StringIO(content), strict=True)
+    rows = csv.reader(io.StringIO(content), delimiter=options.get("delimiter", ","), strict=True)
     if next(rows, []) != ["address", "status"]:
         raise ValueError
     for i, row in enumerate(rows, 2):

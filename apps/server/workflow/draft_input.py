@@ -1,4 +1,4 @@
-"""Strict API02 draft inputs. D04.2 recognises preview fixtures only, never real receipts."""
+"""Strict API02 draft inputs. Ownership and format are verified in the engagement transaction."""
 from graphlib import CycleError, TopologicalSorter
 from uuid import UUID
 
@@ -63,7 +63,11 @@ def parse(body):
         # The two bundled definitions each support exactly one primary input.
         require(len(inputs) <= 1, path+"/inputs")
         if inputs:
-            require(source and inputs == [{"role":"primary", "receipt_id":PREVIEWS[source]}], path+"/inputs")
+            item = inputs[0]
+            require(source and isinstance(item, dict) and item.keys() == {"role", "receipt_id"}
+                    and item["role"] == "primary", path+"/inputs")
+            receipt = uid(item["receipt_id"], path+"/inputs")
+            inputs = [dict(role="primary", receipt_id=receipt)]
         rows[key] = dict(source=source, profile_version_id=pin, overrides=changes, inputs=inputs)
 
     edges = []

@@ -20,11 +20,11 @@ def deliver(assignment, kind, event):
 
 
 def task_notice(task, event):
-    """The sample worker already holds the directory lock and the task row."""
+    """The scheduler already holds the directory lock and the task row."""
     if task.state not in ("waiting","failed","partial","completed","cancelled","paused"):
         return
     for period in Assignment.objects.filter(engagement_id=task.engagement_id,role="analyst",ends_at=None):
-        deliver(period,"sample_"+task.state,event)
+        deliver(period,("sample_" if "sample" in task.summary else "evidence_")+task.state,event)
 
 
 def broker_cycle(component, status, stamp):

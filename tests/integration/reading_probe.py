@@ -125,5 +125,7 @@ def exercise(write, analyst, reviewer, other, case, period):
     api(analyst,path+"/apply",dict(body,comparison_id=fresh["comparison_id"]),409,version=3,period=period,key=uuid4())
     submit(lines,lenient,status=409)
     check(api(analyst,lines+"/readings")["total"]==4,"new receipt or lost history")
+    deposit("comma.csv",csv,3)
+    deposit("semicolon.csv",csv.replace(b",", b";"),4)
     print("D06.3: isolated XML/JSONL/CSV, failed vs partial, provenance, concurrency, stale apply and trust OK",flush=True)
     return source

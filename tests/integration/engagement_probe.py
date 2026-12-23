@@ -96,6 +96,8 @@ def main():
     api(other, terms, expected=404)
     from workspace_probe import check_layout
     stale_save = check_layout(analyst, other, path, first["id"])
+    import confirmation_probe
+    confirmation_probe.exercise(write, analyst, reviewer, other, path, first["id"])
     from alerts_probe import handoff
     stale_read = handoff(analyst,other)
     from stream_probe import check_stream

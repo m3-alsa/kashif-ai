@@ -1,0 +1,47 @@
+{
+  "format": "csv",
+  "reader_release": "E08-test",
+  "contract_version": 1,
+  "input_spec": {
+    "roles": [
+      "primary"
+    ],
+    "required_fields": [
+      "address",
+      "status"
+    ],
+    "max_bytes": 65536,
+    "options": [
+      {
+        "key": "delimiter",
+        "kind": "choice",
+        "choices": [
+          ",",
+          ";"
+        ],
+        "required": true,
+        "editable": true
+      },
+      {
+        "key": "index_rejected",
+        "kind": "boolean",
+        "required": true,
+        "editable": false
+      }
+    ]
+  },
+  "package_digest": "e75189d1598e7c854f093c6ad0fdee57b3c9d10e7333141c43197a5c5b457a44",
+  "defaults": [
+    {
+      "key": "delimiter",
+      "value": ","
+    },
+    {
+      "key": "index_rejected",
+      "value": "true"
+    }
+  ],
+  "allowed_changes": [
+    "delimiter"
+  ]
+}

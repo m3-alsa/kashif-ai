@@ -1,4 +1,4 @@
-"""Synthetic workflow only. Each broker delivery advances one bounded, atomic checkpoint."""
+"""Shared task scheduler. Synthetic checkpoints stay separate from saved-file work."""
 from datetime import timedelta
 from uuid import uuid4
 
@@ -11,8 +11,10 @@ from .models import Attempt, Dependency, Effect, Job, JobEvent, JobLease, Operat
 
 QUEUE = "kashif.sample.v1"
 ROOT = "sample.workflow"
+EVIDENCE = "evidence.workflow"
+ROOTS = (ROOT, EVIDENCE)
 CHILD = "sample.attempt"
-FINAL = {"completed","cancelled","skipped"}
+FINAL = {"completed","partial","cancelled","skipped"}
 CLOSED = {"completed","partial","cancelled","failed"}
 STEP = timedelta(seconds=.45 if settings.ENVIRONMENT=="test" else 2)
 CAPACITY = 2
@@ -40,6 +42,7 @@ def dispatch(job, event):
 def launch(draft, case, context, request_id, scenario):
     """Clone a saved graph. No real receipts, reader binaries or input files are accessed."""
     require(draft.state=="draft" and scenario in ("normal","failure","unknown","transient"))
+    from .draft_input import PREVIEWS
     original = list(draft.operation_set.select_related("profile_version__profile").order_by("position"))
     require(0 < len(original) <= 50,"rows")
     number = Task.objects.filter(engagement=case).aggregate(n=Max("number"))["n"]+1
@@ -54,7 +57,7 @@ def launch(draft, case, context, request_id, scenario):
     for op in original:
         pin = op.profile_version
         require(pin and pin.profile.active and pin.state=="published"
-                and metadata[str(op.pk)]["inputs"], "rows")
+                and op.source in PREVIEWS and metadata[str(op.pk)]["inputs"] == [{"role":"primary","receipt_id":PREVIEWS[op.source]}], "rows")
         Operation.objects.create(pk=ids[op.pk],task=task,engagement=case,position=op.position,
             state="queued",source=op.source,profile_version=pin,overrides=op.overrides,
             effective_values={**pin.defaults,**op.overrides},unit="blocks",progress_done=0,
@@ -80,7 +83,7 @@ def change(op, state, reason=None, **values):
         bump(op,state=state,reason=reason,**values)
 
 
-def intervene(task, root, rows, op, action, reason):
+def intervene(task, root, rows, op, action, reason, request_id=None):
     """Acknowledge intent first. The worker alone closes a running attempt."""
     require(task.state not in CLOSED | {"draft","cancelling","pausing"})
     uncertain = any(r.reason=="unknown" for r in rows)
@@ -126,7 +129,12 @@ def intervene(task, root, rows, op, action, reason):
             if r.state=="paused" and r.reason=="decision":
                 require(r.checkpoint and r.checkpoint["done"]==r.progress_done)
                 change(r,"running")
-    bump(task,state=state)
+    # Preserve the original confirmation. Only an explicit resume/retry renews authority.
+    extra = {}
+    if root.owner_type == EVIDENCE and action in ("resume","retry"):
+        require(request_id)
+        extra["summary"] = {**task.summary, "resume_request":str(request_id)}
+    bump(task,state=state,**extra)
     record(root,"queued",action+"_requested",delay=timedelta())
 
 
@@ -191,32 +199,35 @@ def advance(task, op, stop=False):
 
 def settle(task, root, rows):
     """Respect dependencies before capacity, propagate gaps transitively and preserve independent work."""
+    from . import evidence_run
+    real = root.owner_type == EVIDENCE
+    step = evidence_run.advance if real else advance
     links=parents(task)
     by_id={r.id:r for r in rows}
     cancelling=task.state=="cancelling"
     for op in rows:
         if op.state in ("running","pausing","cancelling") or (cancelling and op.state not in FINAL):
-            advance(task,op,cancelling)
+            step(task,op,cancelling)
     failed=any(r.state=="failed" for r in rows)
     if failed and task.policy=="stop_remaining":
         for op in rows:
             if op.state not in FINAL and op.state!="failed" and op.reason!="unknown":
-                advance(task,op,True)
+                step(task,op,True)
     while True:
         lost=[r for r in rows if r.state in ("waiting","queued") and
-              any(by_id[p].state in ("skipped","cancelled") for p in links.get(r.id,()))]
+              any(by_id[p].state in ("skipped","cancelled","partial") for p in links.get(r.id,()))]
         if not lost:
             break
         for op in lost:
             change(op,"skipped","dependency_lost")
     held=task.state=="pausing" or (failed and task.policy=="wait") or any(r.reason=="unknown" for r in rows)
-    if held and task.state!="pausing":
+    if held and task.state!="pausing" and not real:
         for op in rows:
             if op.state=="running":
                 change(op,"paused","decision",checkpoint={"done":op.progress_done})
                 child=Job.objects.get(operation_id=op.pk,attempt_id=op.attempt_set.get(outcome="running").pk)
                 record(child,"waiting","decision",op=op)
-    free=CAPACITY-sum(r.state=="running" for r in rows)
+    free=CAPACITY-sum(r.state in ("running","cancelling","pausing") for r in rows)
     for op in rows:
         if op.state not in ("queued","waiting") or op.reason=="unknown":
             continue
@@ -227,10 +238,15 @@ def settle(task, root, rows):
         elif held or free<=0:
             change(op,"waiting","decision" if held else "capacity")
         else:
-            begin(op)
+            if real:
+                evidence_run.begin(op, root)
+            else:
+                begin(op)
             free-=1
     if all(r.state in FINAL for r in rows):
         state="cancelled" if cancelling else "completed" if all(r.state=="completed" for r in rows) else "partial"
+    elif real and any(r.state in ("running","pausing","cancelling") for r in rows):
+        state=task.state if task.state in ("pausing","cancelling") else "running"
     elif any(r.reason=="unknown" for r in rows):
         state="waiting"
     elif task.state=="pausing":
@@ -246,4 +262,5 @@ def settle(task, root, rows):
         bump(task,state=state)
         task_notice(task,f"{root.pk}:{root.last_seq+1}")
     status={"cancelled":"cancelled","completed":"done","partial":"done","failed":"failed","running":"queued"}
-    record(root,status.get(state,"waiting"),state,delay=STEP if state=="running" else None)
+    active = state=="running" or (real and state in ("pausing","cancelling"))
+    record(root,"queued" if active else status.get(state,"waiting"),state,delay=STEP if active else None)

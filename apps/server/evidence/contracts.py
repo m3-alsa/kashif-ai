@@ -1,12 +1,17 @@
 """Allowlist for D04.1. The digest identifies bundled contract data, never executable code."""
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 
 from access.services import Denied
 
 PACKAGES = json.loads((Path(__file__).resolve().parents[3] / "packages/reader-contracts.json")
                       .read_text(encoding="utf-8"))
+# E08 is a disposable test contract. Neither development nor demo offers a CSV reader.
+if os.environ.get("KASHIF_ENV") == "test":
+    PACKAGES["csv"] = json.loads((Path(__file__).resolve().parents[3] / "tests/fixtures/e08-contract.json")
+                                 .read_text(encoding="utf-8"))
 
 
 def expect(condition, field):

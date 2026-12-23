@@ -60,12 +60,12 @@ def write(request, live, action, pk):
             result=sample.launch(task,case,context,record.pk,body["scenario"])
         else:
             require(task.state!="draft")
-            result=found(Job.objects.select_for_update(),owner_type=sample.ROOT,owner_ref=task.pk)
+            result=found(Job.objects.select_for_update(),owner_type__in=sample.ROOTS,owner_ref=task.pk)
             rows=list(task.operation_set.order_by("position"))
             target=next((r for r in rows if op and r.id==op.id),None)
             WorkflowDecision.objects.create(task=task,operation=op,engagement=case,request=record,actor=actor,
                 action=body["action"],reason=reason.strip(),authority=context,expected_version=version)
-            sample.intervene(task,result,rows,target,body["action"],reason.strip())
+            sample.intervene(task,result,rows,target,body["action"],reason.strip(),record.pk)
         authorized(request,live,case.pk)
         return result
 
@@ -79,7 +79,7 @@ def write(request, live, action, pk):
 def attempts(request,live,pk):
     op=found(Operation.objects.filter(engagement__in=visible(request.actor)),pk=pk)
     authorized(request,live,op.engagement_id)
-    child=Job.objects.filter(attempt_id=OuterRef("pk"),owner_type=sample.CHILD)
+    child=Job.objects.filter(attempt_id=OuterRef("pk"),owner_type__in=(sample.CHILD,"evidence.read"))
     rows=Attempt.objects.filter(operation=op).annotate(job_id=Subquery(child.values("id")[:1]))
     return rows, lambda item: dict(id=item.pk,number=item.number,previous_id=item.previous_id,
         started_at=item.started_at,ended_at=item.ended_at,outcome=item.outcome,reason=item.reason,job_id=item.job_id)
@@ -90,7 +90,7 @@ def read(request,live,action,pk):
         task=get_task(request.actor,action,pk)
         authorized(request,live,task.engagement_id)
         task=found(Task.objects.select_for_update(),pk=pk)
-        root=found(Job.objects,owner_type=sample.ROOT,owner_ref=task.pk)
+        root=found(Job.objects,owner_type__in=sample.ROOTS,owner_ref=task.pk)
         request.target=task
         links=sample.parents(task)
         rows=[]
@@ -102,11 +102,11 @@ def read(request,live,action,pk):
                         at=d.created_at,actor=d.actor.display_name)
                    for d in task.workflowdecision_set.select_related("actor").order_by("-created_at")[:30]]
         return dict(id=task.pk,engagement_id=task.engagement_id,name=task.name,number=task.number,
-            policy=task.policy,state=task.state,version=task.version,scenario=task.summary["sample"],
+            policy=task.policy,state=task.state,version=task.version,scenario=task.summary.get("sample","evidence"),
             rows=rows,job_id=root.pk,last_seq=root.last_seq,decisions=decisions,
             last_reason=root.jobevent_set.get(sequence=root.last_seq).data["reason_code"])
     job=found(Job.objects.select_for_update().filter(engagement_id__in=visible(request.actor),
-              owner_type__in=(sample.ROOT,sample.CHILD,COPY,"evidence.read")),pk=pk)
+              owner_type__in=(*sample.ROOTS,sample.CHILD,COPY,"evidence.read")),pk=pk)
     authorized(request,live,job.engagement_id)
     request.target=job
     view=dict(id=job.pk,state=job.state,version=job.version,last_seq=job.last_seq)
