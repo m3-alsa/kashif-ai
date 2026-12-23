@@ -41,7 +41,8 @@ module.exports=async function files(page){
   for(const width of [1440,390]){
     await page.setViewport({width,height:950});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"files overflow");
-    if(width===390)assert.ok(await page.$eval(".fileTable",el=>el.scrollWidth<=el.clientWidth),"table overflow");
+    if(width===390)assert.ok(await page.$eval(".fileTable",el=>el.scrollWidth<=el.clientWidth &&
+        el.scrollHeight<=el.clientHeight),"both short receipts should fit on a phone");
     if(process.env.CAPTURE_FILES)await page.screenshot({path:"docs/.10x/reviews/d06-1-files-"+width+".png",fullPage:true});
   }
   if(size)await page.setViewport(size);
