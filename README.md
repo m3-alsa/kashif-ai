@@ -40,6 +40,12 @@ pnpm --dir apps/web preview
 .\.venv\Scripts\python.exe -B scripts/local.py development stop
 ```
 
+## مراجعة D06.3
+
+شغّل الخادم وعامل `development samples` والمعاينة من الدليل. يحتاج العامل إلى Docker Desktop لحاويات Linux وصورة Python المحددة في [isolation.py](apps/server/evidence/isolation.py) محليًا. يرفض العامل تنزيل صورة أثناء القراءة. يختار المدير إعدادات القارئ وينشر إصداره في **Tool integrations**.
+
+بحساب المحلل انتقل إلى [التكليفات](http://127.0.0.1:4174/engagements) واختر **Evidence files**. أودع [XML](tests/fixtures/d06-3-hosts.xml) و[JSONL](tests/fixtures/d06-3-partial.jsonl) كلًا على حدة، وجهّز نسخة عمل لكل إيصال. من **File readings** اختر القارئ واكتب السبب ثم **Read file**. افتح المشاهدة للتحقق من مصدر الحقل، ثم قارن القراءة بالسارية قبل اعتمادها. راجع [الاختبارات والحدود](tests/D06.3.md).
+
 ## مراجعة D06.2
 
 شغّل الخادم والمعاينة وعامل `development samples`، ثم افتح [Components](http://127.0.0.1:4174/components) بحساب المدير. تعرض الصفحة قارئات **Tool integrations** المسجلة والعامل والوسيط. تظهر القارئات الجديدة دون قياس حتى أول تحقق محلي. يحدّث الجدول نفسه كل 30 ثانية. افتح القارئ لمراجعة القياسات والأعمال المثبّتة وإعدادات المراقبة، واختر سببًا ثم **Review** و**Confirm changes**. تعطيل القارئ يمنع اختياره للعمل الجديد ويحافظ على تاريخه. توضّح [بطاقة المراجعة](tests/D06.2.md) حدود القياس وخطوات إعادة التحقق.
