@@ -145,7 +145,7 @@ function Desk({board:b,layout,edit,session,deny}:Props){
     <div className="wLine wCrumb">{expanded?<button onClick={()=>change({inspect:"",focus:pins[active]?.operation_id??""})}>
       <ArrowLeft/> Back to table</button>:<Link to={(only?"/workspace":"/composer")+back}>
       <ArrowLeft/>{only?"All operations":"Staged tasks"}</Link>}
-      <span className="wGrow">{b.name}</span><small><FlaskConical/> Synthetic runs · * Simulated fields</small></div>
+      <span className="wGrow">{b.name}</span><small><FlaskConical/> * Training fields only</small></div>
     {!solo&&<>
       <div className="wLine wTitle"><h1 className="wGrow">Operations workspace</h1>
         <button onClick={()=>customize({...layout,theme:dark?"light":"dark"})} aria-label="Toggle theme">{dark?<Sun/>:<Moon/>}</button>

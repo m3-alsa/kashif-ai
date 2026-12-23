@@ -49,7 +49,7 @@ export function Grid({board,rows,layout,pins,toggle,sort,desc,order,focus,clear}
                 {thisRow&&<b className="wLetter">{slot?"B":"A"}</b>}</div>:
               c==="state"?<span className={"wBadge "+group(r)}>{cell.state}</span>:
               c==="task"?<Link to={destination(board,r)}>#{r.task_number} · {r.task_name}</Link>:
-              c==="progress"&&cell.progress!==null?<><small>{r.done} / {r.total} blocks</small>
+              c==="progress"&&cell.progress!==null?<><small>{r.done} / {r.total} {r.sample?"blocks":"files"}</small>
                 <progress value={Number(cell.progress)} max={1} aria-label={"Progress "+tag(r)}/></>:
               c==="updated"?when(r.attempts[0]?.updated):
               c==="next"?<Link to={destination(board,r)}>{cell.next}</Link>:

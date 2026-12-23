@@ -18,7 +18,7 @@ export const groups=[
 ];
 export function group(r:Row){
   if(r.reason==="unknown"||r.state==="failed")return "attention";
-  if(r.state==="cancelled"||r.state==="skipped")return "gaps";
+  if(r.state==="partial"||r.state==="cancelled"||r.state==="skipped")return "gaps";
   if(r.state==="completed")return "ok";
   return ["running","pausing","cancelling"].includes(r.state)?"active":"queued";
 }
@@ -45,13 +45,13 @@ export function available(run:Run,row?:Row):Verb[]{
     if(run.state==="waiting"&&run.rows.some(r=>r.state==="failed"))return ["cancel"];
     return [run.state==="paused"||run.state==="waiting"?"resume":"pause","cancel"];
   }
-  if(run.state==="paused"||["paused","skipped","completed","cancelled","cancelling"].includes(row.state))return [];
+  if(run.state==="paused"||["paused","skipped","completed","partial","cancelled","cancelling"].includes(row.state))return [];
   if(row.state==="failed")return ["retry","skip"];
   return ["waiting","queued"].includes(row.state)?["skip","cancel"]:["cancel"];
 }
 
 export function intent(run:Run,action:Verb,row?:Row):Intent{
-  const affected=run.rows.filter(r=>!["completed","skipped","cancelled"].includes(r.state)).length;
+  const affected=run.rows.filter(r=>!["completed","partial","skipped","cancelled"].includes(r.state)).length;
   const seen=new Set(row?[row.id]:[]);
   for(const id of seen)for(const r of run.rows)if(r.parents.includes(id))seen.add(r.id);
   return {action,row,version:(row??run).version,affected:row?1:affected,downstream:row?seen.size-1:0};

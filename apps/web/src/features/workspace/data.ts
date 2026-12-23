@@ -4,17 +4,18 @@ import {title} from "../monitor/data";
 
 export type {Layout,Pin};
 export type HistoryItem=Pick<Attempt,"id"|"number"|"outcome"|"reason">&{
-  started:string; ended:string|null; updated:string|null; output_id:string; job_id:string|null;
+  started:string; ended:string|null; updated:string|null; output_id:string|null; job_id:string|null; outputs:Output[]; reading_id:string|null;
 };
 export type Item=Pick<Operation,"id"|"task_id"|"task_number"|"position"|"source"|"state"|"reason">&{
   task_name:string; release:string|null; profile:number|null; attempts:HistoryItem[];
-  done:number|null; total:number|null;
+  done:number|null; total:number|null; sample:boolean; integrity:Operation["integrity"]; health:Operation["health"];
+  file:{id:string;name:string;number:number;batch_id:string;observed:string|null;received:string;coverage:string}|null;
 };
 export type Board={id:string;period_id:string;name:string;rows:Item[]};
 export const labels:Record<string,string>={
   operation:"Operation",task:"Task",state:"Status",attempt:"Attempt",progress:"Progress",updated:"Last event",
   next:"Next step",activity:"Activity",stage:"Stage",reason:"Reason",profile:"Profile",release:"Reader version",
-  health:"Availability",checked:"Health check",outputs:"Outputs*",receipt:"Receipt",integrity:"Integrity",
+  health:"Availability",checked:"Health check",outputs:"Outputs",receipt:"Receipt",integrity:"Integrity",
   missing:"Missing",stored:"Stored at",reading:"Reading",host:"Host*",service:"Service*"
 };
 export const presets:Record<string,string[]>={
@@ -41,22 +42,26 @@ export const group=(r:Item)=>r.state==="draft"?"draft":r.state==="completed"?"do
 
 // D06/D07 contract fixtures are never included in evidence counts or saved as evidence.
 export function fixture(a:HistoryItem):Output{
-  return {id:a.output_id,attempt_id:a.id,ordinal:1,role:"preview",required:false,
+  return {id:a.output_id!,attempt_id:a.id,ordinal:1,role:"preview",required:false,
     receipt_id:null,state:a.outcome==="completed"?"saved":a.ended?"partial":"expected",reason:a.reason};
 }
 export function values(r:Item){
   const a=r.attempts[0];
   const stage=group(r);
-  const host=a?"Office-"+String(r.position).padStart(2,"0"):null;
-  const service=a?(r.source==="nmap"?"Directory":"Web"):null;
+  const host=r.sample&&a?"Office-"+String(r.position).padStart(2,"0"):null;
+  const service=r.sample&&a?(r.source==="nmap"?"Directory":"Web"):null;
   const cells:Record<string,string|number|null>={
     operation:source(r),task:r.task_name,state:title(r.state),attempt:a?.number??null,
     progress:r.total&&r.done!==null?r.done/r.total:null,updated:a?.updated??null,
     next:stage==="draft"?"Open draft":stage==="gap"?"Review gap":stage==="done"?"Inspect":"Monitor",
-    activity:stage==="draft"?"Preparation":"Sample run",stage:title(stage),
+    activity:stage==="draft"?"Preparation":r.sample?"Sample run":"File reading",stage:title(stage),
     reason:r.reason?title(r.reason):null,release:r.release,profile:r.profile,host,service,
-    outputs:a?title(fixture(a).state):null,health:null,checked:null,receipt:null,integrity:null,
-    missing:null,stored:null,reading:null
+    outputs:a?r.sample?title(fixture(a).state):a.outputs.length:null,
+    health:r.health?r.health.active?(r.health.stale?"Stale":title(r.health.readiness)):"Disabled":null,
+    checked:r.health?.measured_at?when(r.health.measured_at):null,
+    receipt:r.file?"#"+r.file.number+" · "+r.file.name:null,integrity:r.file?title(r.integrity):null,
+    missing:r.file&&a?.ended?a.outputs.filter(o=>o.required&&!o.receipt_id).length:null,
+    stored:r.file?when(r.file.received):null,reading:a?.reading_id?.slice(0,8)??null
   };
   return cells;
 }
@@ -64,7 +69,7 @@ export const tabs=["status","timeline","outputs","findings"] as const;
 
 export function makePin(b:Board,r:Item,tab:Pin["tab"],a:HistoryItem|undefined):Pin{
   return {engagement_id:b.id,period_id:b.period_id,operation_id:r.id,tab,
-    ...(a?{attempt_id:a.id}:{}),...(a&&tab==="outputs"?{output_id:a.output_id}:{})};
+    ...(a?{attempt_id:a.id}:{}),...(a?.output_id&&tab==="outputs"?{output_id:a.output_id}:{})};
 }
 // URLs store stable selectors only. Resolve them against a freshly authorized snapshot.
 export function encode(pin:Pin){
@@ -74,6 +79,6 @@ export function decode(b:Board,value:string){
   const [id,key,attempt]=value.split(".");
   const row=b.rows.find(r=>r.id===id),tab=tabs.find(t=>t===key);
   const a=row?.attempts.find(a=>a.id===attempt);
-  if(!row||!tab||(attempt&&!a)||(tab==="outputs"&&!a))return;
+  if(!row||!tab||(attempt&&!a)||(tab==="outputs"&&!a?.output_id))return;
   return makePin(b,row,tab,a);
 }

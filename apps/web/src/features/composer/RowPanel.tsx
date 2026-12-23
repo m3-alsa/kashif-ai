@@ -1,17 +1,21 @@
 import {GitBranch,LockKeyhole,RotateCcw,SlidersHorizontal} from "lucide-react";
 import type {Row,TaskInput} from "../../../../../docs/api/contracts";
 import {label,sources,type Source} from "../readers/library";
-import {dependents,samples,type Pin} from "./data";
+import {Link} from "react-router";
+import {dependents,samples,type Pin,type CaseData} from "./data";
 
-type Props={row:Row;value:TaskInput;change:(patch:Partial<TaskInput>)=>void;locked:boolean;pins:Pin[]};
+type Props={data:CaseData;row:Row;value:TaskInput;change:(patch:Partial<TaskInput>)=>void;locked:boolean;pins:Pin[]};
 
-export function RowPanel({row,value,change,locked,pins}:Props){
+export function RowPanel({data,row,value,change,locked,pins}:Props){
   const {rows,dependencies}=value;
   const id=row.row_id;
   const source=row.source as Source|undefined;
   const pin=pins.find(p=>p.profile.id===row.profile_version_id);
   const profile=pin?.profile;
   const choices=pins.filter(p=>p.reader.source===source&&(p.available||p===pin));
+  const files=data.files.filter(f=>f.media_type===(source==="nmap"?"application/xml":"application/x-ndjson"));
+  const selected=files.find(f=>f.id===row.inputs?.[0]?.receipt_id);
+  const link="/files?case="+data.job.id+"&period="+data.job.period_id;
   const forbidden=dependents(id,dependencies);
   const update=(patch:Partial<Row>)=>change({rows:rows.map(r=>r.row_id===id?{...r,...patch}:r)});
   function option(key:string,next:string,initial:string){
@@ -38,8 +42,19 @@ export function RowPanel({row,value,change,locked,pins}:Props){
     {pin&&!pin.available&&<p className="cWarn">Review this revision. Selecting a replacement resets its overrides.</p>}
     {source&&<label>Primary input<select name="sample" disabled={locked} value={row.inputs?.[0]?.receipt_id??""}
       onChange={e=>update({inputs:e.target.value?[{role:"primary",receipt_id:e.target.value}]:[]})}>
-      <option value="">Choose a sample</option><option value={samples[source].id}>{samples[source].name} · Synthetic</option>
+      <option value="">Choose a saved receipt</option>
+      {files.length>0&&<optgroup label="Saved evidence">{files.map(f=><option key={f.id} value={f.id}>
+        {f.batch.reference} · #{f.number} · {f.original_name} · {f.sha256.slice(0,8)}</option>)}</optgroup>}
+      <optgroup label="Training only"><option data-sample="" value={samples[source].id}>{samples[source].name} · Synthetic</option></optgroup>
     </select></label>}
+    {source&&<div className="evSource">
+      {selected?<><strong>{selected.original_name} · {selected.size_bytes.toLocaleString()} bytes</strong>
+        <span>Coverage · {selected.batch.completeness} · Observed {selected.batch.observed_at?new Date(selected.batch.observed_at).toLocaleString("en-GB"):"unknown"}</span>
+        <span>Received {new Date(selected.received_at).toLocaleString("en-GB")} · SHA-256 {selected.sha256.slice(0,12)}…</span>
+        <Link to={link+"&batch="+selected.batch_id+"&receipt="+selected.id}>Inspect receipt and working copy</Link></>:
+        <><span>{files.length?"Link a verified working copy before confirmation.":"No matching receipts in this engagement."}</span>
+          <Link to={link}>Manage evidence files</Link></>}
+    </div>}
     {profile&&<div className="cSettings">
       <div className="cBar"><strong>Reading options</strong>
         <button type="button" disabled={locked||!row.overrides?.length||!pin?.available} onClick={()=>update({overrides:[]})}>

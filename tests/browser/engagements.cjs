@@ -53,6 +53,7 @@ module.exports = async function engagements(page,analyst) {
     assert.ok(await staff.$eval(".caseBlock",el=>el.textContent.includes("Finance")));
     await staff.waitForSelector('a[data-pinned]');
     await require("./files.cjs")(staff);
+    await require("./confirmation.cjs")(staff);
     await require("./composer.cjs")(staff);
     await require("./monitor.cjs")(staff);
     await require("./workspace.cjs")(staff);

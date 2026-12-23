@@ -83,7 +83,7 @@ function Board({id,period,caseId,analyst}:Route){
   return <section className="monitor" data-monitor={run.state}>
     <div className="mLine"><Link to={"/composer?case="+caseId+"&period="+period}><ArrowLeft/> Staged tasks</Link>
       <Link className="button" data-workspace to={"/workspace?case="+caseId+"&period="+period+"&task="+id}>Operations workspace</Link>
-      <span className="mSample"><FlaskConical/> Synthetic run · {title(run.scenario)}</span></div>
+      <span className="mSample">{run.scenario==="evidence"?"Saved evidence":<><FlaskConical/> Synthetic run · {title(run.scenario)}</>}</span></div>
     <div className="mLine mTitle"><div><h1><small>#{run.number}</small> {run.name}</h1>
       <div className="mMeta"><strong data-state={run.state}>{title(run.state)}</strong>
         <span>{policies[run.policy]}</span><span>{finished?"Final state":"Auto refresh"} · Event {run.last_seq}</span></div></div>
@@ -93,7 +93,7 @@ function Board({id,period,caseId,analyst}:Route){
     {notice&&<p role="status">{notice} <button onClick={()=>notify("")}>Dismiss</button></p>}
     {run.last_reason==="authority_or_reader"&&<div className="mGap"><TriangleAlert/>Check assignment and reader availability before resuming.</div>}
     {(run.state==="pausing"||run.state==="cancelling")&&<p role="status">Waiting for a safe checkpoint. Completed blocks will be retained.</p>}
-    {run.rows.some(r=>group(r)==="gaps")&&<div className="mGap"><TriangleAlert/> Coverage is incomplete. Review cancelled and skipped rows.</div>}
+    {run.rows.some(r=>group(r)==="gaps")&&<div className="mGap"><TriangleAlert/> Coverage is incomplete. Review partial, cancelled and skipped rows.</div>}
     <div className="mMetrics">{groups.map(([key,label])=><button key={key} className={key}
       aria-pressed={tab==="Operations"&&filter===key} onClick={()=>{show(key);open("Operations");find("");}}>
       <b>{run.rows.filter(r=>key==="all"||group(r)===key).length}</b>{label}</button>)}</div>
@@ -108,13 +108,13 @@ function Board({id,period,caseId,analyst}:Route){
         {!rows.length?<div className="mEmpty">No matching operations.
           <button onClick={()=>{show("all");find("");}}>Clear filters</button></div>:
         <div className="mScroll"><table><thead><tr><th><button onClick={()=>sort(!reverse)}>Operation <ArrowUpDown/></button></th>
-          <th>Status</th><th>Sample blocks</th><th>Depends on</th><th/></tr></thead>
+          <th>Status</th><th>{run.scenario==="evidence"?"Files":"Sample blocks"}</th><th>Depends on</th><th/></tr></thead>
           <tbody>{rows.map(r=><tr key={r.id} data-position={r.position} aria-selected={r===row} onClick={()=>select(r.id)}>
             <td><button className="mSelect" aria-pressed={r===row}>{r.source==="nmap"?<FileCode2/>:<FileJson2/>}
               <span>#{r.position} · {name(r)}</span></button></td>
             <td><span className={"mPill "+group(r)}>{r.reason==="unknown"?"Unknown":title(r.state)}</span>
               {r.reason&&<small>{reason(r,run)}</small>}</td>
-            <td><progress max={r.total} value={r.done}/><small>{r.done} / {r.total}</small></td>
+            <td>{r.total?<><progress max={r.total} value={r.done}/><small>{r.done} / {r.total}</small></>:"—"}</td>
             <td>{r.parents.map(p=>"#"+run.rows.find(o=>o.id===p)?.position).join(", ")||"Independent"}</td>
             <td><ChevronRight/></td></tr>)}</tbody></table></div>}
       </div>
@@ -122,7 +122,7 @@ function Board({id,period,caseId,analyst}:Route){
         <div className="mHeading"><h2><ClipboardList/> Operation #{row.position}</h2>
           <span className={"mPill "+group(row)}>{title(row.state)}</span></div>
         <div className="mBody"><strong>{name(row)}</strong>
-          <p>{reason(row,run)||"Sample blocks committed"} · {row.done} / {row.total}</p>
+          <p>{reason(row,run)||(run.scenario==="evidence"?"Saved file":"Sample blocks committed")}{row.total?" · "+row.done+" / "+row.total:""}</p>
           <div className="mActions">{actions(row)}</div>
           <h3>Attempts</h3>
           <Attempts key={row.id} row={row} period={period}/>

@@ -56,7 +56,7 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
       <h1>{task?"Task #"+task.number:selected?"New staged task":"Staged tasks"}</h1>
       {!selected&&<Link className="button" data-workspace to={base.replace("/composer","/workspace")}>Operations workspace</Link>}
       {!selected&&analyst&&<Link className="button primary" data-new-task to={base+"&task=new"}><Plus/> New task</Link>}
-      {selected&&<span className="cBadge"><Layers3/> {analyst?"Draft editor":"Read only"} · Sample inputs</span>}
+      {selected&&<span className="cBadge"><Layers3/> {analyst&&(!task||task.state==="draft")?"Draft editor":"Read only"} · Saved evidence</span>}
     </div>
     <div className="cScope"><strong>{job.name}</strong><span>Scope · {scope.limits.join(", ")}</span>
       <span>Excluded · {scope.exclusions.join(", ")||"None"}</span><span>{date(job.starts_at)} – {date(job.ends_at)}</span></div>
@@ -66,7 +66,7 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
       {tasks.map(t=><Link className="cTask" data-task={t.state} key={t.id}
         to={(t.state==="draft"?base:base.replace("/composer","/monitor"))+"&task="+t.id}>
         <strong>#{t.number} · {t.name}</strong><span>{t.rows.length} {t.rows.length===1?"operation":"operations"} · {policies[t.policy]}</span>
-        <span>{t.state!=="draft"&&"Monitor sample · "}{t.state} · v{t.version} <ArrowRight/></span>
+        <span>{t.state!=="draft"&&"Monitor · "}{t.state} · v{t.version} <ArrowRight/></span>
       </Link>)}
     </div>}
   </section>;

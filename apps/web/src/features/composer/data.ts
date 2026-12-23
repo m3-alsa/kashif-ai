@@ -1,4 +1,4 @@
-import type {Engagement,Scope,Task,TaskInput,Profile,Reader,Row,Edge} from "../../../../../docs/api/contracts";
+import type {Engagement,Scope,Batch,Receipt,Task,TaskInput,Profile,Reader,Row,Edge} from "../../../../../docs/api/contracts";
 import {api} from "../access/api";
 import {compatible,type Source} from "../readers/library";
 
@@ -10,7 +10,8 @@ export const policies = {
   wait:"Wait for review",continue_independent:"Continue independent rows",stop_remaining:"Stop remaining rows"
 };
 export type Pin={reader:Reader; profile:Profile; available:boolean};
-export type CaseData={job:Engagement; scope:Scope; tasks:Task[]; task?:Task; pins:Pin[]};
+export type EvidenceFile=Receipt&{batch:Batch};
+export type CaseData={files:EvidenceFile[];job:Engagement; scope:Scope; tasks:Task[]; task?:Task; pins:Pin[]};
 
 async function pages<T>(path:string,period?:string) {
   const result:T[]=[];
@@ -31,11 +32,16 @@ export async function load(id:string,period:string,selected:string|null):Promise
   const path="engagements/"+id;
   const job=await api<Engagement>(path,{period});
   const [scope,tasks]=await Promise.all([api<Scope>(path+"/scope",{period}),pages<Task>(path+"/tasks",period)]);
-  if(!selected)return {job,scope,tasks,pins:[]};
+  if(!selected)return {job,scope,tasks,pins:[],files:[]};
   // Check membership first so a pasted link cannot display another case's work under this heading.
   if(selected!=="new"&&!tasks.some(t=>t.id===selected))throw Error("Unknown task");
   const task=selected==="new"?undefined:await api<Task>("tasks/"+selected,{period});
-  const readers=await pages<Reader>("readers");
+  const [readers,batches]=await Promise.all([pages<Reader>("readers"),pages<Batch>(path+"/batches",period)]);
+  const files:EvidenceFile[]=[];
+  for(const batch of batches){
+    const receipts=await pages<Receipt>("batches/"+batch.id+"/receipts",period);
+    files.push(...receipts.map(r=>({...r,batch})));
+  }
   const pins:Pin[]=[];
   for(const reader of readers.filter(r=>r.active)){
     const profiles=await pages<Profile>("readers/"+reader.id+"/versions");
@@ -52,7 +58,7 @@ export async function load(id:string,period:string,selected:string|null):Promise
     const reader=readers.find(r=>r.id===profile.profile_id);
     if(reader)pins.push({reader,profile,available:false});
   }
-  return {job,scope,tasks,task,pins};
+  return {job,scope,tasks,task,pins,files};
 }
 
 export function draft(task?:Task):TaskInput {

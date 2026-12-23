@@ -10,6 +10,9 @@ type Feed={items:Notice[];alerts:Alert[]};
 const names:Record<string,string>={
   broker_unavailable:"Message broker unavailable",broker_reminder:"Broker outage continues",
   assignment_started:"Engagement assigned",assignment_changed:"Assignment transferred to you",
+  evidence_waiting:"File processing needs review",evidence_failed:"File processing failed",
+  evidence_partial:"Incomplete evidence coverage",evidence_completed:"Evidence processed",
+  evidence_paused:"File processing paused",evidence_cancelled:"File processing cancelled",
   sample_waiting:"Sample needs a decision",sample_failed:"Sample failed",sample_partial:"Sample coverage gap",
   sample_completed:"Sample completed",sample_paused:"Sample paused",sample_cancelled:"Sample cancelled"
 };
@@ -85,7 +88,7 @@ export function Inbox({session}:{session:Session}){
     if(n.object_ref){
       const item=await api<Engagement>("engagements/"+n.object_ref);
       dialog.current?.close();
-      go((n.kind.startsWith("sample_")?"/workspace":"/engagements")+"?case="+item.id+"&period="+item.period_id);
+      go((/^(sample|evidence)_/.test(n.kind)?"/workspace":"/engagements")+"?case="+item.id+"&period="+item.period_id);
     }
   }
   return <>
@@ -133,7 +136,7 @@ export function Inbox({session}:{session:Session}){
               {!n.read_at&&<button data-read disabled={busy} onClick={()=>void act(()=>read(n))}><Check/> Mark read</button>}</div>
             <small>{date(n.created_at)} · {n.read_at?"Read":"Unread"} · {(n.object_ref??n.alert_id)?.slice(0,8)}</small>
             <button disabled={busy} onClick={()=>void act(()=>visit(n))}>
-              {n.alert_id?"View incidents":n.kind.startsWith("sample_")?"View operations":"View engagement"}<ArrowUpRight/></button>
+              {n.alert_id?"View incidents":/^(sample|evidence)_/.test(n.kind)?"View operations":"View engagement"}<ArrowUpRight/></button>
           </article>)}
           {tab==="Latest"&&<button className="primary" onClick={()=>switchTab("All")}>View all notifications</button>}
         </>}

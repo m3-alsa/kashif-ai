@@ -1,0 +1,9 @@
+.composer .evidencePlan{border-top:3px solid #087b79;display:grid;gap:16px}
+.evidencePlan h2{display:flex;align-items:center;gap:9px;margin-bottom:6px}
+.evidencePlan .evLine{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 17px;gap:12px;text-align:left;border:none;border-top:1px solid #dae4ef;border-radius:0;width:100%;padding:13px 8px;font-size:.875rem;overflow-wrap:anywhere}
+.evLine svg:first-child,.evLine span:last-of-type{color:#007663}
+.evLine[data-blocked=true] svg:first-child,.evLine[data-blocked=true] span:last-of-type{color:#9c4306}
+.evidencePlan .evDecision{padding:12px 14px;background:#eff6fa;border-radius:9px;font-size:.88rem}
+.cPanel .evSource{display:grid;gap:6px;padding:12px 14px;background:#f1f7fc;border-radius:8px;font-size:.83rem;overflow-wrap:anywhere}
+.evSource a{font-weight:600}
+@media(max-width:740px){.composer .evLine{grid-template-columns:19px minmax(0,1fr) 18px;gap:6px 10px}.evLine span{grid-column:2}.evLine svg:last-child{grid-column:3;grid-row:1}.evidencePlan .evDecision button{width:100%}}

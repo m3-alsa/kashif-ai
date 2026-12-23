@@ -7,7 +7,7 @@ module.exports=async function composer(page){
   const rows=()=>page.$$eval("[data-row]",items=>items.map(el=>el.dataset.row));
   const value=selector=>page.$eval(selector,e=>e.value);
   const link=async()=>{
-    const sample=await page.$eval("[name=sample]",el=>el.options[1].value);
+    const sample=await page.$eval("[name=sample]",el=>el.querySelector("[data-sample]").value);
     await page.select("[name=sample]",sample);
   };
   await click("a[data-tasks]");

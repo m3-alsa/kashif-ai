@@ -4,7 +4,8 @@ import {ArrowDown,ArrowUp,CheckCircle2,CircleAlert,Copy,FileCode2,FileJson2,Save
 import type {TaskInput,Row,DraftSaved} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {sources,type Source} from "../readers/library";
-import {draft,policies,problem,type CaseData} from "./data";
+import {Confirmation} from "./Confirmation";
+import {draft,policies,samples,problem,type CaseData} from "./data";
 import {RowPanel} from "./RowPanel";
 import {Launcher} from "../monitor/Launcher";
 
@@ -24,7 +25,9 @@ export function Editor({data,editable,base,denied}:Props){
   const guard=useBlocker(dirty||busy||!!pending);
   const current=rows.find(r=>r.row_id===active);
   const missing=rows.filter(r=>problem(r,data.pins)).length;
-  const locked=!editable||busy||!!pending;
+  const [checking,lock]=useState(false);
+  const locked=!editable||busy||!!pending||checking;
+  const demo=rows.length>0&&rows.every(r=>r.source&&r.inputs?.[0]?.receipt_id===samples[r.source as Source].id);
   useEffect(()=>{
     if(guard.state==="blocked")dialog.current?.showModal();else dialog.current?.close();
   },[guard.state]);
@@ -91,12 +94,13 @@ export function Editor({data,editable,base,denied}:Props){
         {Object.entries(policies).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label>
       <div className="cActions">
         <small aria-live="polite">{busy?"Saving…":dirty?"Unsaved edits":data.task?"Saved · v"+data.task.version:"New draft"}</small>
-        {editable&&<button className="primary" data-save-task type="submit" disabled={busy||!dirty||!value.name.trim()}>
+        {editable&&<button className="primary" data-save-task type="submit" disabled={checking||busy||!dirty||!value.name.trim()}>
           <Save/>{pending?"Retry save":"Save draft"}</button>}
       </div>
     </div>
     {error&&<p role="alert">{error}</p>}
-    {editable&&data.task&&<Launcher task={data.task} period={data.job.period_id} caseId={data.job.id}
+    {editable&&data.task&&!dirty&&!demo&&<Confirmation data={data} busy={checking} lock={lock} select={select} denied={denied}/>}
+    {editable&&data.task&&demo&&<Launcher task={data.task} period={data.job.period_id} caseId={data.job.id}
       blocked={dirty||locked?"Save changes first":!rows.length||missing?"Link each sample and reader first":
         rows.length>50?"Sample runs support up to 50 operations":""}/>}
     <div className="cLayout">
@@ -116,7 +120,7 @@ export function Editor({data,editable,base,denied}:Props){
             <button className="cPick" type="button" aria-pressed={active===r.row_id} onClick={()=>select(r.row_id)}>
               <span className="cIndex">{String(i+1).padStart(2,"0")}</span>
               <span><strong>{r.source?sources[r.source as Source].name:"Select source"} {pin&&" · r"+pin.profile.revision}</strong>
-                <small className={issue?"cWarn":""}>{issue?<CircleAlert/>:<CheckCircle2/>} {issue||"Sample linked"}
+                <small className={issue?"cWarn":""}>{issue?<CircleAlert/>:<CheckCircle2/>} {issue||(data.files.some(f=>f.id===r.inputs?.[0]?.receipt_id)?"Receipt linked":"Sample linked")}
                   {!!r.overrides?.length&&" · "+r.overrides.length+" changed"}</small>
                 {!!parents.length&&<small>After {parents.map(n=>"#"+n).join(", ")}</small>}</span>
             </button>
@@ -130,7 +134,7 @@ export function Editor({data,editable,base,denied}:Props){
           </div>;
         })}
       </section>
-      {current?<RowPanel row={current} value={value} change={change} locked={locked} pins={data.pins}/>:
+      {current?<RowPanel data={data} row={current} value={value} change={change} locked={locked} pins={data.pins}/>:
         <section className="box cEmpty"><FileCode2/><h2>Operation settings</h2>
           <p>Select a row to review its reader revision, input and dependencies.</p></section>}
     </div>
