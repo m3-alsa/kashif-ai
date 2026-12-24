@@ -61,7 +61,11 @@ def main():
     parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
+    parser.add_argument("--ui-only", action="store_true",
+                        help="Skip the reversible schema rehearsal during isolated browser iterations")
     args = parser.parse_args()
+    if args.ui_only and not args.browser:
+        parser.error("--ui-only requires test verify --browser")
     if args.browser and args.action != "verify":
         parser.error("--browser is restricted to test verify")
     if args.once and args.action not in ("publisher", "worker"):
@@ -165,7 +169,7 @@ def main():
 
         manage("check")
         manage("makemigrations", "--check", "--dry-run")
-        if test:
+        if test and not args.ui_only:
             manage("sqlmigrate", "access", "0001")
             manage("migrate", "access", "0001", "--noinput")
             probe = ROOT / "tests/integration/schema_probe.py"
@@ -255,7 +259,8 @@ def main():
                 "GRANT SELECT, INSERT ON k_effect, k_job_event, k_audit_event, "
                 "k_health_measurement TO {}").format(worker))
         if test:
-            run("runtime", probe, "runtime", str(baseline))
+            if not args.ui_only:
+                run("runtime", probe, "runtime", str(baseline))
             if args.browser:
                 mq = broker_settings()
                 run("worker", ROOT / "tests/integration/recovery_probe.py", "browser-incident")

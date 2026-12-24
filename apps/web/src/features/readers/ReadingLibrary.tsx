@@ -7,7 +7,7 @@ import "./readers.css";
 
 function Cards({readers}:{readers:Reader[]}) {
   return <section data-library>
-    <div className="heading"><div><h1>Tool integrations</h1><p>Reading profiles for saved evidence files</p></div>
+    <div className="heading"><div><h1>File readers</h1><p>Reading profiles for saved evidence files</p></div>
       <span className="readOnly"><ShieldCheck/>Reading only</span></div>
     <div className="readerCards">{(["nmap","nuclei"] as const).map(source=>{
       const info=sources[source], rows=readers.filter(r=>r.source===source);
@@ -112,7 +112,7 @@ export function ReadingLibrary({session}:{session:Session}){
   },[source,readerId,id,key,reload,access]);
 
   if(failed)return <div className="box"><p role="alert">Revision unavailable or changed. Reload the library.</p>
-    <Link to="/integrations">Tool integrations</Link></div>;
+    <Link to="/integrations">File readers</Link></div>;
   if(!data)return <p role="status">Loading reading profiles…</p>;
   if(!source)return <section className="readerUI"><Cards readers={data.readers}/></section>;
   const info=sources[source],{reader,selected,versions}=data;
@@ -128,7 +128,7 @@ export function ReadingLibrary({session}:{session:Session}){
     else if(reader)open(link(source!,reader.id,ref));
   }
   return <section className={"readerUI "+source}>
-    <Link className="rBack" to="/integrations"><ChevronLeft/>Tool integrations</Link>
+    <Link className="rBack" to="/integrations"><ChevronLeft/>File readers</Link>
     <div className="heading">
       <div><h1>{info.name} · {info.title}</h1><p>{info.format} files · Reading only</p></div>
       {!editor&&<div className="actions">

@@ -161,7 +161,7 @@ export function Readings({receipt,period,analyst,verified,refresh}:Props){
         </select></label>
         <label>Reason<input data-read-reason="" placeholder="Why read this file?" maxLength={4000} value={reason} onChange={e=>explainRead(e.target.value)}/></label>
         <button data-start-reading="" className="primary" disabled={!history||!profiles.some(p=>p.profile.id===choice)||!reason.trim()||loading||!!pending||invalid} onClick={read}><Play/> {row?.input_id?"Read independently":row?"Read again":"Read file"}</button>
-        {!profiles.length&&<small>No compatible published reader. Check Tool integrations.</small>}
+        {!profiles.length&&<small>No compatible published reader. Check File readers.</small>}
       </div>)}
     {invalid?<p role="alert">Reading unavailable for this receipt or attempt.</p>:history&&!history.length&&<p>No readings yet. The original receipt is preserved.</p>}
     {history&&history.length>0&&<div className="readLayout">

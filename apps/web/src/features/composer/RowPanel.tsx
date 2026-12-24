@@ -39,7 +39,7 @@ export function RowPanel({data,row,value,change,locked,mode,switchSource,blocker
           {p.reader.name} · r{p.profile.revision}{!p.available?" (unavailable)":""}</option>)}
       </select></label>
     </div>
-    {source&&!choices.some(p=>p.available)&&<p className="cWarn">No active publication for {sources[source].name}. A manager can publish one in Tool integrations.</p>}
+    {source&&!choices.some(p=>p.available)&&<p className="cWarn">No active publication for {sources[source].name}. A manager can publish one in File readers.</p>}
     {pin&&!pin.available&&<p className="cWarn">Review this revision. Selecting a replacement resets its overrides.</p>}
     {blocker&&<p className="cWarn" role="alert" data-row-blocker>Last review · {blocker} Recheck rows after resolving.</p>}
     {inputMode(row)&&inputMode(row)!==mode&&<div role="alert">This {inputMode(row)==="training"?"training sample":"receipt"} cannot be used in this mode.
