@@ -69,7 +69,14 @@ export type Cycle = { "id": string, "finding_id": string, "scope_key": string, "
 export type Proof = { "id": string, "receipt_id": string, "occurrence_id": string | null, "submitted_by_id": string, "outcome": "pending" | "verified" | "insufficient" | "rejected", "reason": string | null, "version": number }
 export type Risk = { "id": string, "starts_at": string, "ends_at": string, "state": "pending" | "accepted" | "rejected" | "revoked", "reason": string, "version": number }
 export type Draft = { "id": string, "version": number, "summary": string, "items": Array<string>, "gaps": Array<string> }
-export type Preview = { "preview_id": string, "version": number, "issues": Array<Issue>, "expires_at": string }
+export type FrozenScope = { "id": string, "limits": Array<string>, "exclusions": Array<string>, "authorization": string }
+export type FrozenReceipt = { "id": string, "number": number, "original_name": string, "sha256": string, "size_bytes": number }
+export type FrozenTask = { "id": string, "number": number, "name": string, "state": string, "created_at": string }
+export type FrozenOperation = { "id": string, "task_id": string, "position": number, "source": string | null, "state": string, "reason": string | null, "created_at": string }
+export type FrozenAttempt = { "id": string, "operation_id": string, "number": number, "outcome": string, "started_at": string, "ended_at": string | null }
+export type SubmissionOverview = { "reviewer": string, "receipts": Array<FrozenReceipt>, "tasks": Array<FrozenTask>, "operations": Array<FrozenOperation>, "attempts": Array<FrozenAttempt>, "assets": number, "services": number, "relations": number, "findings": number, "occurrences": number, "scope": FrozenScope }
+export type PreviewFinding = { "id": string, "title": string, "verdict": string, "severity": string }
+export type Preview = { "preview_id": string, "version": number, "issues": Array<Issue>, "expires_at": string, "overview": SubmissionOverview, "selected": Array<PreviewFinding> }
 export type Submission = { "id": string, "number": number, "snapshot_id": string, "sha256": string, "submitted_at": string, "state": "submitted" | "accepted" | "returned" }
 export type FrozenItem = { "item_id": string, "occurrence_id": string, "title": string, "evidence": Array<Source>, "values": Array<Option> }
 export type Note = { "item_id": string, "body": string }
@@ -169,7 +176,7 @@ export type MatchSnapshot = { "linked": boolean, "left_version": number, "right_
 export type VerdictView = { "id": string, "revision": number, "verdict": "potential" | "confirmed" | "false_positive" | "inconclusive", "previous": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "occurrence_id": string, "sources": Array<string>, "reason": string, "decided_at": string, "actor_id": string }
 export type MatchView = { "decided_at": string, "before": MatchSnapshot, "after": MatchSnapshot, "id": string, "left_finding_id": string, "right_finding_id": string, "action": "merge" | "separate" | "reject" | "undo", "previous_id": string | null, "rule_release": string, "reason": string }
 export type EnrichmentView = { "id": string, "revision_id": string, "policy_release": string, "explanation": string, "prior_version": number, "external_key": string, "revision": number, "priority": number | null, "severity": string, "criticality": number | null, "verdict": string, "reference_severity": string | null, "created_at": string }
-export type SnapshotView = { "submission": Submission, "summary": string, "gaps": Array<string>, "can_accept": boolean, "blockers": Array<Issue> }
+export type SnapshotView = { "submission": Submission, "summary": string, "gaps": Array<string>, "can_accept": boolean, "blockers": Array<Issue>, "overview": SubmissionOverview }
 export type Trace = { "edition_id": string, "action": string, "occurred_at": string, "role": "manager" | "analyst" | "reviewer", "reference_id": string }
 export type CycleAssignment = { "id": string, "role": "owner" | "reviewer", "account_id": string, "starts_at": string, "ends_at": string | null, "permissions": Array<string>, "version": number }
 export type Location = { "id": string, "label": string, "purpose": "backup" | "isolated_restore", "available": boolean }
@@ -346,11 +353,11 @@ export interface Operations {
   submitProof: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ProofInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Proof } }
   verifyProof: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Verification, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Proof } }
   confirmReturn: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Return, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: ReturnResult } }
-  draft: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Draft } }
+  draft: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Draft } }
   saveDraft: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: DraftInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Draft } }
-  preview: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Preview } }
+  preview: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Preview } }
   submitDraft: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: SubmissionInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Submission } }
-  submissions: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SubmissionPage } }
+  submissions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SubmissionPage } }
   snapshotItems: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: FrozenItemPage } }
   decision: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Decision } }
   review: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Review, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Decision } }

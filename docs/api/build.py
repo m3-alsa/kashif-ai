@@ -146,7 +146,14 @@ Cycle id:uid finding_id:uid scope_key:96 state:open|in_progress|pending_review|c
 Proof id:uid receipt_id:uid occurrence_id:uid? submitted_by_id:uid outcome:pending|verified|insufficient|rejected reason:text? version:pos
 Risk id:uid starts_at:time ends_at:time state:pending|accepted|rejected|revoked reason:text version:pos
 Draft id:uid version:pos summary:text items:*uid gaps:*text
-Preview preview_id:uid version:pos issues:*Issue expires_at:time
+FrozenScope id:uid limits:+240 exclusions:*240 authorization:uid
+FrozenReceipt id:uid number:pos original_name:255 sha256:digest size_bytes:num
+FrozenTask id:uid number:pos name:240 state:32 created_at:time
+FrozenOperation id:uid task_id:uid position:num source:80? state:32 reason:text? created_at:time
+FrozenAttempt id:uid operation_id:uid number:pos outcome:32 started_at:time ended_at:time?
+SubmissionOverview reviewer:cell receipts:*FrozenReceipt tasks:*FrozenTask operations:*FrozenOperation attempts:*FrozenAttempt assets:num services:num relations:num findings:num occurrences:num scope:FrozenScope
+PreviewFinding id:uid title:320 verdict:32 severity:32
+Preview preview_id:512 version:pos issues:*Issue expires_at:time overview:SubmissionOverview selected:*PreviewFinding
 Submission id:uid number:pos snapshot_id:uid sha256:digest submitted_at:time state:submitted|accepted|returned
 FrozenItem item_id:uid occurrence_id:uid title:320 evidence:*Source values:*Option
 Note item_id:uid body:text
@@ -211,7 +218,7 @@ Verification proof_id:uid proof_version:pos receipt_id:uid outcome:verified|insu
 Return new_occurrence_id:uid accepted:flag reason:text
 ReturnResult decision_id:uid new_cycle_id:uid?
 DraftInput summary:text items:*uid gaps:*text
-SubmissionInput preview_id:uid
+SubmissionInput preview_id:512
 Review snapshot_id:uid accepted:flag reason?:text notes?:*Note
 Editor version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
 Recommendation item_id:uid body:text provenance:manual|assisted suggestion_item_id?:uid
@@ -249,7 +256,7 @@ MatchSnapshot linked:flag left_version:pos right_version:pos left_verdict:pendin
 VerdictView id:uid revision:pos verdict:potential|confirmed|false_positive|inconclusive previous:pending|potential|confirmed|false_positive|inconclusive occurrence_id:uid sources:*uid reason:text decided_at:time actor_id:uid
 MatchView decided_at:time before:MatchSnapshot after:MatchSnapshot id:uid left_finding_id:uid right_finding_id:uid action:merge|separate|reject|undo previous_id:uid? rule_release:80 reason:text
 EnrichmentView id:uid revision_id:uid policy_release:80 explanation:text prior_version:pos external_key:160 revision:pos priority:rank? severity:32 criticality:rank? verdict:32 reference_severity:cell? created_at:time
-SnapshotView submission:Submission summary:text gaps:*text can_accept:flag blockers:*Issue
+SnapshotView submission:Submission summary:text gaps:*text can_accept:flag blockers:*Issue overview:SubmissionOverview
 Trace edition_id:uid action:80 occurred_at:time role:manager|analyst|reviewer reference_id:uid
 CycleAssignment id:uid role:owner|reviewer account_id:uid starts_at:time ends_at:time? permissions:+80 version:pos
 Location id:uid label:160 purpose:backup|isolated_restore available:flag
@@ -411,7 +418,7 @@ def assemble():
         if who != "P" and (method != "get" or op in ("requestStatus","events","services","occurrences","job",
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
-                "attempts","outputs","snapshotItems","submission","editor","reportFile")):
+                "attempts","outputs","draft","preview","submissions","snapshotItems","submission","editor","reportFile")):
             args.append(param("X-Period-ID", "uid", "header", True))
         if op == "requestStatus":
             args.append(param("action", "80", required=True))

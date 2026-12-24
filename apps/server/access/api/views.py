@@ -16,6 +16,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from evidence import api as readers, files, readings
 from findings import inventory, comparison, queries, decisions
 from workflow import composer, confirmation, dashboard, interventions, operation_view
+from reviews import api as reviews
 from knowledge.api import catalog, views as dictionary
 from operations import inbox
 from operations.models import AuditEvent
@@ -83,6 +84,8 @@ def page(request, live, action, parent=None):
         raise Denied("invalid",400)
     if action == "dashboard":
         rows, project, counts, total, term = dashboard.listing(request, live)
+    elif action in reviews.PAGES:
+        rows, project, term = reviews.listing(request,live,action,parent)
     elif action in catalog.PAGES:
         rows, project = catalog.listing(request, action, parent)
     elif action in queries.PAGES:
@@ -120,7 +123,7 @@ def page(request, live, action, parent=None):
         total = rows.count()
     # A backfilled sample belongs at its measurement time, regardless of insertion order.
     # One bulk import may share a timestamp. Use the unique file order within a batch.
-    by_line = action == "importRows"
+    by_line = action in ("importRows","snapshotItems")
     order = "measured_at" if action == "measurements" else "created_at"
     scope = services.digest("cursor", json.dumps([str(live.pk),action,str(parent),term,size]))
     if "cursor" in request.GET:
@@ -160,7 +163,7 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    assignment_writes = decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
+    assignment_writes = reviews.WRITES | decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     scoped = scoped_status or action in assignment_writes
@@ -171,6 +174,10 @@ def handle(request, action, pk):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
         return operation_view.detail(request, live, pk)
+    if action in reviews.WRITES:
+        return reviews.write(request,live,action,pk)
+    if action in reviews.READS:
+        return reviews.read(request,live,action,pk)
     if action in decisions.WRITES:
         return decisions.write(request, action, pk)
     if action == "compareBatch":
@@ -220,7 +227,7 @@ def handle(request, action, pk):
         services.sign_out(request,actor,live,change,version)
         request.target = actor
         return {"signed_out":True}
-    if action in (readers.PAGES | catalog.PAGES):
+    if action in (reviews.PAGES | readers.PAGES | catalog.PAGES):
         return page(request,live,action,pk)
     if action == "profile":
         return readers.detail(request,pk)
@@ -267,7 +274,7 @@ def endpoint(request, actions, pk=None):
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):
         query = {"limit","cursor"}
-    if action in (catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
+    if action in (reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
         query = {"limit","cursor"}
         if action in ("listClients","listEngagements","importRows","revisions"):
             query.add("q")
@@ -298,7 +305,7 @@ def endpoint(request, actions, pk=None):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
-                "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
+                "submitDraft", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)

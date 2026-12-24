@@ -16298,6 +16298,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "security": [
@@ -16597,6 +16606,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -16905,6 +16923,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -30590,12 +30617,364 @@
         ],
         "additionalProperties": false
       },
+      "FrozenScope": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "authorization": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "limits",
+          "exclusions",
+          "authorization"
+        ],
+        "additionalProperties": false
+      },
+      "FrozenReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "original_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "original_name",
+          "sha256",
+          "size_bytes"
+        ],
+        "additionalProperties": false
+      },
+      "FrozenTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "name",
+          "state",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "FrozenOperation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "position",
+          "source",
+          "state",
+          "reason",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "FrozenAttempt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "outcome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "operation_id",
+          "number",
+          "outcome",
+          "started_at",
+          "ended_at"
+        ],
+        "additionalProperties": false
+      },
+      "SubmissionOverview": {
+        "type": "object",
+        "properties": {
+          "reviewer": {
+            "type": "string",
+            "maxLength": 16000
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrozenReceipt"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrozenTask"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrozenOperation"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrozenAttempt"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "assets": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "services": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "relations": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "findings": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "occurrences": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FrozenScope"
+          }
+        },
+        "required": [
+          "reviewer",
+          "receipts",
+          "tasks",
+          "operations",
+          "attempts",
+          "assets",
+          "services",
+          "relations",
+          "findings",
+          "occurrences",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "PreviewFinding": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "pattern": "\\S"
+          },
+          "verdict": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "severity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "verdict",
+          "severity"
+        ],
+        "additionalProperties": false
+      },
       "Preview": {
         "type": "object",
         "properties": {
           "preview_id": {
             "type": "string",
-            "format": "uuid"
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
           },
           "version": {
             "type": "integer",
@@ -30614,13 +30993,26 @@
             "type": "string",
             "format": "date-time",
             "pattern": "Z$"
+          },
+          "overview": {
+            "$ref": "#/components/schemas/SubmissionOverview"
+          },
+          "selected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewFinding"
+            },
+            "minItems": 0,
+            "maxItems": 500
           }
         },
         "required": [
           "preview_id",
           "version",
           "issues",
-          "expires_at"
+          "expires_at",
+          "overview",
+          "selected"
         ],
         "additionalProperties": false
       },
@@ -33002,7 +33394,9 @@
         "properties": {
           "preview_id": {
             "type": "string",
-            "format": "uuid"
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
           }
         },
         "required": [
@@ -34760,6 +35154,9 @@
             },
             "minItems": 0,
             "maxItems": 500
+          },
+          "overview": {
+            "$ref": "#/components/schemas/SubmissionOverview"
           }
         },
         "required": [
@@ -34767,7 +35164,8 @@
           "summary",
           "gaps",
           "can_accept",
-          "blockers"
+          "blockers",
+          "overview"
         ],
         "additionalProperties": false
       },
