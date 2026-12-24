@@ -336,7 +336,8 @@ def main():
         if args.archive_only:
             with subprocess.Popen([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],env=private,cwd=ROOT) as process:
                 try:
-                    run("runtime", ROOT / "tests/integration/archive_probe.py")
+                    mq = broker_settings()
+                    sample_probe("archive_probe.py")
                 finally:
                     process.terminate()
                     process.wait(timeout=20)

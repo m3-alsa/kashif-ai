@@ -4,6 +4,8 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+from reader_kit import contents as reader_files
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures"
 FILES = {
@@ -33,6 +35,7 @@ def archive():
            "reviewer/example.txt":b"Summary\nThis exercise covers a synthetic office inventory. "
                b"Unverified records require manual follow-up.\n\nRecommendation\n"
                b"Confirm the account owner and document the approval date.\n"}
+    kit.update({path: data for path, data in reader_files().items() if path.startswith("profiles/")})
     for name,fixture in FILES.items():
         kit["analyst/"+name] = (FIXTURES/fixture).read_bytes().replace(b"\r\n",b"\n")
     kit["SHA256SUMS.txt"] = "".join(f"{sha256(data).hexdigest()}  {name}\n"

@@ -21,6 +21,8 @@ def exercise():
     api(analyst,"backups",expected=403)
     def send(path,body,status=202,version=None,method="post"):
         return api(manager,path,body,status,period=period,version=version,key=uuid4(),method=method)
+    from kit_journey import exercise as run_kit
+    run_kit(manager,period,analyst)
     locations=api(manager,"storage/locations")["items"]
     dest=locations[0]["id"]
     check(locations[0]["available"],"Missing archive service")
