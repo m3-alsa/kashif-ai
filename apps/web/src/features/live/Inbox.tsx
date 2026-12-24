@@ -8,6 +8,7 @@ import "./live.css";
 
 type Feed={items:Notice[];alerts:Alert[]};
 const names:Record<string,string>={
+  risk_revoked:"Risk acceptance revoked",risk_expired:"Risk acceptance expired",
   broker_unavailable:"Message broker unavailable",broker_reminder:"Broker outage continues",
   assignment_started:"Engagement assigned",assignment_changed:"Assignment transferred to you",
   evidence_waiting:"File processing needs review",evidence_failed:"File processing failed",
@@ -85,6 +86,11 @@ export function Inbox({session}:{session:Session}){
   async function visit(n:Notice){
     await read(n);
     if(n.alert_id){switchTab("Incidents");return;}
+    if(["risk_expired","risk_revoked"].includes(n.kind)&&n.object_ref&&manager){
+      dialog.current?.close();
+      go("/followups?"+new URLSearchParams({cycle:n.object_ref,period:session.period_id,tab:"Risk"}));
+      return;
+    }
     if(n.object_ref){
       const item=await api<Engagement>("engagements/"+n.object_ref);
       dialog.current?.close();

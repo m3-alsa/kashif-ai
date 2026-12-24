@@ -9,7 +9,7 @@ import {useLeaveGuard} from "./ReviewPanel";
 import "./handover.css";
 
 type Props={job:Engagement;report:Report;edition:Edition;refresh:()=>void};
-type Send=(route:string,version:number,body:object,notice:string)=>Promise<void>;
+export type Send=(route:string,version:number,body:object,notice:string)=>Promise<void>;
 type ActionProps={send:Send;busy:boolean;period:string};
 const iso=(field:FormDataEntryValue|null)=>new Date(String(field)).toISOString();
 const name=(people:Account[],id:string)=>people.find(p=>p.id===id)?.display_name??"Former member";
