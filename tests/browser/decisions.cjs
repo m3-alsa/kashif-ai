@@ -41,7 +41,7 @@ async function run(){
         if(path.endsWith("/matches")){
           rows[1].version++;
           matches.unshift({id:id(72+matches.length),action:input.action,left_finding_id:id(1),right_finding_id:id(2),
-            reason:input.reason,decided_at:"2026-11-03T12:00:00Z",before:{linked:!!linked},
+            reason:input.reason,decided_at:"2026-11-03T12:00:00Z",before:{linked:!!linked,left_version:row.version-1,right_version:rows[1].version-1},
             after:{linked:input.action==="merge",left_version:row.version,right_version:rows[1].version}});
           data={id:matches[0].id,version:row.version};
         }else{
@@ -95,6 +95,23 @@ async function run(){
         document.documentElement.scrollWidth<=innerWidth+1));
       await click("[data-mode=evidence]");
     }
+    await click("[data-mode=match]");
+    await wait("[data-partner]");
+    await page.select("[data-partner]",id(2));
+    await page.select("[data-match-action]","merge");
+    await submit("Merge after reviewing proof");
+    await click("[data-mode=verdict]");
+    await wait("[data-verdict]");
+    await page.select("[data-verdict]","potential");
+    await submit("A later judgement");
+    await click("[data-mode=history]");
+    await wait("[data-separate]");
+    assert.equal(await page.$("[data-undo]"),null);
+    assert.equal((await page.$$("[data-separate]")).length,1);
+    await click("[data-separate]");
+    await submit("Keep the updated verdict while separating");
+    assert.equal(writes.at(-1)[0].action,"separate");
+    assert.equal(writes.at(-1)[0].right_version,4);
     role="reviewer";
     await page.goto(start);
     await wait("[data-mode=history]");

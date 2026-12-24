@@ -52,12 +52,12 @@ function Desk({scope,analyst,reload}:Props & {scope:Reference;reload:()=>void}){
         <GitCompare/>Compare batches</button>}
     </div>
     {(compare||opened)&&<Compare active={compare} path={path} period={period} change={change} batches={batches}/>}
-    {!compare&&<List scope={{caseId,period}} data={value} change={change} reload={reload}/>}
+    {!compare&&<List analyst={analyst} scope={{caseId,period}} data={value} change={change} reload={reload}/>}
   </section>;
 }
 
-type ListProps={scope:Reference;data:Awaited<ReturnType<typeof context>>;change:Change;reload:()=>void};
-function List({scope,data,change,reload}:ListProps){
+type ListProps={analyst:boolean;scope:Reference;data:Awaited<ReturnType<typeof context>>;change:Change;reload:()=>void};
+function List({scope,data,change,reload,analyst}:ListProps){
   const [query]=useSearchParams();
   const {path,batches}=data;
   const term=query.get("q")??"";
@@ -108,7 +108,7 @@ function List({scope,data,change,reload}:ListProps){
         {failed?<p role="alert">Could not load findings. <button onClick={reload}>Retry</button></p>:
           !value?<p role="status">Loading findings…</p>:!rows.length?<div className="frEmpty">
             <ShieldQuestion/><h2>{params.size?"No matching findings":"No findings yet"}</h2>
-            <p>{counts?.partial?"Some evidence is missing or incomplete.":"No results in applied readings."}</p>
+            <p>{counts?.rows===null?"No applied reading in this scope. Totals are unknown.":counts?.partial?"Some evidence is missing or incomplete.":"No results in applied readings."}</p>
             {params.size?<button onClick={clear}>Clear filters</button>:<Link to={evidence}>View evidence</Link>}</div>:
           <div className="frScroll"><table><thead><tr><th>Finding</th><th>Severity</th><th>Verdict</th></tr></thead>
             <tbody>{rows.map(item=><tr key={item.id} aria-selected={item.id===target?.id}>
@@ -118,7 +118,7 @@ function List({scope,data,change,reload}:ListProps){
               <td>{item.verdict.replace("_"," ")}</td></tr>)}</tbody>
           </table></div>}
       </section>
-      <aside className="frDetail">{target?<Details active={target} key={target.id} id={target.id} batches={batches} scope={scope} change={change}/>:
+      <aside className="frDetail">{target?<Details analyst={analyst} reload={reload} active={target} key={target.id} id={target.id} batches={batches} scope={scope} change={change}/>:
         <p>{selected?"Selection unavailable. Choose a visible finding.":"Select a finding to inspect its evidence."}</p>}
       </aside>
     </div>

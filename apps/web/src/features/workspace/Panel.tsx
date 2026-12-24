@@ -1,4 +1,7 @@
 import {ArrowUpRight,Clock3,ExternalLink,X} from "lucide-react";
+import type {Summary} from "../../../../../docs/api/contracts";
+import {api} from "../access/api";
+import {useResult} from "../findings/data";
 import {FollowLink} from "./FollowLink";
 import {readingLink} from "./navigation";
 import {title} from "../monitor/data";
@@ -35,7 +38,7 @@ export function Panel({board,row,pin,index,change,outside}:Props){
       </select>
       <small>{a?when(a.started):"Not started"}</small>
     </div>
-    <div className="wTabs">{tabs.filter(t=>row.sample||t!=="findings").map(t=><button key={t} aria-pressed={tab===t} data-tab={t}
+    <div className="wTabs">{tabs.map(t=><button key={t} aria-pressed={tab===t} data-tab={t}
       disabled={t==="outputs"&&!a?.output_id} onClick={()=>change(makePin(board,row,t,a))}>{title(t)}</button>)}</div>
     {gap&&<p role="status">History gap · Current snapshot restored.</p>}
     <div className="wBody">
@@ -60,6 +63,7 @@ export function Panel({board,row,pin,index,change,outside}:Props){
         <FollowLink id={"read-panel-"+a.id} data-open-reading to={reading}>Inspect reading <ArrowUpRight/></FollowLink>
         <small>{a.outcome==="partial"?"Partial coverage. Check the gaps and any recorded decision.":"Processing and applying a reading are separate decisions."}</small>
       </div>}
+      {tab==="findings"&&!row.sample&&<OperationFindings board={board} row={row} attempt={a?.id}/>}
       {tab==="findings"&&row.sample&&<><b>Training preview</b>
         <p>{a?cells.host+" / "+cells.service+" · Simulated context":"No attempt to inspect."}</p>
         <p>Training data is excluded from engagement totals.</p></>}
@@ -67,4 +71,24 @@ export function Panel({board,row,pin,index,change,outside}:Props){
     <div className="wLine wFoot"><small>{row.task_name}</small><FollowLink id={"task-panel-"+row.id+"-"+index} to={destination(board,row)}>
       {row.state==="draft"?"Open draft":"Task monitor"} <ArrowUpRight/></FollowLink></div>
   </article>;
+}
+
+/** A failed attempt with no applied reading must never appear as a clean zero. */
+function OperationFindings({board,row,attempt}:{board:Board;row:Item;attempt?:string}){
+  const scope=new URLSearchParams({case:board.id,period:board.period_id,operation_id:row.id});
+  if(attempt)scope.set("attempt_id",attempt);
+  const args=new URLSearchParams({operation_id:row.id});
+  if(attempt)args.set("attempt_id",attempt);
+  const {value,failed}=useResult(scope.toString()+row.state,()=>
+    api<Summary>("engagements/"+board.id+"/summary?"+args,{period:board.period_id}));
+  const all=new URLSearchParams(scope);
+  all.delete("attempt_id");
+  return <div className="wReading">
+    {failed?<p role="alert">Totals unavailable.</p>:!value?<p>Checking evidence…</p>:
+      value.rows===null?<p>No applied reading. Totals are unknown.</p>:
+      <p>{value.rows} records · {value.unique_findings} findings · {value.confirmed} confirmed
+        {value.partial?" · Partial evidence":""}</p>}
+    {attempt&&<FollowLink id={"find-attempt-"+attempt} to={"/findings?"+scope}>Attempt findings <ArrowUpRight/></FollowLink>}
+    <FollowLink id={"find-operation-"+row.id} to={"/findings?"+all}>All operation findings <ArrowUpRight/></FollowLink>
+  </div>;
 }

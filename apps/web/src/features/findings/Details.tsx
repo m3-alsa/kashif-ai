@@ -1,6 +1,7 @@
 import {ArrowLeft, BookOpen, Network} from "lucide-react";
 import {Link, useSearchParams} from "react-router";
 import type {Batch, Finding, Observation, Source} from "../../../../../docs/api/contracts";
+import {Review} from "./Review";
 import {api} from "../access/api";
 import {appearances, label, short, stamp, useResult, type Change, type Reference} from "./data";
 
@@ -24,8 +25,8 @@ function Origin({source,period,back}:{source:Source; period:string; back:()=>voi
   </section>;
 }
 
-type Props={active:Finding; id:string; batches:Batch[]; scope:Reference; change:Change};
-export function Details({active,id,batches,scope,change}:Props){
+type Props={analyst:boolean; reload:()=>void; active:Finding; id:string; batches:Batch[]; scope:Reference; change:Change};
+export function Details({analyst,reload,active,id,batches,scope,change}:Props){
   const [query]=useSearchParams();
   const {value,failed}=useResult(id,signal=>appearances(id,scope,signal));
   if(failed)return <p role="alert">Finding unavailable. Refresh to verify its sources.</p>;
@@ -51,6 +52,7 @@ export function Details({active,id,batches,scope,change}:Props){
     <h2><bdi>{active.title}</bdi></h2>
     <div className="frLine"><span>Source severity <b>{active.severity}</b></span>
       <span>Team verdict <b>{row.verdict.replace("_"," ")}</b></span></div>
+    <Review row={row} scope={scope} occurrence={occurrence} analyst={analyst} reload={reload}>
     <label>Occurrences · {items.length}
       <select aria-label="Occurrence" value={occurrence.id} onChange={e=>change({...clear,occurrence:e.target.value,
         batch_id:items.find(item=>item.id===e.target.value)?.batch_id??"",asset_id:"",reading_id:"",
@@ -74,5 +76,6 @@ export function Details({active,id,batches,scope,change}:Props){
           <BookOpen/><b>{s.field}</b><code>{s.locator}</code></button>)}
       </section>;
     })}
+    </Review>
   </>;
 }

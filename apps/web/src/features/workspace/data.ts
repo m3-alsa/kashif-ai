@@ -82,5 +82,5 @@ export function decode(b:Board,value:string){
   const a=row?.attempts.find(a=>a.id===attempt);
   if(!row||!tab||(attempt&&!a)||(tab==="outputs"&&!a?.output_id))return;
   // An older saved layout may still request a training preview on an evidence row.
-  return makePin(b,row,!row.sample&&tab==="findings"?"status":tab,a);
+  return makePin(b,row,tab,a);
 }
