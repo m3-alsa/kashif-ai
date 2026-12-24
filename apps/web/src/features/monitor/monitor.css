@@ -54,6 +54,8 @@
 .mAttempt {align-items:start;flex-wrap:nowrap;font-size:.87rem}
 .mAttempt small {display:block;margin-top:4px;color:var(--muted)}
 .mAttempt svg {color:var(--accent)}
+.mAttempt>div {min-width:0;overflow-wrap:anywhere}
+.mAttempt .mActions {margin-top:7px;font-weight:600}
 .mLog {display:grid;grid-template-columns:105px 1fr 2fr;padding:14px 18px;gap:12px;font-size:.9rem;border-bottom:1px solid var(--rule)}
 .mLog time {font-variant-numeric:tabular-nums;color:var(--muted)}
 .mEmpty {padding:30px 16px;color:var(--muted);justify-content:center}

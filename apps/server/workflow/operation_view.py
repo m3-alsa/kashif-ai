@@ -5,6 +5,7 @@ from access.mandates import found, visible
 from evidence.models import IntegrityCheck, OperationInput, Output, Reading
 from operations.registry import measured, stale
 from .composer import check_period
+from .draft_input import is_training
 from .models import Attempt, Job, Operation
 
 PAGES = {"operations", "outputs"}
@@ -30,7 +31,12 @@ def projections(case):
     times = dict(JobEvent.objects.filter(job__engagement_id=case.id,job__attempt_id__isnull=False)
                  .order_by("job_id","-sequence").distinct("job_id").values_list("job_id","occurred_at"))
 
+    # All rows in a task share input mode. Inspect its metadata just once per snapshot.
+    training = {}
+
     def project(op):
+        if op.task_id not in training:
+            training[op.task_id] = is_training(op.task.summary)
         pin = op.profile_version
         health = None
         if pin:
@@ -47,7 +53,7 @@ def projections(case):
         done, total = op.progress_done, op.progress_total
         return dict(id=op.pk,version=op.version,task_id=op.task_id,task_number=op.task.number,
                     position=op.position,source=op.source,state=op.state,profile_version_id=op.profile_version_id,
-                    created_at=op.created_at,activity="Sample" if "sample" in op.task.summary else "File reading",
+                    created_at=op.created_at,activity="Sample" if training[op.task_id] else "File reading",
                     stage=reading.state if reading else None, reason=op.reason,
                     attempt_id=attempt.pk if attempt else None,attempt_number=attempt.number if attempt else None,
                     progress=dict(done=done,total=total,unit=op.unit,percent=100*done//total if total else None),

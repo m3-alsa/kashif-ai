@@ -91,13 +91,17 @@ function Desk({board:b,layout,edit,session,deny}:Props){
   const [search,find]=useState(q.get("q")??"");
   const axis=q.get("axis")??"operation",filter=q.get("status")??"all",task=q.get("task")??"";
   const sort=q.get("sort")??"",desc=q.get("dir")==="down";
-  const available=b.rows.filter(r=>!task||r.task_id===task);
-  const tasks=new Map(b.rows.map(r=>[r.task_id,"#"+r.task_number+" · "+r.task_name]));
+  // A task link must land in the matching ledger, even when both types coexist.
+  const training=b.rows.find(r=>r.task_id===task)?.sample??(q.get("mode")==="training");
+  const ledger=b.rows.filter(r=>r.sample===training);
+  const available=ledger.filter(r=>!task||r.task_id===task);
+  const tasks=new Map(ledger.map(r=>[r.task_id,"#"+r.task_number+" · "+r.task_name]));
   const matches=available.filter(r=>[...Object.values(values(r)),r.id,tag(r)].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   const rows=matches.filter(r=>filter==="all"||filter===group(r));
-  const initial=layout.pinned.filter(p=>p.engagement_id===b.id&&p.period_id===b.period_id).map(encode);
+  const initial=layout.pinned.filter(p=>p.engagement_id===b.id&&p.period_id===b.period_id&&
+    available.some(r=>r.id===p.operation_id)).map(encode);
   const keys=q.has("panes")?(q.get("panes")||"").split(",").filter(Boolean).slice(0,2):initial;
-  const pins=keys.map(key=>decode(b,key)).filter((p):p is Pin=>!!p);
+  const pins=keys.map(key=>decode(b,key)).filter((p):p is Pin=>!!p&&ledger.some(r=>r.id===p.operation_id));
   const active=q.get("pane")==="1"&&pins.length===2?1:0;
   const change=(fields:Record<string,string>,replace=false)=>{
     const next=new URLSearchParams(q);
@@ -136,16 +140,17 @@ function Desk({board:b,layout,edit,session,deny}:Props){
     }finally{busy(false);}
   }
   const customize=(v:Layout)=>{edit(v);confirm(false);};
-  const clear=()=>change({status:"",q:"",task:""});
-  const axisColumns=axis==="host"||axis==="service"?[axis]:[];
-  const columns=[...new Set(["operation",...axisColumns,...layout.columns])];
+  const mode=training?"training":"files";
+  const clear=()=>change({status:"",q:"",task:"",mode});
+  const axisColumns=training&&(axis==="host"||axis==="service")?[axis]:[];
+  const columns=[...new Set(["operation",...axisColumns,...layout.columns])].filter(c=>training||!["host","service"].includes(c));
   const shown={...layout,columns,widths:columns.map(c=>layout.widths[layout.columns.indexOf(c)]??142)};
   const back="?case="+b.id+"&period="+b.period_id;
   return <section className={"wDesk "+layout.theme+(compact?" wCompact":"")}>
     <div className="wLine wCrumb">{expanded?<button onClick={()=>change({inspect:"",focus:pins[active]?.operation_id??""})}>
       <ArrowLeft/> Back to table</button>:<Link to={(only?"/workspace":"/composer")+back}>
       <ArrowLeft/>{only?"All operations":"Staged tasks"}</Link>}
-      <span className="wGrow">{b.name}</span><small><FlaskConical/> * Training fields only</small></div>
+      <span className="wGrow">{b.name}</span>{training&&<small><FlaskConical/> Training only</small>}</div>
     {!solo&&<>
       <div className="wLine wTitle"><h1 className="wGrow">Operations workspace</h1>
         <button onClick={()=>customize({...layout,theme:dark?"light":"dark"})} aria-label="Toggle theme">{dark?<Sun/>:<Moon/>}</button>
@@ -153,23 +158,30 @@ function Desk({board:b,layout,edit,session,deny}:Props){
         <button data-configure onClick={()=>configure(true)}><Columns3/> Columns</button>
         <button data-save-layout className="primary" disabled={saving} onClick={save}><Save/>{saving?"Saving…":"Save layout"}</button>
       </div>
+      <div className="wLine">
+        {[["files","File processing"],["training","Training runs"]].map(([key,label])=>
+          <button key={key} data-mode={key} aria-pressed={mode===key}
+            onClick={()=>{if(mode!==key){choose(undefined);change({mode:key,task:"",q:"",status:"",axis:"",sort:"",dir:"",panes:"",pane:""});}}}>{label}</button>)}
+        <small>{training?"Sample operations only. No files are processed.":"Saved files and drafts. Training runs are excluded."}</small>
+      </div>
       <div className="wMetrics">{metrics.map(([key,label])=><button key={key} className={key}
         aria-pressed={key===filter} onClick={()=>change({status:key})}>
         <strong>{matches.filter(r=>key==="all"||group(r)===key).length}</strong>{label}</button>)}</div>
       <div className="wCard">
         <div className="wLine wTools">
-          <div className="wTabs">{[["operation","Operations"],["host","Hosts*"],["service","Services*"]].map(([k,label])=>
-            <button key={k} data-axis={k} aria-pressed={axis===k} onClick={()=>change({axis:k,sort:k,dir:""})}>{label}</button>)}</div>
+          {training&&<div className="wTabs">{[["operation","Operations"],["host","Hosts*"],["service","Services*"]].map(([k,label])=>
+            <button key={k} data-axis={k} aria-pressed={axis===k} onClick={()=>change({axis:k,sort:k,dir:""})}>{label}</button>)}</div>}
           <label className="wGrow wSearch"><Search/><input type="search" placeholder="Search operations, IDs or status" aria-label="Find operations"
             value={search} onChange={e=>change({q:e.target.value},true)}/></label>
-          <select aria-label="Filter task" value={task} onChange={e=>change({task:e.target.value})}>
+          <select aria-label="Filter task" value={task} onChange={e=>change({task:e.target.value,mode})}>
             <option value="">All tasks</option>{[...tasks].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
           <button data-clear onClick={clear}>Clear</button>
         </div>
-        <Grid key={JSON.stringify([axis,sort,desc,filter,search,task])} board={b} rows={rows} layout={shown}
+        {!ledger.length?<div className="wEmpty">{training?"No training runs yet.":"No file operations yet. Start a draft in Staged tasks."}</div>:
+        <Grid key={JSON.stringify([mode,axis,sort,desc,filter,search,task])} board={b} rows={rows} layout={shown}
           pins={pins} toggle={toggle} sort={Object.hasOwn(labels,sort)?sort:""} desc={desc}
-          order={c=>change({sort:c,dir:c===sort&&!desc?"down":""})} focus={q.get("focus")??""} clear={clear}/>
-        <div className="wLine wSummary"><small className="wGrow">{rows.length} of {b.rows.length} operations · Auto refresh 3s</small>
+          order={c=>change({sort:c,dir:c===sort&&!desc?"down":""})} focus={q.get("focus")??""} clear={clear}/>}
+        <div className="wLine wSummary"><small className="wGrow">{rows.length} of {ledger.length} operations · Auto refresh 3s</small>
           <small>{pins.length} / 2 pinned · {saved?<b data-saved>Layout saved</b>:"Save replaces your workspace pins"}</small></div>
       </div>
     </>}

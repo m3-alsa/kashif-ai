@@ -1,9 +1,10 @@
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {BookOpenCheck,CheckCircle2,GitCompare,History,Play,RefreshCw} from "lucide-react";
 import type {Accepted,Comparison,ObservationPage,Profile,Reader,Reading,Receipt} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {label,pages,time} from "../readers/library";
+import {selectReading} from "../workspace/navigation";
 import "./readings.css";
 
 type Props={receipt:Receipt;period:string;analyst:boolean;verified:boolean;refresh:()=>void};
@@ -29,6 +30,10 @@ function Review({row,period,analyst,refresh}:{row:Reading;period:string;analyst:
   const [reason,note]=useState(""),[accept,consent]=useState(false),[start,skip]=useState(0);
   const base="readings/"+row.id;
   const partial=row.state==="partial";
+  const heading=useRef<HTMLHeadingElement>(null);
+  const [params]=useSearchParams();
+  const direct=params.get("reading")===row.id;
+  useEffect(()=>{if(direct)heading.current?.focus();},[direct,row.id]);
   useEffect(()=>{
     let closed=false;
     if(row.count){
@@ -51,12 +56,13 @@ function Review({row,period,analyst,refresh}:{row:Reading;period:string;analyst:
     }catch(e){compare(undefined);fail(problem(e));}
     finally{wait(false);}
   }
-  return <div className="readReview" data-reading-state={row.state}>
-    <div className="fileBar"><h3>{row.count??"—"} {row.count===1?"observation":"observations"}</h3>
+  return <div className="readReview" data-reading-state={row.state} data-reading-id={row.id}>
+    <div className="fileBar"><h3 ref={heading} tabIndex={-1}>{label(row.state)} · {row.count??"—"} {row.count===1?"observation":"observations"}</h3>
       {row.applied?<strong className="readApplied" data-applied=""><CheckCircle2/> Current reading</strong>:
         !comp&&(partial||row.state==="complete")&&<button data-compare="" disabled={busy} onClick={decide}><GitCompare/> Compare with current</button>}
     </div>
-    <small>Context {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {time(row.started_at)}</small>
+    <small>Reading {row.id.slice(0,8)} · {row.attempt_id?"Attempt "+row.attempt_id.slice(0,8):"Independent reading"} · Context {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {time(row.started_at)}</small>
+    {partial&&!row.applied&&<p data-partial-notice="">This reading has gaps and has not been applied. An analyst must compare it with the current reading, accept the gaps and record a reason.</p>}
     {error&&<p role="alert">{error}</p>}
     {row.state==="running"&&<p role="status">Waiting for the isolated reader…</p>}
     {row.issues.length>0&&<div className="readIssues">
@@ -100,9 +106,11 @@ export function Readings({receipt,period,analyst,verified,refresh}:Props){
   const [error,fail]=useState(""),[tick,reload]=useState(0),[pending,track]=useState("");
   const path="receipts/"+receipt.id+"/readings",source=family[receipt.media_type];
   const selected=params.get("reading");
-  const row=selected?history?.find(r=>r.id===selected):history?.[0];
+  const row=history&&selectReading(history,params);
+  const invalid=!!history&&!row&&(params.has("reading")||params.has("attempt"));
   const target=(id:string)=>{
     const next=new URLSearchParams(params);
+    next.delete("attempt");
     next.set("batch",receipt.batch_id);next.set("receipt",receipt.id);next.set("reading",id);
     return next;
   };
@@ -152,18 +160,19 @@ export function Readings({receipt,period,analyst,verified,refresh}:Props){
           {profiles.map(({name,profile:p})=><option key={p.id} value={p.id}>{name} · r{p.revision} · {p.reader_release}</option>)}
         </select></label>
         <label>Reason<input data-read-reason="" placeholder="Why read this file?" maxLength={4000} value={reason} onChange={e=>explainRead(e.target.value)}/></label>
-        <button data-start-reading="" className="primary" disabled={!history||!profiles.some(p=>p.profile.id===choice)||!reason.trim()||loading||!!pending||!!(selected&&!row)} onClick={read}><Play/> {row?.input_id?"Read independently":row?"Read again":"Read file"}</button>
+        <button data-start-reading="" className="primary" disabled={!history||!profiles.some(p=>p.profile.id===choice)||!reason.trim()||loading||!!pending||invalid} onClick={read}><Play/> {row?.input_id?"Read independently":row?"Read again":"Read file"}</button>
         {!profiles.length&&<small>No compatible published reader. Check Tool integrations.</small>}
       </div>)}
-    {history&&!history.length&&<p>No readings yet. The original receipt is preserved.</p>}
+    {invalid?<p role="alert">Reading unavailable for this receipt or attempt.</p>:history&&!history.length&&<p>No readings yet. The original receipt is preserved.</p>}
     {history&&history.length>0&&<div className="readLayout">
       <div className="readHistory"><h3><History/> History · {history.length}</h3>
         {history.map((item,i)=><Link key={item.id} to={"?"+target(item.id)} aria-current={item.id===row?.id?"page":undefined}>
           <strong>#{history.length-i} · {label(item.state)}</strong>
+          <small>{item.attempt_id?"Attempt "+item.attempt_id.slice(0,8):"Independent"}</small>
           <small>{time(item.started_at)}</small>{item.applied&&<small className="readApplied">Current</small>}
         </Link>)}
       </div>
-      {row?<Review key={row.id+row.context_version+row.state} row={row} analyst={analyst} period={period} refresh={update}/>:<p role="alert">Reading unavailable for this receipt.</p>}
+      {row&&<Review key={row.id+row.context_version+row.state} row={row} analyst={analyst} period={period} refresh={update}/>}
     </div>}
   </section>;
 }

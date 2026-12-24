@@ -53,8 +53,9 @@ export function values(r:Item){
   const cells:Record<string,string|number|null>={
     operation:source(r),task:r.task_name,state:title(r.state),attempt:a?.number??null,
     progress:r.total&&r.done!==null?r.done/r.total:null,updated:a?.updated??null,
-    next:stage==="draft"?"Open draft":stage==="gap"?"Review gap":stage==="done"?"Inspect":"Monitor",
-    activity:stage==="draft"?"Preparation":r.sample?"Sample run":"File reading",stage:title(stage),
+    next:stage==="draft"?"Open draft":r.reason==="unknown"?"Check receipt":r.state==="failed"?"Review failure":
+      r.state==="paused"?"Review pause":stage==="gap"?"Review gap":stage==="done"?"View history":"Monitor",
+    activity:stage==="draft"?"Preparation":r.sample?"Training":"File reading",stage:title(stage),
     reason:r.reason?title(r.reason):null,release:r.release,profile:r.profile,host,service,
     outputs:a?r.sample?title(fixture(a).state):a.outputs.length:null,
     health:r.health?r.health.active?(r.health.stale?"Stale":title(r.health.readiness)):"Disabled":null,
@@ -80,5 +81,6 @@ export function decode(b:Board,value:string){
   const row=b.rows.find(r=>r.id===id),tab=tabs.find(t=>t===key);
   const a=row?.attempts.find(a=>a.id===attempt);
   if(!row||!tab||(attempt&&!a)||(tab==="outputs"&&!a?.output_id))return;
-  return makePin(b,row,tab,a);
+  // An older saved layout may still request a training preview on an evidence row.
+  return makePin(b,row,!row.sample&&tab==="findings"?"status":tab,a);
 }

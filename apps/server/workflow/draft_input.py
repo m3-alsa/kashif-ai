@@ -11,6 +11,15 @@ PREVIEWS = {
 }
 
 
+def is_training(summary):
+    """Match the dashboard exclusion for drafts as well as launched samples."""
+    return "sample" in summary or any(
+        item.get("receipt_id") in PREVIEWS.values()
+        for row in summary.get("draft_rows", {}).values()
+        for item in row.get("inputs", [])
+    )
+
+
 def require(ok, path):
     if not ok:
         raise Denied("invalid", 422, field=path)

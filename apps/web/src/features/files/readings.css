@@ -14,6 +14,8 @@
 .readLayout .readApplied {color:#006954;background:#ddf8ef;font-weight:600;padding:5px 9px;font-size:.82rem;width:fit-content;border-radius:7px}
 .readIssues {padding:14px;background:#fff4dd;color:#794110;border-radius:8px;max-height:190px;overflow:auto}
 .readIssues p {margin-top:5px}
+.readReview h3 {scroll-margin-top:7rem}
+.readReview [data-partial-notice] {padding:10px 14px;border-left:3px solid #b26a0f;background:#fff8e8;color:#714211}
 .readCompare {padding:18px;background:#eff7ff;border:1px solid #c3dcef;border-radius:10px}
 .readCompare textarea {min-height:80px}
 .readField,.readDiff {display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:12px;border-top:1px solid var(--rule);font-size:.86rem;padding:10px 0;overflow-wrap:anywhere}

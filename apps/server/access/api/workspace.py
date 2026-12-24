@@ -105,7 +105,8 @@ def snapshot(request, live, pk):
     operations, project, jobs, readings, times = projections(case)
     rows = []
     for op in operations.order_by("-task__number","position"):
-        sample = "sample" in op.task.summary
+        projection = project(op)
+        sample = projection["activity"] == "Sample"
         history = []
         for attempt in op.attempt_set.all():
             job = jobs.get(attempt.pk)
@@ -123,7 +124,7 @@ def snapshot(request, live, pk):
             source = dict(id=receipt.pk, batch_id=receipt.batch_id, number=receipt.number,
                           name=receipt.original_name, received=receipt.received_at,
                           observed=receipt.batch.observed_at, coverage=receipt.batch.completeness)
-        rows.append(dict(**{k:v for k,v in project(op).items() if k!="attempts"},
+        rows.append(dict(**{k:v for k,v in projection.items() if k!="attempts"},
                          task_name=op.task.name, done=op.progress_done, total=op.progress_total,
                          attempts=history, sample=sample, file=source,
                          release=op.profile_version.reader_release if op.profile_version else None,
