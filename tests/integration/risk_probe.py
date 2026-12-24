@@ -40,8 +40,12 @@ def exercise(manager,owner,analyst,reviewer,write,grant,grants,case):
     decision["proof_ref"]=proof
     api(owner,path+"/decision",decision,403,period=period,version=row["version"],key=uuid4())
     selected = write(path+"/decision",decision,200,row["version"])
+    check(selected["effective"]=="scheduled" and read()["risk_status"]=="scheduled","future waiver marked active")
     other = propose()
     write("risks/"+other["id"]+"/decision",decision,409,other["version"])
+    declined = write("risks/"+other["id"]+"/decision",dict(state="rejected",authorization_id=auth["id"],
+                     reason="Already covered"),200,other["version"])
+    check(declined["state"]=="rejected","reasoned rejection failed")
     items = api(owner,root+"/history",period=period)["items"]
     check({"due","assignment","risk"}<={r["kind"] for r in items},"history incomplete")
     with patch("remediation.expiry.now",return_value=now()+timedelta(days=2)):
@@ -50,7 +54,10 @@ def exercise(manager,owner,analyst,reviewer,write,grant,grants,case):
     check(Notification.objects.filter(recipient_id=api(manager,"auth/session")["user"]["id"],kind="risk_expired",object_ref=entry["id"]).count()==1,
           "expiry replay was not deduplicated")
     write(path+"/revoke",dict(reason="Rescinded"),200,selected["version"])
-    check(read()["current_due"]==updated["current_due"],"waiver altered deadline")
+    check(read()["current_due"]==updated["current_due"] and read()["risk_status"]=="none",
+          "waiver altered deadline or remained in force")
+    check(any(item["kind"]=="risk_revoked" for item in api(manager,"notifications?limit=100")["items"]),
+          "withdrawal notice missing")
     for person in (analyst,owner):
         data = dict(role="owner",account_id=api(person,"auth/session")["user"]["id"],
                     permissions=["submit"],reason="Rotating responsibility")
