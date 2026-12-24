@@ -191,3 +191,21 @@ class Delivery(Record):
 
     class Meta:
         db_table = "k_delivery"
+
+
+class ReportCorrection(Versioned):
+    """Only a pending request can retain a draft separate from the published text."""
+
+    report = reference(Report)
+    previous = reference(ReportVersion)
+    replacement = models.ForeignKey(ReportVersion,related_name="+",on_delete=models.PROTECT,
+                                    db_index=False,db_constraint=False,null=True)
+    requested_by = reference("access.Account")
+    reason = models.TextField()
+    state = models.CharField(max_length=32,db_default="pending")
+    completed_at = models.DateTimeField(null=True)
+    draft = models.JSONField(null=True)
+    cancellation_reason = models.TextField(null=True)
+
+    class Meta:
+        db_table = "k_report_correction"
