@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Offline inventory example. All addresses and software labels are synthetic. -->
+<nmaprun>
+  <host>
+    <status state="up"/>
+    <address addr="192.0.2.11"/>
+    <ports>
+      <port protocol="tcp" portid="53">
+        <state state="open"/>
+        <service name="domain" product="Example Resolver" version="1.2"/>
+      </port>
+      <port protocol="udp" portid="53"><state state="open"/></port>
+      <port protocol="tcp" portid="8080"><state state="closed"/></port>
+    </ports>
+  </host>
+  <host>
+    <status state="up"/>
+    <address addr="192.0.2.12"/>
+    <ports>
+      <port protocol="tcp" portid="443">
+        <state state="open"/>
+        <service name="https" product="Example Portal" version="2.0"/>
+      </port>
+    </ports>
+  </host>
+  <host>
+    <status state="down"/>
+    <address addr="192.0.2.14"/>
+  </host>
+</nmaprun>

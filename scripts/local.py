@@ -187,6 +187,8 @@ def main():
             manage("migrate", "evidence", "0002", "--noinput")
             manage("migrate", "operations", "0003", "--noinput")
             manage("migrate", "evidence", "0004", "--noinput")
+            manage("migrate", "findings", "0001", "--noinput")
+            manage("migrate", "findings", "zero", "--noinput")
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
@@ -234,6 +236,8 @@ def main():
                                  "ON k_reading_context TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_observation, k_reading_issue TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_asset, k_service, k_asset_source TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_asset_relation, k_relation_source TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_operation_input, k_reading_context TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_output TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_receipt, k_batch, k_reading_context, k_operation_input TO {}").format(worker))
@@ -281,6 +285,7 @@ def main():
             mq = broker_settings()
             run("worker", recovery, "recover")
             sample_probe("engagement_probe.py")
+            run("migrator", ROOT / "tests/integration/topology_probe.py")
             run("worker", ROOT / "tests/integration/fairness_probe.py")
         if args.action == "check-files":
             run("runtime", SERVER / "manage.py", "shell", "-c",

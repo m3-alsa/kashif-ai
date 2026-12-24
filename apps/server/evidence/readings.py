@@ -4,7 +4,10 @@ from hmac import compare_digest
 import json
 from uuid import UUID
 
+from django.apps import apps
 from rest_framework import serializers as s
+
+from findings.projection_v1 import materialize
 
 from access.api.inputs import identifier, number, payload
 from access.mandates import bump, found, require, visible
@@ -136,6 +139,7 @@ def select(request, live, row, authority, body, version):
     decision = ApplicationDecision.objects.create(context=context, revision=context.version+1,
         previous_id=context.current_reading_id, selected=row, engagement_id=row.engagement_id,
         authority=authority, decided_at=now(), reason=body.get("reason","Complete reading approved"))
+    materialize(apps, row, authority.client_id)
     bump(context, current_reading=row)
     return decision
 

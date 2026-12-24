@@ -26,6 +26,16 @@ class TopologyTests(unittest.TestCase):
         self.assertIsNone(service_key(dict(fields, protocol="tcp", state="closed")))
         self.assertNotEqual(service_key(dict(fields, protocol="TCP")), service_key(dict(fields, protocol="udp")))
 
+    def test_walkthrough_fixture_has_three_hosts_and_three_open_services(self):
+        from findings.projection_v1 import service_key
+        data = (Path(__file__).parents[1]/"fixtures/d07-1-inventory.xml").read_bytes()
+        result = parse("nmap", data, {"sections":"hosts_services"})
+        self.assertEqual(result["state"], "complete")
+        self.assertEqual(sum(row["kind"]=="host" for row in result["rows"]), 3)
+        ports = [service_key(row["fields"]) for row in result["rows"] if row["kind"]=="service"]
+        self.assertEqual(sum(bool(port) for port in ports), 3)
+        self.assertIn(("udp",53,"192.0.2.11"), ports)
+
     def test_endpoint_labels_exclude_url_secrets(self):
         from findings.projection_v1 import endpoint_label
         self.assertEqual(endpoint_label("https://name:pass@Example.test/path?token=hidden"), "example.test")

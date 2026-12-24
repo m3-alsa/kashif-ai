@@ -16,7 +16,7 @@ def checked(result):
         raise ValueError
     if state != ("partial" if rows and issues else "failed" if issues else "complete"):
         raise ValueError
-    allowed = {"host":{"address","status"}, "service":{"address","port","state","protocol","service"},
+    allowed = {"host":{"address","status"}, "service":{"address","port","state","protocol","service","product","release"},
                "result":{"template-id","matched-at","info.name","info.severity"}}
     for row in rows:
         text(row["locator"])

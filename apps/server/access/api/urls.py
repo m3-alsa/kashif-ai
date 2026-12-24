@@ -5,6 +5,10 @@ urlpatterns = [
     path(route, endpoint, {"actions": actions})
     for route, actions in [
         ("dashboard", {"GET":"dashboard"}),
+        ("engagements/<uuid:pk>/assets", {"GET":"assets"}),
+        ("engagements/<uuid:pk>/relations", {"GET":"relations"}),
+        ("assets/<uuid:pk>/services", {"GET":"services"}),
+        ("assets/<uuid:pk>/sources", {"GET":"assetSources"}),
         ("preferences", {"GET":"preferences", "PUT":"saveLayout"}),
         ("engagements/<uuid:pk>/workspace", {"GET":"workspace"}),
         ("components", {"GET":"components"}),

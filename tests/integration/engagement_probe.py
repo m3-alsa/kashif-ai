@@ -137,6 +137,8 @@ def main():
     api(analyst, path, expected=404)
     check(api(reviewer,"engagements")["total"]==0, "revoked count")
     check(api(reviewer,"dashboard")["total"]==0, "revoked dashboard")
+    api(reviewer,path+"/assets",expected=404)
+    api(reviewer,path+"/relations",expected=404)
     print("C02/C04: mixed input rejection, dashboard totals, cursors, handoff and revocation OK", flush=True)
     assign(other, 409)
     write(path+"/cancel", reason, 200, current())

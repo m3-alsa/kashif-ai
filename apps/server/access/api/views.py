@@ -14,6 +14,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
 from evidence import api as readers, files, readings
+from findings import inventory
 from workflow import composer, confirmation, dashboard, interventions, operation_view
 from knowledge.api import views as dictionary
 from operations import inbox
@@ -82,6 +83,8 @@ def page(request, live, action, parent=None):
         raise Denied("invalid",400)
     if action == "dashboard":
         rows, project, counts, total, term = dashboard.listing(request, live)
+    elif action in inventory.PAGES:
+        rows, project, term = inventory.listing(request, live, action, parent, term)
     elif accounts:
         rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
         project = account
@@ -158,7 +161,7 @@ def handle(request, action, pk):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
         return operation_view.detail(request, live, pk)
-    if action in readings.PAGES | operation_view.PAGES:
+    if action in readings.PAGES | operation_view.PAGES | inventory.PAGES:
         return page(request, live, action, pk)
     if action in readings.WRITES or action in ("observation", "compareReading"):
         return readings.detail(request, live, action, pk)
@@ -250,6 +253,12 @@ def endpoint(request, actions, pk=None):
         query = {"limit","cursor"}
         if action in ("listClients","listEngagements"):
             query.add("q")
+    if action in inventory.PAGES:
+        query = {"limit", "cursor"}
+        if action == "assets":
+            query.add("q")
+        if action in inventory.DETAILS:
+            query.add("engagement_id")
     if set(request.GET)-query or any(len(values)!=1 for _,values in request.GET.lists()):
         return failure(ref,Denied("invalid",400))
     try:

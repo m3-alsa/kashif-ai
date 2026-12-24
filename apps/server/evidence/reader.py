@@ -54,9 +54,11 @@ def xml_items(content, options):
                 paths = dict(address=loc+"/address[1]/@addr", port=path+"/@portid",
                              protocol=path+"/@protocol", state=path+"/state/@state")
                 service = port.find("service")
-                if service is not None and service.get("name"):
-                    fields["service"] = text(service.get("name"))
-                    paths["service"] = path+"/service/@name"
+                if service is not None:
+                    for attr, field in (("name","service"), ("product","product"), ("version","release")):
+                        if service.get(attr):
+                            fields[field] = text(service.get(attr))
+                            paths[field] = path+"/service/@"+attr
                 yield path, ("service", fields, paths)
             except (ValueError, AttributeError):
                 yield path, None

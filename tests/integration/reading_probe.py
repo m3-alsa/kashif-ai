@@ -94,7 +94,7 @@ def exercise(write, analyst, reviewer, other, case, period):
         version=1,period=period,key=uuid4())
     page = api(analyst,inventory+"&limit=1",period=period)
     check(page["total"]==2 and page["next_cursor"], "address-only identity merge")
-    api(analyst,inventory,expected=403,period=uuid4())
+    api(analyst,inventory,expected=403,period=str(uuid4()))
     api(other,inventory,expected=404)
     check(not api(reviewer,case+"/relations")["items"],"fabricated topology")
     suffix = "?engagement_id="+case.split("/")[-1]
@@ -104,7 +104,7 @@ def exercise(write, analyst, reviewer, other, case, period):
         services = api(analyst,base+"/services"+suffix,period=period)["items"]
         facts = api(analyst,base+"/sources"+suffix,period=period)["items"]
         check(any(f["field"]=="address" for f in facts), "missing address locator")
-        api(other,base+"/sources"+suffix,expected=404,period=uuid4())
+        api(other,base+"/sources"+suffix,expected=404,period=str(uuid4()))
         if services:
             check(any(f["field"]=="release" and f["locator"].endswith("@version") for f in facts),"version lost")
         found.extend(services)
@@ -147,6 +147,10 @@ def exercise(write, analyst, reviewer, other, case, period):
         check(sorted(pool.map(race,decisions))==[200,409],"two decisions committed")
     history = api(analyst,lines+"/readings")["items"]
     check(sum(r["applied"] for r in history)==1 and all(r["context_version"]==3 for r in history),"pointer mismatch")
+    labels = api(analyst,case+"/assets?q=example.test",period=period)
+    check(labels["total"]==1, "new interpretation duplicated the original host")
+    links = api(analyst,"assets/"+labels["items"][0]["id"]+"/sources"+suffix,period=period)
+    check(links["total"]==1, "retired citations remained visible")
     fresh = api(analyst,path+"/comparison")
     write("profiles/"+lenient["id"]+"/transition",dict(reason="QA trust",state="revoked"),200,lenient["version"])
     api(analyst,path+"/apply",dict(body,comparison_id=fresh["comparison_id"]),409,version=3,period=period,key=uuid4())
