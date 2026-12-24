@@ -59,6 +59,14 @@ async function run(){
         assert.equal(await page.$eval(".caseList input",el=>el.value),"Office");
         await page.waitForFunction(()=>document.activeElement.hasAttribute("data-record"),{timeout:4000});
       }
+      if(role==="analyst"){
+        for(const route of ["/composer","/workspace","/files","/monitor"]){
+          await page.goto(base+route);
+          await page.waitForSelector(".caseList a",{timeout:4500});
+          assert.equal(new URL(page.url()).pathname,"/engagements");
+          assert.equal(new URL(page.url()).search,"","No engagement may be picked implicitly");
+        }
+      }
       assert.deepEqual(errors,[]);
       await page.close();
       console.log(role+" landing, responsive drawer, engagement and history OK");
