@@ -5,6 +5,7 @@ import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
 import {Components} from "../components/Components";
+import {Dashboard} from "./Dashboard";
 import {ConsoleFrame} from "./ConsoleFrame";
 import { ReadingLibrary } from "../readers/ReadingLibrary";
 import { Engagements } from "../engagements/Engagements";
@@ -163,7 +164,7 @@ export function Access() {
   return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <Live>
     <ConsoleFrame session={session} signOut={signOut}>
-      {components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
+      {pathname==="/" ? <Dashboard session={session}/> : components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
       files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :

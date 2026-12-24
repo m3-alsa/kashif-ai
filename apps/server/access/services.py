@@ -19,9 +19,9 @@ from .models import Account, ActiveSession, RequestRecord
 class Denied(Exception):
     """Only public codes and field pointers may cross the HTTP boundary."""
 
-    def __init__(self, code, status=403, *, field=None, version=None):
+    def __init__(self, code, status=403, *, field=None, version=None, issue="invalid"):
         self.code, self.status = code, status
-        self.field, self.version = field, version
+        self.field, self.version, self.issue = field, version, issue
 
 
 def digest(purpose, value):
@@ -109,7 +109,7 @@ def authorize(request, action, period):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
         shared = {"operations", "operation", "outputs", "readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
-                  "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
+                  "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope", "dashboard",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
         if action in ("confirmTask", "preflight", "reinterpret", "applyReading", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:

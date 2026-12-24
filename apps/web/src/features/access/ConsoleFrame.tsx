@@ -20,7 +20,7 @@ export function CaseTabs({id,period,active=true}:{id:string;period:string;active
   return <div className="caseTabs" role="navigation" aria-label="Engagement sections">
     {destinations.slice(0,active?4:2).map(([path,label,Icon])=>
       <Link key={path} to={path+suffix} aria-current={(pathname==="/monitor"?"/workspace":pathname)===path?"page":undefined}
-        data-files={path==="/files"||undefined} data-tasks={path==="/composer"||undefined} data-workspace={path==="/workspace"||undefined}>
+        data-files={pathname==="/engagements"&&path==="/files"||undefined} data-tasks={pathname==="/engagements"&&path==="/composer"||undefined} data-workspace={pathname==="/engagements"&&path==="/workspace"||undefined}>
         <Icon/>{label}</Link>)}
   </div>;
 }

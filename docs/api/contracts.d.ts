@@ -27,6 +27,9 @@ export type Option = { "key": string, "value": string }
 export type Input = { "receipt_id": string, "role": string }
 export type Row = { "row_id": string, "source"?: string, "profile_version_id"?: string, "overrides"?: Array<Option>, "inputs"?: Array<Input> }
 export type Edge = { "consumer": string, "provider": string, "required_output_role": string }
+export type DashboardCounts = { "total": number, "draft": number, "in_progress": number, "completed": number, "other": number }
+export type DashboardTask = { "id": string, "name": string, "number": number, "state": "draft" | "queued" | "running" | "pausing" | "paused" | "waiting" | "cancelling" | "cancelled" | "completed" | "partial" | "failed", "engagement_id": string, "client_name": string, "engagement_name": string, "period_id": string, "created_at": string }
+export type Dashboard = { "items": Array<DashboardTask>, "total": number, "next_cursor": string | null, "counts": DashboardCounts }
 export type TaskInput = { "name": string, "policy": "wait" | "continue_independent" | "stop_remaining", "rows": Array<Row>, "dependencies": Array<Edge> }
 export type RowMap = { "row_id": string, "operation_id": string }
 export type DraftSaved = { "id": string, "version": number, "rows": Array<RowMap>, "issues": Array<Issue> }
@@ -266,6 +269,7 @@ export interface Operations {
   preferences: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Layout } }
   saveLayout: { parameters: { "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: LayoutInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Layout } }
   requestStatus: { parameters: { "id": string, "X-Period-ID": string, "action": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Outcome } }
+  dashboard: { parameters: { "status"?: "all" | "draft" | "in_progress" | "completed" | "other", "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: Dashboard } }
   tasks: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: TaskPage } }
   createTask: { parameters: { "id": string, "Idempotency-Key": string, "X-Period-ID": string }, body: TaskInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: DraftSaved } }
   task: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Task } }

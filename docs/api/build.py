@@ -104,6 +104,9 @@ Option key:80 value:240
 Input receipt_id:uid role:80
 Row row_id:uid source?:80 profile_version_id?:uid overrides?:*Option inputs?:*Input
 Edge consumer:uid provider:uid required_output_role:80
+DashboardCounts total:num draft:num in_progress:num completed:num other:num
+DashboardTask id:uid name:240 number:pos state:draft|queued|running|pausing|paused|waiting|cancelling|cancelled|completed|partial|failed engagement_id:uid client_name:240 engagement_name:240 period_id:uid created_at:time
+Dashboard items:*DashboardTask total:num next_cursor:token? counts:DashboardCounts
 TaskInput name:240 policy:wait|continue_independent|stop_remaining rows:*Row dependencies:*Edge
 RowMap row_id:uid operation_id:uid
 DraftSaved id:uid version:pos rows:*RowMap issues:*Issue
@@ -419,6 +422,10 @@ def assemble():
             args.append(param("version_id", "uid", required=True))
         if op == "events":
             args.append(param("after", "num", required=True))
+        if op == "dashboard":
+            models["Dashboard"]["properties"]["items"]["maxItems"] = 100
+            args += [param("status","all|draft|in_progress|completed|other"),param("cursor","token"),
+                     param("limit",dict(type="integer",minimum=1,maximum=100,default=30))]
         if response.startswith("*"):
             page = response[1:] + "Page"
             if page not in models:

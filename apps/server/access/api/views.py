@@ -14,7 +14,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
 from evidence import api as readers, files, readings
-from workflow import composer, confirmation, interventions, operation_view
+from workflow import composer, confirmation, dashboard, interventions, operation_view
 from knowledge.api import views as dictionary
 from operations import inbox
 from operations.models import AuditEvent
@@ -43,7 +43,9 @@ def reply(ref, data, status=200):
 def failure(ref, exc):
     issues = []
     if exc.field:
-        issues.append(dict(code="invalid", path="/"+exc.field, message="Check this field."))
+        message = ("Training inputs and saved evidence cannot be mixed in one task."
+                   if exc.issue == "mixed_inputs" else "Check this field.")
+        issues.append(dict(code=exc.issue, path="/"+exc.field, message=message))
     data = dict(code=exc.code, correlation_id=str(ref), issues=issues,
                 message=exc.code.replace("_"," ").capitalize()+".")
     if exc.version:
@@ -78,7 +80,9 @@ def page(request, live, action, parent=None):
     term = request.GET.get("q","").strip()
     if "q" in request.GET and (not term or len(term)>120 or "\x00" in term):
         raise Denied("invalid",400)
-    if accounts:
+    if action == "dashboard":
+        rows, project, counts, total, term = dashboard.listing(request, live)
+    elif accounts:
         rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
         project = account
     elif action == "alerts":
@@ -105,7 +109,8 @@ def page(request, live, action, parent=None):
         rows, project = AuditEvent.objects.all(), audit_item
     else:
         rows, project = dictionary.listing(request.actor, action, parent, term)
-    total = rows.count()
+    if action != "dashboard":
+        total = rows.count()
     # A backfilled sample belongs at its measurement time, regardless of insertion order.
     order = "measured_at" if action == "measurements" else "created_at"
     scope = services.digest("cursor", json.dumps([str(live.pk),action,str(parent),term,size]))
@@ -125,7 +130,12 @@ def page(request, live, action, parent=None):
         last = window[size-1]
         after = signing.dumps([stamp(getattr(last,order)),str(last.id)],salt=scope)
 
-    return dict(items=[project(row) for row in window[:size]], total=total,next_cursor=after)
+    data = dict(items=[project(row) for row in window[:size]], total=total,next_cursor=after)
+    if action == "dashboard":
+        if dashboard.scope(request) != term:
+            raise Denied("forbidden")
+        data["counts"] = counts
+    return data
 
 
 def handle(request, action, pk):
@@ -168,7 +178,7 @@ def handle(request, action, pk):
         return interventions.write(request, live, action, pk)
     if action in ("acknowledge","markRead"):
         return inbox.write(request,live,action,pk)
-    if action in ("attempts","alerts","notifications"):
+    if action in ("attempts","alerts","notifications","dashboard"):
         return page(request,live,action,pk)
     if action in interventions.READS:
         return interventions.read(request,live,action,pk)
@@ -230,7 +240,8 @@ def endpoint(request, actions, pk=None):
     action = actions.get(request.method)
     if not action:
         return failure(ref, Denied("invalid",405))
-    query = {"tasks":{"limit","cursor"}, "audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
+    query = {"dashboard":{"limit","cursor","status"},
+             "tasks":{"limit","cursor"}, "audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):

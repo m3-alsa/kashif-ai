@@ -4,6 +4,7 @@ from .views import endpoint
 urlpatterns = [
     path(route, endpoint, {"actions": actions})
     for route, actions in [
+        ("dashboard", {"GET":"dashboard"}),
         ("preferences", {"GET":"preferences", "PUT":"saveLayout"}),
         ("engagements/<uuid:pk>/workspace", {"GET":"workspace"}),
         ("components", {"GET":"components"}),
