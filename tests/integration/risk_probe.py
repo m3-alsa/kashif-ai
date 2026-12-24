@@ -65,4 +65,6 @@ def exercise(manager,owner,analyst,reviewer,write,grant,grants,case):
     api(owner,root+"/risks",period=period,expected=403)
     check(read()["original_due"]==previous["original_due"],"reassignment altered deadline")
     api(owner,case,expected=404)
+    import verification_probe
+    verification_probe.exercise(manager,owner,reviewer,write,case,entry["id"])
     print("D11.1: scoped owner, due history, proof, overlap, expiry, revoke and handoff OK",flush=True)
