@@ -1,0 +1,72 @@
+.appFrame {--nav-size:235px; --teal:#54e5dc; min-height:100svh; background:#f2f5fa}
+.appFrame.appCompact {--nav-size:72px}
+.appBody {margin-left:var(--nav-size); min-width:0}
+.console .appSide,.console dialog.appDrawer {
+  background:linear-gradient(170deg,#102e50,#0c203b 65%,#0a1c34); color:#dce7f5;
+  padding:0 13px 16px; flex-direction:column; overflow-y:auto
+}
+.appSide {position:fixed; inset:0 auto 0 0; width:var(--nav-size);z-index:6;display:flex}
+.console dialog.appDrawer {margin:0; height:100dvh; max-height:100dvh; width:min(285px,94vw); border-radius:0}
+.appDrawer[open] {display:flex}
+.appDrawer::backdrop {background:#08192b88}
+.appBrand {display:flex;align-items:center;justify-content:space-between;min-height:74px;border-bottom:1px solid #ffffff21;padding:0 9px}
+.appBrand img {display:block;width:159px;max-width:100%}
+.appBrand img.appMark {display:none}
+.appBrand .icon,.appTools button,.appTools a {color:inherit;background:transparent;border:0}
+.appTools button,.appTools a {display:flex;align-items:center;gap:12px;padding:10px 13px;justify-content:flex-start;font-size:.87rem;font-weight:500}
+.appTools {margin-top:auto;border-top:1px solid #ffffff21;padding-top:10px;display:grid}
+.appFrame [data-app-nav] {padding-bottom:30px;gap:4px}
+.appFrame [data-app-nav] h3 {color:#92afc9;margin-top:21px}
+.appFrame [data-app-nav] a {font-size:.87rem;gap:10px;line-height:1.35;padding:9px 10px}
+.appFrame [data-app-nav] a[aria-current] {background:#1b4565;color:#fff;box-shadow:inset 3px 0 var(--teal)}
+.appFrame [data-app-nav] a[aria-current] svg {color:var(--teal)}
+.appTools button:hover,.appTools a:hover,.appBrand button:hover {color:#fff;background:#ffffff15;border-radius:7px}
+.appFrame :is(.appTools,[data-app-nav]) :focus-visible {outline-color:var(--teal)}
+.console .appBar {background:#fff;color:var(--ink);padding:10px 26px;min-height:67px;gap:14px;flex-wrap:nowrap}
+.console .appBar>div.appPath {display:flex;align-items:center;text-align:left;margin:0 auto 0 0;min-width:0;gap:8px;font-size:.9rem}
+.appPath a,.appPath svg {color:#526a84}
+.appPath a:hover {text-decoration:underline}
+.appPath b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.console .appBar>button {background:#f5f8fc;border:1px solid var(--rule);color:#27496c}
+.console .appBar>button:hover {background:#e7f4fc}
+.console .appBar .liveStatus {color:#96610c}
+.console .appBar .liveStatus[data-link=Live] {color:#067462}
+.console .appBar>div.accountBadge {margin:0;border-left:1px solid var(--rule);padding-left:16px;font-size:.86rem;font-weight:600;max-width:23%}
+.console .appBar .accountBadge small {font-weight:500;color:#516985}
+.console .appBar [data-open-nav] {display:none}
+.console #app-main {max-width:1660px;min-width:0;padding:26px clamp(18px,2vw,36px) 44px}
+.caseTabs {display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid #d2ddeb;margin-bottom:18px}
+.caseTabs a {display:inline-flex;align-items:center;gap:7px;padding:12px 15px;color:#405a74;font-size:.9rem;font-weight:600;border-bottom:3px solid transparent}
+.caseTabs a:hover {background:#e6eff9}
+.caseTabs a[aria-current] {border-color:#047499;color:#005e88;background:#e8f4fc}
+@media(min-width:761px) {
+  .appCompact .appSide :is(h3,span,.appBrand img:first-child) {display:none}
+  .appCompact .appSide .appMark {display:block}
+  .appCompact .appBrand {padding:4px}
+  .appCompact .appSide nav {margin-top:17px}
+  .appCompact .appSide :is(a,button) {justify-content:center}
+}
+@media(min-width:761px) and (max-width:1100px){
+  .appFrame:not(.appCompact) {--nav-size:72px}
+  .appFrame:not(.appCompact) .appSide :is(h3,span,.appBrand img:first-child) {display:none}
+  .appFrame:not(.appCompact) .appSide .appMark {display:block}
+  .appFrame:not(.appCompact) .appBrand {padding:4px}
+  .appFrame:not(.appCompact) .appSide nav {margin-top:17px}
+  .appFrame:not(.appCompact) .appSide :is(a,button) {justify-content:center}
+  .console .appBar .appToggle {display:none}
+}
+@media(max-width:760px){
+  .appSide,.console .appBar .appToggle {display:none}
+  .appBody {margin:0}
+  .console .appBar [data-open-nav] {display:inline-flex}
+  .console .appBar {gap:8px;padding:9px 12px;flex-wrap:wrap}
+  .console #app-main {padding:18px 12px 30px}
+  .console .appBar .appPath :is(a,svg) {display:none}
+  .console .appBar>div.accountBadge {padding:0;max-width:100%;border:0;display:flex;align-items:center;gap:7px}
+  .caseTabs {gap:0;justify-content:space-between}
+  .caseTabs a {font-size:.78rem;padding:8px 4px;flex-direction:column;gap:4px}
+  .console .appBar .liveStatus {font-size:.78rem}
+}
+@media(max-width:520px){
+  .console .appBar>div.accountBadge {flex-basis:100%;justify-content:flex-end;font-size:.75rem}
+}

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ArrowRight, BookOpen, Fingerprint, FlaskConical, KeyRound, LogOut, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Fingerprint, FlaskConical, KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
 import {Components} from "../components/Components";
-import { Activity, Library, BriefcaseBusiness, Blocks } from "lucide-react";
+import {ConsoleFrame} from "./ConsoleFrame";
 import { ReadingLibrary } from "../readers/ReadingLibrary";
 import { Engagements } from "../engagements/Engagements";
 import { DictionaryView } from "../knowledge/Dictionary";
@@ -15,7 +15,7 @@ import { Monitor } from "../monitor/Monitor";
 import {Files} from "../files/Files";
 import {Workspace} from "../workspace/Workspace";
 import {Live} from "../live/channel";
-import {Inbox} from "../live/Inbox";
+
 
 
 function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Session|null)=>void}) {
@@ -79,7 +79,7 @@ export function Access() {
     }
   },[]);
   useEffect(()=>{
-    document.title = "Account · kashif AI";
+
     const channel = new BroadcastChannel("kashif.access");
     const hide = ()=>{ ++sequence.current; set(undefined); };
     const reload = ()=>{hide(); void check();};
@@ -124,7 +124,12 @@ export function Access() {
       transition(null,"You signed out.");
     } catch { show("Could not confirm sign-out. Check your session."); void check(); }
   }
-  const signOut = <button data-logout onClick={logout}><LogOut/> Sign out</button>;
+  const signOut = <button data-logout aria-label="Sign out" title="Sign out" onClick={logout}><LogOut/><span>Sign out</span></button>;
+  useEffect(()=>{
+    if(!session || session.user.must_change_password || pathname==="/password"){
+      document.title=(session?"Change password":"Sign in")+" · kashif AI";
+    }
+  },[session,pathname]);
   if (session===undefined) return <div className="light access loading" role="status">Checking session…</div>;
   if (!session || session.user.must_change_password || pathname==="/password") {
     return <div className="light access entry">
@@ -153,36 +158,18 @@ export function Access() {
   const workspace = pathname==="/workspace";
   const components = pathname==="/components";
   const files = pathname==="/files";
-  const cases = files || pathname==="/engagements" || composer || monitor || workspace;
+  const cases = pathname==="/engagements";
   const readers = pathname==="/integrations"||pathname.startsWith("/integrations/");
   return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <Live>
-    <header><Link to="/"><img src="/logo.png" alt="kashif AI"/></Link>
-      <Inbox session={session}/>
-      <div><strong><bdi>{session.user.display_name}</bdi></strong><small>{session.user.role}</small></div>
-      <Link to="/password" className="button"><KeyRound/> Password</Link>{signOut}
-    </header>
-    <main>
-      {notice && <p role="status">{notice}</p>}
-      <div className="accessLinks">
-        {manager && <>
-          <Link to="/accounts" aria-current={!audit&&!dictionary&&!cases&&!readers&&!components?"page":undefined}><Users/> Accounts</Link>
-          <Link to="/components" aria-current={components?"page":undefined}><Activity/> Components</Link>
-          <Link to="/audit" aria-current={audit?"page":undefined}><ShieldCheck/> Audit log</Link>
-          <a href="/api/v1/schema" target="_blank" rel="noopener"><BookOpen/> API schema</a>
-        </>}
-        <Link to="/dictionary" aria-current={dictionary?"page":undefined}><Library/> Dictionary</Link>
-        <Link to="/engagements" aria-current={cases?"page":undefined}><BriefcaseBusiness/> {manager?"Clients & engagements":"My engagements"}</Link>
-        <Link to="/integrations" aria-current={readers?"page":undefined}><Blocks/> Tool integrations</Link>
-        <Link to="/sample"><FlaskConical/> Sample workspace</Link>
-      </div>
+    <ConsoleFrame session={session} signOut={signOut}>
       {components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
       files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
         <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}
-    </main>
+    </ConsoleFrame>
     </Live>
   </div>;
 }
