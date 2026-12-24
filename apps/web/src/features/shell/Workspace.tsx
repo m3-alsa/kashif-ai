@@ -85,7 +85,11 @@ export function Workspace() {
   const location = useLocation();
   const {pathname, search: params} = location;
   const view = new URLSearchParams(params).get("view");
-  const section = pathname === "/sample" ? "findings" : pathname.split("/")[3] || "overview";
+  const [origin]=useState(()=>{
+    const from=location.state?.returnTo;
+    return typeof from==="string" && /^\/(?:engagements|components|integrations|dictionary|audit|accounts|composer|monitor|workspace|files)?(?:\?|$)/.test(from)?from:"/";
+  });
+  const section = pathname === "/sample" ? "findings" : pathname.split("/")[4] || "overview";
   const saved = view === "saved" && section === "findings";
   const review = view === "review" && section === "findings";
   const check = pathname === "/readiness";
@@ -125,7 +129,7 @@ export function Workspace() {
         {nav("In review",list+"?view=review",CircleDot,review,pending.length)}
       </nav>
       <div className="bottom">
-        {nav("Account","/",Building2,false)}
+        {nav("Back to platform",origin,Building2,false)}
         {nav("System readiness","/readiness",Activity,check)}
         <Connection {...api}/>
       </div>
@@ -148,7 +152,7 @@ export function Workspace() {
               {!check && <><Link to={base}>Cedar Trading</Link><ChevronRight/></>}
               <strong>{title}</strong>
             </div>
-            <span className="sample"><FlaskConical/>Sample data</span>
+            {!check&&<Link data-leave-sample className="trainingExit" to={origin}><FlaskConical/> Exit sample</Link>}
             <button className="icon" title="Switch theme" aria-label="Switch theme" onClick={()=>toggle("dark")}>
               {prefs.dark ? <Sun/> : <Moon/>}</button>
             <Popover className="icon" label="Notifications" trigger={<><Bell/><i className="alertDot"/></>}>

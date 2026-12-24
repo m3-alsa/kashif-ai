@@ -39,6 +39,7 @@ def parse(body):
     require(body["policy"] in ("wait", "continue_independent", "stop_remaining"), "policy")
     graph = TopologicalSorter()
     rows = {}
+    training = None
     for index, row in enumerate(array(body["rows"], "rows")):
         path = f"rows/{index}"
         require(isinstance(row, dict) and row.keys() <= {
@@ -67,6 +68,12 @@ def parse(body):
             require(source and isinstance(item, dict) and item.keys() == {"role", "receipt_id"}
                     and item["role"] == "primary", path+"/inputs")
             receipt = uid(item["receipt_id"], path+"/inputs")
+            # Empty rows have no provenance yet. The first linked row sets the
+            # mode for the entire graph, including when replacing an old draft.
+            preview = receipt in PREVIEWS.values()
+            if training is not None and preview != training:
+                raise Denied("invalid", 422, field=path+"/inputs", issue="mixed_inputs")
+            training = preview
             inputs = [dict(role="primary", receipt_id=receipt)]
         rows[key] = dict(source=source, profile_version_id=pin, overrides=changes, inputs=inputs)
 
