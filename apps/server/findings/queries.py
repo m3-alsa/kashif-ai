@@ -2,6 +2,8 @@
 from uuid import UUID
 
 from django.db.models import F, OuterRef, Prefetch, Q, Subquery
+from django.db.models.fields.json import KeyTextTransform
+from django.db.models.functions import Coalesce, Lower
 
 from access.api.inputs import identifier
 from access.mandates import found, visible
@@ -59,22 +61,35 @@ def candidates(case, params):
         facts = facts.filter(observation_id__in=aliases.values("observation_id"))
     rows = Finding.objects.filter(client_id=case.client_id, archived_at=None,
                                   pk__in=facts.values("occurrence__finding_id"))
+    # Use one current record for both source values. Metadata from a retired
+    # interpretation or a later window must never fill missing fields here.
+    records = facts.filter(field="matched-at", occurrence__finding_id=OuterRef("pk")).order_by(
+        F("observation__observed_at").desc(nulls_last=True), "-created_at", "pk")
+    rows = rows.alias(latest=Subquery(records.values("observation__normalized")[:1])).annotate(
+        display_title=Coalesce(KeyTextTransform("info.name", "latest"), KeyTextTransform("template-id", "latest")),
+        reported=Lower(KeyTextTransform("info.severity", "latest")))
     for field, choices in (("severity", LEVELS), ("verdict", VERDICTS)):
         if field in params:
             if params[field] not in choices:
                 raise Denied("invalid", 400)
-            rows = rows.filter(**{field:params[field]})
+            if field == "verdict":
+                rows = rows.filter(verdict=params[field])
+            elif params[field] == "unknown":
+                rows = rows.filter(Q(reported__isnull=True) | ~Q(reported__in=LEVELS[:-1]))
+            else:
+                rows = rows.filter(reported=params[field])
     if "q" in params:
         term = params["q"].strip()
         if not term or len(term) > 120 or "\x00" in term:
             raise Denied("invalid", 400)
-        rows = rows.filter(Q(title__icontains=term) | Q(definition_key__icontains=term)
+        rows = rows.filter(Q(display_title__icontains=term) | Q(definition_key__icontains=term)
                            | Q(asset__display_name__icontains=term))
     return rows, facts
 
 
 def finding_view(row):
-    return dict(id=row.pk, title=row.title, severity=row.severity, verdict=row.verdict,
+    return dict(id=row.pk, title=row.display_title, severity=row.reported if row.reported in LEVELS else "unknown",
+                verdict=row.verdict,
                 asset_id=row.asset_id, service_id=row.service_id, version=row.version,
                 priority=row.priority, priority_reason="No priority decision" if row.priority is None else "Assigned")
 
