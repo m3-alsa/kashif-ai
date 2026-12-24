@@ -154,3 +154,5 @@ pnpm --dir apps/web preview
 راجع [دليل الحسابات الثلاثة والنتائج المتوقعة](tests/DEMO.md). شغّل `.\.venv\Scripts\python.exe -B scripts/demo_inputs.py` لإنشاء `.local/Kashif-AI-demo-inputs.zip` دون تعديل بيانات التطبيق. فك الضغط واستخدم الملفات كلًا في مساره داخل بيئة اختبار منفصلة.
 
 للمساعدة المحلية الاختيارية افتح [Components](http://127.0.0.1:4174/components) بحساب المدير ثم **Local report assistant**. تظهر للمراجع في **Reports → Local assistant** قبل الإصدار. [دليل الإعداد وحدود التحقق](tests/D10.2.md).
+
+بعد إصدار Word اختر **Reports → Delivery & closure** بحساب المدير. راجع [دليل التسليم والإغلاق](tests/D10.3.md). يفتح المسؤول والمراجع [المتابعات](http://127.0.0.1:4174/followups) من القائمة الرئيسية.
