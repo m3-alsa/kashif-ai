@@ -14,7 +14,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
 from evidence import api as readers, files, readings
-from findings import inventory, comparison, queries
+from findings import inventory, comparison, queries, decisions
 from workflow import composer, confirmation, dashboard, interventions, operation_view
 from knowledge.api import views as dictionary
 from operations import inbox
@@ -152,7 +152,7 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    assignment_writes = {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
+    assignment_writes = decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     scoped = scoped_status or action in assignment_writes
@@ -163,6 +163,8 @@ def handle(request, action, pk):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
         return operation_view.detail(request, live, pk)
+    if action in decisions.WRITES:
+        return decisions.write(request, action, pk)
     if action == "compareBatch":
         return comparison.save(request, pk)
     if action in ("finding", "summary"):
@@ -286,7 +288,7 @@ def endpoint(request, actions, pk=None):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (engagements.CREATES | readers.CREATES) or action in {
-                "createBatch", "uploadReceipt", "compareBatch",
+                "createBatch", "uploadReceipt", "compareBatch", "match",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)

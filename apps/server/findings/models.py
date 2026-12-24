@@ -132,3 +132,36 @@ class BatchComparison(Record):
 
     class Meta:
         db_table = "k_batch_comparison"
+
+
+class FindingDecision(Record):
+    """Append-only judgement, pinned to an occurrence and the actor's assignment."""
+    finding = reference(Finding)
+    client = reference("access.Client")
+    occurrence = reference(Occurrence)
+    authority = reference("access.DecisionContext")
+    revision = models.BigIntegerField()
+    reason = models.TextField()
+    before_values = models.JSONField()
+    after_values = models.JSONField()
+
+    class Meta:
+        db_table = "k_finding_decision"
+
+
+class MatchDecision(Record):
+    """Immutable link event. Original observations and occurrences are never moved."""
+    client = reference("access.Client")
+    left_finding = models.ForeignKey(Finding, models.PROTECT, related_name="left_matches",
+                                     db_index=False, db_constraint=False)
+    right_finding = reference(Finding)
+    action = models.CharField(max_length=32)
+    previous = reference("self", null=True)
+    actor_context = reference("access.DecisionContext")
+    reason = models.TextField()
+    rule_release = models.CharField(max_length=64)
+    before_values = models.JSONField()
+    after_values = models.JSONField()
+
+    class Meta:
+        db_table = "k_match_decision"

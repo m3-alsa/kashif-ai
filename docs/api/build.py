@@ -243,7 +243,9 @@ OptionRule key:80 kind:choice|boolean|integer|text choices:*240 required:flag ed
 InputSpec roles:+80 required_fields:*80 max_bytes:pos options:*OptionRule
 Integrity copy_kind:original|working ordinal:pos? checked_at:time outcome:verified|mismatch|missing|error reason:text?
 AssetFact asset_id:uid service_id:uid? field:120 value:text observation_id:uid locator:240
-MatchView id:uid left_finding_id:uid right_finding_id:uid action:merge|separate|reject|undo previous_id:uid? rule_release:80 reason:text
+MatchSnapshot linked:flag left_version:pos right_version:pos left_verdict:pending|potential|confirmed|false_positive|inconclusive right_verdict:pending|potential|confirmed|false_positive|inconclusive left_sources:*uid right_sources:*uid
+VerdictView id:uid revision:pos verdict:potential|confirmed|false_positive|inconclusive previous:pending|potential|confirmed|false_positive|inconclusive occurrence_id:uid sources:*uid reason:text decided_at:time actor_id:uid
+MatchView decided_at:time before:MatchSnapshot after:MatchSnapshot id:uid left_finding_id:uid right_finding_id:uid action:merge|separate|reject|undo previous_id:uid? rule_release:80 reason:text
 EnrichmentView id:uid revision_id:uid policy_release:80 explanation:text prior_version:pos
 SnapshotView submission:Submission summary:text gaps:*text can_accept:flag blockers:*Issue
 Trace edition_id:uid action:80 occurred_at:time role:manager|analyst|reviewer reference_id:uid
@@ -405,7 +407,7 @@ def assemble():
             if target != "-":
                 args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft") else "pos", "header", True))
         if who != "P" and (method != "get" or op in ("requestStatus","events","services","occurrences","job",
-                "cycle","history","risks","proofs","finding","matches","assetSources","enrichmentHistory",
+                "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","snapshotItems","submission","editor","reportFile")):
             args.append(param("X-Period-ID", "uid", "header", True))
@@ -413,8 +415,9 @@ def assemble():
             args.append(param("action", "80", required=True))
         if op == "reportTrace":
             args += [param("authorization_id","uid",required=True), param("version_id","uid",required=True)]
-        if op == "findings":
-            args += [param("operation_id","uid"),param("attempt_id","uid"),param("reading_id","uid")]
+        if op in ("findings","summary"):
+            args += [param("operation_id","uid"),param("attempt_id","uid"),param("reading_id","uid"),
+                     param("batch_id","uid"),param("asset_id","uid")]
         if op == "operations":
             args += [param("readiness","ready|degraded|unavailable|unknown"),
                      param("integrity","verified|mismatch|missing|error|unknown")]
@@ -433,14 +436,14 @@ def assemble():
                 models[page]["properties"]["items"]["maxItems"] = 100
             response = page
             args += [param("cursor","token"), param("limit",dict(type="integer",minimum=1,maximum=100,default=30))]
-        if op in ("operations","findings","listClients","listEngagements","listAccounts","entries","revisions","assets"):
+        if op in ("operations","findings","summary","listClients","listEngagements","listAccounts","entries","revisions","assets"):
             args.append(param("q","120"))
         if op == "operations":
             args += [param("state",models["Operation"]["properties"]["state"]), param("source","80"),
                      param("task_id","uid"), param("sort","newest|oldest")]
-        if op == "findings":
+        if op in ("findings","summary"):
             args += [param(key,models["Finding"]["properties"][key]) for key in ("severity","verdict")]
-        if op in ("services","occurrences","finding","assetSources","matches","enrichmentHistory"):
+        if op in ("services","occurrences","finding","assetSources","matches","decisions","enrichmentHistory"):
             args.append(param("engagement_id","uid",required=True))
         errors = [400,403,429,500,503]
         if "{id}" in route or op in ("requestStatus","preferences"):

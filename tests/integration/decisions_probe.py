@@ -41,6 +41,8 @@ def exercise(analyst, reviewer, other, case, period, strict, deposit, submit, wa
     token=uuid4()
     merged=send(right,"merge",201,v,w,key=token)
     check(merged==send(right,"merge",201,v,w,key=token),"match replay")
+    primary=api(analyst,route(left)+suffix,period=period)
+    check(primary["title"]=="Account policy" and primary["severity"]=="medium","primary label changed")
     check(len({s["observation_id"] for item in history(left) for s in item["sources"]})==3, "lost citations")
     check(api(analyst,location+suffix,period=period)["total"]==1, "match history")
     send(right,"undo",201,v+1,w+1,merged["id"])

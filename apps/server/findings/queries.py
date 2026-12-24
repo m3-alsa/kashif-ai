@@ -1,7 +1,7 @@
 """API02 J5. Filter the current citations before counting, paging or restoring a detail."""
 from uuid import UUID
 
-from django.db.models import F, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Case, F, OuterRef, Prefetch, Q, Subquery, UUIDField, Value, When
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, Lower
 
@@ -10,11 +10,11 @@ from access.mandates import found, visible
 from access.services import Denied
 from evidence.models import Reading, Receipt
 from workflow.models import Attempt
-from .models import FieldSource, Finding, Occurrence, AssetSource
+from .models import FieldSource, Finding, Occurrence, AssetSource, FindingDecision, MatchDecision
 from .rules import LEVELS
 
-PAGES = {"findings", "occurrences"}
-DETAILS = {"occurrences", "finding"}
+PAGES = {"findings", "occurrences", "matches", "decisions"}
+DETAILS = {"occurrences", "finding", "matches", "decisions"}
 LINKS = {"operation_id": "operation_id", "attempt_id": "job__attempt_id", "reading_id": "pk"}
 FILTERS = set(LINKS) | {"severity", "verdict", "q", "asset_id", "batch_id"}
 VERDICTS = {"pending", "potential", "confirmed", "false_positive", "inconclusive"}
@@ -35,6 +35,32 @@ def citations(case):
     return FieldSource.objects.filter(engagement=case, observation__reading__in=current(case))
 
 
+def match_log(case):
+    """Require visible citations for both ends. Never expose a hidden counterpart."""
+    visible_ids = citations(case).filter(occurrence__finding__archived_at=None).values("occurrence__finding_id")
+    return MatchDecision.objects.filter(client_id=case.client_id, actor_context__engagement=case,
+        left_finding_id__in=visible_ids, right_finding_id__in=visible_ids)
+
+
+def links(case):
+    """Fold the latest immutable event per secondary into a one-level projection."""
+    events = match_log(case).order_by("right_finding_id", "-created_at", "-pk").distinct("right_finding_id")
+    return {right:left for right,left,joined in events.values_list(
+        "right_finding_id","left_finding_id","after_values__linked") if joined}
+
+
+def match_view(row):
+    return dict(id=row.pk, left_finding_id=row.left_finding_id, right_finding_id=row.right_finding_id,
+        action=row.action, previous_id=row.previous_id, rule_release=row.rule_release, reason=row.reason,
+        before=row.before_values, after=row.after_values, decided_at=row.created_at)
+
+
+def decision_view(row):
+    return dict(id=row.pk, revision=row.revision, verdict=row.after_values["verdict"],
+        previous=row.before_values["verdict"], occurrence_id=row.occurrence_id, reason=row.reason,
+        sources=row.after_values["sources"], decided_at=row.created_at, actor_id=row.authority.actor_id)
+
+
 def profile(case, batch=None):
     """All receipts must have a complete interpretation to claim equal coverage."""
     readings = current(case)
@@ -50,7 +76,10 @@ def profile(case, batch=None):
 
 def candidates(case, params):
     """Keep all source filters on one observation, including the selected asset alias."""
-    facts = citations(case)
+    mapping = links(case)
+    owner = Case(*(When(occurrence__finding_id=k, then=Value(v)) for k,v in mapping.items()),
+                 default=F("occurrence__finding_id"), output_field=UUIDField())
+    facts = citations(case).annotate(owner=owner)
     for param, key in LINKS.items():
         if param in params:
             facts = facts.filter(**{"observation__reading__"+key:uid(params[param])})
@@ -60,10 +89,12 @@ def candidates(case, params):
         aliases = AssetSource.objects.filter(engagement=case, asset_id=uid(params["asset_id"]))
         facts = facts.filter(observation_id__in=aliases.values("observation_id"))
     rows = Finding.objects.filter(client_id=case.client_id, archived_at=None,
-                                  pk__in=facts.values("occurrence__finding_id"))
+                                  pk__in=facts.values("owner"))
     # Use one current record for both source values. Metadata from a retired
     # interpretation or a later window must never fill missing fields here.
-    records = facts.filter(field="matched-at", occurrence__finding_id=OuterRef("pk")).order_by(
+    records = facts.filter(field="matched-at", owner=OuterRef("pk")).order_by(
+        # Prefer the primary label when both records survive the requested filters.
+        Case(When(occurrence__finding_id=F("owner"), then=Value(0)), default=Value(1)),
         F("observation__observed_at").desc(nulls_last=True), "-created_at", "pk")
     rows = rows.alias(latest=Subquery(records.values("observation__normalized")[:1])).annotate(
         display_title=Coalesce(KeyTextTransform("info.name", "latest"), KeyTextTransform("template-id", "latest")),
@@ -104,7 +135,7 @@ def source_view(source):
 
 def occurrence_view(row):
     return dict(id=row.pk, batch_id=row.batch_id, observed_at=row.observed_at,
-                sources=[source_view(s) for s in row.current_sources])
+                sources=[source_view(s) for s in row.batch.current_sources])
 
 
 def read(request, live, action, pk):
@@ -121,20 +152,39 @@ def read(request, live, action, pk):
     rows, facts = candidates(case, filters)
     if action == "summary":
         complete, _, readings = profile(case)
-        if not readings:
+        scoped = current(case)
+        for param, key in LINKS.items():
+            if param in filters:
+                scoped = scoped.filter(**{key:uid(filters[param])})
+        if "batch_id" in filters:
+            scoped = scoped.filter(batch_id=uid(filters["batch_id"]))
+        if not readings or not scoped.exists():
             return dict(rows=None, unique_findings=None, confirmed=None, partial=True)
-        records = facts.filter(occurrence__finding__in=rows).values("observation_id").distinct()
+        records = facts.filter(owner__in=rows.values("pk")).values("observation_id").distinct()
         return dict(rows=records.count(), unique_findings=rows.count(),
                     confirmed=rows.filter(verdict="confirmed").count(), partial=not complete)
     if action == "findings":
         return rows, finding_view, scope
+    if action in ("matches","decisions"):
+        originals = citations(case).values("occurrence__finding_id")
+        request.target = found(Finding.objects.filter(pk__in=originals,client_id=case.client_id),pk=pk)
+        if action == "matches":
+            history = match_log(case).filter(Q(left_finding_id=pk)|Q(right_finding_id=pk))
+            return history, match_view, scope
+        verdicts = FindingDecision.objects.filter(authority__engagement=case,
+            finding_id=pk, client_id=case.client_id).select_related("authority")
+        return verdicts, decision_view, scope
     request.target = found(rows, pk=pk)
     if action == "finding":
         return finding_view(request.target)
     attempts = Attempt.objects.filter(engagement=case, pk=OuterRef("observation__reading__job__attempt_id"))
+    facts = facts.filter(owner=pk)
     sources = facts.select_related("observation__reading__job").annotate(
         attempt_number=Subquery(attempts.values("number")[:1])).order_by("observation_id", "field")
-    occurrences = Occurrence.objects.filter(engagement=case, finding_id=pk,
-        pk__in=facts.values("occurrence_id")).prefetch_related(
-            Prefetch("fieldsource_set", queryset=sources, to_attr="current_sources"))
+    # Keep the primary appearance for each batch, even when it has multiple sources.
+    members = Occurrence.objects.filter(engagement=case, pk__in=facts.values("occurrence_id"))
+    preferred = members.filter(batch_id=OuterRef("batch_id")).order_by(
+        Case(When(finding_id=pk, then=Value(0)), default=Value(1)), "pk")
+    occurrences = members.filter(pk=Subquery(preferred.values("pk")[:1])).select_related("batch").prefetch_related(
+        Prefetch("batch__fieldsource_set", queryset=sources, to_attr="current_sources"))
     return occurrences, occurrence_view, scope

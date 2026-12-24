@@ -61,13 +61,31 @@ def exercise(write, actor, reviewer, other, path, period):
     for pin in plan["pins"]:
         ref = "operations/"+pin["operation_id"]
         op = api(reviewer,ref)
-        check(op in operations and op["attempts"]==1 and op["receipt_ids"]==pin["receipt_ids"],"mixed inputs")
+        snapshot = next(row for row in operations if row["id"]==op["id"])
+        # Health is sampled independently of the operation. A freshness threshold
+        # can pass between the collection and detail requests.
+        check(op["attempts"]==1 and op["receipt_ids"]==pin["receipt_ids"],"mixed inputs")
+        check({**snapshot,"health":op["health"]} == op, "operation changed across projections")
+        check(snapshot["health"]["active"]==op["health"]["active"], "reader state differs")
         url = "attempts/"+op["attempt_id"]+"/outputs"
         api(other,url,expected=404)
         output = api(actor,url,period=period)["items"][0]
         check(output["attempt_id"]==op["attempt_id"] and output["receipt_id"]==pin["receipt_ids"][0],"wrong attempt")
         ids.add(op["reading_id"])
     check(len(ids)==3 and None not in ids,"mixed readings")
+    for pin in plan["pins"]:
+        op = next(row for row in operations if row["id"]==pin["operation_id"])
+        window = "?operation_id="+op["id"]+"&attempt_id="+op["attempt_id"]
+        check(api(actor, path+"/summary"+window, period=period)["rows"] is None, "unapplied shown as zero")
+        reading = "readings/" + op["reading_id"]
+        preview_result = api(actor, reading+"/comparison",period=period)
+        partial = op["stage"]=="partial"
+        api(actor, reading+"/apply",dict(comparison_id=preview_result["comparison_id"],accept_partial=partial,
+            reason="Check attempt counts"),version=preview_result["context_version"],period=period,key=uuid4())
+        totals = api(actor, path+"/summary"+window, period=period)
+        check(totals["rows"] == int(partial), "operation counts or empty reading")
+        check(api(actor,path+"/findings"+window,period=period)["total"]==int(partial), "attempt filter")
+    print("D08.1: scoped operation and attempt, unknown vs applied zero OK", flush=True)
     exercise_availability(write, actor, path, period)
     print("D06.4: disabled reader, atomic commit, response recovery, distinct attempts and outputs OK",flush=True)
 

@@ -6,6 +6,8 @@ urlpatterns = [
     for route, actions in [
         ("engagements/<uuid:pk>/findings", {"GET":"findings"}),
         ("engagements/<uuid:pk>/summary", {"GET":"summary"}),
+        ("findings/<uuid:pk>/decisions", {"GET":"decisions", "POST":"decideFinding"}),
+        ("findings/<uuid:pk>/matches", {"GET":"matches", "POST":"match"}),
         ("findings/<uuid:pk>", {"GET":"finding"}),
         ("findings/<uuid:pk>/occurrences", {"GET":"occurrences"}),
         ("batches/<uuid:pk>/comparisons", {"POST":"compareBatch"}),

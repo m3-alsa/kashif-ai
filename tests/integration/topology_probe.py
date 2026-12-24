@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from dictionary_probe import check, connection
 from django.apps import apps
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import F
 
 from access.models import Account
@@ -20,6 +20,25 @@ def main():
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_database(), current_user")
         check(cursor.fetchone()==("kashif_test","kashif_test_migrator"), "unsafe projection test")
+    from access.models import Client
+    from findings.models import Asset, Finding, MatchDecision
+    # The composite client FKs must hold even if application validation is bypassed.
+    logged = MatchDecision.objects.first()
+    check(logged is not None, "missing reviewed pair")
+    foreign = Client.objects.create(reference="E07-foreign", name="Independent client")
+    endpoint = Asset.objects.create(client=foreign, identity_key="isolated", kind="endpoint", display_name="example.test")
+    other = Finding.objects.create(client=foreign, asset=endpoint, definition_key="different",
+                                   location_key="other", title="Independent")
+    try:
+        with transaction.atomic():
+            MatchDecision.objects.create(client_id=logged.client_id, left_finding_id=logged.left_finding_id,
+                right_finding=other, action="merge", actor_context_id=logged.actor_context_id, reason="test",
+                rule_release="test", before_values={}, after_values={})
+    except IntegrityError as error:
+        check(error.__cause__.diag.constraint_name=="k_match_decision_fk7", "wrong cross-client guard")
+    else:
+        raise AssertionError("cross-client match permitted")
+    print("D08.1: independent client rejected by composite constraint OK", flush=True)
     result_counts = (FieldSource.objects.count(), Occurrence.objects.count())
     rebuild_results(apps, None)
     check(min(result_counts) > 0 and result_counts == (FieldSource.objects.count(), Occurrence.objects.count()),
