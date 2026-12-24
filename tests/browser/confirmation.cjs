@@ -69,6 +69,10 @@ module.exports=async function confirmation(page){
   for(const width of [1440,390]){
     await page.setViewport({width,height:980});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"confirmation overflow");
+    if(process.env.CAPTURE_ROLES==="1"){
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:".local/confirm-"+width+".png",fullPage:true});
+    }
     if(process.env.CAPTURE_CONFIRMATION)await page.screenshot({path:"docs/.10x/reviews/d06-4-confirm-"+width+".png",fullPage:true});
   }
   await page.setViewport(size);
@@ -97,6 +101,7 @@ module.exports=async function confirmation(page){
   await wait('[data-slot="1"] [data-open-reading]');
   if(process.env.CAPTURE_ROLES==="1"){
     await page.setViewport({width:1600,height:1050});
+    await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:".local/workspace-real.png",fullPage:true});
   }
   const second=await page.$eval('[data-slot="1"] [data-open-reading]',a=>a.href);
