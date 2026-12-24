@@ -189,6 +189,9 @@ def main():
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
             manage("migrate", "knowledge", "0002", "--noinput")
+            manage("migrate", "remediation", "0001", "--noinput")
+            manage("migrate", "remediation", "zero", "--noinput")
+            manage("migrate", "reviews", "0005", "--noinput")
             manage("migrate", "reviews", "0004", "--noinput")
             manage("migrate", "reviews", "0003", "--noinput")
             manage("migrate", "reviews", "0002", "--noinput")
@@ -248,7 +251,11 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (choice,reviewer_id,decided_at,version) ON k_suggestion_item TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (proposal,version) ON k_suggestion_item TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT ON k_report_version TO {}").format(runtime))
+            # PostgreSQL requires an UPDATE column for the receipt trigger's FOR SHARE lock.
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE (id) ON k_report_version TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_delivery TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,current_due,state,closed_at) ON k_followup_cycle TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,ends_at) ON k_followup_assignment TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT UPDATE (working_text, editor_id, updated_at, version) ON k_report TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_report, k_report_version, k_recommendation, k_review_decision, "
                                  "k_snapshot, k_snapshot_item TO {}").format(worker))

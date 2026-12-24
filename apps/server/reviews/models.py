@@ -170,3 +170,24 @@ class SuggestionItem(Versioned):
 
     class Meta:
         db_table = "k_suggestion_item"
+
+
+class Delivery(Record):
+    """Receipt of a specific edition, permanently bound to its grant and recipient."""
+
+    client = reference("access.Client")
+    engagement = reference("access.Engagement")
+    report_version = reference(ReportVersion)
+    sha256 = models.CharField(max_length=64)
+    authority = reference("access.DecisionContext")
+    authorization = reference("access.Authorization")
+    recipient_ref = models.CharField(max_length=180)
+    purpose = models.CharField(max_length=32,db_default="delivery")
+    request = reference("access.RequestRecord")
+    requested_at = models.DateTimeField()
+    available_at = models.DateTimeField()
+    received_at = models.DateTimeField()
+    receipt_ref = models.CharField(max_length=160)
+
+    class Meta:
+        db_table = "k_delivery"

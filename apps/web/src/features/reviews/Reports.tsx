@@ -5,6 +5,7 @@ import type {Accepted,Edition,Editor,Engagement,FrozenItem,Job,Report,ReportInpu
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {short,stamp,useResult} from "../findings/data";
+import {Handover} from "./Handover";
 import {Assistance} from "./Assistance";
 import {useLeaveGuard} from "./ReviewPanel";
 import "./submissions.css";
@@ -28,6 +29,7 @@ export function Reports({role}:{role:string}){
 
 function Desk({id,period,role}:Scope){
   const [cycle,reload]=useState(0);
+  const [params]=useSearchParams();
   const path="engagements/"+id;
   const {value,failed}=useResult(String(cycle),async signal=>{
     const engagement=await api<Engagement>(path,{period});
@@ -55,10 +57,15 @@ function Desk({id,period,role}:Scope){
   if(!value)return <p role="status">Checking report access…</p>;
   const {engagement,row,work,edition}=value;
   const back="/submissions?"+new URLSearchParams({case:id,period});
+  const reportUrl="/reports?"+new URLSearchParams({case:id,period});
+  const canDeliver=role==="manager"&&row&&edition;
+  const delivering=canDeliver&&params.has("stage");
   return <section className="rvDesk">
     <div className="rvBar"><FileText/><h1>Reports</h1><span>{engagement.client_name} / {engagement.reference} · {row?.reference??engagement.name}</span>
-      <Link to={back}>Submissions</Link></div>
-    {row&&work?<Writer {...work} row={row} period={period} refresh={()=>reload(n=>n+1)}/>:
+      {canDeliver&&<Link data-handover className="hvButton" to={delivering?reportUrl:reportUrl+"&stage=receipt"}>{delivering?"Word report":"Delivery & closure"}</Link>}
+      {engagement.status!=="closed"&&<Link to={back}>Submissions</Link>}</div>
+    {delivering&&row&&edition?<Handover job={engagement} report={row} edition={edition} refresh={()=>reload(n=>n+1)}/>:
+      row&&work?<Writer {...work} row={row} period={period} refresh={()=>reload(n=>n+1)}/>:
       <article className="rvCard" data-report-status>
         <h2><BookOpen/>{row?.current_id?"Word report issued":row?"In editorial review":"No accepted submission"}</h2>
         <div className="rvScroll">

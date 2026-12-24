@@ -30414,6 +30414,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "pattern": "\\S"
+          },
           "finding_id": {
             "type": "string",
             "format": "uuid"
@@ -34568,9 +34574,95 @@
         ],
         "additionalProperties": false
       },
+      "FollowupNeed": {
+        "type": "object",
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "pattern": "\\S"
+          },
+          "severity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "occurrence_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          },
+          "cycle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner_assigned": {
+            "type": "boolean"
+          },
+          "reviewer_assigned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "finding_id",
+          "confirmed_at",
+          "title",
+          "severity",
+          "version",
+          "occurrence_id",
+          "scope_key",
+          "cycle_id",
+          "owner_assigned",
+          "reviewer_assigned"
+        ],
+        "additionalProperties": false
+      },
       "Readiness": {
         "type": "object",
         "properties": {
+          "required": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowupNeed"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -34603,6 +34695,7 @@
           }
         },
         "required": [
+          "required",
           "version",
           "activation_issues",
           "closure_issues",

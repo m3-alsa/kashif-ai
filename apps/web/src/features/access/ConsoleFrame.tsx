@@ -36,7 +36,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const drawer=useRef<HTMLDialogElement>(null);
   const [mobile,open]=useState(false);
   const active=inCase?"/engagements":pathname.startsWith("/integrations")?"/integrations":pathname;
-  const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness]];
+  const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness],["/followups","Follow-ups",ClipboardList]];
   const resources:Destination[]=[["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library],["/knowledge","Knowledge",Database]];
   const admin:Destination[]=[["/components","Components",Activity],["/accounts","Accounts",Users],["/audit","Audit log",ShieldCheck]];
   const title=pathname==="/engagements"?"Engagements":pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":

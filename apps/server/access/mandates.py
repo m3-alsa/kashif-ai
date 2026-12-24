@@ -1,5 +1,5 @@
 """Client and engagement decisions. All writes run inside the audited request transaction."""
-from django.db.models import F, Max, OuterRef, Q, Subquery
+from django.db.models import Case, Exists, When, F, Max, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from knowledge.models import DictionaryVersion
@@ -38,6 +38,20 @@ def visible(actor):
         scope_version__authorization__starts_at__lte=now,
         scope_version__authorization__ends_at__gt=now,
     )
+
+
+def readable(actor):
+    """Only the final assessment period grants archive reads. No follow-up joins."""
+    if actor.role=="manager":
+        return visible(actor)
+    periods = Assignment.objects.filter(engagement_id=OuterRef("pk"),account=actor,
+        role=actor.role,ends_at=OuterRef("closed_at"),starts_at__lt=OuterRef("closed_at"))
+    archive = Engagement.objects.filter(status="closed",client__active=True,
+        scope_version__authorization__revoked_at=None).filter(Exists(periods))
+    return Engagement.objects.select_related("client","scope_version").filter(
+        Q(pk__in=visible(actor).values("pk"))|Q(pk__in=archive.values("pk"))).annotate(
+        period=Case(When(status="closed",then=Subquery(periods.values("pk")[:1])),
+                    default=Subquery(visible(actor).filter(pk=OuterRef("pk")).values("period")[:1])))
 
 
 def valid_at(grant, now):

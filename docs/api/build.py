@@ -142,7 +142,7 @@ ImportDiff field:64 before:cell? after:cell? locator:240
 ImportRow ordinal:pos external_key:160? disposition:add|update|duplicate|reject diff:*ImportDiff reason:text?
 ReferenceValue key:64 value:cell
 Reference id:uid source:96 external_key:160 revision:pos action:publish|restore|withdraw values:*ReferenceValue
-Cycle id:uid finding_id:uid scope_key:96 state:open|in_progress|pending_review|closed current_due:time original_due:time period_id:uid version:pos number:pos founding_occurrence_id:uid policy_id:uid? manual_reason:text? owner_assigned:flag reviewer_assigned:flag
+Cycle id:uid title?:320 finding_id:uid scope_key:96 state:open|in_progress|pending_review|closed current_due:time original_due:time period_id:uid version:pos number:pos founding_occurrence_id:uid policy_id:uid? manual_reason:text? owner_assigned:flag reviewer_assigned:flag
 Proof id:uid receipt_id:uid occurrence_id:uid? submitted_by_id:uid outcome:pending|verified|insufficient|rejected reason:text? version:pos
 Risk id:uid starts_at:time ends_at:time state:pending|accepted|rejected|revoked reason:text version:pos
 Draft id:uid version:pos summary:text items:*uid gaps:*text
@@ -247,7 +247,8 @@ RestoreInput isolated_target_ref:uid manifest_digest:digest confirmed:flag
 CycleEvent kind:assignment|due|risk|verification|return occurred_at:time reference_id:uid
 Summary rows:num? unique_findings:num? confirmed:num? partial:flag
 Diagnostics measured_at:time pending:num stale_leases:num unconfirmed:num committed_effects:num
-Readiness version:pos activation_issues:*Issue closure_issues:*Issue missing_followups:*uid
+FollowupNeed finding_id:uid confirmed_at:time title:320 severity:80 version:pos occurrence_id:uid? scope_key:96 cycle_id:uid? owner_assigned:flag reviewer_assigned:flag
+Readiness required:*FollowupNeed version:pos activation_issues:*Issue closure_issues:*Issue missing_followups:*uid
 Preflight task_id:uid version:pos pins:+Pin? issues:*Issue policy_effect:text
 Window engagement_id:uid period_id:uid operation_id:uid attempt_id?:uid output_id?:uid tab:status|timeline|outputs|findings
 ReaderHealth active:flag readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? current_release:80?

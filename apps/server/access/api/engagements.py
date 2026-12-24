@@ -105,7 +105,7 @@ def listing(actor, live, action, pk, term):
     if action == "listClients":
         rows = Client.objects.filter(Q(name__icontains=term) | Q(reference__icontains=term))
     elif action == "listEngagements":
-        rows = mandates.visible(actor).filter(Q(name__icontains=term) | Q(reference__icontains=term)
+        rows = mandates.readable(actor).filter(Q(name__icontains=term) | Q(reference__icontains=term)
                                               | Q(client__name__icontains=term))
     elif action == "grants":
         rows = Authorization.objects.filter(client=mandates.found(Client.objects, pk=pk))
@@ -115,7 +115,7 @@ def listing(actor, live, action, pk, term):
 
 
 def detail(request, live, action, pk):
-    row = mandates.found(mandates.visible(request.actor), pk=pk)
+    row = mandates.found(mandates.readable(request.actor), pk=pk)
     # Clients may pin a read to its original interval when reopening a workspace.
     if "X-Period-ID" in request.headers and identifier(request, "X-Period-ID") != getattr(row, "period", live.pk):
         raise Denied("forbidden")

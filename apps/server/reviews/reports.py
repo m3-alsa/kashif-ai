@@ -8,7 +8,7 @@ from django.utils.timezone import now
 from rest_framework import serializers
 
 from access.api.inputs import identifier, json_body, number, payload
-from access.mandates import bump, found, require, valid_at, visible
+from access.mandates import bump, found, require, valid_at, visible, readable
 from access.models import Assignment, RequestRecord
 from access.services import Denied, recorded_write, require_version
 from evidence.custody import event, vault
@@ -41,7 +41,7 @@ class PublicationInput(serializers.Serializer):
 
 
 def context(request,live,action,pk):
-    cases = visible(request.actor)
+    cases = readable(request.actor) if action in ("reports","editions","reportFile") else visible(request.actor)
     case = found(cases,**({"pk":pk} if action=="reports" else {"report__id":pk}))
     period = getattr(case,"period",live.pk)
     if identifier(request,"X-Period-ID")!=period:
@@ -74,6 +74,8 @@ def edition_view(row):
 def authorized(case):
     """Manager visibility includes history, but file access needs an unexpired mandate."""
     instant = now()
+    if case.status=="closed":
+        return case.client.active and case.scope_version.authorization.revoked_at is None
     return (case.client.active and case.status=="active" and case.starts_at<=instant<case.ends_at and
             valid_at(case.scope_version.authorization,instant))
 

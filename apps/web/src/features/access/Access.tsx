@@ -14,6 +14,7 @@ import { DictionaryView } from "../knowledge/Dictionary";
 import "./access.css";
 import { Composer } from "../composer/Composer";
 import { Monitor } from "../monitor/Monitor";
+import {Followups} from "../reviews/Followups";
 import {Reports} from "../reviews/Reports";
 import {Submissions} from "../reviews/Submissions";
 import {Results} from "../findings/Results";
@@ -179,7 +180,7 @@ export function Access() {
     <Live>
     <ConsoleFrame session={session} signOut={signOut}>
       {pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
-      reports ? <Reports role={session.user.role}/> : submissions ? <Submissions role={session.user.role}/> : findings ? <Results analyst={session.user.role==="analyst"}/> : assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
+      pathname==="/followups" ? <Followups session={session}/> : reports ? <Reports role={session.user.role}/> : submissions ? <Submissions role={session.user.role}/> : findings ? <Results analyst={session.user.role==="analyst"}/> : assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : pathname==="/knowledge" ? <Knowledge session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
