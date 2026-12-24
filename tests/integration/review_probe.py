@@ -73,4 +73,6 @@ def exercise(analyst, reviewer, case, period, other_period, saved, issued, items
     final=api(reviewer,action,period=other_period)
     check(final["accepted"] and Report.objects.filter(engagement_id=case.split("/")[-1]).count()==1,"report count")
     check(Report.objects.filter(pk=final["report_id"],decision_id=final["id"]).exists(),"report reference")
+    import report_probe
+    report_probe.exercise(reviewer,analyst,case,other_period,period,final,draft)
     print("D09.2: return, resubmit, missing evidence, restore and one concurrent approval OK",flush=True)

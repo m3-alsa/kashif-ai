@@ -1,0 +1,71 @@
+"""Manual report creation and verification without an inference server."""
+from hashlib import sha256
+from time import monotonic, sleep
+from uuid import uuid4
+
+from dictionary_probe import api,check
+from reviews.models import ReportVersion
+
+
+def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
+    reports = case+"/reports"
+    row = api(reviewer,reports,period=period)["items"][0]
+    check(row["id"]==str(decision["report_id"]) and not row["current_id"],"wrong report")
+    root = "reports/"+row["id"]
+    editor = root+"/editor"
+    preview = root+"/preview"
+    api(analyst,editor,expected=403,period=analyst_period)
+    saved = api(reviewer,editor,period=period)
+    item = api(reviewer,"submissions/"+draft["id"]+"/items",period=period)["items"][0]["item_id"]
+    recommendation = dict(item_id=item,body="Document compensating controls.",provenance="manual")
+    body = dict(working_text="Reviewed scope and limitations.",recommendations=[recommendation])
+
+    def save(data,status=200):
+        return api(reviewer,editor,data,status,method="put",period=period,key=uuid4(),version=saved["version"])
+
+    save(dict(body,recommendations=[dict(recommendation,item_id=str(uuid4()))]),422)
+    save(dict(body,recommendations=[dict(recommendation,provenance="assisted")]),422)
+    first = save(body)
+    save(body,409)
+    saved = first
+    old = api(reviewer,preview,period=period)
+    saved = save(dict(body,working_text="A corrected manual report."))
+    check(saved["recommendations"]==[recommendation],"manual recommendation lost")
+    current = api(reviewer,preview,period=period)
+    check(not current["issues"] and current["preview_digest"]!=old["preview_digest"],"preview stale")
+
+    def issue(view,status=202,key=None):
+        payload = {k:view[k] for k in ("preview_digest","template_release")}
+        return api(reviewer,root+"/issue",payload,status,period=period,key=key or uuid4(),version=saved["version"])
+
+    issue(old,409)
+    key = uuid4()
+    job = issue(current,key=key)
+    check(job==issue(current,key=key),"issue replay")
+    issue(current,409)
+    until = monotonic()+50
+    while monotonic()<until:
+        editions = api(reviewer,root+"/versions",period=period)
+        if editions["total"]:
+            break
+        sleep(.3)
+    check(editions["total"]==1,"missing report")
+    edition = editions["items"][0]
+    check(ReportVersion.objects.get(pk=edition["id"]).revision==1,"initial edition")
+    url = "/api/v1/"+root+"/file?version_id="
+    headers = {"X-Period-ID":period}
+    check(reviewer.get(url+str(uuid4()),secure=True,headers=headers).status_code==404,"wrong edition")
+    response = reviewer.get(url+edition["id"],secure=True,headers=headers)
+    check(response.status_code==200 and "no-store" in response["Cache-Control"] and
+          sha256(response.content).hexdigest()==edition["sha256"],"unverified file")
+    check(analyst.get(url+edition["id"],secure=True,headers={"X-Period-ID":analyst_period}).status_code==403,
+          "analyst received report")
+    print("D10.1: manual edit, stale preview, one issued revision and scoped download OK",flush=True)
+
+
+def revoked(reviewer,case):
+    edition = ReportVersion.objects.get(engagement_id=case.split("/")[-1])
+    url = f"/api/v1/reports/{edition.report_id}/file?version_id={edition.pk}"
+    response = reviewer.get(url,secure=True,headers={"X-Period-ID":str(edition.authority.assignment_id)})
+    check(response.status_code==404 and not response.content.startswith(b"PK"),"revoked report access")
+    print("D10.1: authority revocation denied bytes OK",flush=True)
