@@ -4,6 +4,8 @@
 
 ## ابدأ المراجعة هنا
 
+افتح [Knowledge](http://127.0.0.1:4174/knowledge) من **Resources**. للمدير **Imports** و**Deadlines**، ولجميع الأدوار **References** و**Suggestions**. من **Findings** يستطيع المحلل فحص المرجع وربطه يدويًا عبر **Analysis**. [دليل استيراد المعرفة وتفسير الأولوية](tests/D08.2.md).
+
 للحكم على نتيجة، افتح [التكليفات](http://127.0.0.1:4174/engagements) ثم اختر التكليف وافتح **Findings** وحدد صفًا. يتيح **Verdict** تثبيت الحكم و**Match** مراجعة المطابقات و**History** مراجعة القرار وفصله. [تجربة موثقة بعينة من ستة سجلات](tests/D08.1.md).
 
 افتح [لوحة دورك](http://127.0.0.1:4174/) بحساب التطوير. يفتح المدير **Clients & engagements** أو **File readers**. يختار المحلل **New task** بجانب التكليف النشط في اللوحة، أو يفتح اسمه من **My engagements**. يفتح المراجع مهمة من **Recent tasks** ويتابع قراءاتها. في التكليف تنقّل بين **Overview** و**Tasks** و**Operations** و**Evidence** و**Assets** و**Findings**.
