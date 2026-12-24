@@ -14,7 +14,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
 from evidence import api as readers, files, readings
-from findings import inventory
+from findings import inventory, comparison, queries
 from workflow import composer, confirmation, dashboard, interventions, operation_view
 from knowledge.api import views as dictionary
 from operations import inbox
@@ -83,6 +83,8 @@ def page(request, live, action, parent=None):
         raise Denied("invalid",400)
     if action == "dashboard":
         rows, project, counts, total, term = dashboard.listing(request, live)
+    elif action in queries.PAGES:
+        rows, project, term = queries.read(request, live, action, parent)
     elif action in inventory.PAGES:
         rows, project, term = inventory.listing(request, live, action, parent, term)
     elif accounts:
@@ -150,7 +152,7 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    assignment_writes = {"confirmTask"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
+    assignment_writes = {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     scoped = scoped_status or action in assignment_writes
@@ -161,7 +163,11 @@ def handle(request, action, pk):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
         return operation_view.detail(request, live, pk)
-    if action in readings.PAGES | operation_view.PAGES | inventory.PAGES:
+    if action == "compareBatch":
+        return comparison.save(request, pk)
+    if action in ("finding", "summary"):
+        return queries.read(request, live, action, pk)
+    if action in readings.PAGES | operation_view.PAGES | inventory.PAGES | queries.PAGES:
         return page(request, live, action, pk)
     if action in readings.WRITES or action in ("observation", "compareReading"):
         return readings.detail(request, live, action, pk)
@@ -259,6 +265,12 @@ def endpoint(request, actions, pk=None):
             query.add("q")
         if action in inventory.DETAILS:
             query.add("engagement_id")
+    if action in queries.PAGES:
+        query = {"limit", "cursor"}
+    if action in queries.DETAILS:
+        query.add("engagement_id")
+    if action in ("findings", "summary"):
+        query = query | queries.FILTERS
     if set(request.GET)-query or any(len(values)!=1 for _,values in request.GET.lists()):
         return failure(ref,Denied("invalid",400))
     try:
@@ -274,7 +286,7 @@ def endpoint(request, actions, pk=None):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (engagements.CREATES | readers.CREATES) or action in {
-                "createBatch", "uploadReceipt",
+                "createBatch", "uploadReceipt", "compareBatch",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)

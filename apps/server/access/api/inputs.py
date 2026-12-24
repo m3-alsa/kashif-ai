@@ -78,6 +78,8 @@ def payload(request, action, schema=None):
                 raise Denied("invalid", 422, field=name) from None
             continue
         expected = bool if isinstance(field, serializers.BooleanField) else str
+        if isinstance(field, serializers.IntegerField):
+            expected = int
         if type(value) is not expected or (expected is str and "\x00" in value):
             raise Denied("invalid",422,field=name)
         if expected is str:

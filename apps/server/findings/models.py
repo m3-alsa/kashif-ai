@@ -71,3 +71,64 @@ class RelationSource(Record):
 
     class Meta:
         db_table = "k_relation_source"
+
+
+class Finding(Versioned):
+    """A scoped candidate. Only a later human decision can confirm it."""
+    client = reference("access.Client")
+    asset = reference(Asset)
+    service = reference(Service, null=True)
+    definition_key = models.CharField(max_length=160)
+    location_key = models.CharField(max_length=240)
+    title = models.CharField(max_length=320)
+    severity = models.CharField(max_length=32, db_default="unknown")
+    verdict = models.CharField(max_length=32, db_default="pending")
+    priority = models.IntegerField(null=True)
+    archived_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_finding"
+
+
+class Occurrence(Record):
+    """One immutable appearance per finding and evidence batch."""
+    client = reference("access.Client")
+    engagement = reference("access.Engagement")
+    finding = reference(Finding)
+    batch = reference("evidence.Batch")
+    observed_at = models.DateTimeField(null=True)
+    source_key = models.CharField(max_length=192, null=True)
+    rule_release = models.CharField(max_length=48)
+    basis = models.JSONField()
+
+    class Meta:
+        db_table = "k_occurrence"
+
+
+class FieldSource(Record):
+    engagement = reference("access.Engagement")
+    batch = reference("evidence.Batch")
+    occurrence = reference(Occurrence)
+    observation = reference("evidence.Observation")
+    field = models.CharField(max_length=96)
+    locator = models.JSONField()
+    transformation = models.CharField(max_length=96)
+    rule_release = models.CharField(max_length=48)
+
+    class Meta:
+        db_table = "k_field_source"
+
+
+class BatchComparison(Record):
+    """Capture the two immutable sets of supporting readings and the limits of comparison."""
+    client = reference("access.Client")
+    baseline = models.ForeignKey("evidence.Batch", models.PROTECT, related_name="as_baseline",
+                                 db_constraint=False, db_index=False)
+    candidate = reference("evidence.Batch")
+    authority = reference("access.DecisionContext")
+    coverage = models.CharField(max_length=32)
+    rationale = models.TextField()
+    scope = models.JSONField()
+
+    class Meta:
+        db_table = "k_batch_comparison"
