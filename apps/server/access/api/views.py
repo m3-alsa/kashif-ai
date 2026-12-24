@@ -182,7 +182,7 @@ def handle(request, action, pk):
             live = verification.member(actor,identifier(request,"X-Period-ID"),request.GET["action"])
         elif request.GET["action"]=="requestRisk":
             live = risks.owner(actor,identifier(request,"X-Period-ID"))
-        elif request.GET["action"] in assistance.WRITES | {"review","editReport","issueReport"}:
+        elif request.GET["action"] in assistance.WRITES | {"review","editReport","issueReport","applyCorrection"}:
             live = reviews.reviewer_assignment(actor,identifier(request,"X-Period-ID"))
         else:
             live = composer.assignment(actor, identifier(request, "X-Period-ID"))
@@ -200,7 +200,7 @@ def handle(request, action, pk):
         return delivery.read(request,live,action,pk)
     if action in assistance.WRITES:
         return assistance.write(request,action,pk)
-    if action in reports.WRITES:
+    if action in reports.WRITES | reports.MANAGER:
         return reports.write(request,live,action,pk)
     if action in reports.READS:
         return reports.read(request,live,action,pk)
@@ -337,9 +337,9 @@ def endpoint(request, actions, pk=None):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (verification.CREATES | risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
-                "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
+                "requestCorrection", "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
-            status = 202 if action in interventions.ACTIONS or action in ("suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
+            status = 202 if action in interventions.ACTIONS or action in ("applyCorrection","suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)
         return response
     except Denied as problem:

@@ -14,3 +14,12 @@
 .rvAssistant .rvProposal p{padding:8px;background:#f4f8fa}
 .rvAssistant .rvRow{font-weight:500}
 .rvAssistant h2 small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.rvDesk .rvSingle{flex:1;display:flex;min-height:0}
+.rvSingle>.rvCard{flex:1}
+.rvDesk [data-corrections] code{display:block;margin:8px 0;overflow-wrap:anywhere}
+.rvDesk [data-corrections] summary{font-weight:600;cursor:pointer;padding:9px 0}
+.rvDesk [data-corrections] details{border-top:1px solid var(--line)}
+.rvDesk [data-corrections] .rvConfirm{margin:10px 0;background:#f1f8fb}
+.rvDesk [data-corrections] .hvButton{display:inline-flex;margin-top:8px;color:#00616d;font-weight:650}
+.rvDesk [data-assist][hidden]{display:none}

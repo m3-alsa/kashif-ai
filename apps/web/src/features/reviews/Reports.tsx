@@ -5,6 +5,7 @@ import type {Accepted,Edition,Editor,Engagement,FrozenItem,Job,Report,ReportInpu
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {short,stamp,useResult} from "../findings/data";
+import {Corrections} from "./Corrections";
 import {Handover} from "./Handover";
 import {Assistance} from "./Assistance";
 import {useLeaveGuard} from "./ReviewPanel";
@@ -31,16 +32,18 @@ function Desk({id,period,role}:Scope){
   const [cycle,reload]=useState(0);
   const [params]=useSearchParams();
   const path="engagements/"+id;
-  const {value,failed}=useResult(String(cycle),async signal=>{
+  const correcting=role==="reviewer"&&params.get("stage")==="correction";
+  const {value,failed}=useResult(cycle+":"+correcting,async signal=>{
     const engagement=await api<Engagement>(path,{period});
     if(engagement.period_id!==period||engagement.id!==id)throw Error();
     const [row]=await all<Report>(path+"/reports",period,signal);
-    let work:Work|undefined,edition:Edition|undefined;
+    let work:Work|undefined,edition:Edition|undefined,list:Edition[]=[];
     if(row?.current_id&&role!=="analyst"){
-      const list=await all<Edition>("reports/"+row.id+"/versions",period,signal);
+      list=await all<Edition>("reports/"+row.id+"/versions",period,signal);
       edition=list.find(v=>v.id===row.current_id&&!v.replaced_at);
       if(!edition)throw Error();
-    }else if(row&&!row.current_id&&role==="reviewer"){
+    }
+    if(row&&role==="reviewer"&&(!row.current_id||(correcting&&row.correction_id))){
       const versions=await all<Submission>(path+"/submissions",period,signal);
       const approved=versions.find(v=>v.snapshot_id===row.snapshot_id&&v.state==="accepted");
       if(!approved)throw Error();
@@ -49,9 +52,10 @@ function Desk({id,period,role}:Scope){
         api<Editor>("reports/"+row.id+"/editor",{period}),all<FrozenItem>(route+"/items",period,signal),
         api<SnapshotView>(route,{period})
       ]);
+      if(editor.correction_id!==row.correction_id)throw Error();
       work={editor,items,meta};
     }
-    return {engagement,row,work,edition};
+    return {engagement,row,work,edition,list};
   });
   if(failed)return <p role="alert">Report unavailable. <Link to="/engagements">Check your assignment</Link></p>;
   if(!value)return <p role="status">Checking report access…</p>;
@@ -62,11 +66,12 @@ function Desk({id,period,role}:Scope){
   const delivering=canDeliver&&params.has("stage");
   return <section className="rvDesk">
     <div className="rvBar"><FileText/><h1>Reports</h1><span>{engagement.client_name} / {engagement.reference} · {row?.reference??engagement.name}</span>
+      {correcting&&work&&<Link to={reportUrl}>Current Word report</Link>}
       {canDeliver&&<Link data-handover className="hvButton" to={delivering?reportUrl:reportUrl+"&stage=receipt"}>{delivering?"Word report":"Delivery & closure"}</Link>}
       {engagement.status!=="closed"&&<Link to={back}>Submissions</Link>}</div>
     {delivering&&row&&edition?<Handover job={engagement} report={row} edition={edition} refresh={()=>reload(n=>n+1)}/>:
       row&&work?<Writer {...work} row={row} period={period} refresh={()=>reload(n=>n+1)}/>:
-      <article className="rvCard" data-report-status>
+      <div className={edition?"rvGrid":"rvSingle"}><article className="rvCard" data-report-status>
         <h2><BookOpen/>{row?.current_id?"Word report issued":row?"In editorial review":"No accepted submission"}</h2>
         <div className="rvScroll">
           {!row?<p>The report becomes available when a reviewer accepts a submission.</p>:<>
@@ -76,7 +81,9 @@ function Desk({id,period,role}:Scope){
           </>}
         </div>
         <div className="rvActions"><button onClick={()=>reload(n=>n+1)}>Refresh status</button></div>
-      </article>}
+      </article>
+      {edition&&row&&<Corrections row={row} editions={value.list} url={reportUrl} manager={role==="manager"} period={period} refresh={()=>reload(n=>n+1)}/>}
+      </div>}
   </section>;
 }
 
@@ -137,7 +144,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         if(result.version!==saved.version)throw Error("stale");
         show(result);return;
       }
-      const data:ReportInput={working_text:text.trim(),recommendations};
+      const data:ReportInput={working_text:text.trim(),recommendations,...(saved.correction_id?{correction_id:saved.correction_id}:{})};
       const body=kind==="save"?data:{preview_digest:preview!.preview_digest,template_release:preview!.template_release};
       const signature=JSON.stringify([saved.version,kind,body]);
       if(key.current.signature!==signature)key.current={signature,id:crypto.randomUUID()};
@@ -146,7 +153,10 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         const result=await api<Editor>(path+"/editor",{...options,method:"PUT"});
         commit(result);write(result.working_text??"");show(undefined);
       }else{
-        const result=await api<Accepted>(path+"/issue",{...options,method:"POST"});
+        const result=saved.correction_id?
+          await api<Accepted>("corrections/"+saved.correction_id+"/apply",{...options,method:"POST",version:saved.correction_version,
+            body:{...body,previous_id:row.current_id,report_version:saved.version}}):
+          await api<Accepted>(path+"/issue",{...options,method:"POST"});
         track(result.job_id);
       }
     }catch(e){
@@ -188,7 +198,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
     {error&&<p role="alert">{error}</p>}
     <div className="rvGrid rvWriter">
       <article className="rvCard">
-        <h2>Report editor <small>{busy?"Checking…":changed?"Unsaved":"Revision "+saved.version}</small></h2>
+        <h2>{saved.correction_id?"Replacement draft":"Report editor"} <small>{busy?"Checking…":changed?"Unsaved":"Revision "+saved.version}</small></h2>
         <div className="rvScroll rvEdit">
           <label>Executive summary
             <textarea data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview||assisting} value={text}
@@ -231,9 +241,9 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
           <code>{preview.preview_digest}</code>
         </div>
         <div className="rvActions">{job?<strong role="status">Preparing and verifying Word…</strong>:<>
-          <small>Issuing locks this revision.</small>
+          <small>{saved.correction_id?"Replaces the current Word file after verification.":"Issuing locks this revision."}</small>
           <button data-issue-report className="rvPrimary" disabled={blocked||!!preview.issues.length}
-            onClick={()=>perform("issue")}><CheckCircle2/>Issue Word report</button>
+            onClick={()=>perform("issue")}><CheckCircle2/>{saved.correction_id?"Issue replacement":"Issue Word report"}</button>
         </>}</div>
       </article>:assisting?<Assistance report={row} period={period} editor={saved} items={items}
         initial={index} guard={guard} back={()=>{assist(false);guard(false);}} update={next=>{
@@ -260,7 +270,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         <div className="rvActions">
           <button disabled={index===0} onClick={()=>choose(index-1)}>Previous</button>
           <span>{index+1} of {items.length}</span>
-          <button data-assist disabled={blocked||changed} onClick={()=>assist(true)}>Local assistant</button>
+          <button data-assist hidden={!!saved.correction_id} disabled={blocked||changed||!!saved.correction_id} onClick={()=>assist(true)}>Local assistant</button>
           <button disabled={index>=items.length-1} onClick={()=>choose(index+1)}>Next item</button>
         </div>
       </article>}

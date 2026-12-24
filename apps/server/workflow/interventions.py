@@ -2,7 +2,7 @@
 from django.db.models import OuterRef, Subquery
 
 from access.api.inputs import identifier, json_body, number
-from access.mandates import found, require, visible
+from access.mandates import found, readable, require, visible
 from access.models import Assignment, Client, DecisionContext, Engagement, RequestRecord
 from access.services import Denied, recorded_write, require_version
 from evidence.custody import COPY
@@ -105,11 +105,17 @@ def read(request,live,action,pk):
             policy=task.policy,state=task.state,version=task.version,scenario=task.summary.get("sample","evidence"),
             rows=rows,job_id=root.pk,last_seq=root.last_seq,decisions=decisions,
             last_reason=root.jobevent_set.get(sequence=root.last_seq).data["reason_code"])
-    job=found(Job.objects.select_for_update().filter(engagement_id__in=visible(request.actor),
+    cases = readable if request.actor.role=="reviewer" and action=="job" else visible
+    job=found(Job.objects.select_for_update().filter(engagement_id__in=cases(request.actor),
               owner_type__in=(*sample.ROOTS,sample.CHILD,COPY,"evidence.read","report.word")),pk=pk)
     if job.owner_type=="report.word" and request.actor.role!="reviewer":
         raise Denied("forbidden")
-    authorized(request,live,job.engagement_id)
+    if job.owner_type=="report.word" and action=="job":
+        case = found(readable(request.actor),pk=job.engagement_id)
+        if identifier(request,"X-Period-ID")!=case.period:
+            raise Denied("forbidden")
+    else:
+        authorized(request,live,job.engagement_id)
     request.target=job
     view=dict(id=job.pk,state=job.state,version=job.version,last_seq=job.last_seq)
     if action=="job":

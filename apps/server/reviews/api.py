@@ -7,13 +7,13 @@ from django.utils.timezone import now
 from rest_framework import serializers
 
 from access.api.inputs import identifier, number, payload
-from access.mandates import bump, found, require, visible
+from access.mandates import bump, found, readable, require, visible
 from access.models import Assignment, DecisionContext
 from access.services import Denied, recorded_write, require_version
 from findings.queries import candidates
 from .freeze import capture, digest, originals
 from . import decision
-from .models import DraftVersion, ReviewDecision, Snapshot, SnapshotItem, WorkingDraft
+from .models import ReportCorrection, DraftVersion, ReviewDecision, Snapshot, SnapshotItem, WorkingDraft
 
 WRITES = {"review","saveDraft","submitDraft"}
 PAGES = {"submissions","snapshotItems"}
@@ -34,11 +34,18 @@ class Submit(serializers.Serializer):
 
 def context(request, live, action, pk):
     """Resolve the case from an immutable draft when the URL addresses a submission."""
-    cases = visible(request.actor)
+    archive_read = request.actor.role=="reviewer" and action in {"submissions","submission","snapshotItems"}
+    cases = readable(request.actor) if archive_read else visible(request.actor)
     if action in {"submission","snapshotItems","decision","review"}:
         case = found(cases, draftversion__id=pk)
     else:
         case = found(cases, pk=pk)
+    if case.status=="closed" and archive_read:
+        # Grant only the accepted snapshot referenced by the open correction.
+        pending = found(ReportCorrection.objects.all(),report__engagement=case,state="pending")
+        case.correction_snapshot_id = pending.report.decision.snapshot_id
+        if action!="submissions":
+            found(Snapshot.objects.all(),pk=case.correction_snapshot_id,draft_id=pk)
     period = getattr(case,"period",live.pk)
     if identifier(request,"X-Period-ID")!=period:
         raise Denied("forbidden")
@@ -92,7 +99,10 @@ def prepare(case, row, last):
 def listing(request, live, action, pk):
     case, period = context(request,live,action,pk)
     if action=="submissions":
-        return submitted(case), version_view, str(period)
+        versions = submitted(case)
+        if hasattr(case,"correction_snapshot_id"):
+            versions = versions.filter(snapshot_id=case.correction_snapshot_id)
+        return versions, version_view, str(period)
     rows = SnapshotItem.objects.filter(engagement=case,snapshot__draft_id=pk)
     return rows, item_view, str(period)
 

@@ -4,13 +4,13 @@ from hashlib import sha256
 from django.db import transaction
 from django.utils.timezone import now
 
-from access.mandates import bump, require, visible
+from access.mandates import bump, readable, require, visible
 from access.models import Account, DecisionContext, RequestRecord
 from access.services import Denied, lock_directory
 from evidence.custody import vault, event
 from workflow.models import Job
 
-from .models import Report, ReportVersion
+from .models import Report, ReportCorrection, ReportVersion
 from .report_data import content, preview
 from .reports import OWNER
 from .word import RELEASE, render, verify
@@ -22,12 +22,22 @@ def publish(job):
     actor = Account.objects.only("id","is_active","role").get(pk=request.actor_id)
     require(actor.is_active and actor.role=="reviewer")
     assignment = dict(pk=job.engagement_id,period=request.period_key)
-    require(visible(actor).filter(**assignment).exists())
-    report = Report.objects.get(pk=job.owner_ref,engagement_id=job.engagement_id)
-    require(not ReportVersion.objects.filter(report=report,replaced_at=None).exists())
+    intent = job.jobevent_set.get(sequence=1).data
+    correction_id = intent.get("correction_id")
+    cases = readable if correction_id else visible
+    require(cases(actor).filter(**assignment).exists())
+    report = Report.objects.select_for_update().get(pk=job.owner_ref,engagement_id=job.engagement_id)
+    current = ReportVersion.objects.filter(report=report,replaced_at=None).first()
+    pending = None
+    if correction_id:
+        pending = ReportCorrection.objects.select_for_update().filter(
+            pk=correction_id,report=report,state="pending",previous=current).first()
+        require(pending and current)
+        report.working_text = pending.draft
+    else:
+        require(not current)
     data = content(report)
     check = preview(report,data)
-    intent = job.jobevent_set.get(sequence=1).data
     require(not check["issues"] and check["preview_digest"]==intent["preview_digest"])
     file = render(data)
     fingerprint = sha256(file).hexdigest()
@@ -40,16 +50,29 @@ def publish(job):
     status,_,persisted = store.inspect("report",job.effect_key,fingerprint)
     require(status=="verified")
     verify(persisted,data)
-    case = visible(actor).filter(**assignment).first()
+    case = cases(actor).filter(**assignment).first()
     require(case is not None)
     stamp = now()
     context = DecisionContext.objects.create(engagement=case,client_id=case.client_id,actor=actor,
         actor_role=actor.role,assignment_id=request.period_key,scope_version_id=case.scope_version_id,
-        authorization_id=case.scope_version.authorization_id,action="issueReport",decided_at=stamp)
-    ReportVersion.objects.create(report=report,engagement=case,decision_id=report.decision_id,
-        revision=1,template_release=RELEASE,body=data,storage_key=job.effect_key,sha256=fingerprint,
+        authorization_id=case.scope_version.authorization_id,action="applyCorrection" if pending else "issueReport",
+        decided_at=stamp)
+    if current:
+        old_key = current.storage_key
+        bump(current,replaced_at=stamp,storage_key=None,body=None)
+    edition = ReportVersion.objects.create(report=report,engagement=case,decision_id=report.decision_id,
+        revision=current.revision+1 if current else 1,template_release=RELEASE,body=data,storage_key=job.effect_key,sha256=fingerprint,
         issued_by=actor,authority=context,issued_at=stamp)
-    bump(report,updated_at=stamp)
+    if pending:
+        bump(pending,state="applied",replacement=edition,completed_at=stamp,draft=None)
+        bump(report,editor=actor,working_text=report.working_text,updated_at=stamp)
+        # Rollback must leave the live file intact. Retire only the identified old bytes.
+        def retire():
+            if store.inspect("report",old_key,current.sha256)[0]=="verified":
+                store.path("report",old_key).unlink(missing_ok=True)
+        transaction.on_commit(retire,robust=True)
+    else:
+        bump(report,updated_at=stamp)
 
 
 @transaction.atomic

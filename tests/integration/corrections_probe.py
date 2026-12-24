@@ -40,8 +40,9 @@ def exercise(manager,reviewer,analyst,case,write,delivery):
     def edit(row):
         value = api(reviewer,root+"/editor",period=period)
         payload = dict(working_text="Approved clarification to the original text.",
-                       recommendations=value["recommendations"],correction_id=row["id"])
-        api(reviewer,root+"/editor",payload,period=period,key=uuid4(),version=value["version"],method="put")
+                       recommendations=[dict(item_id=r["item_id"],body=r["body"],provenance="manual") for r in value["recommendations"]],correction_id=row["id"])
+        saved = api(reviewer,root+"/editor",payload,period=period,key=uuid4(),version=value["version"],method="put")
+        row["version"] = saved["correction_version"]
         preview = api(reviewer,root+"/preview",period=period)
         return dict(previous_id=str(first.pk),report_version=preview["version"],
                     template_release=preview["template_release"],preview_digest=preview["preview_digest"])

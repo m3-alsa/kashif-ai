@@ -7,6 +7,97 @@ from django.conf import settings
 from django.db import migrations, models
 
 
+SCHEMA = """
+CREATE TABLE k_report_correction (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    version bigint NOT NULL DEFAULT 1,
+    report_id uuid NOT NULL,
+    previous_id uuid NOT NULL,
+    replacement_id uuid,
+    requested_by_id uuid NOT NULL,
+    reason text NOT NULL,
+    state varchar(32) NOT NULL DEFAULT 'pending',
+    completed_at timestamptz,
+    CONSTRAINT k_report_correction_uq1 UNIQUE (replacement_id),
+    CONSTRAINT k_report_correction_ck1 CHECK (version > 0),
+    CONSTRAINT k_report_correction_ck2 CHECK (btrim(reason) <> ''),
+    CONSTRAINT k_report_correction_ck3 CHECK (state IN ('pending','applied','cancelled')),
+    CONSTRAINT k_report_correction_ck4 CHECK (previous_id IS DISTINCT FROM replacement_id),
+    CONSTRAINT k_report_correction_ck5 CHECK ((state = 'applied') = (replacement_id IS NOT NULL)),
+    CONSTRAINT k_report_correction_ck6 CHECK ((state = 'pending') = (completed_at IS NULL))
+);
+ALTER TABLE k_report_correction ADD CONSTRAINT k_report_correction_fk1 FOREIGN KEY (report_id) REFERENCES k_report (id) ON DELETE NO ACTION;
+ALTER TABLE k_report_correction ADD CONSTRAINT k_report_correction_fk2 FOREIGN KEY (previous_id) REFERENCES k_report_version (id) ON DELETE NO ACTION;
+ALTER TABLE k_report_correction ADD CONSTRAINT k_report_correction_fk3 FOREIGN KEY (replacement_id) REFERENCES k_report_version (id) ON DELETE NO ACTION;
+ALTER TABLE k_report_correction ADD CONSTRAINT k_report_correction_fk4 FOREIGN KEY (requested_by_id) REFERENCES k_account (id) ON DELETE NO ACTION;
+ALTER TABLE k_report_correction ADD CONSTRAINT k_report_correction_fk5 FOREIGN KEY (previous_id, report_id) REFERENCES k_report_version (id, report_id) ON DELETE NO ACTION;
+ALTER TABLE k_report_correction ADD CONSTRAINT k_report_correction_fk6 FOREIGN KEY (replacement_id, report_id) REFERENCES k_report_version (id, report_id) ON DELETE NO ACTION;
+CREATE UNIQUE INDEX k_report_correction_ux1 ON k_report_correction (previous_id) WHERE state IN ('pending','applied');
+CREATE INDEX k_report_correction_ix2 ON k_report_correction (report_id);
+CREATE INDEX k_report_correction_ix3 ON k_report_correction (previous_id);
+CREATE INDEX k_report_correction_ix4 ON k_report_correction (requested_by_id);
+CREATE TRIGGER k_version_step BEFORE UPDATE ON k_report_correction FOR EACH ROW EXECUTE FUNCTION k_guard_version();
+ALTER TABLE k_report_correction ADD COLUMN draft jsonb,
+    ADD COLUMN cancellation_reason text,
+    ADD CHECK ((state = 'pending') = (draft IS NOT NULL) AND jsonb_typeof(draft) = 'object'),
+    ADD CHECK ((state = 'cancelled') = (cancellation_reason IS NOT NULL) AND btrim(cancellation_reason) <> '');
+CREATE TRIGGER k_correction_identity BEFORE UPDATE ON k_report_correction
+FOR EACH ROW EXECUTE FUNCTION k_guard_identity('report_id','previous_id','requested_by_id','reason');
+CREATE TRIGGER k_correction_final BEFORE UPDATE ON k_report_correction
+FOR EACH ROW WHEN (OLD.state <> 'pending') EXECUTE FUNCTION k_guard_history();
+CREATE TRIGGER k_correction_trace BEFORE DELETE ON k_report_correction
+FOR EACH ROW EXECUTE FUNCTION k_guard_history();
+CREATE FUNCTION k_require_predecessor() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, public AS $$
+BEGIN
+    IF NEW.replaced_at IS NOT NULL OR (NEW.revision > 1 AND NOT EXISTS (
+        SELECT 1 FROM k_report_correction c JOIN k_report_version p ON p.id = c.previous_id
+        WHERE c.replacement_id = NEW.id AND c.state = 'applied' AND p.replaced_at IS NOT NULL
+          AND p.revision + 1 = NEW.revision
+    )) THEN
+        RAISE EXCEPTION 'Expected a current edition with its correction history' USING ERRCODE = '23514';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER k_report_predecessor AFTER INSERT ON k_report_version
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION k_require_predecessor();
+
+CREATE FUNCTION k_guard_correction() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, public AS $$
+BEGIN
+    IF NEW.state = 'applied' AND NOT EXISTS (
+        SELECT 1 FROM k_report_version p, k_report_version r
+        WHERE p.id = NEW.previous_id AND r.id = NEW.replacement_id
+          AND p.replaced_at IS NOT NULL AND p.revision + 1 = r.revision
+    ) THEN
+        RAISE EXCEPTION 'Invalid correction direction' USING ERRCODE = '23514';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER k_correction_chain AFTER INSERT OR UPDATE ON k_report_correction
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION k_guard_correction();
+CREATE FUNCTION k_require_correction() RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, public AS $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM k_report_correction c
+        JOIN k_report_version v ON v.id = c.replacement_id
+        WHERE c.previous_id = NEW.id AND c.state = 'applied'
+              AND v.revision = NEW.revision + 1
+    ) THEN
+        RAISE EXCEPTION 'Missing correction record and successor' USING ERRCODE = '23514';
+    END IF;
+    RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER k_report_successor AFTER UPDATE ON k_report_version
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION k_require_correction();
+"""
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -14,7 +105,7 @@ class Migration(migrations.Migration):
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
-    operations = [
+    state = [
         migrations.CreateModel(
             name='ReportCorrection',
             fields=[
@@ -36,3 +127,6 @@ class Migration(migrations.Migration):
             },
         ),
     ]
+
+    operations = [migrations.RunSQL(SCHEMA,
+        "DROP TRIGGER k_report_predecessor ON k_report_version; DROP TRIGGER k_report_successor ON k_report_version; DROP TABLE k_report_correction; DROP FUNCTION k_guard_correction(), k_require_predecessor(), k_require_correction();", state_operations=state)]

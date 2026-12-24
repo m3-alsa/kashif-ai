@@ -33848,6 +33848,11 @@
           "assistant": {
             "$ref": "#/components/schemas/Assistant"
           },
+          "correction_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -34164,11 +34169,35 @@
             "type": "string",
             "format": "uuid"
           },
+          "replacement_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
             "maxLength": 4000,
             "pattern": "\\S"
+          },
+          "cancellation_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "state": {
             "type": "string",
@@ -34187,7 +34216,9 @@
         "required": [
           "id",
           "previous_id",
+          "replacement_id",
           "reason",
+          "cancellation_reason",
           "state",
           "version"
         ],

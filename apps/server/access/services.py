@@ -88,7 +88,7 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    if action in ("submitProof","verifyProof","confirmReturn","requestRisk","reviseDue","decideRisk","revokeRisk","deliver","startCycle","assignCycle","closeEngagement","suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
+    if action in ("requestCorrection","cancelCorrection","applyCorrection","submitProof","verifyProof","confirmReturn","requestRisk","reviseDue","decideRisk","revokeRisk","deliver","startCycle","assignCycle","closeEngagement","suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
                   "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition"):
@@ -115,9 +115,9 @@ def authorize(request, action, period):
             if actor.role != Account.Role.ANALYST:
                 raise Denied("forbidden")
             shared.add(action)
-        if action in ("editions","reportFile") and actor.role==Account.Role.REVIEWER:
+        if action in ("corrections","editions","reportFile") and actor.role==Account.Role.REVIEWER:
             shared.add(action)
-        if action in ("verifyProof","confirmReturn","suggest","suggestions","cancelSuggestion","suggestionItems","chooseSuggestion","review","editor","editReport","issueReport","reportPreview"):
+        if action in ("applyCorrection","verifyProof","confirmReturn","suggest","suggestions","cancelSuggestion","suggestionItems","chooseSuggestion","review","editor","editReport","issueReport","reportPreview"):
             if actor.role != Account.Role.REVIEWER:
                 raise Denied("forbidden")
             shared.add(action)

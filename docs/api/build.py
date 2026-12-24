@@ -224,7 +224,7 @@ DraftInput summary:text items:*uid gaps:*text
 SubmissionInput preview_id:512
 Review snapshot_id:uid accepted:flag reason?:text notes?:*Note
 Assistant enabled:flag ready:flag model_release:96
-Editor assistant?:Assistant version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
+Editor assistant?:Assistant correction_version?:pos version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
 Recommendation item_id:uid body:text provenance:manual|assisted suggestion_item_id?:uid
 ReportInput working_text:50000 recommendations:*Recommendation correction_id?:uid
 ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue inventory?:*ReportAsset links?:*ReportLink partial?:*text
@@ -232,7 +232,7 @@ ReportAsset name:240 services:*text
 ReportLink source:240 kind:64 target:240
 IssueReport template_release:64 preview_digest:digest
 Correction previous_id:uid reason:text
-CorrectionState id:uid previous_id:uid reason:text state:pending|applied|cancelled version:pos
+CorrectionState id:uid previous_id:uid replacement_id:uid? reason:text cancellation_reason:text? state:pending|applied|cancelled version:pos
 Replacement previous_id:uid report_version:pos preview_digest:digest template_release:64
 DeliveryPreview report_version_id:uid sha256:digest grants:*Grant
 DeliveryInput authorization_id:uid report_version_id:uid sha256:digest recipient_ref:180 requested_at:time available_at:time received_at:time receipt_ref:160
