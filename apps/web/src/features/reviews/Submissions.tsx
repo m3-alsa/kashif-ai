@@ -1,0 +1,216 @@
+import {useEffect,useRef,useState} from "react";
+import {Link,useBlocker,useSearchParams} from "react-router";
+import {FileCheck2,FileText,Save,Send,Eye} from "lucide-react";
+import type {Engagement,Draft,Finding,FrozenItem,Preview,SnapshotView,Submission,SubmissionOverview} from "../../../../../docs/api/contracts";
+import {api,Fault} from "../access/api";
+import {all} from "../assets/data";
+import {useResult,short,stamp} from "../findings/data";
+import "./submissions.css";
+
+type Scope={id:string;period:string;role:string};
+const route=(scope:Scope)=>"engagements/"+scope.id;
+const empty={summary:"",gaps:[],items:[],version:0,id:""} satisfies Draft;
+
+export function Submissions({role}:{role:string}){
+  const [params]=useSearchParams();
+  const id=params.get("case")!,period=params.get("period")!;
+  const [revoked,mask]=useState(false);
+  useEffect(()=>{
+    function invalidate(){mask(true);}
+    window.addEventListener("live-revoked",invalidate);
+    return ()=>window.removeEventListener("live-revoked",invalidate);
+  },[]);
+  if(revoked)return <p role="alert">Access changed. Refresh to verify your assignment.</p>;
+  return <Desk scope={{id,period,role}} key={id+period+role}/>;
+}
+
+function Desk({scope}:{scope:Scope}){
+  const [cycle,refresh]=useState(0);
+  const [query,go]=useSearchParams();
+  const path=route(scope),{period,role}=scope;
+  const result=useResult(String(cycle),async signal=>{
+    const job=await api<Engagement>(path,{period});
+    if(job.id!==scope.id||job.period_id!==period)throw Error();
+    const releases=await all<Submission>(path+"/submissions",period,signal);
+    return {job,releases};
+  });
+  if(result.failed)return <p role="alert">Could not verify this assignment. <Link to="/engagements">Return to engagements</Link></p>;
+  if(!result.value)return <p role="status">Checking versions…</p>;
+  const {job,releases}=result.value;
+  const latest=releases[0];
+  const canEdit=role==="analyst"&&(!latest||latest.state==="returned");
+  const selected=releases.find(r=>r.id===query.get("version"))??(canEdit?undefined:latest);
+  const switchTo=(id?:string)=>{
+    const next=new URLSearchParams(query);
+    if(id)next.set("version",id);else next.delete("version");
+    go(next);
+  };
+  return <section className="rvDesk">
+    <div className="rvBar"><FileText/><h1>Submissions</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
+      {!!releases.length&&<select aria-label="Version" value={selected?.id??""} onChange={e=>switchTo(e.target.value)}>
+        {canEdit&&<option value="">Working draft</option>}
+        {releases.map(r=><option key={r.id} value={r.id}>Version {r.number} · {r.state}</option>)}
+      </select>}</div>
+    {selected?<Frozen key={selected.id} version={selected} scope={scope}/>:
+      canEdit?<Editor scope={scope} sent={()=>refresh(n=>n+1)}/>:
+      <article className="rvCard"><h2>No submitted version</h2><p>Only submitted reports are shared with this role.</p></article>}
+  </section>;
+}
+
+function Overview({data}:{data:SubmissionOverview}){
+  return <div className="rvOverview">
+    <div className="rvStats">{(["assets","services","relations","findings","occurrences"] as const).map(k=>
+      <div key={k}><b>{data[k]}</b>{k}</div>)}</div>
+    <details open><summary>Scope &amp; exclusions</summary>
+      <p>{data.scope.limits.join(" · ")}</p><small>Excluded · {data.scope.exclusions.join(" · ")||"None"}</small></details>
+    <details><summary>Activity · {data.tasks.length} tasks, {data.operations.length} operations, {data.attempts.length} attempts</summary>
+      {data.tasks.map(t=><article key={t.id}><strong>#{t.number} · {t.name} · {t.state}</strong>
+        <small>{stamp(t.created_at)}</small>
+        {data.operations.filter(o=>o.task_id===t.id).map(o=><p key={o.id}>{o.position} · {o.source} · {o.state} {o.reason}
+          {data.attempts.filter(a=>a.operation_id===o.id).map(a=>
+            <small key={a.id}>Attempt {a.number} · {stamp(a.started_at)} · {a.outcome}</small>)}</p>)}</article>)}</details>
+    <details open><summary>Cited evidence · {data.receipts.length}</summary>
+      {data.receipts.map(r=><article key={r.id}><strong>EV-{String(r.number).padStart(3,"0")} · {r.original_name}</strong>
+        <code>{r.sha256}</code></article>)}</details>
+  </div>;
+}
+
+function Frozen({version,scope}:{version:Submission;scope:Scope}){
+  const {period}=scope;
+  const path="submissions/"+version.id;
+  const {value,failed}=useResult(path,async signal=>{
+    const meta=await api<SnapshotView>(path,{period});
+    const items=await all<FrozenItem>(path+"/items",period,signal);
+    return {meta,items};
+  });
+  if(failed)return <p role="alert">Submitted version unavailable.</p>;
+  if(!value)return <p>Verifying submitted evidence…</p>;
+  const {meta,items}=value;
+  return <div className="rvGrid" data-frozen>
+    <article className="rvCard"><h2><FileCheck2/>Version {version.number} · {version.state}</h2>
+      <div className="rvScroll"><small>Submitted {stamp(version.submitted_at)}</small>
+        <code>{version.sha256}</code>
+        {meta.blockers.map((problem,i)=><p key={i} role="alert">{problem.message}</p>)}
+        <h3>Executive summary</h3><p>{meta.summary}</p>
+        <h3>Coverage gaps</h3>{meta.gaps.length?meta.gaps.map((g,i)=><p key={i}>{g}</p>):<p>None recorded</p>}
+        <Overview data={meta.overview}/></div></article>
+    <article className="rvCard"><h2>Frozen findings · {items.length}</h2>
+      <div className="rvScroll">{items.map(item=><details key={item.item_id}>
+        <summary>{item.title} · {item.evidence.length} citations</summary>
+        {item.values.map(v=><p key={v.key}><b>{v.key}</b> · {v.value}</p>)}
+        {item.evidence.map((s,i)=><article key={i}><strong>{s.field} · {s.locator}</strong>
+          <small>Reading {short(s.reading_id)} · Receipt {short(s.receipt_id)}</small></article>)}
+      </details>)}</div></article>
+  </div>;
+}
+
+function Editor({scope,sent}:{scope:Scope;sent:()=>void}){
+  const path=route(scope),{period}=scope;
+  const {value,failed}=useResult(path,async signal=>{
+    let draft:Draft=empty;
+    try{draft=await api<Draft>(path+"/draft",{period});}
+    catch(error){if(!(error instanceof Fault&&error.problem.code==="not_found"))throw error;}
+    const rows=await all<Finding>(path+"/findings",period,signal);
+    return {draft,rows};
+  });
+  if(failed)return <p role="alert">Draft unavailable. Refresh to verify access.</p>;
+  if(!value)return <p>Checking draft…</p>;
+  return <Work {...value} path={path} period={period} sent={sent}/>;
+}
+
+type Props={draft:Draft;rows:Finding[];path:string;period:string;sent:()=>void};
+function Work({draft,rows,path,period,sent}:Props){
+  const [saved,commit]=useState(draft);
+  const [summary,write]=useState(draft.summary),[notes,note]=useState(draft.gaps.join("\n"));
+  const [items,select]=useState(draft.items),[preview,show]=useState<Preview>();
+  const [busy,wait]=useState(false),[error,fail]=useState(""),[term,search]=useState("");
+  const command=useRef({signature:"",key:""});
+  const missing=items.filter(key=>!rows.some(r=>r.id===key));
+  const dirty=summary!==saved.summary||notes!==saved.gaps.join("\n")||items.join()!==saved.items.join();
+  const blocker=useBlocker(busy||dirty);
+  useEffect(()=>{
+    if(blocker.state==="blocked"){
+      if(!busy&&window.confirm("Discard unsaved changes to this draft?"))blocker.proceed();else blocker.reset();
+    }
+  },[busy,blocker]);
+  useEffect(()=>{
+    if(!dirty&&!busy)return;
+    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true;};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[dirty,busy]);
+  async function perform(action:"draft"|"preview"|"submissions"){
+    if(busy)return;
+    wait(true);fail("");
+    try{
+      const target=path+"/"+action;
+      if(action==="preview"){
+        show(await api<Preview>(target,{period}));return;
+      }
+      const body=action==="draft"?{summary:summary.trim(),items,gaps:notes.split("\n").map(s=>s.trim()).filter(Boolean)}
+        :{preview_id:preview!.preview_id};
+      const signature=JSON.stringify([action,saved.version,body]);
+      if(signature!==command.current.signature)command.current={signature,key:crypto.randomUUID()};
+      const options={period,key:command.current.key,version:saved.version,body};
+      if(action==="draft"){
+        const result=await api<Draft>(target,{...options,method:"PUT"});
+        commit(result);write(result.summary);note(result.gaps.join("\n"));select(result.items);show(undefined);
+      }else{
+        await api<Submission>(target,{...options,method:"POST"});sent();
+      }
+    }catch(e){
+      if(e instanceof Fault){
+        command.current={key:"",signature:""};show(undefined);
+        fail(e.problem.code==="version_conflict"?"Draft changed elsewhere. Copy your changes before refreshing.":
+          action==="submissions"?"Preview expired or evidence changed. Review a fresh preview before submitting.":
+          "Could not save or verify this draft. Check access and the selected records.");
+      }else fail("No confirmation received. Retry without changes to verify this request.");
+    }finally{wait(false);}
+  }
+  const filtered=rows.filter(r=>r.title.toLowerCase().includes(term.trim().toLowerCase()));
+  return <>
+    {error&&<div role="alert">{error}</div>}
+    <div className="rvGrid">
+      <article className="rvCard">
+        <h2>Working draft <small>{dirty?"Unsaved":saved.version?"Saved · v"+saved.version:"New"}</small></h2>
+        <div className="rvScroll rvEdit">
+          <label>Executive summary<textarea data-summary value={summary} disabled={busy||!!preview} rows={6}
+            maxLength={4000} placeholder="Summarize the verified findings and their impact." onChange={e=>write(e.target.value)}/></label>
+          <label>Coverage gaps<textarea value={notes} disabled={busy||!!preview} rows={3}
+            placeholder="One limitation per line" onChange={e=>note(e.target.value)}/></label>
+          <small>{items.length} {items.length===1?"finding":"findings"} selected · {summary.length} / 4000 characters</small>
+          {!!missing.length&&<button onClick={()=>select(items.filter(k=>!missing.includes(k)))}>Remove {missing.length} unavailable findings</button>}
+        </div>
+        <div className="rvActions">{preview?<button disabled={busy} onClick={()=>show(undefined)}>Return to editor</button>:<>
+          <button data-save-draft disabled={busy||!dirty||!summary.trim()||!!missing.length} onClick={()=>perform("draft")}><Save/>Save draft</button>
+          <button data-preview-draft className="rvPrimary" disabled={busy||dirty||!saved.version||!items.length||!!missing.length}
+            onClick={()=>perform("preview")}><Eye/>Preview</button></>}</div>
+      </article>
+      {preview?<article className="rvCard">
+        <h2>Submission preview <small>Expires {stamp(preview.expires_at)}</small></h2>
+        <div className="rvScroll">
+          {preview.issues.map((issue,i)=><p role="alert" key={i}>{issue.message}</p>)}
+          <Overview data={preview.overview}/>
+          <details><summary>Selected findings</summary>{preview.selected.map(r=>
+            <p key={r.id}>{r.title} · {r.severity} · {r.verdict}</p>)}</details>
+        </div>
+        <div className="rvActions"><span>Reviewer · {preview.overview.reviewer||"Unassigned"}</span>
+          <button data-submit-draft className="rvPrimary" disabled={busy||!!preview.issues.length}
+            onClick={()=>perform("submissions")}><Send/>Submit version</button></div>
+      </article>:<article className="rvCard">
+        <h2>Findings <small>{items.length} / {rows.length} selected</small></h2>
+        <input aria-label="Filter findings" type="search" placeholder="Filter findings…" value={term} onChange={e=>search(e.target.value)}/>
+        <div className="rvScroll">{filtered.map(r=>
+          <label className="rvRow" key={r.id}><input type="checkbox" data-include checked={items.includes(r.id)}
+            disabled={busy||items.length>=500&&!items.includes(r.id)} onChange={e=>select(e.target.checked?[...items,r.id]:items.filter(k=>k!==r.id))}/>
+            <span>{r.title}<small>{r.severity} · {r.verdict.replace("_"," ")} · {short(r.id)}</small></span></label>)}
+          {!filtered.length&&<p>No matching findings.</p>}</div>
+        <div className="rvActions">
+          <button disabled={busy} onClick={()=>select([])}>Clear</button>
+          <button disabled={busy} onClick={()=>select(rows.filter(r=>r.verdict==="confirmed").slice(0,500).map(r=>r.id))}>
+            {rows.filter(r=>r.verdict==="confirmed").length>500?"Select first 500 confirmed":"Select confirmed"}</button>
+        </div>
+      </article>}
+    </div>
+  </>;
+}

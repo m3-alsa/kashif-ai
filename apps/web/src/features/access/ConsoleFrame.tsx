@@ -7,11 +7,11 @@ import {Inbox} from "../live/Inbox";
 import "./console.css";
 
 type Destination=[string,string,LucideIcon];
-const cases=["/composer","/monitor","/workspace","/files","/assets","/findings"];
+const cases=["/composer","/monitor","/workspace","/files","/assets","/findings","/submissions"];
 const destinations:Destination[]=[
   ["/engagements","Overview",BriefcaseBusiness],["/composer","Tasks",ClipboardList],
   ["/workspace","Operations",Activity],["/files","Evidence",FileCheck2],["/assets","Assets",Network],
-  ["/findings","Findings",ShieldAlert]
+  ["/findings","Findings",ShieldAlert],["/submissions","Submissions",ClipboardList]
 ];
 
 /** Preserve the period in every link. The destination must still authorize the request. */
