@@ -71,4 +71,19 @@ def exercise(analyst, reviewer, other, case, period, strict, deposit, submit, wa
     send(right,"undo",409,v+7,w+6,merged["id"])
     totals=api(analyst,case+"/summary"+window,period=period)
     check((totals["rows"],totals["unique_findings"],totals["confirmed"])==(6,4,3),"E07 counts")
+    enriched = route(left)+"/enrichments"
+    refs = api(analyst,"knowledge/revisions?q=CVE-2026-1060")["items"]
+    link = dict(revision_id=refs[0]["id"], explanation="Manual reference review")
+    original = api(analyst,route(left)+suffix,period=period)
+    v = original["version"]
+    api(reviewer,enriched,link,403,period=period,version=v,key=uuid4())
+    api(analyst,enriched,dict(link,revision_id=refs[-1]["id"]),409,period=period,version=v,key=uuid4())
+    token = uuid4()
+    item = api(analyst,enriched,link,201,period=period,version=v,key=token)
+    check(api(analyst,enriched,link,201,period=period,version=v,key=token)==item,"enrichment replay")
+    history_item = api(analyst,enriched+suffix,period=period)["items"][0]
+    check(history_item["prior_version"]==v and history_item["revision_id"]==refs[0]["id"],"missing provenance")
+    selected = api(analyst,route(left)+suffix,period=period)
+    check(selected["verdict"]=="confirmed" and selected["priority"]==3,"enrichment changed judgement")
+    print("D08.2: local reference, stale revision, scope, replay and priority OK",flush=True)
     print("D08.1: E07 6/4/3, verdict proof, exact identity, replay, conflict and undo OK",flush=True)

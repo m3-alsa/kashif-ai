@@ -30,6 +30,19 @@ def exercise():
             dict(action=action,sha256=batch["sha256"],reason="Check reference data",**extra),
             status,period=period,version=batch["version"],key=key or uuid4())
 
+    client = api(owner,"clients",dict(name="Policy lab",reference="POLICY"),201,period=period,key=uuid4())
+    path = "clients/"+client["id"]+"/deadline-policies"
+    policy = dict(calendar="calendar_days", zone="UTC", effective_at="2026-09-01T00:00:00Z",
+                  rules=[dict(severity="critical",days=7)])
+    api(analyst,path,expected=403)
+    api(owner,path,dict(policy,zone="Unknown/Zone"),422,period=period,key=uuid4())
+    api(owner,path,dict(policy,rules=policy["rules"]*2),422,period=period,key=uuid4())
+    api(owner,path,dict(policy,rules=[dict(severity="high",days=True)]),422,period=period,key=uuid4())
+    for n in (1,2):
+        token = uuid4()
+        result = api(owner,path,policy,201,period=period,key=token)
+        check(result==api(owner,path,policy,201,period=period,key=token),"policy replay")
+        check(api(owner,path)["items"][0]["revision"]==n,"policy version")
     preview(sample(),403,analyst,assigned)
     preview(b"id,product\\n1,a",422)
     api(analyst,"knowledge/batches",expected=403)
@@ -50,6 +63,8 @@ def exercise():
     check(api(owner,"knowledge/revisions")["total"]==100,"unexpected number of revisions")
     newer = (HEADER+"CVE-2026-1060,Newer,,,Latest\n").encode()
     decide(preview(newer),"apply")
+    affected = "knowledge/batches/"+published["id"]+"/rows?q=newer"
+    check(api(owner,affected)["total"]==1,"impact preview")
     decide(published,"reverse",409)
     reverse = decide(published,"reverse",preserve_newer=True)
     check(reverse["state"]=="reversed","not reversed")
