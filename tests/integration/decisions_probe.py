@@ -87,5 +87,5 @@ def exercise(analyst, reviewer, other, case, period, strict, deposit, submit, wa
     check(selected["verdict"]=="confirmed" and selected["priority"]==3,"enrichment changed judgement")
     print("D08.2: local reference, stale revision, scope, replay and priority OK",flush=True)
     import submission_probe
-    submission_probe.exercise(analyst,reviewer,other,case,period,receipt,strict,submit,wait,left)
+    submission_probe.exercise(analyst,reviewer,other,case,period,receipt,strict,submit,wait,left,comp['context_id'])
     print("D08.1: E07 6/4/3, verdict proof, exact identity, replay, conflict and undo OK",flush=True)

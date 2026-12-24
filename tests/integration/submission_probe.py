@@ -4,7 +4,7 @@ from uuid import uuid4
 from dictionary_probe import api, check
 
 
-def exercise(analyst, reviewer, other, case, period, receipt, strict, submit, wait, selected):
+def exercise(analyst, reviewer, other, case, period, receipt, strict, submit, wait, selected, context_id):
     draft, preview, versions = (case+"/"+part for part in ("draft","preview","submissions"))
     reviewer_period = api(reviewer,case)["period_id"]
     plan = dict(summary="Office review", items=[selected["id"]], gaps=["Limited to approved records"])
@@ -19,7 +19,7 @@ def exercise(analyst, reviewer, other, case, period, receipt, strict, submit, wa
     check(saved==api(analyst,draft,period=period),"draft not saved")
 
     def replace():
-        result=wait(receipt,submit(receipt,strict),"complete")
+        result=wait(receipt,submit(receipt,strict,context_id),"complete")
         reading="readings/"+result["id"]
         diff=api(analyst,reading+"/comparison",period=period)
         api(analyst,reading+"/apply",dict(comparison_id=diff["comparison_id"],accept_partial=False),
@@ -31,6 +31,7 @@ def exercise(analyst, reviewer, other, case, period, receipt, strict, submit, wa
 
     obsolete=api(analyst,preview,period=period)
     check(not obsolete["issues"] and api(analyst,versions,period=period)["total"]==0,"preview side effect")
+    check(obsolete["selected"][0]["id"]==selected["id"],"preview identity")
     replace()
     send(obsolete,409)
     fresh=api(analyst,preview,period=period)
