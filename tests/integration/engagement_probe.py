@@ -134,6 +134,8 @@ def main():
     check(api(manager,roster)["total"]==4, "lost assignment history")
     dashboard_probe.cross_engagement(write, manager, client, dict(body, dictionary_version_id=latest["id"]),
                                      scope, analyst, other, reviewer)
+    import delivery_probe
+    delivery_probe.exercise(manager,analyst,reviewer,other,path,write,delivery,grants,grant)
     reason = {"reason":"Contract ended"}
     revoke = "authorizations/"+permit["id"]+"/revoke"
     write(revoke, reason, 200, 1)
