@@ -35,6 +35,9 @@ def exercise(analyst, reviewer, other, case, period, strict, deposit, submit, wa
         windows.append(dict(id=batch["id"], version=len(names)+1))
     result = api(analyst, prefix+"?q=F-17", period=period)
     check(result["total"] == 1, "same case split across receipts")
+    check(result["items"][0]["severity"] == "medium", "stale severity from first reading")
+    original = api(analyst, prefix+"?q=F-17&severity=high&batch_id="+windows[0]["id"], period=period)
+    check(original["total"] == 1 and original["items"][0]["severity"]=="high", "lost older window severity")
     route = "findings/"+result["items"][0]["id"]
     check(api(analyst, route+scope, period=period)["verdict"] == "pending", "implicit verdict")
     api(other, route+scope, expected=404, period=str(uuid4()))

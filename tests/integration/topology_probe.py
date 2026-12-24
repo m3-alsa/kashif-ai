@@ -11,6 +11,8 @@ from access.models import Account
 from findings.inventory import listing
 from findings.models import AssetSource, AssetRelation, RelationSource
 from findings.projection_v1 import backfill
+from findings.models import FieldSource, Occurrence
+from findings.results_v1 import backfill as rebuild_results
 
 
 @transaction.atomic
@@ -18,6 +20,10 @@ def main():
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_database(), current_user")
         check(cursor.fetchone()==("kashif_test","kashif_test_migrator"), "unsafe projection test")
+    result_counts = (FieldSource.objects.count(), Occurrence.objects.count())
+    rebuild_results(apps, None)
+    check(min(result_counts) > 0 and result_counts == (FieldSource.objects.count(), Occurrence.objects.count()),
+          "historical replay duplicated occurrences or field citations")
     before = AssetSource.objects.count()
     backfill(apps, None)
     check(before > 0 and AssetSource.objects.count()==before, "historical replay duplicated facts")
