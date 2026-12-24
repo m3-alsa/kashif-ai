@@ -46,4 +46,6 @@ def exercise(analyst, reviewer, other, case, period, receipt, strict, submit, wa
     api(other,route,expected=404,period=period)
     replace()
     check(api(reviewer,route+"/items",period=reviewer_period)==first,"frozen citations changed")
+    import review_probe
+    review_probe.exercise(analyst,reviewer,case,period,reviewer_period,saved,issued,first)
     print("D09.1: draft, replay, stale preview, immutable citations and reviewer access OK",flush=True)
