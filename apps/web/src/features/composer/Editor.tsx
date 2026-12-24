@@ -1,18 +1,28 @@
 import {useEffect,useRef,useState} from "react";
 import {useBlocker,useLocation,useNavigate} from "react-router";
 import {ArrowDown,ArrowUp,CheckCircle2,CircleAlert,Copy,FileCode2,FileJson2,Save,Trash2} from "lucide-react";
-import type {TaskInput,Row,DraftSaved} from "../../../../../docs/api/contracts";
+import type {TaskInput,Row,DraftSaved,Preflight} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {sources,type Source} from "../readers/library";
 import {Confirmation} from "./Confirmation";
-import {draft,policies,samples,problem,type CaseData} from "./data";
+import {draft,policies,inputMode,problem,published,type Mode,type CaseData} from "./data";
+import {Deposit} from "../files/Deposit";
+import type {DepositDialog} from "./EvidenceInput";
 import {RowPanel} from "./RowPanel";
 import {Launcher} from "../monitor/Launcher";
 
 type Props={data:CaseData;editable:boolean;base:string;denied:()=>void};
-export function Editor({data,editable,base,denied}:Props){
+export function Editor({data:initial,editable,base,denied}:Props){
+  const [pins,setPins]=useState(initial.pins),[files,setFiles]=useState(initial.files);
+  const data={...initial,pins,files};
   const [value,set]=useState(()=>draft(data.task));
   const {rows,dependencies}=value;
+  const [mode,choose]=useState<Mode>(()=>rows.map(inputMode).find(Boolean)??"evidence");
+  const linked=rows.find(r=>inputMode(r)===mode);
+  const conflict=rows.find(r=>inputMode(r)&&inputMode(r)!==mode);
+  const [deposit,show]=useState<DepositDialog>();
+  const [loading,fetching]=useState(false);
+  const loaded=useRef(new Set(initial.task?.rows.map(r=>r.source)));
   const location=useLocation();
   const [active,select]=useState(rows.find(r=>r.row_id===location.state?.active)?.row_id??rows[0]?.row_id);
   const [dirty,mark]=useState(false);
@@ -22,15 +32,17 @@ export function Editor({data,editable,base,denied}:Props){
   const [saved,complete]=useState<DraftSaved>();
   const go=useNavigate();
   const dialog=useRef<HTMLDialogElement>(null);
-  const guard=useBlocker(dirty||busy||!!pending);
+  const guard=useBlocker(dirty||busy||!!pending||!!deposit);
   const current=rows.find(r=>r.row_id===active);
   const missing=rows.filter(r=>problem(r,data.pins)).length;
   const [checking,lock]=useState(false);
-  const locked=!editable||busy||!!pending||checking;
-  const demo=rows.length>0&&rows.every(r=>r.source&&r.inputs?.[0]?.receipt_id===samples[r.source as Source].id);
+  const [plan,review]=useState<Preflight>();
+  const locked=!editable||busy||!!pending||checking||loading;
+  const demo=mode==="training";
   useEffect(()=>{
+    if(deposit&&guard.state==="blocked"){guard.reset();return;}
     if(guard.state==="blocked")dialog.current?.showModal();else dialog.current?.close();
-  },[guard.state]);
+  },[guard,deposit]);
   useEffect(()=>{
     if(!dirty&&!busy&&!pending)return;
     const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true;};
@@ -43,13 +55,27 @@ export function Editor({data,editable,base,denied}:Props){
 
   function change(patch:Partial<TaskInput>){
     if(locked)return;
-    set({...value,...patch});mark(true);fail("");
+    set({...value,...patch});mark(true);fail("");review(undefined);
   }
-  function append(source:Source,original?:Row){
-    const available=data.pins.filter(p=>p.available&&p.reader.source===source);
+  async function addSource(source:Source,original?:Row,replace?:Row){
+    if(locked)return;
+    let choices=pins;
+    if(!loaded.current.has(source)){
+      fetching(true);
+      try{
+        choices=[...pins,...await published(data.readers,new Set([source]))];
+        loaded.current.add(source);setPins(choices);
+      }catch{
+        fail("Could not load published revisions. Choose the source again to retry.");return;
+      }finally{fetching(false);}
+    }
+    const available=choices.filter(p=>p.available&&p.reader.source===source);
     const row:Row={row_id:crypto.randomUUID(),source,inputs:[],
       profile_version_id:original?original.profile_version_id:available.length===1?available[0].profile.id:undefined,
       overrides:original?.overrides?.map(option=>({...option}))??[]};
+    if(replace){
+      change({rows:rows.map(r=>r===replace?{...row,row_id:r.row_id}:r)});return;
+    }
     change({rows:[...rows,row]});select(row.row_id);
   }
   function move(index:number,delta:number){
@@ -63,7 +89,7 @@ export function Editor({data,editable,base,denied}:Props){
     change({rows:next,dependencies:dependencies.filter(d=>d.consumer!==id&&d.provider!==id)});
   }
   async function save(){
-    if(busy||!editable||!dirty||!value.name.trim())return;
+    if(busy||checking||loading||conflict||!editable||!dirty||!value.name.trim())return;
     const key=pending||crypto.randomUUID();
     wait(true);fail("");
     try{
@@ -85,7 +111,7 @@ export function Editor({data,editable,base,denied}:Props){
       preserve(key);fail("Save outcome unknown. Retry this same request to check the saved draft.");
     }finally{wait(false);}
   }
-  return <form data-composer onSubmit={e=>{e.preventDefault();void save();}}>
+  return <><form data-composer onSubmit={e=>{e.preventDefault();void save();}}>
     <div className="cFields box">
       <label>Task name<input required name="task-name" disabled={locked} maxLength={240} placeholder="Name the review"
         value={value.name} onChange={e=>change({name:e.target.value})}/></label>
@@ -94,13 +120,24 @@ export function Editor({data,editable,base,denied}:Props){
         {Object.entries(policies).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label>
       <div className="cActions">
         <small aria-live="polite">{busy?"Saving…":dirty?"Unsaved edits":data.task?"Saved · v"+data.task.version:"New draft"}</small>
-        {editable&&<button className="primary" data-save-task type="submit" disabled={checking||busy||!dirty||!value.name.trim()}>
+        {editable&&<button className="primary" data-save-task type="submit" disabled={checking||busy||loading||!!conflict||!dirty||!value.name.trim()}>
           <Save/>{pending?"Retry save":"Save draft"}</button>}
       </div>
     </div>
+    <div className="cMode box" data-mode={mode}>
+      <label>Input mode<select name="input-mode" disabled={locked||!!linked||!!conflict} value={mode}
+        onChange={e=>{review(undefined);choose(e.target.value as Mode);}}>
+        <option value="evidence">Saved evidence</option><option value="training">Training</option>
+      </select></label>
+      <p>{demo?"Synthetic samples only. Runs are separate from client evidence.":"Link saved originals and verify a working copy before confirmation."}
+        {editable&&linked&&" Clear linked inputs to change mode."}</p>
+    </div>
+    {conflict&&<p role="alert">Operation #{rows.indexOf(conflict)+1} mixes training and saved evidence. Remove or replace its input before saving.</p>}
+    {loading&&<small role="status">Loading published revisions…</small>}
     {error&&<p role="alert">{error}</p>}
-    {editable&&data.task&&!dirty&&!demo&&<Confirmation data={data} busy={checking} lock={lock} select={select} denied={denied}/>}
-    {editable&&data.task&&demo&&<Launcher task={data.task} period={data.job.period_id} caseId={data.job.id}
+    {editable&&data.task&&!dirty&&!conflict&&!demo&&<Confirmation data={data} busy={checking||loading}
+      lock={lock} select={select} denied={denied} plan={plan} review={review}/>}
+    {editable&&data.task&&!conflict&&demo&&<Launcher task={data.task} period={data.job.period_id} caseId={data.job.id}
       blocked={dirty||locked?"Save changes first":!rows.length||missing?"Link each sample and reader first":
         rows.length>50?"Sample runs support up to 50 operations":""}/>}
     <div className="cLayout">
@@ -108,19 +145,19 @@ export function Editor({data,editable,base,denied}:Props){
         <div className="cBar"><h2>Operations · {rows.length}</h2><small aria-live="polite">
           {missing?missing+(missing===1?" needs review":" need review"):rows.length?"All inputs linked":"No inputs"}</small></div>
         {editable&&<div className="cAdd">{(["nmap","nuclei"] as const).map(source=>
-          <button type="button" data-add={source} key={source} onClick={()=>append(source)} disabled={locked||rows.length>=500}>
+          <button type="button" data-add={source} key={source} onClick={()=>addSource(source)} disabled={locked||rows.length>=500}>
             {source==="nmap"?<FileCode2/>:<FileJson2/>} + {sources[source].name} <small>{sources[source].format}</small>
           </button>)}</div>}
-        {!rows.length&&<p>Add an operation for each saved file you want to review.</p>}
+        {!rows.length&&<p>Add an operation for each {demo?"training sample":"saved file"} you want to review.</p>}
         {rows.map((r,i)=>{
           const pin=data.pins.find(p=>p.profile.id===r.profile_version_id);
-          const issue=problem(r,data.pins);
+          const issue=inputMode(r)&&inputMode(r)!==mode?"Mixed input · replace or remove":problem(r,data.pins);
           const parents=dependencies.filter(e=>e.consumer===r.row_id).map(e=>rows.findIndex(o=>o.row_id===e.provider)+1);
           return <div key={r.row_id} className={"cRow"+(r.row_id===active?" chosen":"")} data-row={r.row_id}>
             <button className="cPick" type="button" aria-pressed={active===r.row_id} onClick={()=>select(r.row_id)}>
               <span className="cIndex">{String(i+1).padStart(2,"0")}</span>
               <span><strong>{r.source?sources[r.source as Source].name:"Select source"} {pin&&" · r"+pin.profile.revision}</strong>
-                <small className={issue?"cWarn":""}>{issue?<CircleAlert/>:<CheckCircle2/>} {issue||(data.files.some(f=>f.id===r.inputs?.[0]?.receipt_id)?"Receipt linked":"Sample linked")}
+                <small className={issue?"cWarn":""}>{issue?<CircleAlert/>:<CheckCircle2/>} {issue||(demo?"Training sample linked":"Receipt linked")}
                   {!!r.overrides?.length&&" · "+r.overrides.length+" changed"}</small>
                 {!!parents.length&&<small>After {parents.map(n=>"#"+n).join(", ")}</small>}</span>
             </button>
@@ -128,13 +165,16 @@ export function Editor({data,editable,base,denied}:Props){
               <button type="button" aria-label={"Move up "+(i+1)} disabled={locked||i===0} onClick={()=>move(i,-1)}><ArrowUp/></button>
               <button type="button" aria-label={"Move down "+(i+1)} disabled={locked||i===rows.length-1} onClick={()=>move(i,1)}><ArrowDown/></button>
               <button type="button" title="Copy reading options without the input or links" aria-label={"Duplicate "+(i+1)} disabled={locked||!r.source||pin?.available===false||rows.length>=500}
-                onClick={()=>append(r.source as Source,r)}><Copy/></button>
+                onClick={()=>addSource(r.source as Source,r)}><Copy/></button>
               <button type="button" title="Remove operation and its links" aria-label={"Remove "+(i+1)} disabled={locked} onClick={()=>remove(r.row_id)}><Trash2/></button>
             </div>}
           </div>;
         })}
       </section>
-      {current?<RowPanel data={data} row={current} value={value} change={change} locked={locked} pins={data.pins}/>:
+      {current?<RowPanel key={current.row_id} data={data} row={current} value={value} change={change} locked={locked}
+        blocker={plan?.issues.find(issue=>issue.row_id===current.row_id)?.message}
+        mode={mode} show={show} denied={denied} switchSource={source=>addSource(source,undefined,current)}
+        remember={file=>setFiles(prev=>[file,...prev.filter(f=>f.id!==file.id)])}/>:
         <section className="box cEmpty"><FileCode2/><h2>Operation settings</h2>
           <p>Select a row to review its reader revision, input and dependencies.</p></section>}
     </div>
@@ -143,5 +183,8 @@ export function Editor({data,editable,base,denied}:Props){
       <div className="cBar"><button type="button" data-keep onClick={()=>guard.reset?.()}>Keep editing</button>
         <button type="button" disabled={busy} onClick={()=>guard.proceed?.()}>Leave</button></div>
     </dialog>
-  </form>;
+  </form>
+  {deposit&&<Deposit {...deposit} embedded engagement={data.job.id} period={data.job.period_id}
+    close={()=>show(undefined)} saved={(result,details)=>{show(undefined);deposit.saved(result,details);}}/>}
+  </>;
 }

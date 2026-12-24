@@ -13,6 +13,12 @@
 .cTask span {font-size:.9rem; color:var(--copy)}
 .composer .cFields,.cLayout,.cPair,.cAdd {display:grid; gap:16px; align-items:start}
 .composer .cFields {grid-template-columns:1.45fr 1fr auto; align-items:end; padding:18px 22px}
+.composer .cMode {display:grid; grid-template-columns:minmax(180px,26%) 1fr; align-items:center; gap:16px; padding:14px 22px}
+.composer .cMode[data-mode=training] {background:#fff8e8; border-color:#ddc59a}
+.composer .cMode p {font-size:.9rem; line-height:1.5}
+.composer .evPicker {display:grid; gap:12px; padding-top:10px; border-top:1px solid #c4d7e6}
+.composer .evSource button {white-space:normal}
+.composer .evSource [data-copy-state=verified] {color:#036857}
 .cActions {flex-wrap:wrap; justify-content:flex-end}
 .cLayout {grid-template-columns:minmax(395px, .92fr) minmax(0, 1.08fr)}
 .cPair {grid-template-columns:1fr 2fr}
@@ -47,7 +53,7 @@
 }
 @media(max-width:600px){
   .composer .box {padding:14px}
-  .cPair,.cSettings .cRule {grid-template-columns:1fr}
+  .cPair,.cSettings .cRule,.composer .cMode {grid-template-columns:1fr}
   .cTools {width:100%; justify-content:flex-end}
   .cTools button {min-height:38px; width:40px}
   .cAdd small {display:none}

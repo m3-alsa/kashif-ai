@@ -6,14 +6,14 @@ import {api,Fault} from "../access/api";
 import type {CaseData} from "./data";
 import "./confirmation.css";
 
-type Props={data:CaseData;busy:boolean;lock:(value:boolean)=>void;select:(id:string)=>void;denied:()=>void};
+type Props={data:CaseData;busy:boolean;lock:(value:boolean)=>void;select:(id:string)=>void;denied:()=>void;
+  plan?:Preflight;review:(plan?:Preflight)=>void};
 
 /** Persist only a request key. A reload must not silently resubmit an uncertain decision. */
-export function Confirmation({data,busy,lock,select,denied}:Props){
+export function Confirmation({data,busy,lock,select,denied,plan,review}:Props){
   const task=data.task!, period=data.job.period_id;
   const path="tasks/"+task.id;
   const storage="confirm:"+period+":"+task.id+":"+task.version;
-  const [plan,review]=useState<Preflight>();
   const [pending,track]=useState(()=>sessionStorage.getItem(storage));
   const [error,fail]=useState("");
   const go=useNavigate();
