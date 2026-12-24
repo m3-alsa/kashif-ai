@@ -56,3 +56,47 @@ class SnapshotItem(Record):
 
     class Meta:
         db_table = "k_snapshot_item"
+
+
+class ReviewDecision(Record):
+    """One immutable reviewer decision per submitted draft and its exact snapshot."""
+
+    draft = reference(DraftVersion)
+    engagement = reference("access.Engagement")
+    snapshot = reference(Snapshot)
+    reviewer = reference("access.Account")
+    authority = reference("access.DecisionContext")
+    accepted = models.BooleanField()
+    reason = models.TextField(null=True)
+    decided_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "k_review_decision"
+
+
+class ReviewNote(Record):
+    """A note can only address one item of a returned submission."""
+
+    decision = reference(ReviewDecision)
+    accepted = models.BooleanField(db_default=False)
+    snapshot = reference(Snapshot)
+    item = reference(SnapshotItem)
+    body = models.TextField()
+
+    class Meta:
+        db_table = "k_review_note"
+
+
+class Report(Versioned):
+    """A report starts from the accepted snapshot, independently of later findings."""
+
+    decision = reference(ReviewDecision)
+    accepted = models.BooleanField(db_default=True)
+    engagement = reference("access.Engagement")
+    editor = reference("access.Account")
+    reference = models.CharField(max_length=80)
+    working_text = models.JSONField(null=True)
+    updated_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "k_report"

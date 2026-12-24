@@ -157,7 +157,7 @@ Preview preview_id:512 version:pos issues:*Issue expires_at:time overview:Submis
 Submission id:uid number:pos snapshot_id:uid sha256:digest submitted_at:time state:submitted|accepted|returned
 FrozenItem item_id:uid occurrence_id:uid title:320 evidence:*Source values:*Option
 Note item_id:uid body:text
-Decision id:uid accepted:flag report_id:uid? reason:text? notes:*Note
+Decision id:uid accepted:flag report_id:uid? reason:text? notes:*Note report_reference?:80? decided_at?:time
 Suggestion id:uid state:queued|working|succeeded|failed|cancelled|timeout model_release:120 job_id:uid version:pos
 SuggestionItem id:uid item_id:uid proposal:text choice:pending|kept|edited|rejected version:pos
 Report id:uid reference:80 version:pos decision_id:uid current_id:uid? correction_id:uid? snapshot_id:uid

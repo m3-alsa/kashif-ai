@@ -31164,6 +31164,24 @@
             },
             "minItems": 0,
             "maxItems": 500
+          },
+          "report_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
           }
         },
         "required": [

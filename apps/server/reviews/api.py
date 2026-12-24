@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from django.core import signing
-from django.db.models import F
+from django.db.models import Case, F, Value, When
 from django.utils.timezone import now
 from rest_framework import serializers
 
@@ -12,11 +12,12 @@ from access.models import Assignment, DecisionContext
 from access.services import Denied, recorded_write, require_version
 from findings.queries import candidates
 from .freeze import capture, digest, originals
-from .models import DraftVersion, Snapshot, SnapshotItem, WorkingDraft
+from . import decision
+from .models import DraftVersion, ReviewDecision, Snapshot, SnapshotItem, WorkingDraft
 
-WRITES = {"saveDraft","submitDraft"}
+WRITES = {"review","saveDraft","submitDraft"}
 PAGES = {"submissions","snapshotItems"}
-READS = {"draft","preview","submission"}
+READS = {"decision","draft","preview","submission"}
 PREVIEW_SALT = "reviews.preview.v1"
 TTL = 600
 
@@ -34,7 +35,7 @@ class Submit(serializers.Serializer):
 def context(request, live, action, pk):
     """Resolve the case from an immutable draft when the URL addresses a submission."""
     cases = visible(request.actor)
-    if action in {"submission","snapshotItems"}:
+    if action in {"submission","snapshotItems","decision","review"}:
         case = found(cases, draftversion__id=pk)
     else:
         case = found(cases, pk=pk)
@@ -51,7 +52,7 @@ def draft_view(row):
 
 def version_view(row):
     return dict(id=row.pk, number=row.number, snapshot_id=row.snapshot_id, sha256=row.fingerprint,
-                submitted_at=row.submitted_at, state="submitted")
+                submitted_at=row.submitted_at, state=row.state)
 
 
 def item_view(item):
@@ -62,7 +63,24 @@ def item_view(item):
 
 def submitted(case):
     return DraftVersion.objects.filter(engagement=case).annotate(
-        snapshot_id=F("snapshot__id"),fingerprint=F("snapshot__sha256"))
+        snapshot_id=F("snapshot__id"),fingerprint=F("snapshot__sha256"),
+        state=Case(When(reviewdecision__accepted=True, then=Value("accepted")),
+                   When(reviewdecision__accepted=False, then=Value("returned")),default=Value("submitted")))
+
+
+def editable(case):
+    """A return opens a new edit without changing any submitted version."""
+    last = submitted(case).order_by("-number").first()
+    require(not last or last.state=="returned")
+    return last
+
+
+def prepare(case, row, last):
+    header, items, issues = capture(case,row)
+    header["previous_id"] = str(last.pk) if last else None
+    if last and row.version<=Snapshot.objects.get(draft=last).frozen["draft_version"]:
+        issues.append(dict(code="correction",path="/draft",message="Save a correction before resubmitting."))
+    return header, items, issues
 
 
 def listing(request, live, action, pk):
@@ -79,17 +97,20 @@ def working(case, actor, period):
 
 def read(request, live, action, pk):
     case, period = context(request,live,action,pk)
+    if action=="decision":
+        return decision.view(found(ReviewDecision.objects.all(),draft_id=pk,engagement=case))
     if action=="submission":
+        version = submitted(case).get(pk=pk)
         snapshot = found(Snapshot.objects.all(),draft_id=pk,engagement=case)
         header = snapshot.frozen
         problems = originals(case,{r["id"] for r in header["receipts"]})
-        return dict(submission=version_view(submitted(case).get(pk=pk)),summary=header["summary"],
-                    gaps=header["gaps"],blockers=problems,can_accept=not problems and request.actor.role=="reviewer",
+        return dict(submission=version_view(version),summary=header["summary"],
+                    gaps=header["gaps"],blockers=problems,can_accept=version.state=="submitted" and not problems and request.actor.role=="reviewer",
                     overview=overview(header))
     row = working(case,request.actor,period)
     if action=="draft":
         return draft_view(row)
-    header, items, issues = capture(case,row)
+    header, items, issues = prepare(case,row,editable(case))
     token = signing.dumps(digest([header,items]),salt=PREVIEW_SALT)
     return dict(preview_id=token,version=row.version,issues=issues,expires_at=now()+timedelta(seconds=TTL),
                 overview=overview(header), selected=[dict(id=key,title=value["title"],
@@ -103,6 +124,7 @@ def overview(header):
 
 
 def save(case,actor,period,version,data):
+    editable(case)
     row = WorkingDraft.objects.select_for_update().filter(engagement=case).first()
     own = row and row.editor_id==actor.pk and row.body["period"]==str(period)
     if own:
@@ -121,12 +143,12 @@ def save(case,actor,period,version,data):
 def submit(request, case, assignment, version, data):
     row = working(case,request.actor,assignment.pk)
     require_version(row,version)
-    require(not DraftVersion.objects.filter(engagement=case).exists())
+    last = editable(case)
     try:
         expected = signing.loads(data["preview_id"],salt=PREVIEW_SALT,max_age=TTL)
     except signing.BadSignature:
         raise Denied("invalid_transition",409) from None
-    header, items, issues = capture(case,row)
+    header, items, issues = prepare(case,row,last)
     require(not issues and digest([header,items])==expected)
     # Reauthorize after reading files. Expiration during preflight must block publication.
     require(visible(request.actor).filter(pk=case.pk,period=assignment.pk).exists())
@@ -135,7 +157,8 @@ def submit(request, case, assignment, version, data):
         scope_version_id=case.scope_version_id,authorization_id=case.scope_version.authorization_id,
         actor=request.actor,actor_role=request.actor.role,action="submitDraft",decided_at=stamp)
     request.decision_context_id = authority.pk
-    draft = DraftVersion.objects.create(engagement=case,number=1,submitted_by=request.actor,
+    draft = DraftVersion.objects.create(engagement=case,number=last.number+1 if last else 1,
+        previous=last,submitted_by=request.actor,
         authority=authority,submitted_at=stamp,summary={"text":header["summary"]})
     snapshot = Snapshot.objects.create(engagement=case,draft=draft,frozen=header,contract_version=1,sha256=expected)
     SnapshotItem.objects.bulk_create([SnapshotItem(snapshot=snapshot,engagement=case,
@@ -151,17 +174,23 @@ def write(request, live, action, pk):
     saving = action=="saveDraft"
     raw = request.headers.get("X-Expected-Version","")
     version = 0 if saving and raw=="0" else number(raw,9007199254740991)
-    data = payload(request,action,DraftInput if saving else Submit)
+    reviewing = action=="review"
+    data = decision.parse(request) if reviewing else payload(request,action,DraftInput if saving else Submit)
+    model = ReviewDecision if reviewing else WorkingDraft if saving else DraftVersion
 
     def apply():
+        if reviewing:
+            return decision.decide(request,case,assignment,pk,version,data)
         if saving:
             return save(case,request.actor,period,version,data)
         return submit(request,case,assignment,version,data)
 
-    result = recorded_write(request,assignment,action,key,version,data,WorkingDraft if saving else DraftVersion,apply)
+    result = recorded_write(request,assignment,action,key,version,data,model,apply)
     if isinstance(result,Denied):
         return result
     request.target = result
+    if reviewing:
+        return decision.view(result)
     if saving:
         require(result.body["period"]==str(period))
         return draft_view(result)

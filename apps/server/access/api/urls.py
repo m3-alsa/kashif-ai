@@ -9,6 +9,7 @@ urlpatterns = [
         ("engagements/<uuid:pk>/draft", {"GET":"draft","PUT":"saveDraft"}),
         ("engagements/<uuid:pk>/preview", {"GET":"preview"}),
         ("engagements/<uuid:pk>/submissions", {"GET":"submissions","POST":"submitDraft"}),
+        ("submissions/<uuid:pk>/decision", {"GET":"decision","POST":"review"}),
         ("submissions/<uuid:pk>", {"GET":"submission"}),
         ("submissions/<uuid:pk>/items", {"GET":"snapshotItems"}),
         ("proposals", {"GET":"proposals", "POST":"propose"}),
