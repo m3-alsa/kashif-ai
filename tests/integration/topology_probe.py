@@ -47,7 +47,13 @@ def main():
     backfill(apps, None)
     check(before > 0 and AssetSource.objects.count()==before, "historical replay duplicated facts")
     records = AssetSource.objects.filter(field="address",value="192.0.2.1",service_id=None)
-    first, second = list(records.order_by("id")[:2])
+    # One asset may have several citations. UUID ordering cannot guarantee two endpoints.
+    records = records.filter(observation__reading__context__current_reading_id=F("observation__reading_id"))
+    first = records.order_by("id").first()
+    check(first is not None, "missing current address citation")
+    second = records.filter(engagement_id=first.engagement_id, client_id=first.client_id).exclude(
+        asset_id=first.asset_id).order_by("id").first()
+    check(second is not None, "expected distinct assets for the same reported address")
     scope = dict(client_id=first.client_id, engagement_id=first.engagement_id)
     edge = AssetRelation.objects.create(client_id=first.client_id, from_asset=first.asset,
         to_asset=second.asset, kind="test-only", state="inferred")
