@@ -1,6 +1,6 @@
-import {useEffect,useRef,useState,type ReactNode} from "react";
+import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
-import {Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
+import {ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
   KeyRound,LayoutDashboard,Library,Database,Menu,Network,ShieldAlert,PanelLeftClose,PanelLeftOpen,ShieldCheck,Users,X,type LucideIcon} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
 import {Inbox} from "../live/Inbox";
@@ -14,9 +14,19 @@ const destinations:Destination[]=[
   ["/findings","Findings",ShieldAlert],["/submissions","Submissions",ClipboardList],["/reports","Reports",FileCheck2]
 ];
 
+type CaseRef={id:string;period:string;canCreate:boolean};
+const CaseContext=createContext<(value?:CaseRef)=>void>(()=>{});
+type Child={to:string;name:string;current:boolean;icon?:LucideIcon};
+
 /** Preserve the period in every link. The destination must still authorize the request. */
-export function CaseTabs({id,period,active=true}:{id:string;period:string;active?:boolean}){
+export function CaseTabs({id,period,active=true,canCreate=true}:{id:string;period:string;active?:boolean;canCreate?:boolean}){
   const {pathname}=useLocation();
+  const publish=useContext(CaseContext);
+  useEffect(()=>{
+    if(!active)return;
+    publish({id,period,canCreate});
+    return ()=>publish();
+  },[id,period,canCreate,publish,active]);
   const suffix="?"+new URLSearchParams({case:id,period});
   return <div className="caseTabs" role="navigation" aria-label="Engagement sections">
     {destinations.slice(0,active?destinations.length:2).map(([path,label,Icon])=>
@@ -32,6 +42,8 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const query=new URLSearchParams(search);
   const id=query.get("case"),period=query.get("period"),inCase=cases.includes(pathname);
   const manager=session.user.role==="manager";
+  const [context,publish]=useState<CaseRef>();
+  const [expanded,toggle]=useState<Record<string,boolean>>({});
   const [narrow,collapse]=useState(false);
   const drawer=useRef<HTMLDialogElement>(null);
   const [mobile,open]=useState(false);
@@ -42,6 +54,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const title=pathname==="/engagements"?"Engagements":pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":
     [...work,...resources,...admin,...destinations].find(([path])=>path===(inCase?pathname:active))?.[1]??"Account";
   useEffect(()=>{
+    toggle({});
     document.title=title+" · kashif AI";
     drawer.current?.close();
     open(false);
@@ -52,9 +65,60 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
     media.addEventListener("change",close);
     return ()=>media.removeEventListener("change",close);
   },[]);
+  function childrenFor(parent:string):Child[]{
+    const tab=query.get("tab");
+    if(parent==="/engagements"&&context&&active===parent){
+      const suffix="?"+new URLSearchParams({case:context.id,period:context.period});
+      const list:Child[]=[];
+      const analyst=session.user.role==="analyst";
+      const current=pathname==="/monitor"?"/workspace":pathname;
+      for(const [path,name,icon] of destinations){
+        const alt=path==="/composer"&&query.get("task")==="new"?"new":
+          path==="/assets"&&query.get("view")==="table"?"table":
+          analyst&&path==="/findings"&&query.get("view")==="compare"?"compare":"";
+        list.push({name,icon,to:path+suffix,current:current===path&&!alt});
+        if(path==="/composer"&&analyst&&context.canCreate)
+          list.push({name:"New task",icon:Plus,to:path+suffix+"&task=new",current:pathname===path&&alt==="new"});
+        if(path==="/assets"&&current===path)list.push({name:"Asset table",to:path+suffix+"&view=table",current:alt==="table"});
+        if(path==="/findings"&&analyst&&current===path)
+          list.push({name:"Compare batches",to:path+suffix+"&view=compare",current:alt==="compare"});
+      }
+      return list;
+    }
+    if(parent==="/integrations")return ["nmap","nuclei"].map(source=>{
+      const to=parent+"/"+source;
+      return {name:source==="nmap"?"Nmap XML":"Nuclei JSONL",to,current:pathname===to};
+    });
+    if(parent==="/components")return ["ready","degraded","unavailable","unknown","stale","disabled"].map(s=>({
+      name:s[0].toUpperCase()+s.slice(1),to:parent+"?status="+s,current:pathname===parent&&query.get("status")===s
+    }));
+    const tabs=parent==="/knowledge"?(manager?["Imports","References","Suggestions","Deadlines"]:["References","Suggestions"]):
+      parent==="/followups"?["Responsibility","Deadline","Risk","Proof","History"]:[];
+    return tabs.map(name=>{
+      const params=new URLSearchParams({tab:name});
+      const cycle=query.get("cycle");
+      if(parent==="/followups"&&pathname===parent&&period&&cycle){
+        params.set("cycle",cycle);params.set("period",period);
+      }
+      return {name,to:parent+"?"+params,current:pathname===parent&&(tab??tabs[0])===name};
+    });
+  }
   function group(label:string,links:Destination[]){
-    return <><h3>{label}</h3>{links.map(([to,name,Icon])=>
-      <Link key={to} to={to} aria-label={name} title={name} aria-current={active===to?"page":undefined}><Icon/><span>{name}</span></Link>)}</>;
+    return <><h3>{label}</h3>{links.map(([to,name,Icon])=>{
+      const items=childrenFor(to),selected=active===to;
+      const visible=expanded[to]??selected;
+      return <div className="railGroup" key={to} data-selected={selected}>
+        <div className="railHead">
+          <Link to={to} aria-label={name} title={name} aria-current={selected?"page":undefined}><Icon/><span>{name}</span></Link>
+          {!!items.length&&<button type="button" aria-label={name+" sections"} aria-expanded={visible}
+            onClick={()=>toggle({...expanded,[to]:!visible})}><ChevronDown/></button>}
+        </div>
+        {!!items.length&&visible&&<div className="railChildren" role="group" aria-label={name}>
+          {items.map(({to:href,name:text,current,icon:Glyph})=>
+            <Link key={href} to={href} aria-current={current?"page":undefined}>{Glyph?<Glyph/>:<i/>}{text}</Link>)}
+        </div>}
+      </div>;
+    })}</>;
   }
   const menu=(compact:boolean)=><>
     <div className="appBrand"><Link to="/" aria-label="kashif AI home"><img src="/logo.png" alt="kashif AI"/><img className="appMark" src="/mark.png" alt=""/></Link>
@@ -92,8 +156,10 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
         <div className="accountBadge"><bdi>{session.user.display_name}</bdi><small>{session.user.role}</small></div>
       </header>
       <main id="app-main" tabIndex={-1}>
+        <CaseContext.Provider value={publish}>
         {inCase&&id&&period&&<CaseTabs id={id} period={period}/>}
         {children}
+        </CaseContext.Provider>
       </main>
     </div>
   </div>;

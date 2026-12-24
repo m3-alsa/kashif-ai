@@ -48,11 +48,12 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
   if(!data)return <p role="status">Loading tasks…</p>;
   const {job,scope,tasks,task}=data;
   return <section className="composer" hidden={masked} inert={masked}>
-    <div className="cBar">
+    <div className="cBar cBack">
       <Link to={selected?base:"/engagements?case="+id+"&period="+period}><ArrowLeft/> {selected?"All tasks":job.name}</Link>
       <span>{job.client_name} / {job.reference} {selected!=="new"&&<>· {tasks.length} {tasks.length===1?"task":"tasks"}</>}</span>
     </div>
     <div className="cBar">
+      {selected&&<Link className="cReturn" to={base}><ArrowLeft/>All tasks</Link>}
       <h1>{task?"Task #"+task.number:selected?"New staged task":"Staged tasks"}</h1>
       {!selected&&<Link className="button" data-workspace to={base.replace("/composer","/workspace")}>Operations workspace</Link>}
       {!selected&&analyst&&<Link className="button primary" data-new-task to={base+"&task=new"}><Plus/> New task</Link>}

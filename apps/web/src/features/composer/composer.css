@@ -61,3 +61,30 @@
   .cSettings {padding:10px}
   .cAdd button {font-size:.82rem; gap:6px}
 }
+
+.composer .cReturn{display:none}
+/* One desktop workspace. Long operation lists, details and preflight each scroll independently. */
+@media(min-width:1101px) and (min-height:680px){
+  .console #app-main:has([data-composer]){padding:12px 20px;height:calc(100dvh - 67px);display:flex;flex-direction:column;overflow:auto}
+  .appFrame:not(.appCompact) #app-main:has([data-composer])>.caseTabs{display:none}
+  .composer:not([hidden]):has([data-composer]){min-height:0;flex:1;display:flex;flex-direction:column;gap:9px}
+  .composer:has([data-composer])>.cBack{display:none}
+  .composer:has([data-composer]) h1{font-size:1.35rem;margin-right:auto}
+  .composer:has([data-composer]) .cReturn{display:flex;gap:5px;align-items:center;border-right:1px solid #cbd5e0;padding-right:12px}
+  .composer:has([data-composer]) .cScope{font-size:.79rem;padding:9px 14px;gap:5px 18px;border-radius:7px}
+  .console .composer form[data-composer]{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px}
+  .console .composer form[data-composer] .box{padding:10px 14px;gap:10px}
+  .console .composer form[data-composer] label{font-size:.82rem;gap:4px}
+  .console .composer form[data-composer] :is(input:not([type=checkbox]),select,button){min-height:33px;padding:6px 9px;font-size:.86rem;margin-top:0}
+  .console .composer form[data-composer] .cMode{grid-template-columns:172px 1fr}
+  .console .composer .cLayout{min-height:185px;flex:1;align-items:stretch;gap:12px;grid-template-columns:minmax(360px,.84fr) minmax(0,1.16fr)}
+  .composer .cLayout>.box{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;align-content:start}
+  .composer .cList .cRow{padding:5px 8px}
+  .composer .cSettings{padding:10px;gap:6px}
+  .composer .mLaunch{padding:6px 12px}
+  .composer .evidencePlan{max-height:26dvh;overflow:auto;flex:none}
+  .composer .evidencePlan h2{margin-bottom:1px}
+  .composer .cList .cAdd{position:sticky;top:-10px;z-index:1;background:white;padding-block:3px}
+  .composer .cLayout .cEmpty{align-content:center}
+  .composer .cPick small{margin-top:2px}
+}

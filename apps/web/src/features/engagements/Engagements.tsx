@@ -112,7 +112,7 @@ export function Engagements({session}:{session:Session}) {
             <Link className="button primary" data-case-new to={"/composer?case="+j.id+"&period="+j.period_id+"&task=new"}><Plus/> New task</Link>
           </div>}
           {j.status==="closed"&&<Link to={"/reports?"+new URLSearchParams({case:j.id,period:j.period_id})}>Open report archive</Link>}
-          {active&&<CaseTabs id={j.id} period={j.period_id} active={active}/>}
+          {active&&<CaseTabs id={j.id} period={j.period_id} active={active} canCreate={!suspended}/>}
           {active&&session.user.role==="analyst"&&suspended&&<p role="alert">This assignment is outside its authorized dates.</p>}
             {j.dictionary_version_id&&<Link data-pinned to={"/dictionary?revision="+j.dictionary_version_id}>
             {draft?"Selected dictionary":"Pinned dictionary"}{j.dictionary_version_id===data.edition?.id?" · Revision "+data.edition.revision:""}

@@ -4,6 +4,10 @@ import {ArrowDown,ArrowUp,CheckCircle2,CircleAlert,Copy,FileCode2,FileJson2,Save
 import type {TaskInput,Row,DraftSaved,Preflight} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {sources,type Source} from "../readers/library";
+import {SampleLink} from "../readers/Kit";
+import {TestBatch} from "./TestBatch";
+import {PrepareCopies} from "./PrepareCopies";
+import {samples} from "./data";
 import {Confirmation} from "./Confirmation";
 import {draft,policies,inputMode,problem,published,type Mode,type CaseData} from "./data";
 import {Deposit} from "../files/Deposit";
@@ -32,17 +36,20 @@ export function Editor({data:initial,editable,base,denied}:Props){
   const [saved,complete]=useState<DraftSaved>();
   const go=useNavigate();
   const dialog=useRef<HTMLDialogElement>(null);
-  const guard=useBlocker(dirty||busy||!!pending||!!deposit);
+  const [preparing,prepare]=useState(false);
+  const [copyTick,refreshCopies]=useState(0);
+  const originals=[...new Set(rows.filter(r=>inputMode(r)==="evidence").map(r=>r.inputs![0].receipt_id))];
+  const guard=useBlocker(dirty||busy||!!pending||!!deposit||preparing);
   const current=rows.find(r=>r.row_id===active);
   const missing=rows.filter(r=>problem(r,data.pins)).length;
   const [checking,lock]=useState(false);
   const [plan,review]=useState<Preflight>();
-  const locked=!editable||busy||!!pending||checking||loading;
+  const locked=!editable||preparing||busy||!!pending||checking||loading;
   const demo=mode==="training";
   useEffect(()=>{
-    if(deposit&&guard.state==="blocked"){guard.reset();return;}
+    if((deposit||preparing)&&guard.state==="blocked"){guard.reset();return;}
     if(guard.state==="blocked")dialog.current?.showModal();else dialog.current?.close();
-  },[guard,deposit]);
+  },[guard,deposit,preparing]);
   useEffect(()=>{
     if(!dirty&&!busy&&!pending)return;
     const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true;};
@@ -78,6 +85,28 @@ export function Editor({data:initial,editable,base,denied}:Props){
     }
     change({rows:[...rows,row]});select(row.row_id);
   }
+  const testSources=[...new Set(rows.map(r=>r.source).filter((s):s is Source=>s==="nmap"||s==="nuclei"))];
+  async function train(){
+    if(locked||originals.length||rows.length>50)return;
+    const targets:Row[]=rows.length?rows:["nmap","nuclei"].map(source=>({row_id:crypto.randomUUID(),source,overrides:[]}));
+    const needed=new Set(targets.map(r=>r.source).filter((s):s is string=>!!s&&!loaded.current.has(s)));
+    fetching(true);
+    try{
+      const choices=[...pins,...await published(data.readers,needed)];
+      setPins(choices);needed.forEach(s=>loaded.current.add(s));
+      const next=targets.map(row=>{
+        const source=row.source as Source;
+        if(!source)return row;
+        const available=choices.filter(p=>p.available&&p.reader.source===source);
+        return {...row,profile_version_id:row.profile_version_id??(available.length===1?available[0].profile.id:undefined),
+          inputs:[{role:"primary" as const,receipt_id:samples[source].id}]};
+      });
+      choose("training");
+      change({name:value.name.trim()?value.name:"Office training",rows:next});
+      select((next.find(r=>problem(r,choices))??next[0]).row_id);
+    }catch{fail("Could not load the sample readers. Check File readers and retry.");}
+    finally{fetching(false);}
+  }
   function move(index:number,delta:number){
     const next=rows.slice();
     next.splice(index+delta,0,...next.splice(index,1));
@@ -89,7 +118,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
     change({rows:next,dependencies:dependencies.filter(d=>d.consumer!==id&&d.provider!==id)});
   }
   async function save(){
-    if(busy||checking||loading||conflict||(demo&&!linked)||!editable||!dirty||!value.name.trim())return;
+    if(preparing||busy||checking||loading||conflict||(demo&&!linked)||!editable||!dirty||!value.name.trim())return;
     const key=pending||crypto.randomUUID();
     wait(true);fail("");
     try{
@@ -120,7 +149,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
         {Object.entries(policies).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label>
       <div className="cActions">
         <small aria-live="polite">{busy?"Saving…":dirty?"Unsaved edits":data.task?"Saved · v"+data.task.version:"New draft"}</small>
-        {editable&&<button className="primary" data-save-task type="submit" disabled={checking||busy||loading||!!conflict||(demo&&!linked)||!dirty||!value.name.trim()}>
+        {editable&&<button className="primary" data-save-task type="submit" disabled={preparing||checking||busy||loading||!!conflict||(demo&&!linked)||!dirty||!value.name.trim()}>
           <Save/>{pending?"Retry save":"Save draft"}</button>}
       </div>
     </div>
@@ -129,13 +158,32 @@ export function Editor({data:initial,editable,base,denied}:Props){
         onChange={e=>{review(undefined);choose(e.target.value as Mode);}}>
         <option value="evidence">Saved evidence</option><option value="training">Training</option>
       </select></label>
-      <p>{demo?"Link a sample before saving. Training runs are separate from client evidence.":"Link saved originals and verify a working copy before confirmation."}
-        {editable&&linked&&" Clear linked inputs to change mode."}</p>
+      <div className="kitTools">
+        {editable&&!originals.length&&rows.length<=50&&(!rows.length||rows.some(r=>!r.inputs?.length))&&
+          <button type="button" data-quick-training disabled={locked} onClick={train}>Use training samples</button>}
+        {demo&&editable&&linked&&<button type="button" disabled={locked} onClick={()=>{
+          choose("evidence");change({rows:rows.map(row=>({...row,inputs:[]}))});
+        }}>Clear training samples</button>}
+        {!demo&&editable&&testSources.length>0&&rows.every(r=>r.source&&!r.inputs?.length&&pins.some(p=>p.available&&p.profile.id===r.profile_version_id))&&
+          <TestBatch key={testSources.join(",")} job={data.job} sources={testSources} locked={locked} lock={prepare} denied={denied}
+            attach={receipts=>{
+              setFiles(prev=>[...receipts,...prev]);
+              change({name:value.name.trim()?value.name:"Office file review",rows:rows.map(row=>({...row,
+                inputs:[{role:"primary",receipt_id:receipts[testSources.indexOf(row.source as Source)].id}]}))});
+            }}/>}
+        {!demo&&<><SampleLink source="nmap"/><SampleLink source="nuclei"/></>}
+        {!!originals.length&&editable&&<PrepareCopies key={originals.join(",")} ids={originals} period={data.job.period_id}
+          locked={locked} lock={prepare} denied={denied} refresh={()=>{review(undefined);refreshCopies(n=>n+1);}}/>}
+        <small>{demo?"Save draft → Run sample. Training does not create findings.":
+          originals.length?"Link each file → Prepare linked copies → Save draft → Review task.":
+          rows.length?"Training fills empty inputs. Link test files saves real originals in a test engagement.":"For file processing, add operations below and choose Link test files. Training skips deposits."}
+          {editable&&linked&&!demo&&" Clear inputs to switch modes."}</small>
+      </div>
     </div>
     {conflict&&<p role="alert">Operation #{rows.indexOf(conflict)+1} mixes training and saved evidence. Remove or replace its input before saving.</p>}
     {loading&&<small role="status">Loading published revisions…</small>}
     {error&&<p role="alert">{error}</p>}
-    {editable&&data.task&&!dirty&&!conflict&&!demo&&<Confirmation data={data} busy={checking||loading}
+    {editable&&data.task&&!dirty&&!conflict&&!demo&&<Confirmation data={data} busy={preparing||checking||loading}
       lock={lock} select={select} denied={denied} plan={plan} review={review}/>}
     {editable&&data.task&&!conflict&&demo&&<Launcher task={data.task} period={data.job.period_id} caseId={data.job.id}
       blocked={dirty||locked?"Save changes first":!rows.length||missing?"Link each sample and reader first":
@@ -171,7 +219,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
           </div>;
         })}
       </section>
-      {current?<RowPanel key={current.row_id} data={data} row={current} value={value} change={change} locked={locked}
+      {current?<RowPanel key={current.row_id+":"+copyTick} data={data} row={current} value={value} change={change} locked={locked}
         blocker={plan?.issues.find(issue=>issue.row_id===current.row_id)?.message}
         mode={mode} show={show} denied={denied} switchSource={source=>addSource(source,undefined,current)}
         remember={file=>setFiles(prev=>[file,...prev.filter(f=>f.id!==file.id)])}/>:

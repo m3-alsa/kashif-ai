@@ -37,12 +37,23 @@ export async function load(source:Source|undefined,readerId:string|null,revision
   const readers=await pages<Reader>("readers");
   if(!source)return {readers,versions:[]};
   const matches=readers.filter(r=>r.source===source);
-  const reader=readerId?matches.find(r=>r.id===readerId):matches[0];
+  let reader=readerId?matches.find(r=>r.id===readerId):matches.find(r=>r.active)??matches[0];
+  let versions:Profile[]|undefined;
+  // An unfinished registration must not hide an existing publication.
+  if(!readerId&&!revision){
+    for(const candidate of matches.filter(r=>r.active)){
+      const list=await pages<Profile>("readers/"+candidate.id+"/versions");
+      if(candidate===reader)versions=list;
+      if(list.some(p=>p.state==="published")){
+        reader=candidate;versions=list;break;
+      }
+    }
+  }
   if((readerId||revision)&&!reader)throw new Error("Reader unavailable");
   if(!reader)return {readers,versions:[]};
-  const versions=await pages<Profile>("readers/"+reader.id+"/versions");
+  versions??=await pages<Profile>("readers/"+reader.id+"/versions");
   versions.sort((a,b)=>b.revision-a.revision);
-  const id=revision??versions[0]?.id;
+  const id=revision??(!readerId?versions.find(v=>v.state==="published")?.id:undefined)??versions[0]?.id;
   // Redirecting a historical link to the latest publication would change its meaning.
   if(id&&!versions.some(v=>v.id===id)) throw new Error("Revision unavailable");
   const selected=id?await api<Profile>("profiles/"+id):undefined;

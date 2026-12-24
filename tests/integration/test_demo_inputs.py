@@ -16,6 +16,20 @@ from knowledge.csv_preview import inspect_csv,compare_rows
 
 
 class DemoInputs(unittest.TestCase):
+    def test_reader_kit(self):
+        from reader_kit import contents
+        files = contents()
+        import json
+        for source, suffix in (("nmap", ".xml"), ("nuclei", ".jsonl")):
+            profile = json.loads(files[f"profiles/{source}.json"])
+            options = {item["key"]: item["value"] for item in profile["defaults"]}
+            samples = [data for path,data in files.items() if path.endswith(suffix)]
+            self.assertGreaterEqual(len(samples), 2)
+            for raw in samples:
+                result = parse(source, raw, options)
+                self.assertEqual(result["state"], "complete")
+                self.assertTrue(result["rows"])
+
     def test_repair_receipts(self):
         with ZipFile(io.BytesIO(archive())) as kit:
             for name in ("partial-repair.jsonl","repair.jsonl","risk-approval.jsonl"):

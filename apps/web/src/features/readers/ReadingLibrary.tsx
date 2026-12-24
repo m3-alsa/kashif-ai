@@ -4,11 +4,13 @@ import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,Library
 import {base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
+import {ReaderKit,SampleLink} from "./Kit";
 
-function Cards({readers}:{readers:Reader[]}) {
+function Cards({readers,manager}:{readers:Reader[];manager:boolean}) {
   return <section data-library>
     <div className="heading"><div><h1>File readers</h1><p>Reading profiles for saved evidence files</p></div>
       <span className="readOnly"><ShieldCheck/>Reading only</span></div>
+    <ReaderKit manager={manager}/>
     <div className="readerCards">{(["nmap","nuclei"] as const).map(source=>{
       const info=sources[source], rows=readers.filter(r=>r.source===source);
       const Icon=source==="nmap"?FileCode2:FileJson2;
@@ -114,7 +116,7 @@ export function ReadingLibrary({session}:{session:Session}){
   if(failed)return <div className="box"><p role="alert">Revision unavailable or changed. Reload the library.</p>
     <Link to="/integrations">File readers</Link></div>;
   if(!data)return <p role="status">Loading reading profiles…</p>;
-  if(!source)return <section className="readerUI"><Cards readers={data.readers}/></section>;
+  if(!source)return <section className="readerUI"><Cards readers={data.readers} manager={manager}/></section>;
   const info=sources[source],{reader,selected,versions}=data;
   const editor=manager&&reader&&((view==="new"&&!versions.some(v=>v.state==="draft"))||
     (view==="derive"&&selected&&["published","retired"].includes(selected.state))||
@@ -160,6 +162,7 @@ export function ReadingLibrary({session}:{session:Session}){
               </div>}
             </div>
             <Health reader={reader}/>
+            <div className="kitTools"><SampleLink source={source}/>{manager&&<SampleLink source={source} profile/>}</div>
             {manager&&<Link to={"/components?reader="+reader.id}><Activity/> Component settings and history</Link>}
           </section>
           {editor?<Editor key={key} source={source} reader={reader} period={session.period_id} original={view==="new"?undefined:selected}
