@@ -1,8 +1,9 @@
-import {useEffect,useState} from "react";
-import {Link,useSearchParams} from "react-router";
+import {useEffect,useRef,useState} from "react";
+import {Link,useNavigationType,useSearchParams} from "react-router";
 import {Building2,CheckCircle2,Circle,ClipboardList,FileCheck2,Plus,RefreshCw,ShieldCheck,Users} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
 import {actions,date,load,readiness,status,type Intent,type Data} from "./data";
+import {CaseTabs} from "../access/ConsoleFrame";
 import {Editor} from "./Editor";
 import "./engagements.css";
 
@@ -15,7 +16,23 @@ export function Engagements({session}:{session:Session}) {
   const [revision,refresh]=useState(0);
   const [intent,edit]=useState<Intent>();
   const [next,open]=useState<Record<string,string>>();
-  const [search,filter]=useState("");
+  const search=params.get("q")??"";
+  const keep=search?"&q="+encodeURIComponent(search):"";
+  const action=useNavigationType();
+  const directory=useRef<HTMLElement>(null);
+  const restored=useRef("");
+  function filter(text:string){
+    const next=new URLSearchParams(params);
+    if(text)next.set("q",text);else next.delete("q");
+    navigate(next,{replace:true,preventScrollReset:true});
+  }
+  // Wait for the authorized directory to mount before restoring keyboard focus.
+  useEffect(()=>{
+    const key=id??clientId??"";
+    if(!data||action!=="POP"||!key||restored.current===key)return;
+    const link=directory.current?.querySelector<HTMLAnchorElement>('a[data-record="'+key+'"]');
+    if(link){link.focus({preventScroll:true});link.scrollIntoView({block:"nearest"});restored.current=key;}
+  },[id,clientId,data,action]);
   const [now,tick]=useState(Date.now);
   const recheck=manager?undefined:session;
   useEffect(()=>{
@@ -34,9 +51,14 @@ export function Engagements({session}:{session:Session}) {
     return ()=>{stale=true;};
   },[clientId,id,period,manager,revision,recheck]);
 
+  useEffect(()=>{
+    function invalidate(){set(undefined);edit(undefined);refresh(v=>v+1);}
+    window.addEventListener("live-revoked",invalidate);
+    return ()=>window.removeEventListener("live-revoked",invalidate);
+  },[]);
   function saved(key:string) {
     set(undefined);
-    edit(undefined);filter("");
+    edit(undefined);
     if(intent?.kind==="createClient")open({client:key});
     else if(intent?.kind==="createEngagement")open({case:key});
     else refresh(v=>v+1);
@@ -49,7 +71,7 @@ export function Engagements({session}:{session:Session}) {
   const draft=j?.status==="draft", active=j?.status==="active";
   const matches=(value:string)=>value.toLowerCase().includes(search.trim().toLowerCase());
   const jobs=data.jobs.filter(x=>manager?x.client_id===c?.id:matches(x.reference+" "+x.name+" "+x.client_name));
-  const suspended=!!j && (!c?.active || (!!s&&!valid) || (active && Date.parse(j.ends_at??"")<=now));
+  const suspended=!!j && ((manager&&(!c?.active || (!!s&&!valid))) || (active && Date.parse(j.ends_at??"")<=now));
   const selectable=data.grants.some(g=>g.purpose==="assessment"&&status(g,now)==="valid");
   function button(kind:Intent["kind"],disabled=false,style="",label=actions[kind]) {
     return <button data-case-action={kind} disabled={disabled} className={style} onClick={()=>edit({kind})}>
@@ -63,16 +85,17 @@ export function Engagements({session}:{session:Session}) {
         {manager&&button("createClient",false,"primary")}</div>
     </div>
     <div className="caseGrid">
-      <aside className="box caseList">
+      <aside className="box caseList" ref={directory}>
         <h2>{manager?<><Building2/>Clients</>:<><ClipboardList/>Engagements</>}</h2>
-        <input type="search" aria-label="Search directory" placeholder="Name or reference" value={search} onChange={e=>filter(e.target.value)}/>
+        <input type="search" aria-label="Search directory" placeholder={manager?"Client name or reference":"Name or reference"} maxLength={120} value={search} onChange={e=>filter(e.target.value)}/>
         {manager&&data.clients.filter(x=>matches(x.name+" "+x.reference)).map(x=>
-          <Link key={x.id} to={"?client="+x.id} aria-current={c?.id===x.id?"page":undefined}>
+          <Link key={x.id} data-record={x.id} to={"?client="+x.id+keep} aria-current={c?.id===x.id?"page":undefined}>
             <strong><bdi>{x.name}</bdi></strong><small>{x.reference}{!x.active&&" · Inactive"}</small></Link>)}
+        {manager&&search&&!data.clients.some(x=>matches(x.name+" "+x.reference))&&<p>No matching clients.</p>}
         {manager&&c&&<h2><ClipboardList/>Engagements</h2>}
-        {jobs.map(x=><Link key={x.id} aria-current={x.id===id?"page":undefined} to={"?case="+x.id+(manager?"":"&period="+x.period_id)}>
+        {jobs.map(x=><Link key={x.id} data-record={x.id} aria-current={x.id===id?"page":undefined} to={"?case="+x.id+(manager?"":"&period="+x.period_id)+keep}>
           <strong><bdi>{x.name}</bdi></strong><small>{!manager&&x.client_name+" · "}{x.reference} · {x.status}</small></Link>)}
-        {!jobs.length&&<p>No engagements to show.</p>}
+        {!jobs.length&&<p>{!manager&&search?"No matching engagements.":"No engagements to show."}</p>}
         {manager&&c&&button("createEngagement",!c.active)}
       </aside>
       <div className="casePanels">
@@ -85,10 +108,11 @@ export function Engagements({session}:{session:Session}) {
             <h2><bdi>{j.name}</bdi> <span className={"caseTag "+j.status}>{j.status}</span></h2></div>
             {manager&&draft&&button("editEngagement",suspended)}</div>
           <p>{date(j.starts_at)} – {date(j.ends_at)}</p>
-          {(active || (manager && !draft)) && <div><Link className="button primary" data-tasks
-            to={"/composer?case="+j.id+"&period="+j.period_id}><ClipboardList/> Staged tasks</Link></div>}
-            {active&&<Link className="button" data-files to={"/files?case="+j.id+"&period="+j.period_id}><FileCheck2/> Evidence files</Link>}
-            {active&&<Link className="button" data-workspace to={"/workspace?case="+j.id+"&period="+j.period_id}>Operations workspace</Link>}
+          {active&&session.user.role==="analyst"&&!suspended&&<div>
+            <Link className="button primary" data-case-new to={"/composer?case="+j.id+"&period="+j.period_id+"&task=new"}><Plus/> New task</Link>
+          </div>}
+          {(active || (manager && !draft))&&<CaseTabs id={j.id} period={j.period_id} active={active}/>}
+          {active&&session.user.role==="analyst"&&suspended&&<p role="alert">This assignment is outside its authorized dates.</p>}
             {j.dictionary_version_id&&<Link data-pinned to={"/dictionary?revision="+j.dictionary_version_id}>
             {draft?"Selected dictionary":"Pinned dictionary"}{j.dictionary_version_id===data.edition?.id?" · Revision "+data.edition.revision:""}
           </Link>}

@@ -38,7 +38,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness]];
   const resources:Destination[]=[["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library]];
   const admin:Destination[]=[["/components","Components",Activity],["/accounts","Accounts",Users],["/audit","Audit log",ShieldCheck]];
-  const title=pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":
+  const title=pathname==="/engagements"?"Engagements":pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":
     [...work,...resources,...admin,...destinations].find(([path])=>path===(inCase?pathname:active))?.[1]??"Account";
   useEffect(()=>{
     document.title=title+" · kashif AI";

@@ -20,7 +20,7 @@ async function run(){
         const data={
           "auth/session":{user:{role,display_name:"Case "+role},period_id:id},
           engagements:{...empty,items:[job],total:1},
-          ["engagements/"+id]:job,
+          ["engagements/"+id]:job,["engagements/"+id+"/scope"]:{limits:["Office"],exclusions:["Finance"]},
           clients:{...empty,items:[{id,name:job.client_name,reference:"CED",active:true}],total:1},
           dashboard:{...empty,counts:{total:0,draft:0,in_progress:0,completed:0,other:0}},
         };
@@ -37,6 +37,7 @@ async function run(){
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),role+" overflow "+width);
         if(process.env.CAPTURE_ROLES==="1")await page.screenshot({path:".local/"+role+width+".png"});
       }
+      assert.ok(await page.$eval("[data-open-nav]",b=>getComputedStyle(b).color!=="rgb(255, 255, 255)"),"Mobile menu must be visible on a white bar");
       await page.click("[data-open-nav]");
       await page.waitForSelector('dialog[open] [data-app-nav]');
       await page.keyboard.press("Escape");
@@ -47,6 +48,17 @@ async function run(){
       assert.match(await page.title(),/Engagement/);
       await page.goBack();
       await page.waitForSelector("[data-home-case]");
+      if(role==="analyst"){
+        await page.click("[data-home-case]");
+        await page.waitForSelector(".caseList input");
+        await page.type(".caseList input","Office",{delay:80});
+        await page.click("[data-case-new]");
+        await page.waitForSelector("input[name=task-name]",{timeout:5000});
+        await page.goBack();
+        await page.waitForSelector("[data-case-state=active]");
+        assert.equal(await page.$eval(".caseList input",el=>el.value),"Office");
+        await page.waitForFunction(()=>document.activeElement.hasAttribute("data-record"),{timeout:4000});
+      }
       assert.deepEqual(errors,[]);
       await page.close();
       console.log(role+" landing, responsive drawer, engagement and history OK");

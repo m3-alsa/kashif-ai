@@ -1,6 +1,6 @@
 // Temporary test identities only. Exercise the manager journey in the built app.
 const assert = require("node:assert/strict");
-module.exports = async function engagements(page,analyst) {
+module.exports = async function engagements(page,analyst,reviewer) {
   const wait = selector=>page.waitForSelector(selector,{visible:true,timeout:8000});
   const click = async selector=>{await wait(selector); await page.click(selector);};
   const field = key=>'dialog[open] [name="'+key+'"]';
@@ -54,6 +54,25 @@ module.exports = async function engagements(page,analyst) {
     await staff.waitForSelector('a[data-pinned]');
     await require("./files.cjs")(staff);
     await require("./confirmation.cjs")(staff);
+    // Exercise the real scoped dashboard and reviewer link before the synthetic run.
+    const reviewerContext=await page.browser().createBrowserContext();
+    try{
+      const review=await reviewerContext.newPage();
+      await review.setViewport({width:1440,height:950});
+      await review.goto(new URL("/",page.url()).href,{waitUntil:"networkidle2"});
+      await review.waitForSelector("[name=login]");
+      await review.type("[name=login]","case-reviewer");
+      await review.type("[name=password]",reviewer);
+      await review.click("button[type=submit]");
+      await review.waitForSelector("[data-dashboard=reviewer] [data-home-task]");
+      assert.equal(await review.$("[data-home-create]"),null);
+      if(process.env.CAPTURE_ROLES==="1") await review.screenshot({path:".local/reviewer-real.png"});
+      await review.click("[data-home-case]");
+      await review.waitForSelector("[data-case-state=active]");
+      assert.equal(await review.$("[data-case-new]"),null);
+    }finally{await reviewerContext.close();}
+    await staff.bringToFront();
+    await staff.waitForSelector("[data-case-state=active]");
     await require("./composer.cjs")(staff);
     await require("./monitor.cjs")(staff);
     await require("./workspace.cjs")(staff);

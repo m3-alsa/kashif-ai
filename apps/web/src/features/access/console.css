@@ -27,8 +27,8 @@
 .appPath a,.appPath svg {color:#526a84}
 .appPath a:hover {text-decoration:underline}
 .appPath b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.console .appBar>button {background:#f5f8fc;border:1px solid var(--rule);color:#27496c}
-.console .appBar>button:hover {background:#e7f4fc}
+.console .appFrame .appBar>button {background:#f5f8fc;border:1px solid var(--rule);color:#27496c}
+.console .appFrame .appBar>button:hover {background:#e7f4fc}
 .console .appBar .liveStatus {color:#96610c}
 .console .appBar .liveStatus[data-link=Live] {color:#067462}
 .console .appBar>div.accountBadge {margin:0;border-left:1px solid var(--rule);padding-left:16px;font-size:.86rem;font-weight:600;max-width:23%}

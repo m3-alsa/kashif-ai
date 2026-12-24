@@ -42,9 +42,10 @@ def main():
     Notification.objects.create(recipient=Account.objects.get(login="ui-owner"),
         alert=Alert.objects.get(cause_key="test.broker"),event_key="test.broker:1",kind="broker_unavailable")
     analyst_secret = secrets.token_urlsafe()
+    reviewer_secret = secrets.token_urlsafe()
     for role in ("analyst", "reviewer"):
         user = Account.objects.create_user("case-"+role, "Case "+role, role,
-                                           analyst_secret if role=="analyst" else secrets.token_urlsafe())
+                                           analyst_secret if role=="analyst" else reviewer_secret)
         user.must_change_password = False
         user.version += 1
         user.save(update_fields=["must_change_password", "version"])
@@ -59,7 +60,7 @@ def main():
         try:
             env = {k:v for k,v in os.environ.items() if not k.startswith(("KASHIF_","DJANGO_"))}
             env.update(WEB_ORIGIN=f"http://127.0.0.1:{sock.getsockname()[1]}", KASHIF_TEST_UI="1")
-            subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret+"\n"+analyst_secret,
+            subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret+"\n"+analyst_secret+"\n"+reviewer_secret,
                            text=True,check=True,cwd=ROOT,timeout=360)
         finally:
             http.should_exit=True

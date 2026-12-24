@@ -40,7 +40,7 @@ async function run() {
         await page.type('input[name=password]', password);
         await submit();
       }
-      const [initial,analyst] = require('node:fs').readFileSync(0,'utf8').trim().split(/\r?\n/);
+      const [initial,analyst,reviewer] = require('node:fs').readFileSync(0,'utf8').trim().split(/\r?\n/);
       await login(initial);
       await wait('input[name=current]');
       await page.type('input[name=current]',initial);
@@ -88,7 +88,7 @@ async function run() {
       console.log("D05.2: reading left incident unacknowledged, explicit ack left it open OK");
       await require('./dictionary.cjs')(page);
       await require('./profiles.cjs')(page,analyst);
-      await require('./engagements.cjs')(page,analyst);
+      await require('./engagements.cjs')(page,analyst,reviewer);
       await page.click('a[href="/audit"]');
       await wait('table tbody td');
       await page.click('[data-logout]');
