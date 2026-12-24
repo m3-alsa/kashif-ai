@@ -106,6 +106,8 @@ def main():
     stale_socket = check_stream(analyst,path,first["id"])
     assign(other)
     transferred(analyst, other)
+    api(analyst,path+"/draft",expected=404,period=first["id"])
+    api(other,path+"/draft",expected=404,period=api(other,path)["period_id"])
     api(analyst,source,expected=404)
     check(old_download().status_code == 404, "transfer retained file access")
     stale_socket()
