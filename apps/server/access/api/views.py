@@ -16,7 +16,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from evidence import api as readers, files, readings
 from findings import inventory, comparison, queries, decisions
 from workflow import composer, confirmation, dashboard, interventions, operation_view
-from knowledge.api import views as dictionary
+from knowledge.api import catalog, views as dictionary
 from operations import inbox
 from operations.models import AuditEvent
 from operations import components
@@ -83,6 +83,8 @@ def page(request, live, action, parent=None):
         raise Denied("invalid",400)
     if action == "dashboard":
         rows, project, counts, total, term = dashboard.listing(request, live)
+    elif action in catalog.PAGES:
+        rows, project = catalog.listing(request, action, parent)
     elif action in queries.PAGES:
         rows, project, term = queries.read(request, live, action, parent)
     elif action in inventory.PAGES:
@@ -201,16 +203,18 @@ def handle(request, action, pk):
     if action == "tasks":
         return page(request, live, action, pk)
     version = None
-    if action in (readers.VERSIONED | engagements.VERSIONED) or action in ("changePassword","updateAccount","addEntry","editEntry","publishDictionary"):
+    if action in (readers.VERSIONED | engagements.VERSIONED | catalog.VERSIONED) or action in ("changePassword","updateAccount","addEntry","editEntry","publishDictionary"):
         version = number(request.headers.get("X-Expected-Version",""),9007199254740991)
     if action == "session":
         return session(actor,live)
+    if action in (catalog.VERSIONED | catalog.CREATES):
+        return catalog.write(request,live,action,pk,version)
     if action in ("logout","changePassword"):
         change = payload(request,action)
         services.sign_out(request,actor,live,change,version)
         request.target = actor
         return {"signed_out":True}
-    if action in readers.PAGES:
+    if action in (readers.PAGES | catalog.PAGES):
         return page(request,live,action,pk)
     if action == "profile":
         return readers.detail(request,pk)
@@ -257,9 +261,9 @@ def endpoint(request, actions, pk=None):
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):
         query = {"limit","cursor"}
-    if action in (engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
+    if action in (catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
         query = {"limit","cursor"}
-        if action in ("listClients","listEngagements"):
+        if action in ("listClients","listEngagements","importRows","revisions"):
             query.add("q")
     if action in inventory.PAGES:
         query = {"limit", "cursor"}
@@ -287,7 +291,7 @@ def endpoint(request, actions, pk=None):
             if action == "receiptFile":
                 data["X-Correlation-ID"] = str(ref)
                 return data
-            created = action in (engagements.CREATES | readers.CREATES) or action in {
+            created = action in (catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
                 "createBatch", "uploadReceipt", "compareBatch", "match",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200

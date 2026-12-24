@@ -188,6 +188,8 @@ def main():
             manage("migrate", "operations", "0003", "--noinput")
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
+            manage("migrate", "knowledge", "0002", "--noinput")
+            manage("migrate", "knowledge", "0001", "--noinput")
             manage("migrate", "findings", "zero", "--noinput")
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
@@ -236,6 +238,12 @@ def main():
                                  "ON k_reading_context TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_observation, k_reading_issue TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_dictionary_proposal, k_knowledge_batch, "
+                                 "k_knowledge_row, k_reference_revision, k_enrichment, k_deadline_policy TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT UPDATE (version,state,entry_id,reviewer_id,reason,decided_at) "
+                                 "ON k_dictionary_proposal TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT UPDATE (version,state,applied_at,applied_by_id,metadata) "
+                                 "ON k_knowledge_batch TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_finding_decision, k_match_decision TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT UPDATE (version, verdict, priority, asset_id) ON k_finding TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_finding, k_occurrence, k_field_source, k_batch_comparison TO {}").format(runtime))
@@ -275,6 +283,7 @@ def main():
                 return
             run("runtime", ROOT / "tests/integration/access_probe.py")
             run("runtime", ROOT / "tests/integration/dictionary_probe.py")
+            run("runtime", ROOT / "tests/integration/knowledge_probe.py")
             run("runtime", ROOT / "tests/integration/profile_probe.py")
             health_probe = ROOT / "tests/integration/reader_health_probe.py"
             run("migrator", health_probe, "seed")

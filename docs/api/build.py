@@ -24,7 +24,7 @@ simple = dict(uid=dict(type="string", format="uuid"),
               digest=dict(type="string", pattern="^[a-f0-9]{64}$"),
               num=dict(type="integer", minimum=0, maximum=9007199254740991),
               pos=dict(type="integer", minimum=1, maximum=9007199254740991),
-              flag=dict(type="boolean"), file=dict(type="string", format="binary"),
+              cell=dict(type="string",maxLength=16000), flag=dict(type="boolean"), file=dict(type="string", format="binary"),
               pct=dict(type="number", minimum=0, maximum=100),
               secret=dict(type="string", minLength=1, maxLength=512, writeOnly=True),
               text=dict(type="string", minLength=1, maxLength=4000, pattern=r"\S"),
@@ -136,10 +136,12 @@ Occurrence id:uid batch_id:uid observed_at:time? sources:+Source
 BatchDiff id:uid scope:full|partial|incompatible persistent:*uid added:*uid absent:*uid rationale:text
 Dictionary id:uid revision:pos state:draft|published|retired version:pos
 Entry id:uid category:64 normalized_key:180 label:200 definition:text alias_of_id:uid? version:pos
-Proposal id:uid label:200 category:64 description:text state:pending|accepted|merged|rejected version:pos
-Import id:uid version:pos sha256:digest state:preview|applied|cancelled|reversed total:num additions:num updates:num duplicates:num rejected:num
-ImportRow ordinal:pos external_key:160 disposition:add|update|duplicate|reject diff:*Difference reason:text?
-Reference id:uid source:96 external_key:160 revision:pos action:publish|restore|withdraw values:*Option
+Proposal id:uid label:200 category:64 description:text state:pending|accepted|merged|rejected version:pos reason:text? entry_id:uid?
+Import id:uid version:pos filename:160 source:96 source_release:64 created_at:time columns:*64 reversed_count:num? sha256:digest state:preview|applied|cancelled|reversed total:num additions:num updates:num duplicates:num rejected:num
+ImportDiff field:64 before:cell? after:cell? locator:240
+ImportRow ordinal:pos external_key:160? disposition:add|update|duplicate|reject diff:*ImportDiff reason:text?
+ReferenceValue key:64 value:cell
+Reference id:uid source:96 external_key:160 revision:pos action:publish|restore|withdraw values:*ReferenceValue
 Cycle id:uid finding_id:uid scope_key:96 state:open|in_progress|pending_review|closed current_due:time original_due:time period_id:uid version:pos number:pos founding_occurrence_id:uid policy_id:uid? manual_reason:text? owner_assigned:flag reviewer_assigned:flag
 Proof id:uid receipt_id:uid occurrence_id:uid? submitted_by_id:uid outcome:pending|verified|insufficient|rejected reason:text? version:pos
 Risk id:uid starts_at:time ends_at:time state:pending|accepted|rejected|revoked reason:text version:pos
@@ -194,7 +196,7 @@ EntryInput category:64 normalized_key:180 label:200 definition:text alias_of_id?
 ProposalInput category:64 label:200 description:text
 ProposalDecision state:accepted|merged|rejected entry_id?:uid reason:text
 ImportFile source:96 source_release:64 file:file
-ImportDecision action:apply|cancel|reverse sha256:digest reason:text
+ImportDecision action:apply|cancel|reverse sha256:digest reason:text acknowledge_exclusions?:flag preserve_newer?:flag
 Enrich revision_id:uid explanation:text
 Deadline severity:unknown|info|low|medium|high|critical days:pos
 Policy rules:+Deadline calendar:80 zone:64 effective_at:time
@@ -436,7 +438,7 @@ def assemble():
                 models[page]["properties"]["items"]["maxItems"] = 100
             response = page
             args += [param("cursor","token"), param("limit",dict(type="integer",minimum=1,maximum=100,default=30))]
-        if op in ("operations","findings","summary","listClients","listEngagements","listAccounts","entries","revisions","assets"):
+        if op in ("operations","findings","summary","listClients","listEngagements","listAccounts","entries","revisions","importRows","assets"):
             args.append(param("q","120"))
         if op == "operations":
             args += [param("state",models["Operation"]["properties"]["state"]), param("source","80"),

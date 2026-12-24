@@ -108,11 +108,15 @@ def authorize(request, action, period):
     if period is not None and period != str(live.id):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
-        shared = {"decisions", "matches", "findings", "summary", "occurrences", "finding", "assets", "relations", "services", "assetSources", "operations", "operation", "outputs", "readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
+        shared = {"revisions", "proposals", "decisions", "matches", "findings", "summary", "occurrences", "finding", "assets", "relations", "services", "assetSources", "operations", "operation", "outputs", "readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
                   "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope", "dashboard",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
         if action in ("confirmTask", "preflight", "reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:
+                raise Denied("forbidden")
+            shared.add(action)
+        if action == "propose":
+            if actor.role not in (Account.Role.ANALYST, Account.Role.REVIEWER):
                 raise Denied("forbidden")
             shared.add(action)
         if actor.must_change_password or (action not in shared and actor.role != Account.Role.MANAGER):

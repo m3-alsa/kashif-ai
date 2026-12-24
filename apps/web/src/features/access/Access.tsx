@@ -9,6 +9,7 @@ import {Dashboard} from "./Dashboard";
 import {ConsoleFrame} from "./ConsoleFrame";
 import { ReadingLibrary } from "../readers/ReadingLibrary";
 import { Engagements } from "../engagements/Engagements";
+import {Knowledge} from "../knowledge/Knowledge";
 import { DictionaryView } from "../knowledge/Dictionary";
 import "./access.css";
 import { Composer } from "../composer/Composer";
@@ -175,7 +176,7 @@ export function Access() {
     <ConsoleFrame session={session} signOut={signOut}>
       {pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
       findings ? <Results analyst={session.user.role==="analyst"}/> : assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
-      cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> :
+      cases ? <Engagements session={session}/> : pathname==="/knowledge" ? <Knowledge session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
         <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}

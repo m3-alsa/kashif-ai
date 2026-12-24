@@ -12914,6 +12914,17 @@
               "maximum": 100,
               "default": 30
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
+            }
           }
         ],
         "security": [
@@ -29940,6 +29951,30 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -29948,7 +29983,9 @@
           "category",
           "description",
           "state",
-          "version"
+          "version",
+          "reason",
+          "entry_id"
         ],
         "additionalProperties": false
       },
@@ -29963,6 +30000,52 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          },
+          "source_release": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "reversed_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sha256": {
             "type": "string",
@@ -30006,6 +30089,12 @@
         "required": [
           "id",
           "version",
+          "filename",
+          "source",
+          "source_release",
+          "created_at",
+          "columns",
+          "reversed_count",
           "sha256",
           "state",
           "total",
@@ -30013,6 +30102,52 @@
           "updates",
           "duplicates",
           "rejected"
+        ],
+        "additionalProperties": false
+      },
+      "ImportDiff": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after",
+          "locator"
         ],
         "additionalProperties": false
       },
@@ -30025,10 +30160,17 @@
             "maximum": 9007199254740991
           },
           "external_key": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 160,
-            "pattern": "\\S"
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "disposition": {
             "type": "string",
@@ -30042,7 +30184,7 @@
           "diff": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Difference"
+              "$ref": "#/components/schemas/ImportDiff"
             },
             "minItems": 0,
             "maxItems": 500
@@ -30096,6 +30238,26 @@
           }
         ]
       },
+      "ReferenceValue": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 16000
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      },
       "Reference": {
         "type": "object",
         "properties": {
@@ -30131,7 +30293,7 @@
           "values": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Option"
+              "$ref": "#/components/schemas/ReferenceValue"
             },
             "minItems": 0,
             "maxItems": 500
@@ -32325,6 +32487,12 @@
             "minLength": 1,
             "maxLength": 4000,
             "pattern": "\\S"
+          },
+          "acknowledge_exclusions": {
+            "type": "boolean"
+          },
+          "preserve_newer": {
+            "type": "boolean"
           }
         },
         "required": [

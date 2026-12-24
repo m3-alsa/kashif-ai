@@ -1,0 +1,45 @@
+.console .appBody:has(.kbDesk){height:100dvh;display:flex;flex-direction:column}
+.console #app-main:has(.kbDesk){flex:1;min-height:0;display:flex;padding-block:14px;width:100%}
+.kbDesk{display:flex;flex-direction:column;flex:1;gap:12px;min-width:0;min-height:0;color:#15324c;font-size:14px;--line:#d8e3ed}
+.kbDesk header,.kbDesk footer,.kbAction div,.kbDesk h2,.kbMeta,.kbSearch,.kbStats{display:flex;align-items:center;gap:9px}
+.kbDesk h1,.kbDesk h2,.kbDesk p{margin:0}
+.kbDesk h1{font-size:22px;margin-right:14px}
+.kbDesk h2{font-size:16px}
+.kbDesk svg{height:17px;width:17px}
+.kbDesk header>svg{color:#057b82;width:24px;height:24px}
+.kbDesk .kbPrimary{background:#066e7c;color:white;border-color:#066e7c;margin-left:auto}
+.kbDesk button{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:white;color:#254561;border:1px solid #cddbe7;font-size:13px;padding:8px 12px;border-radius:7px;cursor:pointer;font-weight:600}
+.kbDesk button:hover:not(:disabled),.kbDesk button[aria-pressed=true]{background:#e4f6f6;border-color:#3d9da4;color:#005962}
+.kbDesk button:disabled{opacity:.55;cursor:not-allowed}
+.kbPanels{flex:1;display:grid;grid-template-columns:minmax(300px,36%) minmax(0,1fr);min-height:0;gap:14px}
+.kbPane{border:1px solid var(--line);border-radius:12px;display:flex;min-height:0;overflow:hidden;flex-direction:column;padding:16px;gap:12px;background:white;position:relative;overflow-wrap:anywhere}
+.kbDesk .kbClose{position:absolute;right:10px;top:10px;padding:5px}
+.kbDesk small{color:#516b83;font-size:12px}
+.kbMeta{padding-right:32px;flex-wrap:wrap}
+.kbMeta details{font-size:12px;max-width:100%}
+.kbMeta details[open]{max-height:76px;overflow:auto}
+.kbDesk summary{cursor:pointer;color:#175477}
+.kbDesk .kbSelect{display:block;width:100%;text-align:left;border:1px solid transparent;border-bottom-color:var(--line);border-radius:5px;padding:13px 9px}
+.kbSelect small{display:block;margin-top:4px;font-weight:400}
+.kbTag{background:#edf2fa;color:#425e7b;float:right;border-radius:5px;padding:3px 7px;font-size:11px;font-weight:600;text-transform:capitalize}
+.kbTag[data-status=add]{background:#ddf6ec;color:#13664b}
+.kbTag[data-status=reject]{background:#fff1ef;color:#a13829}
+.kbDesk footer small{margin-right:auto}
+.kbScroll{min-height:64px;flex:1;overflow:auto;border-block:1px solid var(--line)}
+.kbForm,.kbEmpty{display:flex;flex-direction:column;gap:16px;overflow:auto;padding:4px 12px 10px 0}
+.kbForm h2{padding-right:36px}
+.kbForm label{display:grid;gap:7px}
+.kbEmpty{margin:auto;align-items:center;max-width:380px;text-align:center;color:#46647c}
+.kbEmpty svg{height:40px;width:40px;color:#278892}
+.kbDesk input:not([type=checkbox]),.kbDesk select,.kbDesk textarea{width:100%;min-width:0;border:1px solid #bccfdd;border-radius:6px;padding:9px;background:white;font-size:13px;color:#152f45}
+.kbDesk textarea{min-height:82px}
+.kbStats button{flex:1;flex-direction:column;gap:2px;font-size:12px;padding:6px 4px}
+.kbStats b{font-size:18px}
+.kbRecord{padding:11px 5px;border-bottom:1px solid var(--line);font-size:13px}
+.kbRecord p{padding:7px 16px;white-space:pre-wrap;background:#f7fafc;margin-top:5px}
+.kbAction{display:grid;gap:8px}
+.kbAction label{display:flex;align-items:center;gap:6px;font-size:13px}
+.kbAction input[type=checkbox]{width:16px;height:16px}
+.kbAction div{justify-content:flex-end}
+.kbDesk [role=alert]{padding-right:28px;color:#a33122}
+@media(max-height:760px){.kbDesk .kbPane{padding:12px;gap:8px}.kbDesk button{padding-block:6px}.kbDesk .kbSelect{padding:10px}.kbDesk .kbRight{overflow:auto}}

@@ -59,10 +59,12 @@ export type Occurrence = { "id": string, "batch_id": string, "observed_at": stri
 export type BatchDiff = { "id": string, "scope": "full" | "partial" | "incompatible", "persistent": Array<string>, "added": Array<string>, "absent": Array<string>, "rationale": string }
 export type Dictionary = { "id": string, "revision": number, "state": "draft" | "published" | "retired", "version": number }
 export type Entry = { "id": string, "category": string, "normalized_key": string, "label": string, "definition": string, "alias_of_id": string | null, "version": number }
-export type Proposal = { "id": string, "label": string, "category": string, "description": string, "state": "pending" | "accepted" | "merged" | "rejected", "version": number }
-export type Import = { "id": string, "version": number, "sha256": string, "state": "preview" | "applied" | "cancelled" | "reversed", "total": number, "additions": number, "updates": number, "duplicates": number, "rejected": number }
-export type ImportRow = { "ordinal": number, "external_key": string, "disposition": "add" | "update" | "duplicate" | "reject", "diff": Array<Difference>, "reason": string | null }
-export type Reference = { "id": string, "source": string, "external_key": string, "revision": number, "action": "publish" | "restore" | "withdraw", "values": Array<Option> }
+export type Proposal = { "id": string, "label": string, "category": string, "description": string, "state": "pending" | "accepted" | "merged" | "rejected", "version": number, "reason": string | null, "entry_id": string | null }
+export type Import = { "id": string, "version": number, "filename": string, "source": string, "source_release": string, "created_at": string, "columns": Array<string>, "reversed_count": number | null, "sha256": string, "state": "preview" | "applied" | "cancelled" | "reversed", "total": number, "additions": number, "updates": number, "duplicates": number, "rejected": number }
+export type ImportDiff = { "field": string, "before": string | null, "after": string | null, "locator": string }
+export type ImportRow = { "ordinal": number, "external_key": string | null, "disposition": "add" | "update" | "duplicate" | "reject", "diff": Array<ImportDiff>, "reason": string | null }
+export type ReferenceValue = { "key": string, "value": string }
+export type Reference = { "id": string, "source": string, "external_key": string, "revision": number, "action": "publish" | "restore" | "withdraw", "values": Array<ReferenceValue> }
 export type Cycle = { "id": string, "finding_id": string, "scope_key": string, "state": "open" | "in_progress" | "pending_review" | "closed", "current_due": string, "original_due": string, "period_id": string, "version": number, "number": number, "founding_occurrence_id": string, "policy_id": string | null, "manual_reason": string | null, "owner_assigned": boolean, "reviewer_assigned": boolean }
 export type Proof = { "id": string, "receipt_id": string, "occurrence_id": string | null, "submitted_by_id": string, "outcome": "pending" | "verified" | "insufficient" | "rejected", "reason": string | null, "version": number }
 export type Risk = { "id": string, "starts_at": string, "ends_at": string, "state": "pending" | "accepted" | "rejected" | "revoked", "reason": string, "version": number }
@@ -114,7 +116,7 @@ export type EntryInput = { "category": string, "normalized_key": string, "label"
 export type ProposalInput = { "category": string, "label": string, "description": string }
 export type ProposalDecision = { "state": "accepted" | "merged" | "rejected", "entry_id"?: string, "reason": string }
 export type ImportFile = { "source": string, "source_release": string, "file": Blob }
-export type ImportDecision = { "action": "apply" | "cancel" | "reverse", "sha256": string, "reason": string }
+export type ImportDecision = { "action": "apply" | "cancel" | "reverse", "sha256": string, "reason": string, "acknowledge_exclusions"?: boolean, "preserve_newer"?: boolean }
 export type Enrich = { "revision_id": string, "explanation": string }
 export type Deadline = { "severity": "unknown" | "info" | "low" | "medium" | "high" | "critical", "days": number }
 export type Policy = { "rules": Array<Deadline>, "calendar": string, "zone": string, "effective_at": string }
@@ -324,7 +326,7 @@ export interface Operations {
   decideProposal: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ProposalDecision, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Proposal } }
   previewImport: { parameters: { "Idempotency-Key": string, "X-Period-ID": string }, body: ImportFile, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Import } }
   imports: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ImportPage } }
-  importRows: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ImportRowPage } }
+  importRows: { parameters: { "id": string, "cursor"?: string, "limit"?: number, "q"?: string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ImportRowPage } }
   applyImport: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ImportDecision, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Import } }
   revisions: { parameters: { "cursor"?: string, "limit"?: number, "q"?: string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ReferencePage } }
   enrich: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Enrich, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Result } }
