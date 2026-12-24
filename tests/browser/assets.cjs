@@ -52,8 +52,9 @@ async function run(){
     await wait('[data-zoom="125"]');
     await page.click("[data-fit]");
     await wait('[data-zoom="100"]');
-    for(const width of [1440,1024,390]){
-      await page.setViewport({width,height:1000});
+    for(const [width,height] of [[1366,768],[1280,720],[1536,864]]){
+      await page.setViewport({width,height});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),"page too tall at "+width);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"overflow at "+width);
       if(process.env.CAPTURE_ASSETS==="1")await page.screenshot({path:".local/d07-map-"+width+".png",fullPage:true});
     }

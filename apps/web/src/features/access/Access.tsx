@@ -13,6 +13,7 @@ import { DictionaryView } from "../knowledge/Dictionary";
 import "./access.css";
 import { Composer } from "../composer/Composer";
 import { Monitor } from "../monitor/Monitor";
+import {Results} from "../findings/Results";
 import {Assets} from "../assets/Assets";
 import {Files} from "../files/Files";
 import {Workspace} from "../workspace/Workspace";
@@ -159,11 +160,12 @@ export function Access() {
   const monitor = pathname==="/monitor";
   const workspace = pathname==="/workspace";
   const components = pathname==="/components";
+  const findings = pathname==="/findings";
   const assets = pathname==="/assets";
   const files = pathname==="/files";
   // A bare bookmark cannot identify an assignment. Never infer one from the first result.
   const context = new URLSearchParams(search);
-  if ((composer||workspace||files||monitor||assets)&&(!context.get("case")||!context.get("period"))) {
+  if ((composer||workspace||files||monitor||assets||findings)&&(!context.get("case")||!context.get("period"))) {
     return <Navigate replace to="/engagements"/>;
   }
   const cases = pathname==="/engagements";
@@ -172,7 +174,7 @@ export function Access() {
     <Live>
     <ConsoleFrame session={session} signOut={signOut}>
       {pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
-      assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
+      findings ? <Results analyst={session.user.role==="analyst"}/> : assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
       <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>

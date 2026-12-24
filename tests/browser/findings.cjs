@@ -25,13 +25,18 @@ async function run(){
         field,locator:"line "+n+" / "+field,receipt_id:id(300+n),observation_id:id(400+n),
         reading_id:id(500+n),batch_id:id(201),job_id:id(600+n),attempt_number:null
       })));
+      const windowId=url.searchParams.get("batch_id");
+      const visible=windowId===id(201)?items.slice(0,2):windowId===id(202)?
+        [{...items[0],severity:"medium"},items[2]]:
+        items.filter(x=>!url.searchParams.get("severity")||x.severity===url.searchParams.get("severity"));
       const body={
         "auth/session":{user:{role:"analyst",display_name:"Case analyst"},period_id:id(90)},
         "auth/csrf":{csrf_token:"fixture"},
         [root]:{id:id(99),name:"Annual review",reference:"ENG-01",client_name:"Cedar Trading",period_id:period},
         [root+"/batches"]:pageOf(batches),
-        [root+"/findings"]:pageOf(items.filter(x=>(!url.searchParams.get("severity")||x.severity===url.searchParams.get("severity")))),
-        [root+"/summary"]:{rows:89,unique_findings:58,confirmed:15,partial:true},
+        [root+"/findings"]:pageOf(visible),
+        [root+"/summary"]:{rows:visible.length===58?89:visible.length,unique_findings:visible.length,
+          confirmed:visible.filter(row=>row.verdict==="confirmed").length,partial:true},
       };
       let data=body[path]||pageOf([]);
       if(path.endsWith("/occurrences"))data=pageOf([{id:id(421),batch_id:id(201),observed_at:batches[0].observed_at,sources}]);
@@ -73,8 +78,17 @@ async function run(){
       await page.select("[data-candidate]",id(202));
       await click("[data-run]");
       await wait("[data-diff]");
+      await wait(".frPair button:not(:disabled)");
+      assert.equal((await page.$$(".frPair button:disabled")).length,2);
+      assert.deepEqual(await page.$$eval(".frPair .frBadge",nodes=>nodes.map(n=>n.textContent)),
+        ["high","medium","critical","medium"]);
       await fits();
       if(process.env.CAPTURE_FINDINGS&&width===1366)await page.screenshot({path:".local/d072-compare.png"});
+      await click(".frPair button");
+      await wait("[data-source]");
+      assert.equal(new URL(page.url()).searchParams.get("batch_id"),id(201));
+      await page.goBack();
+      await wait("[data-diff]");
       await page.goBack();
       await wait("[data-level=critical][aria-pressed=true]");
     }

@@ -7,7 +7,7 @@ export type Reference={caseId:string;period:string};
 export type Inventory={job:Engagement;assets:Asset[];edges:Relation[]};
 export type Details={services:Service[];facts:AssetFact[]};
 
-async function all<T>(path:string,period:string,signal:AbortSignal) {
+export async function all<T>(path:string,period:string,signal:AbortSignal) {
   const rows:T[]=[];
   let cursor:string|null=null;
   do {

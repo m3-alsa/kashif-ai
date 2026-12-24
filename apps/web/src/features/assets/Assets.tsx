@@ -86,6 +86,7 @@ function AssetPanel({asset,scope,service,change,reload}:PanelProps){
   return <section className="atDetails" data-asset-detail={asset.id}>
     <div className="atType"><Server/>{asset.kind} · {short(asset.id)}</div>
     <h2><bdi>{asset.display_name}</bdi></h2>
+    <Link to={"/findings?"+new URLSearchParams({case:caseId,period,asset_id:asset.id})}>View findings <ArrowRight/></Link>
     <small>Last observed · {date(asset.last_seen)}</small>
     <p className="atHint">Identity is tied to this source record. Matching addresses are kept separate.</p>
     <h3>Services <small>{services.length}</small></h3>
