@@ -53,7 +53,7 @@ class Vault:
         self.root = Path(root)
 
     def path(self, kind, key):
-        if kind not in ("original", "working") or not isinstance(key, UUID):
+        if kind not in ("original", "working", "report") or not isinstance(key, UUID):
             raise ValueError("Invalid storage reference")
         folder = self.root / kind
         path = folder / key.hex

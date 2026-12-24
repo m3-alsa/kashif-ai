@@ -46,6 +46,12 @@ def context(request, live, action, pk):
     return case, period
 
 
+def reviewer_assignment(actor,period):
+    if actor.role!="reviewer" or not visible(actor).filter(period=period).exists():
+        raise Denied("forbidden")
+    return found(Assignment.objects.all(),pk=period,account=actor)
+
+
 def draft_view(row):
     return dict(id=row.pk, version=row.version, **{k:row.body[k] for k in ("summary","items","gaps")})
 

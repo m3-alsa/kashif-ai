@@ -9,6 +9,7 @@ from django.db import close_old_connections, transaction
 from django.db.models import Exists, OuterRef, Q
 
 from evidence.custody import prepare_next
+from reviews.publisher import publish_next
 from evidence.processor import ReaderLanes
 from operations.health import Sampler
 from operations.inbox import task_notice
@@ -133,6 +134,7 @@ class Command(BaseCommand):
                             recover()
                             next_repair=monotonic()+10
                         prepare_next()
+                        publish_next()
                         readers.tick()
                         busy = cycle(ch)
                         if monotonic() >= next_broker:

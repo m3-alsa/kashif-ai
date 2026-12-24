@@ -4,14 +4,14 @@ from hashlib import sha256
 import json
 
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils.timezone import now
 
 from access.models import Assignment
 from evidence.custody import vault
-from evidence.models import Receipt
-from findings.inventory import current
-from findings.models import AssetSource, RelationSource
+from evidence.models import Reading, Receipt
+from findings.inventory import current, reported_services
+from findings.models import Asset, AssetSource, RelationSource
 from findings.queries import candidates, source_view
 from knowledge.models import Enrichment
 from workflow.models import Attempt, Operation, Task
@@ -37,6 +37,30 @@ def originals(case, ids):
                                   for row in files):
         return [issue("missing_evidence","/evidence","Restore all cited originals and verify their fingerprints.")]
     return []
+
+
+def capture_context(case, receipts):
+    """Keep customer labels, observed dates and service identities stable after submission."""
+    facts = current(AssetSource,case)
+    rows = Asset.objects.filter(client_id=case.client_id,pk__in=facts.values("asset_id")).order_by("pk")
+    inventory = {r.pk:dict(id=r.pk,name=r.display_name,services=[]) for r in rows}
+    names = {}
+    services = reported_services(facts).filter(asset_id__in=inventory).order_by("pk")
+    for service in services:
+        label = f"{service.transport} / {service.port} · {service.reported_name or 'Unidentified'}"
+        inventory[service.asset_id]["services"].append(label)
+        names[str(service.pk)] = label
+    links = current(RelationSource,case).filter(
+        relation__from_asset_id__in=inventory,relation__to_asset_id__in=inventory
+    ).values_list("relation__from_asset_id","relation__kind","relation__to_asset_id").distinct().order_by(
+        "relation__from_asset_id","relation__kind","relation__to_asset_id")
+    partial = Reading.objects.filter(engagement=case,state="partial",receipt__in=receipts,
+        context__current_reading_id=F("pk")).order_by("pk")
+    return dict(client=case.client.name,case=case.reference,
+        period=f"{case.starts_at.date()} – {case.ends_at.date()}",inventory=list(inventory.values()),
+        service_names=names,links=[[inventory[a]["name"],kind,inventory[b]["name"]] for a,kind,b in links],
+        partial=[f"{r.source} · {r.independent_reason or 'Partial coverage'}" for r in partial],
+        observed={str(key):value for key,value in receipts.values_list("pk","batch__observed_at")})
 
 
 def capture(case, draft):
@@ -95,4 +119,5 @@ def capture(case, draft):
         services=assets.exclude(service_id=None).values("service_id").distinct().count(),
         relations=current(RelationSource,case).values("relation_id").distinct().count(),
         findings=len(chosen), occurrences=len(items))
+    projection['report_context'] = capture_context(case, receipts)
     return json.loads(canonical(projection)), json.loads(canonical(items)), problems

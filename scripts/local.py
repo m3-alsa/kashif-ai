@@ -189,6 +189,7 @@ def main():
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
             manage("migrate", "knowledge", "0002", "--noinput")
+            manage("migrate", "reviews", "0003", "--noinput")
             manage("migrate", "reviews", "0002", "--noinput")
             manage("migrate", "reviews", "0001", "--noinput")
             manage("migrate", "reviews", "zero", "--noinput")
@@ -241,6 +242,13 @@ def main():
                                  "ON k_reading_context TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_observation, k_reading_issue TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_recommendation TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_report_version TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT UPDATE (working_text, editor_id, updated_at, version) ON k_report TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_report, k_report_version, k_recommendation, k_review_decision, "
+                                 "k_snapshot, k_snapshot_item TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT UPDATE (version,updated_at) ON k_report TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_report_version TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_review_decision, k_review_note, k_report TO {}").format(runtime))
             # PostgreSQL requires one UPDATE privilege for row locks. History triggers prohibit mutations.
             conn.execute(sql.SQL("GRANT UPDATE (id) ON k_draft_version, k_snapshot TO {}").format(runtime))

@@ -77,13 +77,17 @@ def listing(request, live, action, pk, search):
     if action == "assetSources":
         return facts, fact_view, scope
 
+    return reported_services(facts).filter(asset_id=pk), service_view, scope
+
+
+def reported_services(facts):
+    """Use the same applied observations for both the inventory and report snapshot."""
     # A later interpretation may omit optional fields. Never fill them from a retired reading.
     def reported(field):
         candidates = facts.filter(service_id=OuterRef("pk"), field=field).order_by(
             F("observation__observed_at").desc(nulls_last=True), "-created_at", "-observation__ordinal", "pk")
         return Subquery(candidates.values("value")[:1])
 
-    services = Service.objects.filter(asset_id=pk, pk__in=facts.values("service_id")).annotate(
+    return Service.objects.filter(pk__in=facts.values("service_id")).annotate(
         reported_name=reported("service"), reported_product=reported("product"),
         reported_release=reported("release"))
-    return services, service_view, scope

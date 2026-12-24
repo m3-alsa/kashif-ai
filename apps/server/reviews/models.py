@@ -100,3 +100,39 @@ class Report(Versioned):
 
     class Meta:
         db_table = "k_report"
+
+
+class Recommendation(Versioned):
+    """Manual recommendations refer to one item of an accepted snapshot."""
+
+    decision = reference(ReviewDecision)
+    accepted = models.BooleanField(db_default=True)
+    engagement = reference("access.Engagement")
+    snapshot = reference(Snapshot)
+    item = reference(SnapshotItem)
+    author = reference("access.Account")
+    body = models.TextField()
+    provenance = models.CharField(max_length=32)
+
+    class Meta:
+        db_table = "k_recommendation"
+
+
+class ReportVersion(Versioned):
+    """The file and publication body remain accessible only on the current edition."""
+
+    report = reference(Report)
+    engagement = reference("access.Engagement")
+    decision = reference(ReviewDecision)
+    revision = models.IntegerField()
+    template_release = models.CharField(max_length=64)
+    body = models.JSONField(null=True)
+    storage_key = models.UUIDField(null=True)
+    sha256 = models.CharField(max_length=64)
+    issued_by = reference("access.Account")
+    authority = reference("access.DecisionContext")
+    issued_at = models.DateTimeField()
+    replaced_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_report_version"
