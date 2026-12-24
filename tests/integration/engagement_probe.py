@@ -98,11 +98,14 @@ def main():
     stale_save = check_layout(analyst, other, path, first["id"])
     import confirmation_probe
     confirmation_probe.exercise(write, analyst, reviewer, other, path, first["id"])
+    import dashboard_probe
+    transferred = dashboard_probe.exercise(manager, analyst, reviewer, other, path, first["id"])
     from alerts_probe import handoff
     stale_read = handoff(analyst,other)
     from stream_probe import check_stream
     stale_socket = check_stream(analyst,path,first["id"])
     assign(other)
+    transferred(analyst, other)
     api(analyst,source,expected=404)
     check(old_download().status_code == 404, "transfer retained file access")
     stale_socket()
@@ -116,6 +119,7 @@ def main():
     check(api(other, terms)["total"] == 3, "transfer lost dictionary")
     api(analyst,path+"/scope",expected=404)
     fresh = assign(analyst)
+    transferred(other, analyst)
     check(old_download().status_code == 403, "old link usable on return")
     stale_socket()
     stale_read()
@@ -124,12 +128,16 @@ def main():
     api(analyst,path,expected=403,period=first["id"])
     api(analyst,path+"/tasks",intent,403,period=first["id"],key=intent_key)
     check(api(manager,roster)["total"]==4, "lost assignment history")
+    dashboard_probe.cross_engagement(write, manager, client, dict(body, dictionary_version_id=latest["id"]),
+                                     scope, analyst, other, reviewer)
     reason = {"reason":"Contract ended"}
     revoke = "authorizations/"+permit["id"]+"/revoke"
     write(revoke, reason, 200, 1)
     write(revoke, reason, 409, 2)
     api(analyst, path, expected=404)
     check(api(reviewer,"engagements")["total"]==0, "revoked count")
+    check(api(reviewer,"dashboard")["total"]==0, "revoked dashboard")
+    print("C02/C04: mixed input rejection, dashboard totals, cursors, handoff and revocation OK", flush=True)
     assign(other, 409)
     write(path+"/cancel", reason, 200, current())
     check(all(a["ends_at"] for a in api(manager,roster)["items"]), "open periods")
