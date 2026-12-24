@@ -1,10 +1,12 @@
 import {useEffect,useRef,useState} from "react";
-import {Link,useBlocker,useSearchParams} from "react-router";
+import {Link,useSearchParams} from "react-router";
 import {FileCheck2,FileText,Save,Send,Eye} from "lucide-react";
-import type {Engagement,Draft,Finding,FrozenItem,Preview,SnapshotView,Submission,SubmissionOverview} from "../../../../../docs/api/contracts";
+import type {Decision,Engagement,Draft,Finding,FrozenItem,Preview,SnapshotView,Submission,SubmissionOverview} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {useResult,short,stamp} from "../findings/data";
+import {Feedback,ReviewPanel,useLeaveGuard} from "./ReviewPanel";
+import {CompareSubmission} from "./CompareSubmission";
 import "./submissions.css";
 
 type Scope={id:string;period:string;role:string};
@@ -32,7 +34,7 @@ function Desk({scope}:{scope:Scope}){
     const job=await api<Engagement>(path,{period});
     if(job.id!==scope.id||job.period_id!==period)throw Error();
     const releases=await all<Submission>(path+"/submissions",period,signal);
-    return {job,releases};
+    return {job,releases:releases.sort((a,b)=>b.number-a.number)};
   });
   if(result.failed)return <p role="alert">Could not verify this assignment. <Link to="/engagements">Return to engagements</Link></p>;
   if(!result.value)return <p role="status">Checking versions…</p>;
@@ -51,8 +53,8 @@ function Desk({scope}:{scope:Scope}){
         {canEdit&&<option value="">Working draft</option>}
         {releases.map(r=><option key={r.id} value={r.id}>Version {r.number} · {r.state}</option>)}
       </select>}</div>
-    {selected?<Frozen key={selected.id} version={selected} scope={scope}/>:
-      canEdit?<Editor scope={scope} sent={()=>refresh(n=>n+1)}/>:
+    {selected?<Frozen key={selected.id} version={selected} previous={releases.find(r=>r.number===selected.number-1)} scope={scope} refresh={()=>refresh(n=>n+1)}/>:
+      canEdit?<Editor scope={scope} previous={latest} sent={()=>refresh(n=>n+1)}/>:
       <article className="rvCard"><h2>No submitted version</h2><p>Only submitted reports are shared with this role.</p></article>}
   </section>;
 }
@@ -75,51 +77,55 @@ function Overview({data}:{data:SubmissionOverview}){
   </div>;
 }
 
-function Frozen({version,scope}:{version:Submission;scope:Scope}){
+function Frozen({version,scope,previous,refresh}:{version:Submission;previous?:Submission;scope:Scope;refresh:()=>void}){
   const {period}=scope;
   const path="submissions/"+version.id;
   const {value,failed}=useResult(path,async signal=>{
     const meta=await api<SnapshotView>(path,{period});
     const items=await all<FrozenItem>(path+"/items",period,signal);
-    return {meta,items};
+    const decision=meta.submission.state==="submitted"?undefined:await api<Decision>(path+"/decision",{period});
+    return {meta,items,decision};
   });
   if(failed)return <p role="alert">Submitted version unavailable.</p>;
   if(!value)return <p>Verifying submitted evidence…</p>;
   const {meta,items}=value;
   return <div className="rvGrid" data-frozen>
-    <article className="rvCard"><h2><FileCheck2/>Version {version.number} · {version.state}</h2>
+    <article className="rvCard"><h2><FileCheck2/>Version {version.number} · {meta.submission.state}</h2>
       <div className="rvScroll"><small>Submitted {stamp(version.submitted_at)}</small>
         <code>{version.sha256}</code>
         {meta.blockers.map((problem,i)=><p key={i} role="alert">{problem.message}</p>)}
+        {previous&&<CompareSubmission previous={previous} period={period} current={meta} items={items}/>}
         <h3>Executive summary</h3><p>{meta.summary}</p>
         <h3>Coverage gaps</h3>{meta.gaps.length?meta.gaps.map((g,i)=><p key={i}>{g}</p>):<p>None recorded</p>}
         <Overview data={meta.overview}/></div></article>
-    <article className="rvCard"><h2>Frozen findings · {items.length}</h2>
-      <div className="rvScroll">{items.map(item=><details key={item.item_id}>
-        <summary>{item.title} · {item.evidence.length} citations</summary>
-        {item.values.map(v=><p key={v.key}><b>{v.key}</b> · {v.value}</p>)}
-        {item.evidence.map((s,i)=><article key={i}><strong>{s.field} · {s.locator}</strong>
-          <small>Reading {short(s.reading_id)} · Receipt {short(s.receipt_id)}</small></article>)}
-      </details>)}</div></article>
+    <ReviewPanel meta={meta} items={items} decision={value.decision} period={period}
+      reviewer={scope.role==="reviewer"} refresh={refresh}/>
   </div>;
 }
 
-function Editor({scope,sent}:{scope:Scope;sent:()=>void}){
+type Correction={decision:Decision;items:FrozenItem[]};
+function Editor({scope,sent,previous}:{scope:Scope;previous?:Submission;sent:()=>void}){
   const path=route(scope),{period}=scope;
   const {value,failed}=useResult(path,async signal=>{
     let draft:Draft=empty;
     try{draft=await api<Draft>(path+"/draft",{period});}
     catch(error){if(!(error instanceof Fault&&error.problem.code==="not_found"))throw error;}
     const rows=await all<Finding>(path+"/findings",period,signal);
-    return {draft,rows};
+    let correction:Correction|undefined;
+    if(previous){
+      const history="submissions/"+previous.id;
+      correction={decision:await api<Decision>(history+"/decision",{period}),
+        items:await all<FrozenItem>(history+"/items",period,signal)};
+    }
+    return {draft,rows,correction};
   });
   if(failed)return <p role="alert">Draft unavailable. Refresh to verify access.</p>;
   if(!value)return <p>Checking draft…</p>;
   return <Work {...value} path={path} period={period} sent={sent}/>;
 }
 
-type Props={draft:Draft;rows:Finding[];path:string;period:string;sent:()=>void};
-function Work({draft,rows,path,period,sent}:Props){
+type Props={correction?:Correction;draft:Draft;rows:Finding[];path:string;period:string;sent:()=>void};
+function Work({correction,draft,rows,path,period,sent}:Props){
   const [saved,commit]=useState(draft);
   const [summary,write]=useState(draft.summary),[notes,note]=useState(draft.gaps.join("\n"));
   const [items,select]=useState(draft.items),[preview,show]=useState<Preview>();
@@ -127,18 +133,7 @@ function Work({draft,rows,path,period,sent}:Props){
   const command=useRef({signature:"",key:""});
   const missing=items.filter(key=>!rows.some(r=>r.id===key));
   const dirty=summary!==saved.summary||notes!==saved.gaps.join("\n")||items.join()!==saved.items.join();
-  const blocker=useBlocker(busy||dirty);
-  useEffect(()=>{
-    if(blocker.state==="blocked"){
-      if(!busy&&window.confirm("Discard unsaved changes to this draft?"))blocker.proceed();else blocker.reset();
-    }
-  },[busy,blocker]);
-  useEffect(()=>{
-    if(!dirty&&!busy)return;
-    const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true;};
-    window.addEventListener("beforeunload",warn);
-    return ()=>window.removeEventListener("beforeunload",warn);
-  },[dirty,busy]);
+  useLeaveGuard(busy,dirty);
   async function perform(action:"draft"|"preview"|"submissions"){
     if(busy)return;
     wait(true);fail("");
@@ -174,6 +169,7 @@ function Work({draft,rows,path,period,sent}:Props){
       <article className="rvCard">
         <h2>Working draft <small>{dirty?"Unsaved":saved.version?"Saved · v"+saved.version:"New"}</small></h2>
         <div className="rvScroll rvEdit">
+          {correction&&<Feedback {...correction}/>}
           <label>Executive summary<textarea data-summary value={summary} disabled={busy||!!preview} rows={6}
             maxLength={4000} placeholder="Summarize the verified findings and their impact." onChange={e=>write(e.target.value)}/></label>
           <label>Coverage gaps<textarea value={notes} disabled={busy||!!preview} rows={3}

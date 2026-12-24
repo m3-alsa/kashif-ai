@@ -21,7 +21,7 @@ async function run(){
       if(!u.pathname.startsWith("/api/v1/"))return r.continue();
       const route=u.pathname.slice(8);
       const routes={
-        "auth/session":{user:{role,display_name:"Office analyst"},period_id:role},
+        "auth/session":{user:{role,display_name:role==="reviewer"?"Dana Lee":"Office analyst"},period_id:role},
         "auth/csrf":{csrf_token:"test"},
         [path]:{id:"one",period_id:role,client_name:"Cedar Trading",name:"Annual review",reference:"E07"},
         [path+"/draft"]:draft,[path+"/findings"]:of(rows),
@@ -33,7 +33,7 @@ async function run(){
       };
       for(const row of versions){
         const id="submissions/"+row.id;
-        routes[id]={...routes["submissions/v1"],submission:row,can_accept:role==="reviewer"&&row.state==="submitted"};
+        routes[id]={...routes["submissions/v1"],submission:row,summary:row.summary,can_accept:role==="reviewer"&&row.state==="submitted"};
         routes[id+"/items"]=routes["submissions/v1/items"];
         routes[id+"/decision"]=decisions[row.id];
       }
@@ -42,7 +42,7 @@ async function run(){
         draft={id:"d1",version:1,...JSON.parse(r.postData())};data=draft;
       }else if(route===path+"/draft"&&!draft){data={code:"not_found"};status=404;}
       if(route===path+"/submissions"&&r.method()==="POST"){
-        data={...version,id:"v"+(versions.length+1),number:versions.length+1,snapshot_id:"s"+(versions.length+1)};
+        data={...version,summary:draft.summary,id:"v"+(versions.length+1),number:versions.length+1,snapshot_id:"s"+(versions.length+1)};
         versions.unshift(data);
       }
       if(route.endsWith("/decision")&&r.method()==="POST"){
@@ -84,6 +84,7 @@ async function run(){
     await page.type("[data-reason]","Explain the remaining gaps.");
     await page.type("[data-item-note]","Clarify the policy.");
     if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/d092-review.png"});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
     await click("[data-decide]");
     await wait("[data-feedback]");
     assert.deepEqual(decisions.v1.notes,[{item_id:"i",body:"Clarify the policy."}]);
@@ -99,6 +100,9 @@ async function run(){
     await wait("[data-frozen]");
     role="reviewer";
     await page.goto(start.replace("analyst","reviewer"));
+    await click("[data-compare-submission]");
+    await wait("[data-changes]");
+    assert.match(await page.$eval("[data-changes]",e=>e.textContent),/Previous summary/);
     await click("[data-accept]");
     await click("[data-decide]");
     await wait("[data-report-reference]");

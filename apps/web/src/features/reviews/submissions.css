@@ -35,3 +35,10 @@
 .rvDesk code{font-size:12px;color:var(--muted);display:block;overflow-wrap:anywhere}
 .rvDesk details article{padding:8px;background:#f6f9fc;margin-bottom:5px;border-radius:4px}
 .rvDesk [role=alert]{color:#a33024;background:#fff2f1;padding:8px;border-radius:5px}
+.rvFeedback,.rvConfirm{background:#fff6e6;border:1px solid #edd4a4;padding:12px;border-radius:8px;margin-bottom:12px;color:#774512}
+.rvFeedback[data-accepted=true],.rvConfirm{background:#e8f7f4;border-color:#aedbd4;color:#125c57}
+.rvFeedback article{border-top:1px solid #edd4a4;padding-top:8px}
+.rvFeedback p,.rvFeedback code{margin-top:6px}
+.rvFeedback b{font-size:13px}
+.rvConfirm svg{width:28px;height:28px}
+.rvDesk :focus-visible{outline:2px solid #037a8e;outline-offset:1px}
