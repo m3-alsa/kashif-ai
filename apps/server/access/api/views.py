@@ -21,7 +21,7 @@ from reviews import api as reviews, reports, assistance, delivery
 from knowledge.api import catalog, views as dictionary
 from operations import inbox
 from operations.models import AuditEvent
-from operations import components
+from operations import backups, components
 from operations.records import access_event
 from access import services
 from access.models import Account, RequestRecord
@@ -85,6 +85,8 @@ def page(request, live, action, parent=None):
         raise Denied("invalid",400)
     if action == "dashboard":
         rows, project, counts, total, term = dashboard.listing(request, live)
+    elif action in backups.PAGES:
+        rows,project = backups.listing(action)
     elif action in risks.PAGES:
         rows, project, term = risks.listing(request,live,action,parent)
     elif action in delivery.PAGES:
@@ -190,6 +192,10 @@ def handle(request, action, pk):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
         return operation_view.detail(request, live, pk)
+    if action in backups.WRITES:
+        return backups.write(request,live,action,pk)
+    if action in backups.READS or action=="locations":
+        return backups.read(action,pk)
     if action in verification.WRITES:
         return verification.write(request,live,action,pk)
     if action in risks.WRITES:
@@ -257,7 +263,7 @@ def handle(request, action, pk):
         services.sign_out(request,actor,live,change,version)
         request.target = actor
         return {"signed_out":True}
-    if action in (risks.PAGES | delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | readers.PAGES | catalog.PAGES):
+    if action in (backups.PAGES | risks.PAGES | delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | readers.PAGES | catalog.PAGES):
         return page(request,live,action,pk)
     if action == "profile":
         return readers.detail(request,pk)
@@ -304,7 +310,7 @@ def endpoint(request, actions, pk=None):
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):
         query = {"limit","cursor"}
-    if action in (risks.PAGES | delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
+    if action in (backups.PAGES | risks.PAGES | delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
         query = {"limit","cursor"}
         if action=="reportTrace":
             query.update({"authorization_id","version_id"})
@@ -337,9 +343,9 @@ def endpoint(request, actions, pk=None):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (verification.CREATES | risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
-                "requestCorrection", "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
+                "newSchedule", "requestCorrection", "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
-            status = 202 if action in interventions.ACTIONS or action in ("applyCorrection","suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
+            status = 202 if action in interventions.ACTIONS or action in ("backup","cleanup","applyCorrection","suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)
         return response
     except Denied as problem:

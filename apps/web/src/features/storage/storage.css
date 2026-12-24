@@ -1,0 +1,14 @@
+.archiveDesk .rvBar a{margin:0;padding:8px 12px;font-size:14px;font-weight:600;color:#446076;border-radius:6px}
+.archiveDesk .rvBar a[aria-current]{color:#075b5b;background:#def2f0}
+.archiveDesk .rvBar button{margin-left:auto}
+.archiveDesk .rvCard h2 small{margin-left:auto}
+.archiveDesk .rvCard form:not(.toolbar){display:grid;gap:13px;padding:4px 2px}
+.archiveDesk .rvCard form:not(.toolbar) label:has(input[type=checkbox]){display:flex;gap:8px;align-items:center}
+.archiveDesk .rvCard form:not(.toolbar) :is(select,input:not([type=checkbox])){min-height:36px;padding:6px 9px;font-size:14px}
+.archiveDesk .rvCard code{display:block;overflow-wrap:anywhere;color:#274e67;margin:6px 0;user-select:all}
+.archiveDesk .archiveRow,.archiveDesk details{padding:12px 6px;border-bottom:1px solid #dce6ed}
+.archiveDesk .archiveRow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;flex-wrap:wrap}
+.archiveDesk summary{cursor:pointer;font-weight:600;color:#096a73}
+.archiveDesk .storageStat{background:#eef6fa;padding:15px;border-radius:9px}
+.archiveDesk .storageStat strong{font-size:21px;font-variant-numeric:tabular-nums}
+.archiveDesk .rvScroll>p{margin-bottom:12px}

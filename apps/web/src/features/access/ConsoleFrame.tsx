@@ -50,7 +50,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const active=inCase?"/engagements":pathname.startsWith("/integrations")?"/integrations":pathname;
   const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness],["/followups","Follow-ups",ClipboardList]];
   const resources:Destination[]=[["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library],["/knowledge","Knowledge",Database]];
-  const admin:Destination[]=[["/components","Components",Activity],["/accounts","Accounts",Users],["/audit","Audit log",ShieldCheck]];
+  const admin:Destination[]=[["/components","Components",Activity],["/storage","Backups",Database],["/accounts","Accounts",Users],["/audit","Audit log",ShieldCheck]];
   const title=pathname==="/engagements"?"Engagements":pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":
     [...work,...resources,...admin,...destinations].find(([path])=>path===(inCase?pathname:active))?.[1]??"Account";
   useEffect(()=>{
@@ -95,7 +95,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
     if(parent==="/components")return ["ready","degraded","unavailable","unknown","stale","disabled"].map(s=>({
       name:s[0].toUpperCase()+s.slice(1),to:parent+"?status="+s,current:pathname===parent&&query.get("status")===s
     }));
-    const tabs=parent==="/knowledge"?(manager?["Imports","References","Suggestions","Deadlines"]:["References","Suggestions"]):
+    const tabs=parent==="/storage"?["Backups","Schedules","Retention"]:parent==="/knowledge"?(manager?["Imports","References","Suggestions","Deadlines"]:["References","Suggestions"]):
       parent==="/followups"?["Responsibility","Deadline","Risk","Proof","History"]:[];
     return tabs.map(name=>{
       const params=new URLSearchParams({tab:name});

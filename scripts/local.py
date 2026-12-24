@@ -57,13 +57,16 @@ def provision(db, port, keys):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("environment", choices=ENVIRONMENTS)
-    modes = ("submit", "worker", "publisher", "status", "samples")
+    modes = ("archives", "submit", "worker", "publisher", "status", "samples")
     parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
     parser.add_argument("--ui-only", action="store_true",
                         help="Skip the reversible schema rehearsal during isolated browser iterations")
+    parser.add_argument("--archive-only",action="store_true",help="Test backup and recovery on a disposable deployment")
     args = parser.parse_args()
+    if args.archive_only and (args.action!="verify" or args.browser):
+        parser.error("--archive-only is exclusive to test verify")
     if args.ui_only and not args.browser:
         parser.error("--ui-only requires test verify --browser")
     if args.browser and args.action != "verify":
@@ -157,6 +160,15 @@ def main():
         def manage(*args):
             run("migrator", SERVER / "manage.py", *args)
 
+        if args.action=="archives" or args.archive_only:
+            # The web process and general worker never receive the archive authentication key.
+            private = dict(common,KASHIF_DB_ROLE="migrator",KASHIF_DB_PASSWORD=keys["migrator"],
+                KASHIF_ARCHIVE_DB=docker("ps","-q","db",capture=True).strip(),
+                KASHIF_ARCHIVE_KEY=hmac.digest(keys["admin"].encode(),b"local.archive.v1","sha256").hex())
+        if args.action=="archives":
+            subprocess.run([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],
+                           env=private,cwd=ROOT,check=True)
+            return
         if args.action in modes:
             # Submit depends only on the database, even while the broker is stopped.
             mq = {} if args.action == "submit" else broker_settings()
@@ -169,7 +181,7 @@ def main():
 
         manage("check")
         manage("makemigrations", "--check", "--dry-run")
-        if test and not args.ui_only:
+        if test and not args.ui_only and not args.archive_only:
             manage("sqlmigrate", "access", "0001")
             manage("migrate", "access", "0001", "--noinput")
             probe = ROOT / "tests/integration/schema_probe.py"
@@ -189,6 +201,8 @@ def main():
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
             manage("migrate", "knowledge", "0002", "--noinput")
+            manage("migrate", "operations", "0004", "--noinput")
+            manage("migrate", "operations", "0003", "--noinput")
             manage("migrate", "remediation", "0003", "--noinput")
             manage("migrate", "remediation", "0002", "--noinput")
             manage("migrate", "remediation", "0001", "--noinput")
@@ -255,6 +269,9 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (proposal,version) ON k_suggestion_item TO {}").format(worker))
             # PostgreSQL requires an UPDATE column for the receipt trigger's FOR SHARE lock.
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_backup_schedule TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_backup_attempt TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_backup_bundle, k_manifest_item TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (id) ON k_report_version TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_delivery TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,current_due,state,closed_at) ON k_followup_cycle TO {}").format(runtime))
@@ -313,6 +330,14 @@ def main():
             conn.execute(sql.SQL(
                 "GRANT SELECT, INSERT ON k_effect, k_job_event, k_audit_event, "
                 "k_health_measurement TO {}").format(worker))
+        if args.archive_only:
+            with subprocess.Popen([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],env=private,cwd=ROOT) as process:
+                try:
+                    run("runtime", ROOT / "tests/integration/archive_probe.py")
+                finally:
+                    process.terminate()
+                    process.wait(timeout=20)
+            return
         if test:
             if not args.ui_only:
                 run("runtime", probe, "runtime", str(baseline))
