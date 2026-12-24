@@ -89,7 +89,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
     change({rows:next,dependencies:dependencies.filter(d=>d.consumer!==id&&d.provider!==id)});
   }
   async function save(){
-    if(busy||checking||loading||conflict||!editable||!dirty||!value.name.trim())return;
+    if(busy||checking||loading||conflict||(demo&&!linked)||!editable||!dirty||!value.name.trim())return;
     const key=pending||crypto.randomUUID();
     wait(true);fail("");
     try{
@@ -120,7 +120,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
         {Object.entries(policies).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label>
       <div className="cActions">
         <small aria-live="polite">{busy?"Saving…":dirty?"Unsaved edits":data.task?"Saved · v"+data.task.version:"New draft"}</small>
-        {editable&&<button className="primary" data-save-task type="submit" disabled={checking||busy||loading||!!conflict||!dirty||!value.name.trim()}>
+        {editable&&<button className="primary" data-save-task type="submit" disabled={checking||busy||loading||!!conflict||(demo&&!linked)||!dirty||!value.name.trim()}>
           <Save/>{pending?"Retry save":"Save draft"}</button>}
       </div>
     </div>
@@ -129,7 +129,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
         onChange={e=>{review(undefined);choose(e.target.value as Mode);}}>
         <option value="evidence">Saved evidence</option><option value="training">Training</option>
       </select></label>
-      <p>{demo?"Synthetic samples only. Runs are separate from client evidence.":"Link saved originals and verify a working copy before confirmation."}
+      <p>{demo?"Link a sample before saving. Training runs are separate from client evidence.":"Link saved originals and verify a working copy before confirmation."}
         {editable&&linked&&" Clear linked inputs to change mode."}</p>
     </div>
     {conflict&&<p role="alert">Operation #{rows.indexOf(conflict)+1} mixes training and saved evidence. Remove or replace its input before saving.</p>}

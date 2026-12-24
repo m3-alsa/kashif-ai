@@ -50,7 +50,7 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
   return <section className="composer" hidden={masked} inert={masked}>
     <div className="cBar">
       <Link to={selected?base:"/engagements?case="+id+"&period="+period}><ArrowLeft/> {selected?"All tasks":job.name}</Link>
-      <span>{job.client_name} / {job.reference} · {tasks.length} {tasks.length===1?"task":"tasks"}</span>
+      <span>{job.client_name} / {job.reference} {selected!=="new"&&<>· {tasks.length} {tasks.length===1?"task":"tasks"}</>}</span>
     </div>
     <div className="cBar">
       <h1>{task?"Task #"+task.number:selected?"New staged task":"Staged tasks"}</h1>

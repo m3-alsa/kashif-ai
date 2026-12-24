@@ -94,6 +94,7 @@ if(require.main===module) (async()=>{
   console.table(results);
   assert.deepEqual(results.map(r=>r.collections),[0,0],"opening a blank draft enumerated evidence");
   assert.equal(results[0].requests,results[1].requests);
+  assert.equal(results[0].requests,3,"A new task must not enumerate old task graphs");
 
   const mod={},calls=[],receipt={id:"one",batch_id:"batch"},task={id:"task",rows:[]};
   const page=(...items)=>({items,next_cursor:null});

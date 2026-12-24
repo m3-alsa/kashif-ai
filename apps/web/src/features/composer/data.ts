@@ -77,7 +77,7 @@ export async function load(id:string,period:string,selected:string|null):Promise
   if(!uuid.test(id)||!uuid.test(period))throw Error("Invalid link");
   const path="engagements/"+id;
   const job=await api<Engagement>(path,{period});
-  const [scope,tasks]=await Promise.all([api<Scope>(path+"/scope",{period}),pages<Task>(path+"/tasks",period)]);
+  const [scope,tasks]=await Promise.all([api<Scope>(path+"/scope",{period}),selected==="new"?[]:pages<Task>(path+"/tasks",period)]);
   if(!selected)return {job,scope,tasks,pins:[],files:[],readers:[]};
   // Check membership first so a pasted link cannot display another case's work under this heading.
   if(selected!=="new"&&!tasks.some(t=>t.id===selected))throw Error("Unknown task");
