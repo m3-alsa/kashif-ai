@@ -30407,12 +30407,63 @@
         ],
         "additionalProperties": false
       },
+      "RiskProof": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "original_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "original_name"
+        ],
+        "additionalProperties": false
+      },
       "Cycle": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "risk_status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "active",
+              "scheduled",
+              "pending"
+            ]
+          },
+          "risk_grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Grant"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "proofs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiskProof"
+            },
+            "minItems": 0,
+            "maxItems": 500
           },
           "title": {
             "type": "string",
@@ -30587,6 +30638,68 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "effective": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "scheduled",
+              "active",
+              "expired",
+              "suspended",
+              "revoked",
+              "rejected"
+            ]
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoke_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "starts_at": {
             "type": "string",
@@ -34458,6 +34571,34 @@
       "CycleEvent": {
         "type": "object",
         "properties": {
+          "actor_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "\\S"
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "previous_due": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "revised_due": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
           "kind": {
             "type": "string",
             "enum": [

@@ -189,6 +189,7 @@ def main():
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
             manage("migrate", "knowledge", "0002", "--noinput")
+            manage("migrate", "remediation", "0002", "--noinput")
             manage("migrate", "remediation", "0001", "--noinput")
             manage("migrate", "remediation", "zero", "--noinput")
             manage("migrate", "reviews", "0005", "--noinput")
@@ -255,6 +256,9 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (id) ON k_report_version TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_delivery TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,current_due,state,closed_at) ON k_followup_cycle TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_due_change TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,approver_id,authority_id,state,proof_ref,decided_at,decision_reason,revoked_at,revoke_reason) ON k_risk_acceptance TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT(id,cycle_id,state,ends_at) ON k_risk_acceptance TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,ends_at) ON k_followup_assignment TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT UPDATE (working_text, editor_id, updated_at, version) ON k_report TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_report, k_report_version, k_recommendation, k_review_decision, "
@@ -326,6 +330,11 @@ def main():
             mq = broker_settings()
             run("worker", recovery, "recover")
             sample_probe("engagement_probe.py")
+            expiry = ROOT / "tests/integration/expiry_probe.py"
+            run("runtime", expiry, "seed")
+            run("worker", expiry, "replay")
+            run("worker", expiry, "replay")
+            run("runtime", expiry, "check")
             run("migrator", ROOT / "tests/integration/topology_probe.py")
             run("worker", ROOT / "tests/integration/fairness_probe.py")
         if args.action == "check-files":

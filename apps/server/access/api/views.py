@@ -16,6 +16,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from evidence import api as readers, files, readings
 from findings import inventory, comparison, queries, decisions
 from workflow import composer, confirmation, dashboard, interventions, operation_view
+from remediation import risks
 from reviews import api as reviews, reports, assistance, delivery
 from knowledge.api import catalog, views as dictionary
 from operations import inbox
@@ -84,6 +85,8 @@ def page(request, live, action, parent=None):
         raise Denied("invalid",400)
     if action == "dashboard":
         rows, project, counts, total, term = dashboard.listing(request, live)
+    elif action in risks.PAGES:
+        rows, project, term = risks.listing(request,live,action,parent)
     elif action in delivery.PAGES:
         rows, project, term = delivery.listing(request,live,action,parent)
     elif action in assistance.PAGES:
@@ -169,13 +172,15 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    assignment_writes = assistance.WRITES | reports.WRITES | reviews.WRITES | decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
+    assignment_writes = {'requestRisk'} | assistance.WRITES | reports.WRITES | reviews.WRITES | decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     scoped = scoped_status or action in assignment_writes
     actor, live = services.authorize(request, action, None if scoped else period)
     if scoped_status:
-        if request.GET["action"] in assistance.WRITES | {"review","editReport","issueReport"}:
+        if request.GET["action"]=="requestRisk":
+            live = risks.owner(actor,identifier(request,"X-Period-ID"))
+        elif request.GET["action"] in assistance.WRITES | {"review","editReport","issueReport"}:
             live = reviews.reviewer_assignment(actor,identifier(request,"X-Period-ID"))
         else:
             live = composer.assignment(actor, identifier(request, "X-Period-ID"))
@@ -183,6 +188,8 @@ def handle(request, action, pk):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
         return operation_view.detail(request, live, pk)
+    if action in risks.WRITES:
+        return risks.write(request,live,action,pk)
     if action in delivery.WRITES:
         return delivery.write(request,live,action,pk)
     if action in delivery.READS:
@@ -246,7 +253,7 @@ def handle(request, action, pk):
         services.sign_out(request,actor,live,change,version)
         request.target = actor
         return {"signed_out":True}
-    if action in (delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | readers.PAGES | catalog.PAGES):
+    if action in (risks.PAGES | delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | readers.PAGES | catalog.PAGES):
         return page(request,live,action,pk)
     if action == "profile":
         return readers.detail(request,pk)
@@ -293,7 +300,7 @@ def endpoint(request, actions, pk=None):
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):
         query = {"limit","cursor"}
-    if action in (delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
+    if action in (risks.PAGES | delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
         query = {"limit","cursor"}
         if action=="reportTrace":
             query.update({"authorization_id","version_id"})
@@ -325,7 +332,7 @@ def endpoint(request, actions, pk=None):
             if action in ("receiptFile","reportFile"):
                 data["X-Correlation-ID"] = str(ref)
                 return data
-            created = action in (delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
+            created = action in (risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
                 "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200

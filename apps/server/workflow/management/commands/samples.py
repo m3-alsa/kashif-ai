@@ -133,7 +133,9 @@ class Command(BaseCommand):
                     while True:
                         close_old_connections()
                         if monotonic()>=next_repair:
+                            from remediation.expiry import process_expiries
                             recover()
+                            process_expiries()
                             next_repair=monotonic()+10
                         prepare_next()
                         publish_next()

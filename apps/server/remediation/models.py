@@ -1,7 +1,7 @@
 """Remediation authority never confers access to an archived engagement."""
 from django.db import models
 
-from workflow.models import Versioned, reference
+from workflow.models import Record, Versioned, reference
 
 
 class FollowupCycle(Versioned):
@@ -40,3 +40,43 @@ class FollowupAssignment(Versioned):
 
     class Meta:
         db_table = "k_followup_assignment"
+
+
+class DueChange(Record):
+    """Append-only revisions keep the baseline visible after reassignment."""
+
+    cycle = reference(FollowupCycle)
+    client = reference("access.Client")
+    authority = reference("access.DecisionContext")
+    previous_due = models.DateTimeField()
+    revised_due = models.DateTimeField()
+    revision = models.BigIntegerField()
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "k_due_change"
+
+
+class RiskAcceptance(Versioned):
+    """A bounded exception, independent from the remediation clock and verdict."""
+
+    cycle = reference(FollowupCycle)
+    client = reference("access.Client")
+    finding = reference("findings.Finding")
+    scope_key = models.CharField(max_length=96)
+    requester = reference("access.Account")
+    approver = models.ForeignKey("access.Account",related_name="+",on_delete=models.PROTECT,
+                                 db_index=False,db_constraint=False,null=True)
+    authority = reference("access.DecisionContext",null=True)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    state = models.CharField(max_length=32,db_default="pending")
+    reason = models.TextField()
+    proof_ref = models.UUIDField(null=True)
+    decided_at = models.DateTimeField(null=True)
+    decision_reason = models.TextField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+    revoke_reason = models.TextField(null=True)
+
+    class Meta:
+        db_table = "k_risk_acceptance"

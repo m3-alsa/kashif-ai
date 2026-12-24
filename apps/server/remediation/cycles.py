@@ -14,7 +14,7 @@ from access.services import Denied, require_version
 from findings.models import Finding, FindingDecision, Occurrence
 from findings.queries import candidates
 from knowledge.models import DeadlinePolicy
-from .models import FollowupAssignment as Assignment, FollowupCycle as Cycle
+from .models import FollowupAssignment as Assignment, FollowupCycle as Cycle, RiskAcceptance
 
 
 class CycleInput(s.Serializer):
@@ -40,7 +40,14 @@ def permits(case,purpose,at):
 def scoped(actor):
     at = now()
     members = Assignment.objects.filter(cycle_id=OuterRef("pk"),ends_at=None,starts_at__lte=at,account__is_active=True)
+    # Report risk separately. A grant never removes an open finding from the queue.
+    risk = RiskAcceptance.objects.filter(cycle_id=OuterRef("pk"),ends_at__gt=at)
+    granted = risk.filter(state="accepted",authority__authorization__revoked_at=None,
+        authority__authorization__purpose="risk",authority__authorization__ends_at__gt=at)
     rows = Cycle.objects.select_related("finding").annotate(
+        accepted_now=Exists(granted.filter(starts_at__lte=at)),
+        accepted_later=Exists(granted.filter(starts_at__gt=at)),
+        awaiting_risk=Exists(risk.filter(state="pending")),
         owner_assigned=Exists(members.filter(role="owner",account__role="analyst")),
         reviewer_assigned=Exists(members.filter(role="reviewer",account__role="reviewer")))
     if actor.role=="manager":
@@ -53,7 +60,8 @@ def scoped(actor):
 
 
 def view(row,live):
-    return dict(id=row.pk,title=row.finding.title,finding_id=row.finding_id,scope_key=row.scope_key,state=row.state,version=row.version,
+    status = "active" if row.accepted_now else "scheduled" if row.accepted_later else "pending" if row.awaiting_risk else "none"
+    return dict(id=row.pk,risk_status=status,title=row.finding.title,finding_id=row.finding_id,scope_key=row.scope_key,state=row.state,version=row.version,
         current_due=row.current_due,original_due=row.original_due,period_id=getattr(row,"period",live.pk),
         number=row.number,founding_occurrence_id=row.founding_occurrence_id,policy_id=row.policy_id,
         manual_reason=row.manual_reason,owner_assigned=row.owner_assigned,reviewer_assigned=row.reviewer_assigned)
@@ -69,7 +77,15 @@ def detail(request,live,pk):
     if request.actor.role!="manager" and identifier(request,"X-Period-ID")!=row.period:
         raise Denied("forbidden")
     request.target = row
-    return view(row,live)
+    result = view(row,live)
+    if request.actor.role=="manager":
+        from reviews.delivery import grant
+        from evidence.models import Receipt
+        case = row.founding_occurrence.engagement
+        result["risk_grants"] = [grant(item) for item in permits(case,"risk",now()).order_by("-ends_at")]
+        result["proofs"] = list(Receipt.objects.filter(engagement=case).order_by("number").values(
+            "id","number","original_name"))
+    return result
 
 
 def required(case,actor):

@@ -25,7 +25,9 @@ def exercise(manager,owner,analyst,reviewer,write,grant,grants,case):
           updated["current_due"]!=updated["original_due"],"deadline reset")
     write(root+"/due-changes",deadline,409,previous["version"])
     auth = write(grants,dict(grant,purpose="risk",contract_ref="Risk committee"))
-    receipt = Receipt.objects.filter(engagement_id=case.split("/")[-1]).order_by("number").first()
+    from reviews.freeze import originals
+    receipt = next(r for r in Receipt.objects.filter(engagement_id=case.split("/")[-1]).order_by("number")
+                   if not originals(r.engagement,{r.pk}))
     proof = str(receipt.pk)
     def propose():
         data = dict(starts_at=stamp(.5),ends_at=stamp(1),reason="Time-limited customer waiver")
@@ -45,7 +47,7 @@ def exercise(manager,owner,analyst,reviewer,write,grant,grants,case):
     with patch("remediation.expiry.now",return_value=now()+timedelta(days=2)):
         process_expiries()
         process_expiries()
-    check(Notification.objects.filter(kind="risk_expired",object_ref=entry["id"]).count()==1,
+    check(Notification.objects.filter(recipient_id=api(manager,"auth/session")["user"]["id"],kind="risk_expired",object_ref=entry["id"]).count()==1,
           "expiry replay was not deduplicated")
     write(path+"/revoke",dict(reason="Rescinded"),200,selected["version"])
     check(read()["current_due"]==updated["current_due"],"waiver altered deadline")
