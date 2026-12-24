@@ -1,3 +1,4 @@
+import {readSettings,SampleLink} from "./Kit";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useBlocker} from "react-router";
 import {CheckCircle2,FileSearch,Save,X} from "lucide-react";
@@ -83,7 +84,18 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
     window.addEventListener("beforeunload",warn);
     return ()=>window.removeEventListener("beforeunload",warn);
   },[dirty,disabled]);
-  const ok=compatible(source,value);
+  const [importNote,report]=useState("");
+  const [reading,read]=useState(false);
+  const ok=!reading&&compatible(source,value);
+  async function importSettings(file:File){
+    read(true);
+    try{
+      if(file.size>65536)throw Error();
+      set(readSettings(source,await file.text()));
+      mark(true);report("Settings loaded. Check the draft before saving.");
+    }catch{report("Select a compatible "+sources[source].name+" profile JSON up to 64 KiB. No settings changed.");}
+    finally{read(false);}
+  }
   function save(e:FormEvent){
     e.preventDefault();
     if(!ok)return;
@@ -94,6 +106,12 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
   return <form className="readerEditor box" data-profile-editor onChange={()=>mark(true)} onSubmit={save}>
     <div className="rLine"><h2>{editing?"Edit draft "+original.revision:original?"Derive from revision "+original.revision:"New reading profile"}</h2>
       <button type="button" disabled={disabled} onClick={props.cancel}>Cancel</button></div>
+    <div className="kitImport">
+      <label>Load profile settings <input type="file" accept=".json" disabled={disabled||reading}
+        onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void importSettings(file);}}/></label>
+      <SampleLink source={source} profile/>
+      {importNote&&<small role="status">{importNote}</small>}
+    </div>
     <section className="readerInfo">
       <div><small>File format</small><strong>{sources[source].format}</strong></div>
       <div><small>Contract</small><strong>v{value.contract_version}</strong></div>

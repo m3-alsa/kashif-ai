@@ -1,0 +1,50 @@
+import {Download} from "lucide-react";
+import inventory from "../../../../../tests/fixtures/d07-1-inventory.xml?raw";
+import findings from "../../../../../tests/fixtures/d08-1-e07.jsonl?raw";
+import {packages,sources,type Source,type ProfileInput,compatible} from "./library";
+import "./kit.css";
+
+export const samples={nmap:inventory,nuclei:findings};
+export function starter(source:Source):ProfileInput{
+  const pkg=packages[source];
+  return {...pkg,defaults:pkg.defaults.map(pair=>({...pair,value:pair.key==="missing_fields"?"reject":
+    pair.key==="invalid_lines"?"partial_review":pair.value}))};
+}
+
+// Only import the local schema. Never pass a supplied reader implementation or extra fields to the API.
+export function readSettings(source:Source,raw:string):ProfileInput{
+  const pkg=packages[source], file=JSON.parse(raw);
+  const reject=():never=>{throw Error("Invalid profile");};
+  if(!file||!Array.isArray(file.defaults)||!Array.isArray(file.allowed_changes))return reject();
+  const limit=file.input_spec?.max_bytes;
+  const defaults=pkg.defaults.map(({key})=>{
+    const value=file.defaults.find((pair:{key:string})=>pair?.key===key)?.value;
+    if(typeof value!=="string")return reject();
+    return {key,value};
+  });
+  const allowed_changes=pkg.allowed_changes.filter(k=>file.allowed_changes.includes(k));
+  const draft={...pkg,defaults,allowed_changes,input_spec:{...pkg.input_spec,max_bytes:limit}};
+  function canonical(value:unknown):string{
+    if(Array.isArray(value))return "["+value.map(canonical).join(",")+"]";
+    if(value&&typeof value==="object")return "{"+Object.keys(value).sort().map(
+      k=>JSON.stringify(k)+":"+canonical((value as Record<string,unknown>)[k])).join(",")+"}";
+    return JSON.stringify(value);
+  }
+  if(!compatible(source,draft)||canonical(draft)!==canonical(file))return reject();
+  return draft;
+}
+
+export function SampleLink({source,profile=false}:{source:Source;profile?:boolean}){
+  const raw=profile?JSON.stringify(starter(source),null,2):samples[source].replace(/\r\n/g,"\n");
+  const ext=profile?"json":packages[source].format;
+  return <a className="kitDownload" href={"data:application/octet-stream;charset=utf-8,"+encodeURIComponent(raw)}
+    download={profile?source+".json":"office."+ext}>
+    <Download/>{sources[source].name} {profile?"profile JSON":sources[source].format}</a>;
+}
+export function ReaderKit({manager}:{manager:boolean}){
+  return <section className="kitPanel" aria-label="Reader downloads">
+    <div><strong>Test files</strong><small>Use XML and JSONL as task inputs in a test engagement only.</small></div>
+    <SampleLink source="nmap"/><SampleLink source="nuclei"/>
+    {manager&&<><SampleLink source="nmap" profile/><SampleLink source="nuclei" profile/></>}
+  </section>;
+}
