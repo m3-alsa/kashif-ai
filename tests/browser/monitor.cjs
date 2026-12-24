@@ -25,7 +25,10 @@ module.exports=async function monitor(page){
   await click(".mMetrics .ok");
   await wait(".mEmpty");
   await click(".mMetrics .all");
+  await wait('.mMetrics .all[aria-pressed=true]');
   await page.type(".mFind input","nuclei");
+  assert.equal(await page.$eval(".mFind input",e=>e.value),"nuclei");
+  await page.waitForFunction(()=>new URL(location.href).searchParams.get("q")==="nuclei");
   assert.equal(await page.$$eval("[data-position]",rows=>rows.length),1);
   await click(".mMetrics .all");
   await click(".mTabs button:nth-child(2)");

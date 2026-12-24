@@ -95,6 +95,10 @@ module.exports=async function confirmation(page){
   await click('[data-pin="2"]');
   await click('[data-slot="1"] [data-tab="outputs"]');
   await wait('[data-slot="1"] [data-open-reading]');
+  if(process.env.CAPTURE_ROLES==="1"){
+    await page.setViewport({width:1600,height:1050});
+    await page.screenshot({path:".local/workspace-real.png",fullPage:true});
+  }
   const second=await page.$eval('[data-slot="1"] [data-open-reading]',a=>a.href);
   assert.equal(new URL(first).searchParams.get("receipt"),receipt);
   assert.notEqual(new URL(first).searchParams.get("reading"),new URL(second).searchParams.get("reading"));

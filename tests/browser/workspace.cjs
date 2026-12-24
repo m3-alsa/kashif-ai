@@ -6,6 +6,9 @@ module.exports=async function workspace(page){
   const click=s=>page.locator(s).setTimeout(9000).click();
   const ids=()=>page.$$eval("[data-window]",els=>els.map(e=>e.dataset.window));
   await click("a[data-workspace]");
+  await wait('[data-mode="training"][aria-pressed=true]');
+  assert.equal(await page.$$eval("[data-row-reading]",els=>els.length),0);
+  assert.equal(await page.$eval(".wMetrics .all strong",el=>el.textContent),"3");
   await click('[data-pin="1"]');
   await wait('[data-slot="0"]');
   await click('[data-pin="3"]');

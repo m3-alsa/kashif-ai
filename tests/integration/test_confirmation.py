@@ -17,10 +17,18 @@ class Denied(Exception):
 
 # Exercise only draft parsing, without initializing the Django account registry.
 with patch.dict(sys.modules, {"access.services": SimpleNamespace(Denied=Denied)}):
-    from workflow.draft_input import parse
+    from workflow.draft_input import parse, is_training
 
 
 class EvidenceInputTests(unittest.TestCase):
+    def test_training_drafts_and_launched_samples_have_the_same_label(self):
+        self.assertTrue(is_training({"sample": {}}))
+        summary = {"draft_rows": {"a": {"inputs": []}, "b": {"inputs": [
+            {"receipt_id": "00000000-0000-4000-8000-000000000002"}]}}}
+        self.assertTrue(is_training(summary))
+        summary["draft_rows"]["b"]["inputs"][0]["receipt_id"] = str(uuid4())
+        self.assertFalse(is_training(summary))
+
     def test_mixed_training_and_receipt_rejected_at_conflicting_row(self):
         sample = "00000000-0000-4000-8000-000000000001"
         def row(receipt):

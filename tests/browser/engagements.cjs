@@ -33,6 +33,13 @@ module.exports = async function engagements(page,analyst,reviewer) {
   await wait("[data-case-state=active]");
   await page.reload({waitUntil:"networkidle0"});
   await wait("[data-case-state=active]");
+  if(process.env.CAPTURE_ROLES==="1"){
+    await page.click('.appBrand a');
+    await wait('[data-dashboard=manager] [data-home-case]');
+    await page.screenshot({path:".local/manager-real.png"});
+    await page.goBack();
+    await wait("[data-case-state=active]");
+  }
   const ctx=await page.browser().createBrowserContext();
   const staff=await ctx.newPage();
   const received=new Set();
@@ -73,6 +80,14 @@ module.exports = async function engagements(page,analyst,reviewer) {
     }finally{await reviewerContext.close();}
     await staff.bringToFront();
     await staff.waitForSelector("[data-case-state=active]");
+    if(process.env.CAPTURE_ROLES==="1"){
+      await staff.setViewport({width:1440,height:950});
+      await staff.click('.appBrand a');
+      await staff.waitForSelector('[data-dashboard=analyst] [data-home-task]');
+      await staff.screenshot({path:".local/analyst-real.png"});
+      await staff.goBack();
+      await staff.waitForSelector("[data-case-state=active]");
+    }
     await require("./composer.cjs")(staff);
     await require("./monitor.cjs")(staff);
     await require("./workspace.cjs")(staff);
