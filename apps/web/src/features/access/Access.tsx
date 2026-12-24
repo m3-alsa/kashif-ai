@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { ArrowRight, Fingerprint, FlaskConical, KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
@@ -64,7 +64,7 @@ export function Access() {
   const [offline,fail] = useState(false);
   const sequence = useRef(0);
   const peers = useRef<BroadcastChannel|null>(null);
-  const {pathname} = useLocation();
+  const {pathname,search} = useLocation();
   const go = useNavigate();
   const check = useCallback(async()=>{
     const id = ++sequence.current;
@@ -159,6 +159,11 @@ export function Access() {
   const workspace = pathname==="/workspace";
   const components = pathname==="/components";
   const files = pathname==="/files";
+  // A bare bookmark cannot identify an assignment. Never infer one from the first result.
+  const context = new URLSearchParams(search);
+  if ((composer||workspace||files||monitor)&&(!context.get("case")||!context.get("period"))) {
+    return <Navigate replace to="/engagements"/>;
+  }
   const cases = pathname==="/engagements";
   const readers = pathname==="/integrations"||pathname.startsWith("/integrations/");
   return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
