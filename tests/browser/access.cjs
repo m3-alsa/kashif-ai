@@ -48,6 +48,11 @@ async function run() {
       await page.type('input[name=confirm]',secret);
       await submit();
       await login(secret);
+      await wait('[data-dashboard="manager"]');
+      await wait('[data-filter="total"]');
+      await page.click('[data-open-nav]');
+      await wait('dialog[open] a[href="/accounts"]');
+      await page.click('dialog[open] a[href="/accounts"]');
       await wait('[data-create]');
       await page.click('[data-create]');
       await wait('input[name=temporary_password]');

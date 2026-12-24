@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const puppeteer=require("puppeteer");
 const base=process.env.WEB_ORIGIN||"http://127.0.0.1:4174";
 const id="00000000-0000-4000-8000-000000000001";
-const job={id,period_id:id,reference:"ENG-01",name:"Office infrastructure",client_name:"Cedar Trading",client_id:id,status:"active"};
+const job={id,period_id:id,reference:"ENG-01",name:"Office infrastructure",client_name:"Cedar Trading",client_id:id,status:"active",ends_at:"2032-01-01T10:30:00Z"};
 async function run(){
   const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH,args:["--disable-background-networking","--disable-sync"]});
   try {
@@ -51,7 +51,7 @@ async function run(){
       if(role==="analyst"){
         await page.click("[data-home-case]");
         await page.waitForSelector(".caseList input");
-        await page.type(".caseList input","Office",{delay:80});
+        await page.type(".caseList input","Office",{delay:120});
         await page.click("[data-case-new]");
         await page.waitForSelector("input[name=task-name]",{timeout:5000});
         await page.goBack();
