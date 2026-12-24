@@ -1,0 +1,56 @@
+// Repeatable layout and history checks, with synthetic API responses only.
+const assert=require("node:assert/strict");
+const puppeteer=require("puppeteer");
+const base=process.env.WEB_ORIGIN||"http://127.0.0.1:4174";
+const id="00000000-0000-4000-8000-000000000001";
+const job={id,period_id:id,reference:"ENG-01",name:"Office infrastructure",client_name:"Cedar Trading",client_id:id,status:"active"};
+async function run(){
+  const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH,args:["--disable-background-networking","--disable-sync"]});
+  try {
+    for(const role of ["manager","analyst","reviewer"]){
+      const page=await browser.newPage();
+      const errors=[];
+      page.on("pageerror",e=>errors.push(e.message));
+      await page.setRequestInterception(true);
+      page.on("request",r=>{
+        const url=new URL(r.url());
+        if(!url.pathname.startsWith("/api/"))return r.continue();
+        const path=url.pathname.slice("/api/v1/".length);
+        const empty={items:[],total:0,next_cursor:null};
+        const data={
+          "auth/session":{user:{role,display_name:"Case "+role},period_id:id},
+          engagements:{...empty,items:[job],total:1},
+          ["engagements/"+id]:job,
+          clients:{...empty,items:[{id,name:job.client_name,reference:"CED",active:true}],total:1},
+          dashboard:{...empty,counts:{total:0,draft:0,in_progress:0,completed:0,other:0}},
+        };
+        return r.respond({status:200,contentType:"application/json",body:JSON.stringify(data[path]||empty)});
+      });
+      await page.setViewport({width:1440,height:900});
+      await page.goto(base+"/",{waitUntil:"networkidle2"});
+      assert.ok(await page.$("[data-app-nav]"),"Signed in users need a persistent navigation rail");
+      assert.equal(!!await page.$('[data-app-nav] a[href="/accounts"]'),role==="manager");
+      await page.waitForSelector("[data-home-case]",{timeout:4500});
+      assert.equal(!!await page.$("[data-home-create]"),role==="analyst");
+      for(const width of [1440,1024,390]){
+        await page.setViewport({width,height:900});
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),role+" overflow "+width);
+        if(process.env.CAPTURE_ROLES==="1")await page.screenshot({path:".local/"+role+width+".png"});
+      }
+      await page.click("[data-open-nav]");
+      await page.waitForSelector('dialog[open] [data-app-nav]');
+      await page.keyboard.press("Escape");
+      await page.setViewport({width:1440,height:920});
+      await page.click("[data-home-case]");
+      await page.waitForSelector("[data-case-state=active]",{timeout:4000});
+      assert.equal(!!await page.$("[data-case-new]"),role==="analyst");
+      assert.match(await page.title(),/Engagement/);
+      await page.goBack();
+      await page.waitForSelector("[data-home-case]");
+      assert.deepEqual(errors,[]);
+      await page.close();
+      console.log(role+" landing, responsive drawer, engagement and history OK");
+    }
+  } finally { await browser.close(); }
+}
+run().catch(e=>{console.error(e);process.exitCode=1});
