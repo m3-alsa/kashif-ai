@@ -143,7 +143,9 @@ export type Review = { "snapshot_id": string, "accepted": boolean, "reason"?: st
 export type Editor = { "version": number, "working_text": string | null, "recommendations": Array<Recommendation>, "correction_id": string | null }
 export type Recommendation = { "item_id": string, "body": string, "provenance": "manual" | "assisted", "suggestion_item_id"?: string }
 export type ReportInput = { "working_text": string, "recommendations": Array<Recommendation>, "correction_id"?: string }
-export type ReportPreview = { "preview_digest": string, "template_release": string, "version": number, "sections": Array<string>, "issues": Array<Issue> }
+export type ReportPreview = { "preview_digest": string, "template_release": string, "version": number, "sections": Array<string>, "issues": Array<Issue>, "inventory"?: Array<ReportAsset>, "links"?: Array<ReportLink>, "partial"?: Array<string> }
+export type ReportAsset = { "name": string, "services": Array<string> }
+export type ReportLink = { "source": string, "kind": string, "target": string }
 export type IssueReport = { "template_release": string, "preview_digest": string }
 export type Correction = { "previous_id": string, "reason": string }
 export type CorrectionState = { "id": string, "previous_id": string, "reason": string, "state": "pending" | "applied" | "cancelled", "version": number }
@@ -359,13 +361,13 @@ export interface Operations {
   submitDraft: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: SubmissionInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Submission } }
   submissions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SubmissionPage } }
   snapshotItems: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: FrozenItemPage } }
-  decision: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Decision } }
+  decision: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Decision } }
   review: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Review, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Decision } }
-  reports: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportPage } }
+  reports: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportPage } }
   editor: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Editor } }
   editReport: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ReportInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Editor } }
   issueReport: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: IssueReport, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 202: Accepted } }
-  editions: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: EditionPage } }
+  editions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: EditionPage } }
   reportFile: { parameters: { "id": string, "X-Period-ID": string, "version_id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 200: Blob } }
   requestCorrection: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Correction, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: CorrectionState } }
   corrections: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: CorrectionStatePage } }
@@ -397,7 +399,7 @@ export interface Operations {
   restoreStatus: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Restore } }
   checks: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: CheckPage } }
   contract: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: Record<string, unknown> } }
-  reportPreview: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportPreview } }
+  reportPreview: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportPreview } }
   deliveryPreview: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: DeliveryPreview } }
   history: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: CycleEventPage } }
   summary: { parameters: { "id": string, "operation_id"?: string, "attempt_id"?: string, "reading_id"?: string, "batch_id"?: string, "asset_id"?: string, "q"?: string, "severity"?: "unknown" | "info" | "low" | "medium" | "high" | "critical", "verdict"?: "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive" }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Summary } }

@@ -223,7 +223,9 @@ Review snapshot_id:uid accepted:flag reason?:text notes?:*Note
 Editor version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
 Recommendation item_id:uid body:text provenance:manual|assisted suggestion_item_id?:uid
 ReportInput working_text:50000 recommendations:*Recommendation correction_id?:uid
-ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue
+ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue inventory?:*ReportAsset links?:*ReportLink partial?:*text
+ReportAsset name:240 services:*text
+ReportLink source:240 kind:64 target:240
 IssueReport template_release:64 preview_digest:digest
 Correction previous_id:uid reason:text
 CorrectionState id:uid previous_id:uid reason:text state:pending|applied|cancelled version:pos
@@ -418,7 +420,8 @@ def assemble():
         if who != "P" and (method != "get" or op in ("requestStatus","events","services","occurrences","job",
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
-                "attempts","outputs","draft","preview","submissions","snapshotItems","submission","editor","reportFile")):
+                "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",
+                "reports","editor","editions","reportPreview","reportFile")):
             args.append(param("X-Period-ID", "uid", "header", True))
         if op == "requestStatus":
             args.append(param("action", "80", required=True))

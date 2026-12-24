@@ -17220,6 +17220,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "security": [
@@ -17527,6 +17536,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -18174,6 +18192,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -23027,6 +23054,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -33656,6 +33692,33 @@
             },
             "minItems": 0,
             "maxItems": 500
+          },
+          "inventory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportAsset"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportLink"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "partial": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
           }
         },
         "required": [
@@ -33664,6 +33727,62 @@
           "version",
           "sections",
           "issues"
+        ],
+        "additionalProperties": false
+      },
+      "ReportAsset": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "name",
+          "services"
+        ],
+        "additionalProperties": false
+      },
+      "ReportLink": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "source",
+          "kind",
+          "target"
         ],
         "additionalProperties": false
       },

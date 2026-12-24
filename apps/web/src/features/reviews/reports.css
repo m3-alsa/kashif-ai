@@ -1,0 +1,8 @@
+.rvDesk .rvBar a{margin-left:auto;color:#006b7a;font-weight:600}
+.rvWriter select{width:100%;min-width:0;text-overflow:ellipsis}
+.rvWriter label{grid-template-columns:minmax(0,1fr)}
+.rvWriter .rvEdit small,.rvDesk .rvConfirm button{margin-top:12px}
+.rvDesk .rvActions strong{color:#036f74}
+.rvWriter details p{padding:4px 6px;background:#f6f9fc}
+.rvDesk .rvActions span{font-size:13px;color:#415c76}
+.console .caseTabs:has(a[href^="/reports"]) a{padding-inline:10px}
