@@ -5,14 +5,15 @@ async function run(){
   const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH});
   try{
     const page=await browser.newPage(), errors=[];
-    let role="analyst",draft,submitted=false;
+    let role="analyst",draft;
+    const versions=[],decisions={};
     page.on("pageerror",e=>errors.push(e.message));
     const path="engagements/one", start=process.env.WEB_ORIGIN+"/submissions?case=one&period=analyst";
     const of=items=>({items,total:items.length,next_cursor:null});
     const view={reviewer:"Dana Lee",scope:{limits:["Office"],exclusions:["Guest Wi-Fi"]},
       receipts:[{id:"f1",number:1,original_name:"office.jsonl",sha256:"a".repeat(64)}],
       assets:5,services:12,relations:2,findings:1,occurrences:1,tasks:[],operations:[],attempts:[]};
-    const version={id:"v1",number:1,state:"submitted",sha256:"b".repeat(64),submitted_at:"2026-12-24T10:00:00Z"};
+    const version={id:"v1",snapshot_id:"s1",number:1,state:"submitted",sha256:"b".repeat(64),submitted_at:"2026-12-24T10:00:00Z"};
     const rows=Array.from({length:50},(_,i)=>({id:"r"+i,title:"Account policy "+(i+1),severity:"medium",verdict:"confirmed"}));
     await page.setRequestInterception(true);
     page.on("request",r=>{
@@ -24,17 +25,34 @@ async function run(){
         "auth/csrf":{csrf_token:"test"},
         [path]:{id:"one",period_id:role,client_name:"Cedar Trading",name:"Annual review",reference:"E07"},
         [path+"/draft"]:draft,[path+"/findings"]:of(rows),
-        [path+"/submissions"]:of(submitted?[version]:[]),
+        [path+"/submissions"]:of(versions),
         [path+"/preview"]:{version:1,preview_id:"p",issues:[],selected:[rows[0]],overview:view,expires_at:"2026-12-24T10:10:00Z"},
         "submissions/v1":{submission:version,summary:"Verified evidence",gaps:[],blockers:[],overview:view},
         "submissions/v1/items":of([{item_id:"i",title:"Account policy 1",values:[{key:"verdict",value:"confirmed"}],
             evidence:[{field:"title",locator:"line 1",receipt_id:"f1",reading_id:"reading-1"}]}])
       };
+      for(const row of versions){
+        const id="submissions/"+row.id;
+        routes[id]={...routes["submissions/v1"],submission:row,can_accept:role==="reviewer"&&row.state==="submitted"};
+        routes[id+"/items"]=routes["submissions/v1/items"];
+        routes[id+"/decision"]=decisions[row.id];
+      }
       let data=routes[route]??of([]),status=200;
       if(route===path+"/draft"&&r.method()==="PUT"){
         draft={id:"d1",version:1,...JSON.parse(r.postData())};data=draft;
       }else if(route===path+"/draft"&&!draft){data={code:"not_found"};status=404;}
-      if(route===path+"/submissions"&&r.method()==="POST"){submitted=true;data=version;}
+      if(route===path+"/submissions"&&r.method()==="POST"){
+        data={...version,id:"v"+(versions.length+1),number:versions.length+1,snapshot_id:"s"+(versions.length+1)};
+        versions.unshift(data);
+      }
+      if(route.endsWith("/decision")&&r.method()==="POST"){
+        const payload=JSON.parse(r.postData()),row=versions[0];
+        if(payload.snapshot_id!==row.snapshot_id||role!=="reviewer"||row.state!=="submitted")status=409;
+        else{
+          row.state=payload.accepted?"accepted":"returned";
+          data=decisions[row.id]={notes:[],report_reference:payload.accepted?"KAI-42":null,...payload};
+        }
+      }
       return r.respond({status,contentType:"application/json",body:JSON.stringify(data)});
     });
     const click=s=>page.locator(s).setTimeout(6500).click();
@@ -60,13 +78,44 @@ async function run(){
     await page.goto(start.replace("analyst","reviewer"));
     await wait("[data-frozen]");
     assert.equal(await page.$("[data-save-draft]"),null);
+    await wait("[data-return]");
+    await click("[data-return]");
+    assert.equal(await page.$eval("[data-decide]",e=>e.disabled),true);
+    await page.type("[data-reason]","Explain the remaining gaps.");
+    await page.type("[data-item-note]","Clarify the policy.");
+    if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/d092-review.png"});
+    await click("[data-decide]");
+    await wait("[data-feedback]");
+    assert.deepEqual(decisions.v1.notes,[{item_id:"i",body:"Clarify the policy."}]);
+    role="analyst";
+    await page.goto(start);
+    await wait("[data-feedback]");
+    assert.ok((await page.$eval("[data-feedback]",e=>e.textContent)).includes("Clarify the policy."));
+    await page.type("[data-summary]"," Additional context");
+    await click("[data-save-draft]");
+    await wait("[data-preview-draft]:enabled");
+    await click("[data-preview-draft]");
+    await click("[data-submit-draft]");
+    await wait("[data-frozen]");
+    role="reviewer";
+    await page.goto(start.replace("analyst","reviewer"));
+    await click("[data-accept]");
+    await click("[data-decide]");
+    await wait("[data-report-reference]");
+    assert.equal(await page.$eval("[data-report-reference]",e=>e.textContent),"KAI-42");
+    assert.equal(await page.$("[data-return]"),null);
+    await page.select('[aria-label="Version"]',"v1");
+    await wait("[data-feedback]");
+    assert.equal(await page.$("[data-accept]"),null);
+    await page.goBack();
+    await wait("[data-report-reference]");
     for(const [width,height] of [[1280,720],[1536,864]]){
       await page.setViewport({width,height});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1 &&
         document.documentElement.scrollWidth<=innerWidth+1));
     }
     assert.deepEqual(errors,[]);
-    console.log("D09.1 laptop guard, saved preview, submission and immutable reviewer view OK");
+    console.log("D09.1 laptop guard, saved preview, submission and immutable reviewer view with D09.2 return, correction, accept and history OK");
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
