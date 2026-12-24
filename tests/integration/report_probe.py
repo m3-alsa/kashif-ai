@@ -4,7 +4,7 @@ from time import monotonic, sleep
 from uuid import uuid4
 
 from dictionary_probe import api,check
-from reviews.models import ReportVersion
+from reviews.models import Recommendation, ReportVersion
 
 
 def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
@@ -31,6 +31,7 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     old = api(reviewer,preview,period=period)
     saved = save(dict(body,working_text="A corrected manual report."))
     check(saved["recommendations"]==[recommendation],"manual recommendation lost")
+    check(Recommendation.objects.filter(decision_id=decision["id"]).count()==1,"duplicated manual action")
     current = api(reviewer,preview,period=period)
     check(not current["issues"] and current["preview_digest"]!=old["preview_digest"],"preview stale")
 
@@ -43,6 +44,8 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     job = issue(current,key=key)
     check(job==issue(current,key=key),"issue replay")
     issue(current,409)
+    status = api(reviewer,"jobs/"+job["job_id"],period=period)
+    check(status["state"] in {"queued","done"},"publication not tracked")
     until = monotonic()+50
     while monotonic()<until:
         editions = api(reviewer,root+"/versions",period=period)
