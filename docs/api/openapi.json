@@ -30433,12 +30433,118 @@
         ],
         "additionalProperties": false
       },
+      "RepairSource": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engagement_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "engagement_id",
+          "reference",
+          "filename",
+          "number",
+          "complete"
+        ],
+        "additionalProperties": false
+      },
+      "ReturnSource": {
+        "type": "object",
+        "properties": {
+          "occurrence_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engagement_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "finding_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "batch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        },
+        "required": [
+          "occurrence_id",
+          "engagement_id",
+          "period_id",
+          "finding_id",
+          "reference",
+          "batch",
+          "observed_at"
+        ],
+        "additionalProperties": false
+      },
       "Cycle": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "repair_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepairSource"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "return_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnSource"
+            },
+            "minItems": 0,
+            "maxItems": 500
           },
           "risk_status": {
             "type": "string",
@@ -30573,6 +30679,43 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "comparison": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "source_period": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S"
+          },
+          "sha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "complete": {
+            "type": "boolean"
           },
           "receipt_id": {
             "type": "string",

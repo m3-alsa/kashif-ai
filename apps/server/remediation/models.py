@@ -80,3 +80,43 @@ class RiskAcceptance(Versioned):
 
     class Meta:
         db_table = "k_risk_acceptance"
+
+
+class Verification(Versioned):
+    """A cited repair submission and a single review by an independent reviewer."""
+
+    cycle = reference(FollowupCycle)
+    client = reference("access.Client")
+    finding = reference("findings.Finding")
+    engagement = reference("access.Engagement")
+    receipt = reference("evidence.Receipt")
+    occurrence = reference("findings.Occurrence",null=True)
+    submitted_by = reference("access.Account")
+    reviewer = models.ForeignKey("access.Account",related_name="+",on_delete=models.PROTECT,
+                                 db_index=False,db_constraint=False,null=True)
+    authority = reference("access.DecisionContext",null=True)
+    outcome = models.CharField(max_length=32,db_default="pending")
+    comparison = models.JSONField()
+    reason = models.TextField(null=True)
+    decided_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_verification"
+
+
+class ReturnDecision(Record):
+    """A return links two cycles, never mutating the old one or its report."""
+
+    client = reference("access.Client")
+    finding = reference("findings.Finding")
+    scope_key = models.CharField(max_length=96)
+    closed_cycle = reference(FollowupCycle)
+    new_occurrence = reference("findings.Occurrence")
+    accepted = models.BooleanField()
+    new_cycle = models.ForeignKey(FollowupCycle,related_name="+",on_delete=models.PROTECT,
+                                  db_index=False,db_constraint=False,null=True)
+    authority = reference("access.DecisionContext")
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "k_return_decision"

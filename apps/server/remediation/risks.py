@@ -11,9 +11,9 @@ from access.services import Denied, recorded_write, require_version
 from reviews.freeze import originals
 
 from . import cycles
-from .models import DueChange, FollowupAssignment, FollowupCycle, RiskAcceptance
+from .models import Verification, ReturnDecision, DueChange, FollowupAssignment, FollowupCycle, RiskAcceptance
 
-PAGES = {"risks","history"}
+PAGES = {"risks","history","proofs"}
 CREATES = {"reviseDue","requestRisk"}
 WRITES = CREATES | {"decideRisk","revokeRisk"}
 
@@ -63,10 +63,14 @@ def risk_view(row):
 
 def history(cycle,manager):
     """Use committed actions for stable pagination across unlike records, excluding replays."""
+    proofs = Verification.objects.filter(cycle=cycle)
+    returns = ReturnDecision.objects.filter(Q(closed_cycle=cycle)|Q(new_cycle=cycle))
     changes = DueChange.objects.filter(cycle=cycle)
     risks = RiskAcceptance.objects.filter(cycle=cycle)
     assignments = FollowupAssignment.objects.filter(cycle=cycle)
-    events = (Q(action="assignCycle",result_ref__in=assignments.values("pk")) |
+    events = (Q(action__in=["submitProof","verifyProof"],result_ref__in=proofs.values("pk")) |
+              Q(action="confirmReturn",result_ref__in=returns.values("pk")) |
+              Q(action="assignCycle",result_ref__in=assignments.values("pk")) |
               Q(action="reviseDue",result_ref__in=changes.values("pk")) |
               Q(action__in=["requestRisk","decideRisk","revokeRisk"],result_ref__in=risks.values("pk")))
     change = changes.filter(pk=OuterRef("result_ref"))
@@ -74,7 +78,8 @@ def history(cycle,manager):
         previous=Subquery(change.values("previous_due")),revised=Subquery(change.values("revised_due")),
         explanation=Subquery(change.values("reason")))
     def project(row):
-        kind = {"assignCycle":"assignment","reviseDue":"due"}.get(row.action,"risk")
+        kind = {"assignCycle":"assignment","reviseDue":"due","submitProof":"verification",
+                "verifyProof":"verification","confirmReturn":"return"}.get(row.action,"risk")
         item = dict(kind=kind,action=row.action,occurred_at=row.finished_at,reference_id=row.result_ref)
         if manager:
             item.update(actor_name=row.actor.display_name)
@@ -85,8 +90,10 @@ def history(cycle,manager):
 
 
 def listing(request,live,action,pk):
-    cycles.detail(request,live,pk)
-    cycle = request.target
+    if action=="proofs":
+        from .verification import listing as proofs
+        return proofs(request,live,pk)
+    cycle = cycles.authorized_cycle(request,pk)
     term = str(getattr(cycle,"period",live.pk))
     if action=="risks":
         return RiskAcceptance.objects.filter(cycle=cycle).select_related("authority__authorization"),risk_view,term

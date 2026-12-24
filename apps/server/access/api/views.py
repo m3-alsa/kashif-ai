@@ -16,7 +16,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from evidence import api as readers, files, readings
 from findings import inventory, comparison, queries, decisions
 from workflow import composer, confirmation, dashboard, interventions, operation_view
-from remediation import risks
+from remediation import risks, verification
 from reviews import api as reviews, reports, assistance, delivery
 from knowledge.api import catalog, views as dictionary
 from operations import inbox
@@ -172,13 +172,15 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    assignment_writes = {'requestRisk'} | assistance.WRITES | reports.WRITES | reviews.WRITES | decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
+    assignment_writes = verification.WRITES | {'requestRisk'} | assistance.WRITES | reports.WRITES | reviews.WRITES | decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     scoped = scoped_status or action in assignment_writes
     actor, live = services.authorize(request, action, None if scoped else period)
     if scoped_status:
-        if request.GET["action"]=="requestRisk":
+        if request.GET["action"] in verification.WRITES:
+            live = verification.member(actor,identifier(request,"X-Period-ID"),request.GET["action"])
+        elif request.GET["action"]=="requestRisk":
             live = risks.owner(actor,identifier(request,"X-Period-ID"))
         elif request.GET["action"] in assistance.WRITES | {"review","editReport","issueReport"}:
             live = reviews.reviewer_assignment(actor,identifier(request,"X-Period-ID"))
@@ -188,6 +190,8 @@ def handle(request, action, pk):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
         return operation_view.detail(request, live, pk)
+    if action in verification.WRITES:
+        return verification.write(request,live,action,pk)
     if action in risks.WRITES:
         return risks.write(request,live,action,pk)
     if action in delivery.WRITES:
@@ -332,7 +336,7 @@ def endpoint(request, actions, pk=None):
             if action in ("receiptFile","reportFile"):
                 data["X-Correlation-ID"] = str(ref)
                 return data
-            created = action in (risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
+            created = action in (verification.CREATES | risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
                 "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200

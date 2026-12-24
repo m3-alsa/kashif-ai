@@ -12,7 +12,8 @@ from reviews.models import ReportVersion
 
 def open_case(write,manager,owner,reviewer,previous):
     scope = previous.scope_version
-    body = dict(name="Repair check",reference="QA-repair",dictionary_version_id=str(previous.dictionary_version_id),
+    body = dict(name="Repair check",reference="QA-repair",dictionary_version_id=next(
+        item["id"] for item in api(manager,"dictionaries")["items"] if item["state"]=="published"),
         starts_at=previous.starts_at.isoformat().replace("+00:00","Z"),ends_at=previous.ends_at.isoformat().replace("+00:00","Z"))
     case = write("clients/"+str(previous.client_id)+"/engagements",body)
     path = "engagements/"+case["id"]
@@ -60,21 +61,31 @@ def exercise(manager,owner,reviewer,write,original,cycle_id):
                     outcome=result,reason="Manual review of the cited record")
         return api(reviewer,root+"/verifications",data,status,period=period(reviewer),version=version(),key=uuid4())
     partial = submit(deposit(owner,case,term,"partial","partial"))
+    view = api(reviewer,root+"/proofs",period=period(reviewer))["items"][0]
+    check(not view["complete"] and view["source_period"],"review scope or coverage missing")
     decide(partial,"verified",409)
     decide(partial,"insufficient")
     check(api(manager,root)["state"]=="in_progress","incomplete receipt closed the cycle")
-    proof = submit(deposit(owner,case,term,"confirmed","complete"))
+    ref = deposit(owner,case,term,"confirmed","complete")
+    choices = api(owner,root,period=period(owner))["repair_sources"]
+    check(any(c["receipt_id"]==ref and c["complete"] for c in choices),"source selector incomplete")
+    proof = submit(ref)
     decide(proof,"verified")
     check(api(manager,root)["state"]=="closed","verified record did not close cycle")
     edition.refresh_from_db()
     check(edition.sha256==fingerprint and not edition.replaced_at,"verification changed the report")
-    from findings.models import Occurrence
+    from findings.models import Finding,Occurrence
     from evidence.models import Receipt
+    from evidence.custody import vault
     from unittest.mock import patch
     from remediation.models import ReturnDecision
     cycle = FollowupCycle.objects.get(pk=cycle_id)
     later = Receipt.objects.get(pk=deposit(owner,case,term,"returned","complete"))
-    occurrence = Occurrence.objects.create(client=old.client,engagement_id=case,finding=cycle.finding,
+    # The projection uses engagement-specific finding IDs even when the location matches.
+    other = Finding.objects.create(client=old.client,asset=cycle.finding.asset,
+        definition_key=cycle.finding.definition_key,location_key=cycle.finding.location_key,
+        title=cycle.finding.title,severity=cycle.finding.severity)
+    occurrence = Occurrence.objects.create(client=old.client,engagement_id=case,finding=other,
         batch=later.batch,observed_at=later.batch.observed_at,rule_release="test",basis={})
     key = uuid4()
     data = dict(accepted=True,new_occurrence_id=str(occurrence.pk),reason="Matched the approved identity")
@@ -92,4 +103,5 @@ def exercise(manager,owner,reviewer,write,original,cycle_id):
           "new cycle invalid")
     edition.refresh_from_db()
     check(edition.sha256==fingerprint and not edition.replaced_at,"return modified the issued edition")
+    check(vault().inspect("report",edition.storage_key,fingerprint)[0]=="verified","issued bytes changed")
     print("D11.2: independent proof, partial rejection, closure, return replay and stable edition OK",flush=True)

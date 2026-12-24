@@ -143,8 +143,10 @@ ImportRow ordinal:pos external_key:160? disposition:add|update|duplicate|reject 
 ReferenceValue key:64 value:cell
 Reference id:uid source:96 external_key:160 revision:pos action:publish|restore|withdraw values:*ReferenceValue
 RiskProof id:uid number:pos original_name:255
-Cycle id:uid risk_status?:none|active|scheduled|pending risk_grants?:*Grant proofs?:*RiskProof title?:320 finding_id:uid scope_key:96 state:open|in_progress|pending_review|closed current_due:time original_due:time period_id:uid version:pos number:pos founding_occurrence_id:uid policy_id:uid? manual_reason:text? owner_assigned:flag reviewer_assigned:flag
-Proof id:uid receipt_id:uid occurrence_id:uid? submitted_by_id:uid outcome:pending|verified|insufficient|rejected reason:text? version:pos
+RepairSource receipt_id:uid engagement_id:uid reference:64 filename:255 number:pos complete:flag
+ReturnSource occurrence_id:uid engagement_id:uid period_id:uid finding_id:uid reference:64 batch:64 observed_at:time
+Cycle id:uid repair_sources?:*RepairSource return_sources?:*ReturnSource risk_status?:none|active|scheduled|pending risk_grants?:*Grant proofs?:*RiskProof title?:320 finding_id:uid scope_key:96 state:open|in_progress|pending_review|closed current_due:time original_due:time period_id:uid version:pos number:pos founding_occurrence_id:uid policy_id:uid? manual_reason:text? owner_assigned:flag reviewer_assigned:flag
+Proof id:uid comparison?:text source_period?:uid filename?:255 sha256?:64 observed_at?:time? complete?:flag receipt_id:uid occurrence_id:uid? submitted_by_id:uid outcome:pending|verified|insufficient|rejected reason:text? version:pos
 Risk id:uid effective?:pending|scheduled|active|expired|suspended|revoked|rejected decision_reason?:text? decided_at?:time? revoked_at?:time? revoke_reason?:text? starts_at:time ends_at:time state:pending|accepted|rejected|revoked reason:text version:pos
 Draft id:uid version:pos summary:text items:*uid gaps:*text
 FrozenScope id:uid limits:+240 exclusions:*240 authorization:uid

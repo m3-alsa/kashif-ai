@@ -72,12 +72,19 @@ def assignment_view(row):
                 starts_at=row.starts_at,ends_at=row.ends_at,version=row.version)
 
 
-def detail(request,live,pk):
+def authorized_cycle(request,pk):
     row = found(scoped(request.actor),pk=pk)
     if request.actor.role!="manager" and identifier(request,"X-Period-ID")!=row.period:
         raise Denied("forbidden")
     request.target = row
+    return row
+
+
+def detail(request,live,pk):
+    from .verification import options
+    row = authorized_cycle(request,pk)
     result = view(row,live)
+    result.update(options(request.actor,row))
     if request.actor.role=="manager":
         from reviews.delivery import grant
         from evidence.models import Receipt
@@ -99,6 +106,12 @@ def required(case,actor):
         confirmed=Subquery(decisions.values("created_at")[:1]))
     current = {c.finding_id:c for c in scoped(actor).filter(
         founding_occurrence__engagement=case,closed_at=None)}
+    # A confirmed return retains the original cycle identity across engagements.
+    for cycle in tuple(current.values()):
+        linked = cycle.founding_occurrence
+        if linked.rule_release=="return-reference-v1":
+            source = Occurrence.objects.get(pk=linked.source_key,engagement=case)
+            current[source.finding_id] = cycle
     result = []
     for row in rows.order_by("pk"):
         cycle = current.get(row.pk)
