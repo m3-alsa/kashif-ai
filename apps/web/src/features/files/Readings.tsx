@@ -58,7 +58,8 @@ function Review({row,period,analyst,refresh}:{row:Reading;period:string;analyst:
   }
   return <div className="readReview" data-reading-state={row.state} data-reading-id={row.id}>
     <div className="fileBar"><h3 ref={heading} tabIndex={-1}>{label(row.state)} · {row.count??"—"} {row.count===1?"observation":"observations"}</h3>
-      {row.applied?<strong className="readApplied" data-applied=""><CheckCircle2/> Current reading</strong>:
+      {row.applied?<><strong className="readApplied" data-applied=""><CheckCircle2/> Current reading</strong>
+          <Link data-assets-link to={"/assets?"+new URLSearchParams({case:params.get("case")??"",period})}>View assets</Link></>:
         !comp&&(partial||row.state==="complete")&&<button data-compare="" disabled={busy} onClick={decide}><GitCompare/> Compare with current</button>}
     </div>
     <small>Reading {row.id.slice(0,8)} · {row.attempt_id?"Attempt "+row.attempt_id.slice(0,8):"Independent reading"} · Context {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {time(row.started_at)}</small>

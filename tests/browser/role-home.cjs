@@ -60,7 +60,7 @@ async function run(){
         await page.waitForFunction(()=>document.activeElement.hasAttribute("data-record"),{timeout:4000});
       }
       if(role==="analyst"){
-        for(const route of ["/composer","/workspace","/files","/monitor"]){
+        for(const route of ["/composer","/workspace","/files","/monitor","/assets"]){
           await page.goto(base+route);
           await page.waitForSelector(".caseList a",{timeout:4500});
           assert.equal(new URL(page.url()).pathname,"/engagements");

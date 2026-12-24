@@ -1,0 +1,208 @@
+import {useEffect,useRef,useState} from "react";
+import {Link,useSearchParams} from "react-router";
+import {ArrowLeft,ArrowRight,BookOpen,Network,RefreshCw,Search,Server,Table2} from "lucide-react";
+import type {Asset,Engagement,Observation,Relation} from "../../../../../docs/api/contracts";
+import {api} from "../access/api";
+import {details,useInventory,type Details,type Reference} from "./data";
+import {Topology} from "./Topology";
+import "./assets.css";
+
+type Change=(fields:Record<string,string>,replace?:boolean)=>void;
+const date=(value:string|null)=>value?new Date(value).toLocaleString("en-GB"):"Not recorded";
+const short=(id:string)=>id.slice(0,8);
+const countLabel=(count:number,noun:string)=>count+" "+noun+(count===1?"":"s");
+
+function ObservationDetail({id,period,field,close}:{id:string;period:string;field:string;close:()=>void}){
+  const [record,set]=useState<Observation>();
+  const [failed,fail]=useState(false);
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{
+    let active=true;
+    heading.current?.focus();
+    api<Observation>("observations/"+id,{period}).then(row=>{
+      if(row.id!==id)throw Error("Mismatched observation");
+      if(active)set(row);
+    }).catch(()=>{if(active)fail(true);});
+    return ()=>{active=false;};
+  },[id,period]);
+  return <section className="atDetails" data-observation-detail>
+    <button onClick={close}><ArrowLeft/>Back to asset</button>
+    <h2 ref={heading} tabIndex={-1}>Source observation</h2>
+    {failed?<p role="alert">Observation unavailable. Check your assignment.</p>:!record?
+      <p role="status">Verifying source…</p>:<>
+        <strong>{record.kind} · #{record.ordinal}</strong>
+        <p><code>{record.locator}</code></p>
+        <small>Observed · {date(record.observed_at)}</small>
+        {record.normalized.map(pair=><div className="atField" data-match={field===pair.key} key={pair.key}>
+          <small>{pair.key}</small><b><bdi>{pair.value}</bdi></b>
+          <code>{record.field_sources.find(f=>f.key===pair.key)?.value??"Locator unavailable"}</code>
+        </div>)}
+      </>}
+  </section>;
+}
+
+function Relations({rows,names,inspect}:{rows:Relation[];names:Map<string,string>;inspect:(id:string)=>void}){
+  return <div className="atScroll" data-relation-table>
+    {rows.length?<table><caption>Documented relationships</caption>
+      <thead><tr><th>From → To</th><th>Type</th><th>Basis</th><th>Sources</th></tr></thead>
+      <tbody>{rows.map(row=><tr key={row.id}>
+        <td>{names.get(row.from_asset_id)} <ArrowRight/> {names.get(row.to_asset_id)}</td>
+        <td>{row.kind}</td><td><strong>{row.state}</strong></td>
+        <td>{row.sources.map(id=><button data-relation-source key={id} onClick={()=>inspect(id)}>
+          <BookOpen/>{short(id)}</button>)}</td>
+      </tr>)}</tbody>
+    </table>:<p className="atNote">No documented relationships in this selection.</p>}
+  </div>;
+}
+
+type PanelProps={asset:Asset;scope:Reference;service:string;change:Change;reload:()=>void};
+function AssetPanel({asset,scope,service,change,reload}:PanelProps){
+  const [query]=useSearchParams();
+  const [data,set]=useState<Details>();
+  const [error,fail]=useState(false);
+  const {period,caseId}=scope;
+  useEffect(()=>{
+    const controller=new AbortController();
+    details(asset.id,{period,caseId},controller.signal).then(result=>{
+      if(!controller.signal.aborted)set(result);
+    }).catch(()=>{if(!controller.signal.aborted)fail(true);});
+    return ()=>controller.abort();
+  },[asset.id,period,caseId]);
+  if(error)return <p role="alert">Could not verify this asset. <button onClick={reload}>Retry</button></p>;
+  if(!data)return <p role="status">Checking service evidence…</p>;
+  const {facts,services}=data;
+  const citations=facts.filter(f=>service?f.service_id===service:!f.service_id);
+  const selected=services.find(s=>s.id===service);
+  const observation=query.get("observation"),field=query.get("field")??"";
+  // Bookmarks can outlive an approved reading. Require an exact current citation.
+  if(observation){
+    const close=()=>change({observation:"",field:""},true);
+    if(!citations.some(f=>f.observation_id===observation&&f.field===field)){
+      return <div data-missing-citation><p role="alert">This source is no longer linked to the selection.</p>
+        <button onClick={close}>View current evidence</button></div>;
+    }
+    return <ObservationDetail key={observation} id={observation} period={period} field={field} close={close}/>;
+  }
+  return <section className="atDetails" data-asset-detail={asset.id}>
+    <div className="atType"><Server/>{asset.kind} · {short(asset.id)}</div>
+    <h2><bdi>{asset.display_name}</bdi></h2>
+    <small>Last observed · {date(asset.last_seen)}</small>
+    <p className="atHint">Identity is tied to this source record. Matching addresses are kept separate.</p>
+    <h3>Services <small>{services.length}</small></h3>
+    {services.map(s=><button key={s.id} className="atService" data-service={s.id} aria-pressed={service===s.id}
+      onClick={()=>change({service:service===s.id?"":s.id})}>
+      <b>{s.port}/{s.transport}</b>
+      <span>{s.name||"Unnamed service"}<small>{[s.product,s.release].filter(Boolean).join(" ")||"Software not reported"}</small></span>
+    </button>)}
+    {!services.length&&<p className="atHint">No open service with a documented transport and port in the applied readings.</p>}
+    {service&&<button onClick={()=>change({service:""})}><ArrowLeft/>All host fields</button>}
+    {service&&!selected&&<p role="alert">Service unavailable for this asset.</p>}
+    <h3>{selected?"Service":"Asset"} evidence <small>{citations.length}</small></h3>
+    {citations.map(f=><button className="atFact" data-citation key={f.observation_id+f.field}
+      onClick={()=>change({observation:f.observation_id,field:f.field})}>
+      <span><small>{f.field}</small><bdi>{f.value}</bdi><code>{f.locator}</code></span><BookOpen/>
+    </button>)}
+  </section>;
+}
+
+function Context({job,reload}:{job:Engagement;reload:()=>void}){
+  return <div className="atHead"><div><small>{job.client_name} / {job.reference} · {job.name}</small>
+    <h1>Assets &amp; services</h1></div>
+    <button onClick={reload}><RefreshCw/>Refresh</button>
+  </div>;
+}
+
+export function Assets(){
+  const [query]=useSearchParams();
+  const caseId=query.get("case")??"",period=query.get("period")??"";
+  return <InventoryPage key={caseId+":"+period} caseId={caseId} period={period}/>;
+}
+
+function InventoryPage(scope:Reference){
+  const {inventory,error,reload}=useInventory(scope);
+  const [query,go]=useSearchParams();
+  const [term,search]=useState(query.get("q")??"");
+  const q=query.get("q")??"";
+  useEffect(()=>search(q),[q]);
+  const change:Change=(fields,replace=false)=>{
+    const next=new URLSearchParams(query);
+    for(const [key,value] of Object.entries(fields))if(value)next.set(key,value);else next.delete(key);
+    go(next,{replace,preventScrollReset:true});
+  };
+  if(error)return <div className="box"><p role="alert">Inventory unavailable. Check your connection and assignment.</p>
+    <button onClick={reload}>Retry</button> <Link to="/engagements">Engagements</Link></div>;
+  if(!inventory)return <p role="status">Checking access to applied readings…</p>;
+  const {assets,edges,job}=inventory;
+  const target=query.get("asset");
+  const table=query.get("view")==="table";
+  const zoom=Math.min(200,Math.max(50,Number(query.get("zoom"))||100));
+  const rows=assets.filter(a=>[a.display_name,a.kind,a.id].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
+  const selected=target?rows.find(a=>a.id===target):rows[0];
+  const names=new Map(rows.map(a=>[a.id,a.display_name]));
+  const visible=edges.filter(e=>names.has(e.from_asset_id)&&names.has(e.to_asset_id));
+  const attached=new Set(visible.flatMap(e=>[e.from_asset_id,e.to_asset_id]));
+  const connected=visible.filter(e=>e.from_asset_id===selected?.id||e.to_asset_id===selected?.id);
+  const observation=query.get("observation");
+  const reset={service:"",observation:"",field:""};
+  const select=(asset:string)=>{
+    change({...reset,asset});
+    if(matchMedia("(max-width:960px)").matches){
+      document.querySelector(".atGrid aside")?.scrollIntoView({block:"start"});
+    }
+  };
+  const inspect=(id:string)=>{
+    const edge=visible.find(r=>r.sources.includes(id));
+    if(edge)change({observation:id,field:"",service:"",asset:edge.from_asset_id});
+  };
+  const linkSource=observation&&!query.get("field")&&connected.some(r=>r.sources.includes(observation));
+  const all=()=>{search("");change({...reset,q:"",asset:""});};
+  const evidence="/files?"+new URLSearchParams({case:scope.caseId,period:scope.period});
+  return <section className="atPage">
+    <Context job={job} reload={reload}/>
+    <div className="atStats"><strong>{countLabel(assets.length,"asset")}</strong>
+      <span>{countLabel(edges.filter(e=>e.state==="observed").length,"observed link")}</span>
+      <span>{countLabel(edges.filter(e=>e.state==="inferred").length,"inferred link")}</span>
+      <Link to={evidence}>Applied readings <ArrowRight/></Link></div>
+    {!assets.length?<div className="atBlank"><Server/><h2>No assets yet</h2>
+      <p>Open Evidence and review a saved reading. Only applied readings contribute to this inventory.</p>
+      <Link to={evidence}>View evidence</Link></div>:<>
+      <div className="atTools">
+        <label><Search/><input type="search" placeholder="Filter by address, name or ID" data-asset-search
+          aria-label="Filter assets" value={term} onChange={e=>{search(e.target.value);change({...reset,asset:"",q:e.target.value},true);}}/></label>
+        <small>{rows.length} of {assets.length} assets</small>
+        <button aria-pressed={!table} onClick={()=>change({view:""})}><Network/>Map</button>
+        <button data-table-mode aria-pressed={table} onClick={()=>change({view:"table"})}><Table2/>Table</button>
+      </div>
+      {!rows.length?<div className="atBlank"><h2>No matching assets</h2>
+        <button data-clear-assets onClick={all}>Clear filters</button></div>:
+      <div className="atGrid">
+        <div className="atMain">
+          <div className="atCard">
+            {table?<Relations rows={visible} names={names} inspect={inspect}/>:
+              <Topology assets={rows} edges={visible} zoom={zoom} selected={selected?.id} select={select}
+                scale={n=>change({zoom:String(n)},true)}/>}
+          </div>
+          <div className="atCard atScroll">
+            <table><caption>Asset inventory</caption>
+              <thead><tr><th>Asset</th><th>Type</th><th>Relationships</th><th>Last observed</th></tr></thead>
+              <tbody>{rows.map(a=><tr key={a.id} aria-selected={a===selected}>
+                <td><button onClick={()=>select(a.id)} data-asset-row={a.id} aria-pressed={a===selected}>
+                  <span><bdi>{a.display_name}</bdi><small>{short(a.id)}</small></span></button></td>
+                <td>{a.kind}</td><td>{attached.has(a.id)?"Linked":"No visible link"}</td><td>{date(a.last_seen)}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          {!table&&connected.length>0&&<div className="atCard"><Relations rows={connected} names={names} inspect={inspect}/></div>}
+        </div>
+        <aside className="atCard" aria-label="Selected asset">
+          {!selected?<div data-missing-asset className="atBlank"><h2>Selection unavailable</h2>
+            <button onClick={all}>Show all assets</button></div>:observation&&linkSource?
+            <ObservationDetail key={observation} id={observation} period={scope.period} field={query.get("field")??""}
+              close={()=>change({observation:"",field:""})}/>:
+            <AssetPanel key={selected.id} asset={selected} scope={scope} change={change}
+              service={query.get("service")??""} reload={reload}/>}
+        </aside>
+      </div>}
+    </>}
+  </section>;
+}

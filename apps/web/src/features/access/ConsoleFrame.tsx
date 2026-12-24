@@ -1,16 +1,16 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
 import {Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
-  KeyRound,LayoutDashboard,Library,Menu,PanelLeftClose,PanelLeftOpen,ShieldCheck,Users,X,type LucideIcon} from "lucide-react";
+  KeyRound,LayoutDashboard,Library,Menu,Network,PanelLeftClose,PanelLeftOpen,ShieldCheck,Users,X,type LucideIcon} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
 import {Inbox} from "../live/Inbox";
 import "./console.css";
 
 type Destination=[string,string,LucideIcon];
-const cases=["/composer","/monitor","/workspace","/files"];
+const cases=["/composer","/monitor","/workspace","/files","/assets"];
 const destinations:Destination[]=[
   ["/engagements","Overview",BriefcaseBusiness],["/composer","Tasks",ClipboardList],
-  ["/workspace","Operations",Activity],["/files","Evidence",FileCheck2]
+  ["/workspace","Operations",Activity],["/files","Evidence",FileCheck2],["/assets","Assets",Network]
 ];
 
 /** Preserve the period in every link. The destination must still authorize the request. */
@@ -18,7 +18,7 @@ export function CaseTabs({id,period,active=true}:{id:string;period:string;active
   const {pathname}=useLocation();
   const suffix="?"+new URLSearchParams({case:id,period});
   return <div className="caseTabs" role="navigation" aria-label="Engagement sections">
-    {destinations.slice(0,active?4:2).map(([path,label,Icon])=>
+    {destinations.slice(0,active?destinations.length:2).map(([path,label,Icon])=>
       <Link key={path} to={path+suffix} aria-current={(pathname==="/monitor"?"/workspace":pathname)===path?"page":undefined}
         data-files={pathname==="/engagements"&&path==="/files"||undefined} data-tasks={pathname==="/engagements"&&path==="/composer"||undefined} data-workspace={pathname==="/engagements"&&path==="/workspace"||undefined}>
         <Icon/>{label}</Link>)}

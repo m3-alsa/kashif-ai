@@ -1,7 +1,7 @@
 // Read-only fixture test. It cannot submit files or alter live records.
 const assert=require("node:assert/strict");
 const puppeteer=require("puppeteer");
-const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+const id=n=>String(n).padStart(8,"0")+"-0000-4000-8000-"+String(n).padStart(12,"0");
 const hosts=["Accounts","Sales","Branch","Archive"].map((display_name,i)=>({
   id:id(i+1),display_name,kind:"host",version:1,last_seen:null,criticality:null,criticality_basis:null
 }));
@@ -67,6 +67,11 @@ async function run(){
     await wait("[data-observation-detail]");
     await page.goto(start+"&asset="+id(80));
     await wait("[data-missing-asset]");
+    await page.goto(start+"&asset="+id(1)+"&observation="+id(88)+"&field=release");
+    await wait("[data-missing-citation]");
+    assert.equal(await page.$("[data-observation-detail]"),null);
+    await page.goto(start+"&asset="+id(1)+"&service="+id(55)+"&observation="+id(40)+"&field=release");
+    await wait("[data-observation-detail]");
     assert.deepEqual(errors,[]);
     console.log("D07.1 map, evidence, missing name, rejected edge, zoom, history, empty selection and layouts OK");
   } finally {await browser.close();}
