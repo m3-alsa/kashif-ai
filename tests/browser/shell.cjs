@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const puppeteer = require('puppeteer');
 
 const base = process.env.WEB_ORIGIN || 'http://127.0.0.1:5174';
-const list = '/engagements/142/findings';
+const list = '/sample/engagements/142/findings';
 
 async function journey(page, width) {
   await page.setViewport({width, height: 900});
@@ -181,6 +181,9 @@ async function main(){
     const errors = [];
     page.on('console', m => {if (m.type()==='error') console.error(m.text().slice(0,220));});
     page.on('pageerror', e => errors.push(e.message));
+    await page.goto(base+'/engagements/142/findings?page=3',{waitUntil:'networkidle0'});
+    assert.equal(page.url(),base+list+'?page=3','Old sample links must enter the training area');
+    assert.ok(await page.$('[data-leave-sample]'));
     for (const width of [1440, 1024, 390]) await journey(page, width);
     await page.goto(base + '/sample', {waitUntil:'networkidle0'});
     assert.ok(await page.$('nav a[aria-current="page"]'), 'Active workspace link');

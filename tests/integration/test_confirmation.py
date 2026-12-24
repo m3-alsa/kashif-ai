@@ -12,6 +12,7 @@ from unittest.mock import patch
 class Denied(Exception):
     def __init__(self, *args, **fields):
         super().__init__(*args)
+        self.fields = fields
 
 
 # Exercise only draft parsing, without initializing the Django account registry.
@@ -20,6 +21,18 @@ with patch.dict(sys.modules, {"access.services": SimpleNamespace(Denied=Denied)}
 
 
 class EvidenceInputTests(unittest.TestCase):
+    def test_mixed_training_and_receipt_rejected_at_conflicting_row(self):
+        sample = "00000000-0000-4000-8000-000000000001"
+        def row(receipt):
+            return dict(source="nmap", row_id=str(uuid4()), inputs=[dict(receipt_id=receipt, role="primary")])
+
+        for first, last in ((sample, str(uuid4())), (str(uuid4()), sample)):
+            rows = [row(first), dict(row_id=str(uuid4())), row(last)]
+            with self.assertRaises(Denied) as error:
+                parse(dict(name="Mixed", policy="wait", rows=rows, dependencies=[]))
+            self.assertEqual(error.exception.fields["field"], "rows/2/inputs")
+            self.assertEqual(error.exception.fields["issue"], "mixed_inputs")
+
     def test_real_receipt_preserved_and_duplicate_role_rejected(self):
         key, receipt = str(uuid4()), str(uuid4())
         row = dict(source="nmap", row_id=key, inputs=[dict(receipt_id=receipt, role="primary")])
