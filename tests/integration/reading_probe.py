@@ -69,13 +69,16 @@ def exercise(write, analyst, reviewer, other, case, period):
     lenient = publish("nuclei","qa.partial",True)
     original = b'{"template-id":"Q","matched-at":"example.test"}\n{}\n'
     lines = deposit("report.jsonl",original,1)
-    hosts = deposit("report.xml",b'<nmaprun><host><address addr="192.0.2.1"/><status state="up"/></host></nmaprun>',2)
+    hosts = deposit("report.xml",b'<nmaprun><host><address addr="192.0.2.1"/><status state="up"/><ports>'
+        b'<port protocol="tcp" portid="53"><state state="open"/><service product="Demo" version="1"/></port>'
+        b'<port protocol="udp" portid="53"><state state="open"/></port></ports></host>'
+        b'<host><address addr="192.0.2.1"/><status state="up"/></host></nmaprun>',2)
     submit(lines,xml,status=422)
     bad = submit(lines,strict)
     good = submit(hosts,xml)
     rejected = wait(lines,bad,"failed")
     complete = wait(hosts,good,"complete")
-    check(rejected["count"] is None and complete["count"]==1,"contamination")
+    check(rejected["count"] is None and complete["count"]==4,"contamination")
     check(analyst.get("/api/v1/"+lines+"/file",secure=True,headers={"X-Period-ID":period}).content==original,"changed original")
     url = "readings/"+complete["id"]
     item = api(reviewer,url+"/observations")["items"][0]
@@ -84,6 +87,30 @@ def exercise(write, analyst, reviewer, other, case, period):
     api(other,source,expected=404)
     api(other,url+"/comparison",expected=404)
     api(reviewer,url+"/apply",{},403,period=period,key=uuid4(),version=1)
+    inventory = case+"/assets?q=192.0.2.1"
+    check(api(analyst,inventory,period=period)["total"]==0, "unapproved observations leaked")
+    comparison = api(analyst,url+"/comparison",period=period)
+    api(analyst,url+"/apply",dict(comparison_id=comparison["comparison_id"],accept_partial=False),
+        version=1,period=period,key=uuid4())
+    page = api(analyst,inventory+"&limit=1",period=period)
+    check(page["total"]==2 and page["next_cursor"], "address-only identity merge")
+    api(analyst,inventory,expected=403,period=uuid4())
+    api(other,inventory,expected=404)
+    check(not api(reviewer,case+"/relations")["items"],"fabricated topology")
+    suffix = "?engagement_id="+case.split("/")[-1]
+    found = []
+    for asset in api(analyst,inventory,period=period)["items"]:
+        base = "assets/"+asset["id"]
+        services = api(analyst,base+"/services"+suffix,period=period)["items"]
+        facts = api(analyst,base+"/sources"+suffix,period=period)["items"]
+        check(any(f["field"]=="address" for f in facts), "missing address locator")
+        api(other,base+"/sources"+suffix,expected=404,period=uuid4())
+        if services:
+            check(any(f["field"]=="release" and f["locator"].endswith("@version") for f in facts),"version lost")
+        found.extend(services)
+    check(sorted((s["transport"],s["port"]) for s in found)==[("tcp",53),("udp",53)], "wrong service keys")
+    check(all(s["name"] is None for s in found), "guessed service name")
+    print("D07.1: applied evidence, separate hosts, transport keys, locators and scope OK",flush=True)
     ctx = rejected["context_id"]
     submit(hosts,xml,ctx,404)
     partial = wait(lines,submit(lines,lenient,ctx),"partial")
