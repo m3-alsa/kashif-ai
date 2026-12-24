@@ -5,13 +5,14 @@ import type {Account,Cycle,Session} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {stamp,useResult} from "../findings/data";
+import {ProofPanel} from "./ProofPanel";
 import {Deadline,RiskPanel,Timeline} from "./RiskPanel";
 import {Assign,type Send} from "./Handover";
 import {useLeaveGuard} from "./ReviewPanel";
 
 export function Followups({session}:{session:Session}){
   const [params]=useSearchParams(),id=params.get("cycle"),pin=params.get("period");
-  const tabs=["Responsibility","Deadline","Risk","History"];
+  const tabs=["Responsibility","Deadline","Risk","Proof","History"];
   const tab=tabs.find(t=>t===params.get("tab"))??tabs[0];
   useEffect(()=>{mark(false);say("");},[id,pin,tab]);
   const manager=session.user.role==="manager",period=session.period_id;
@@ -76,6 +77,7 @@ export function Followups({session}:{session:Session}){
           {!current?<p>{id?"This link is no longer available. Choose a current assignment.":"Select a cycle to view its due date and responsibilities."}</p>:<>
             {tab==="Deadline"?<Deadline cycle={current} {...props}/>:
               tab==="Risk"?<RiskPanel cycle={current} {...props}/>:
+              tab==="Proof"?<ProofPanel cycle={current} {...props}/>:
               tab==="History"?<Timeline cycle={current}/>:
               manager?<Assign id={current.id} period={period} busy={busy} people={people} send={send}/>:<>
                 <p>Cycle {current.number} · Due {stamp(current.current_due)}</p>

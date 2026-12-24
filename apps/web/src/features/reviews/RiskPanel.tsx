@@ -8,7 +8,7 @@ import type {Send} from "./Handover";
 type Props={cycle:Cycle;role:Session["user"]["role"];busy:boolean;send:Send};
 const iso=(value:FormDataEntryValue|null)=>new Date(String(value)).toISOString();
 const reason=<label>Reason<textarea name="reason" required maxLength={4000} rows={1}/></label>;
-const labels:Record<string,string>={assignCycle:"Responsibility assigned",reviseDue:"Deadline changed",
+const labels:Record<string,string>={submitProof:"Repair submitted",verifyProof:"Verification recorded",confirmReturn:"Return decision",assignCycle:"Responsibility assigned",reviseDue:"Deadline changed",
   requestRisk:"Exception requested",decideRisk:"Decision recorded",revokeRisk:"Acceptance revoked"};
 
 export function Timeline({cycle}:{cycle:Cycle}){
