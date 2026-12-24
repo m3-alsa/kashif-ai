@@ -1,4 +1,4 @@
-// Use the synthetic receipts deposited by files.cjs. Drop the first accepted HTTP response only.
+// Use the synthetic batch deposited by files.cjs. Drop accepted upload and confirmation replies.
 const assert=require("node:assert/strict");
 module.exports=async function confirmation(page){
   const wait=s=>page.waitForSelector(s,{visible:true,timeout:15000});
@@ -10,11 +10,57 @@ module.exports=async function confirmation(page){
   await page.type("[name=task-name]","Review archived inventory");
   await click("[data-add=nmap]");
   await wait("[name=sections]:enabled");
-  const receipt=await page.$eval("select[name=sample]",s=>Array.from(s.options).find(o=>o.text.includes("#2 · office.xml")).value);
-  await page.select("select[name=sample]",receipt);
+  assert.equal(await page.$("[data-sample]"),null);
+  await click("[data-browse-receipts]");
+  await page.waitForFunction(()=>[...document.querySelectorAll("[name=receipt] option")].some(o=>o.text.includes("#2 · office.xml")));
+  const previous=await page.$eval("[name=receipt]",s=>Array.from(s.options).find(o=>o.text.includes("#2 · office.xml")).value);
+  await page.select("[name=receipt]",previous);
+  await wait("[data-copy-state=verified]");
   await click('[aria-label="Duplicate 1"]');
-  await page.select("select[name=sample]",receipt);
+  await wait("[name=sections]:enabled");
   await page.select("[name=sections]","hosts_services");
+  await click("[data-browse-receipts]");
+  await click("[data-inline-upload]");
+  const submit="dialog[open] button[type=submit]";
+  await wait("dialog[open] input[type=file]");
+  await page.$eval("dialog[open] input[type=file]",input=>{
+    const files=new DataTransfer();
+    files.items.add(new File(['<nmaprun><host><address addr="192.0.2.3"/><status state="up"/></host><host/></nmaprun>'],
+      "inline.xml",{type:"application/xml"}));
+    input.files=files.files;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+    const original=window.fetch;
+    window.fetch=async(...args)=>{
+      const response=await original(...args);
+      if(String(args[0]).endsWith("/receipts")&&args[1]?.method==="POST"&&response.ok){
+        window.fetch=original;
+        throw new TypeError("Lost upload response");
+      }
+      return response;
+    };
+  });
+  await click(submit);
+  await wait("dialog[open] [role=alert]");
+  await click(submit);
+  await wait("[data-copy-state=missing]");
+  const receipt=await page.$eval("[data-linked-receipt]",el=>el.dataset.linkedReceipt);
+  assert.notEqual(receipt,previous);
+  assert.equal(await page.$eval("[name=sections]",e=>e.value),"hosts_services");
+  await click("[data-save-task]");
+  await click("[data-preflight]");
+  await wait("[data-confirm-task]:disabled");
+  assert.equal((await page.$$("[data-blocked=true]")).length,1);
+  await wait(".cPanel [data-row-blocker]");
+  await click("[data-inline-copy]");
+  await page.type("dialog[open] [name=reason]","Verify new original");
+  await click(submit);
+  await wait("[data-copy-state=verified]");
+  await click(".cRow .cPick");
+  assert.equal(await page.$eval("[name=sections]",e=>e.value),"hosts");
+  await click("[data-browse-receipts]");
+  await page.waitForFunction(()=>[...document.querySelectorAll("[name=receipt] option")].some(o=>o.text.includes("inline.xml")));
+  assert.equal(await page.$$eval("[name=receipt] option",opts=>opts.filter(o=>o.text.includes("inline.xml")).length),1);
+  await page.select("[name=receipt]",receipt);
   await click("[data-save-task]");
   await click("[data-preflight]");
   await wait("[data-confirm-task]:enabled");
@@ -54,7 +100,8 @@ module.exports=async function confirmation(page){
   assert.notEqual(new URL(first).searchParams.get("reading"),new URL(second).searchParams.get("reading"));
   await click('[data-slot="1"] [data-open-reading]');
   await wait('[data-reading-state=partial]');
+  await require("./followup.cjs")(page);
   await page.goto(home);
   await wait("[data-case-state=active]");
-  console.log("D06.4 browser: saved inputs, review, lost response, two linked readings and phone OK");
+  console.log("D06.4/C06 browser: inline upload recovery, copy, blocked review, confirmation recovery and two linked readings OK");
 };
