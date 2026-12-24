@@ -1,0 +1,36 @@
+"""Validate the exact archive contents against the platform readers."""
+from collections import Counter
+from hashlib import sha256
+import io
+from pathlib import Path
+import sys
+import unittest
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT/"scripts"),str(ROOT/"apps/server")]
+from demo_inputs import archive
+from evidence.reader import parse
+from knowledge.csv_preview import inspect_csv,compare_rows
+
+
+class DemoInputs(unittest.TestCase):
+    def test_upload_ready(self):
+        blob = archive()
+        self.assertEqual(blob,archive())
+        with ZipFile(io.BytesIO(blob)) as kit:
+            checks = kit.read("SHA256SUMS.txt").decode().splitlines()
+            self.assertEqual(len(kit.namelist()),len(checks)+1)
+            for line in checks:
+                value,name = line.split("  ")
+                self.assertEqual(value,sha256(kit.read(name)).hexdigest())
+            data = lambda name: kit.read("analyst/"+name)
+            self.assertEqual(len(parse("nuclei",data("review.jsonl"),{})["rows"]),6)
+            self.assertEqual(parse("nuclei",data("partial.jsonl"),{"invalid_lines":"partial_review"})["state"],"partial")
+            self.assertEqual(parse("nuclei",data("partial.jsonl"),{"invalid_lines":"reject"})["state"],"failed")
+            self.assertEqual(parse("nmap",data("inventory.xml"),{"sections":"hosts_services"})["state"],"complete")
+            before = {key:row for _,key,row,_ in inspect_csv(kit.read("manager/01-baseline.csv"))}
+            rows = compare_rows(inspect_csv(kit.read("manager/02-changes.csv")),before)
+            self.assertEqual(Counter(r["disposition"] for r in rows),dict(add=60,update=20,duplicate=15,reject=5))
+            with self.assertRaises(ValueError):
+                inspect_csv(kit.read("manager/03-rejected.csv"))
