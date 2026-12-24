@@ -22,6 +22,8 @@ module.exports=async function profiles(page,analyst) {
   }
   for(const source of ["nmap","nuclei"]){
     await click('a[href="/integrations"]');
+    await wait('a[href="/integrations/'+source+'"]');
+    assert.equal(await page.$eval("main h1",heading=>heading.textContent),"File readers");
     await click('a[href="/integrations/'+source+'"]');
     await click("[data-register]");
     await click("dialog[open] button[type=submit]");
