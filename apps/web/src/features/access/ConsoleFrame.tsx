@@ -73,12 +73,15 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
       const analyst=session.user.role==="analyst";
       const current=pathname==="/monitor"?"/workspace":pathname;
       for(const [path,name,icon] of destinations){
-        const alt=path==="/composer"&&query.get("task")==="new"?"new":
+        const alt=path==="/reports"&&manager&&query.has("stage")?"delivery":
+          path==="/composer"&&query.get("task")==="new"?"new":
           path==="/assets"&&query.get("view")==="table"?"table":
           analyst&&path==="/findings"&&query.get("view")==="compare"?"compare":"";
         list.push({name,icon,to:path+suffix,current:current===path&&!alt});
         if(path==="/composer"&&analyst&&context.canCreate)
           list.push({name:"New task",icon:Plus,to:path+suffix+"&task=new",current:pathname===path&&alt==="new"});
+        if(path==="/reports"&&manager&&current===path)
+          list.push({name:"Delivery & closure",to:path+suffix+"&stage=receipt",current:alt==="delivery"});
         if(path==="/assets"&&current===path)list.push({name:"Asset table",to:path+suffix+"&view=table",current:alt==="table"});
         if(path==="/findings"&&analyst&&current===path)
           list.push({name:"Compare batches",to:path+suffix+"&view=compare",current:alt==="compare"});

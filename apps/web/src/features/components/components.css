@@ -71,3 +71,18 @@
   .cpDetail td small {width:100%;text-align:left}
   .cpDetail td a {text-align:left}
 }
+
+.cpCapacity{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr 1fr 1.45fr;align-items:center;gap:12px;background:white;border:1px solid var(--rule);border-radius:12px;padding:12px 16px}
+.cpCapacity strong{display:flex;align-items:center;gap:6px;font-size:.93rem;font-variant-numeric:tabular-nums}
+.cpCapacity meter{width:100%;max-width:135px;display:block;height:10px}
+.cpCapacity [role=status]{border-left:3px solid #069d88;padding-left:12px;color:#14675d}
+.cpCapacity:not([data-pressure=normal]) [role=status]{border-color:#ce8216;color:#8c510e}
+.cpCapacity[data-pressure=paused] [role=status]{border-color:#c13946;color:#9e2030}
+@media(min-width:1101px){
+  .console #app-main:has([data-components]){padding-block:16px}
+  .cp[data-components]{gap:12px}
+  .cp[data-components] .cpSummary{padding:14px 8px}
+  .cp[data-components] .cpTable{padding:12px 16px;gap:10px}
+  .cp[data-components] .cpScroll{max-height:max(210px,calc(100dvh - 438px))}
+  .cp[data-components] thead{position:sticky;top:0;background:#eff5fa;z-index:1}
+}

@@ -137,15 +137,18 @@ class Command(BaseCommand):
                             recover()
                             process_expiries()
                             next_repair=monotonic()+10
-                        prepare_next()
-                        publish_next()
-                        advisor.tick()
-                        readers.tick()
+                        sampler.tick()
+                        # Do not suspend recovery, acknowledgement or in-flight model results.
+                        admit = sampler.monitor.gate.permit(monotonic())
+                        if admit:
+                            prepare_next()
+                            publish_next()
+                            readers.tick()
+                        advisor.tick(admit=admit)
                         busy = cycle(ch)
                         if monotonic() >= next_broker:
                             measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))
                             next_broker = monotonic() + 30
-                        sampler.tick()
                         if not busy:
                             ch.connection.sleep(.18)
             except broker.TRANSPORT_ERRORS:

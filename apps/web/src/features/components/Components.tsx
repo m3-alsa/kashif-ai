@@ -10,6 +10,21 @@ import "./components.css";
 
 type Overview={rows:Component[];stats:Diagnostics};
 
+function Capacity({stats:s}:{stats:Diagnostics}){
+  const mode=s.admission??"unknown";
+  return <section className="cpCapacity" aria-label="Worker host resources" data-pressure={mode}>
+    <div><strong><Cpu/> Worker host</strong><small>{s.sampled_at?time(s.sampled_at):"Waiting for a sample"}</small></div>
+    {([["CPU",s.host_cpu],["Memory",s.host_memory]] as const).map(([title,n])=>
+      <div key={title}><small>{title}</small><strong>{n==null?"Unavailable":n.toFixed(1)+"%"}</strong>
+        {n!=null&&<meter aria-label={title} min={0} max={100} high={90} low={75} optimum={25} value={n}/>}</div>)}
+    <div><small>Evidence disk free</small><strong>{s.free_bytes==null?"Unavailable":(s.free_bytes/2**30).toFixed(2)+" GiB"}</strong></div>
+    <div><small>Oldest ready job</small><strong>{s.wait_seconds==null?"—":s.wait_seconds+" s"}</strong></div>
+    <div role="status"><strong>{({normal:"Normal",limited:"Limited",paused:"Paused",unknown:"No fresh reading"})[mode]}</strong>
+      <small>{({normal:"Normal processing cadence",limited:"Heavy work checked every 5 s",paused:"New heavy work held",unknown:"Check the worker and refresh"})[mode]}</small>
+    </div>
+  </section>;
+}
+
 function Summary({stats:s}:{stats:Diagnostics}){
   return <div className="cpSummary">
     <div><span><Activity/> Workflow snapshot</span><small>{time(s.measured_at)}</small></div>
@@ -65,6 +80,7 @@ export function Components({session}:{session:Session}){
   return <section className="cp" data-components="">
     <div className="cpLine"><div><h1>Components</h1><p>Availability, readiness and resource measurements</p></div>{retry}</div>
     <Summary stats={stats}/>
+    <Capacity stats={stats}/>
     <section className="box cpTable">
       <div className="cpLine"><h2><Layers3/> Registry <small>{visible.length} of {rows.length}</small></h2>
         <div className="cpActions">

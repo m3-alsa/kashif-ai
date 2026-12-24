@@ -1,7 +1,7 @@
 """Local worker measurements and bundled format self-tests, independent of user files."""
 import os
 from pathlib import Path
-import shutil
+from .capacity import Monitor
 from time import monotonic, process_time
 
 from django.conf import settings
@@ -55,10 +55,12 @@ class Sampler:
     def __init__(self):
         self.wall, self.cpu = monotonic(), process_time()
         self.next_tick = 0
+        self.monitor = Monitor()
 
     def tick(self):
         """Sample at most once per interval even when multiple schedulers are running."""
         from django.db import connection, transaction
+        self.monitor.sample(settings.EVIDENCE_ROOT)
         if monotonic() < self.next_tick:
             return
         self.next_tick = monotonic() + 3
@@ -77,17 +79,14 @@ class Sampler:
             worker, _ = Component.objects.get_or_create(code="foundation.samples",
                 defaults=dict(kind="worker", release="samples-1", contract_version=1, settings={}))
             last = HealthMeasurement.objects.filter(component=worker).order_by("-measured_at").first()
-            if last and (stamp-last.measured_at).total_seconds() < 30:
+            metrics = self.monitor.metrics
+            if (last and last.metrics.get("admission")==metrics["admission"]
+                    and (stamp-last.measured_at).total_seconds()<30):
                 return
             wall, cpu = monotonic(), process_time()
             usage = (cpu-self.cpu) * 100 / ((wall-self.wall) * (os.cpu_count() or 1))
             self.wall, self.cpu = wall, cpu
-            try:
-                root = Path(settings.EVIDENCE_ROOT)
-                free = shutil.disk_usage(next(p for p in (root, *root.parents) if p.exists())).free
-            except (OSError, StopIteration, TypeError):
-                free = None
             HealthMeasurement.objects.create(component=worker, measured_at=stamp,
-                readiness="ready" if free is not None and free >= 256*1024**2 else "degraded",
-                cpu_pct=round(min(100, usage), 4), memory_bytes=resident_bytes(), free_bytes=free,
-                metrics={"scope": "sample_worker"})
+                readiness="ready" if metrics["admission"]=="normal" else "degraded",
+                cpu_pct=round(min(100, usage), 4),memory_bytes=resident_bytes(),free_bytes=metrics["free_bytes"],
+                metrics={"scope":"sample_worker",**metrics})

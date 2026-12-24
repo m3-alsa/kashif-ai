@@ -249,7 +249,7 @@ Manifest manifest_ref:uid manifest_digest:digest
 RestoreInput isolated_target_ref:uid manifest_digest:digest confirmed:flag
 CycleEvent actor_name?:180 action?:80 previous_due?:time revised_due?:time reason?:text kind:assignment|due|risk|verification|return occurred_at:time reference_id:uid
 Summary rows:num? unique_findings:num? confirmed:num? partial:flag
-Diagnostics measured_at:time pending:num stale_leases:num unconfirmed:num committed_effects:num
+Diagnostics admission?:normal|limited|paused|unknown host_cpu?:pct? host_memory?:pct? free_bytes?:num? sampled_at?:time? wait_seconds?:num measured_at:time pending:num stale_leases:num unconfirmed:num committed_effects:num
 FollowupNeed finding_id:uid confirmed_at:time title:320 severity:80 version:pos occurrence_id:uid? scope_key:96 cycle_id:uid? owner_assigned:flag reviewer_assigned:flag
 Readiness required:*FollowupNeed version:pos activation_issues:*Issue closure_issues:*Issue missing_followups:*uid
 Preflight task_id:uid version:pos pins:+Pin? issues:*Issue policy_effect:text

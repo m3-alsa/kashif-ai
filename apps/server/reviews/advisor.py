@@ -98,7 +98,7 @@ class Advisor:
         self.check_at = self.next_tick = 0
         self.version = None
 
-    def tick(self):
+    def tick(self,admit=True):
         stamp = monotonic()
         if stamp<self.next_tick:
             return
@@ -131,7 +131,7 @@ class Advisor:
             self.check_at = stamp+seconds(row.settings,"sample_interval_seconds")
             self.component,self.version,self.probe = row.pk,row.version,True
             self.pending = self.lane.submit(available,row.release)
-        elif SuggestionRequest.objects.filter(state__in=service.OPEN).exists():
+        elif admit and SuggestionRequest.objects.filter(state__in=service.OPEN).exists():
             work = claim()
             if work:
                 self.request,release,context = work

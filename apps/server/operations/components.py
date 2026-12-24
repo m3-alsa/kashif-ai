@@ -74,7 +74,15 @@ def listing(action, pk):
 
 def diagnostics():
     now = timezone.now()
+    sample = HealthMeasurement.objects.filter(component__code="foundation.samples").order_by("-measured_at").first()
+    ready = Job.objects.filter(state="queued",available_at__lte=now)
+    oldest = ready.order_by("available_at").values_list("available_at",flat=True).first()
+    metrics = sample.metrics if sample and (now-sample.measured_at).total_seconds()<=90 else {}
     return dict(measured_at=now, pending=Job.objects.filter(state="queued").count(),
+                  admission=metrics.get("admission","unknown"),host_cpu=metrics.get("host_cpu"),
+                  host_memory=metrics.get("host_memory"),free_bytes=metrics.get("free_bytes"),
+                  sampled_at=sample.measured_at if sample else None,
+                  wait_seconds=max(0,int((now-oldest).total_seconds())) if oldest else 0,
                 stale_leases=JobLease.objects.filter(released_at=None, expires_at__lte=now).count(),
                 unconfirmed=OutboxEvent.objects.filter(confirmed_at=None).count(),
                 committed_effects=Effect.objects.count())
