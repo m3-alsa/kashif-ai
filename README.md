@@ -156,3 +156,5 @@ pnpm --dir apps/web preview
 للمساعدة المحلية الاختيارية افتح [Components](http://127.0.0.1:4174/components) بحساب المدير ثم **Local report assistant**. تظهر للمراجع في **Reports → Local assistant** قبل الإصدار. [دليل الإعداد وحدود التحقق](tests/D10.2.md).
 
 بعد إصدار Word اختر **Reports → Delivery & closure** بحساب المدير. راجع [دليل التسليم والإغلاق](tests/D10.3.md). يفتح المسؤول والمراجع [المتابعات](http://127.0.0.1:4174/followups) من القائمة الرئيسية.
+
+من **Follow-ups** راجع [المهل والاستثناءات](tests/D11.1.md) ثم [إثبات الإصلاح والعودة](tests/D11.2.md). تتضمن [حزمة التجربة](tests/DEMO.md) إيصالات اصطناعية لهذه الرحلة.

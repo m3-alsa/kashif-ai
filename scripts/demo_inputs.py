@@ -27,6 +27,9 @@ def archive():
            "manager/01-baseline.csv":(header+baseline).encode("utf-8-sig"),
            "manager/02-changes.csv":(header+changes).encode("utf-8-sig"),
            "manager/03-rejected.csv":b"product,dateAdded\r\nExample,2026-02-01\r\n",
+           "followup/partial-repair.jsonl":b'{"sample":"DEMO ONLY","change":"CH-17","status":"requested","scope":"partial"}\n',
+           "followup/repair.jsonl":b'{"sample":"DEMO ONLY","change":"CH-17","status":"verified","record":"Account owner and approval date confirmed by the office administrator."}\n',
+           "followup/risk-approval.jsonl":b'{"sample":"DEMO ONLY","record":"Board acknowledgement for a temporary exception","reference":"BOARD-17"}\n',
            "reviewer/example.txt":b"Summary\nThis exercise covers a synthetic office inventory. "
                b"Unverified records require manual follow-up.\n\nRecommendation\n"
                b"Confirm the account owner and document the approval date.\n"}

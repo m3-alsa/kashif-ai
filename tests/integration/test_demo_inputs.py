@@ -11,10 +11,18 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/"scripts"),str(ROOT/"apps/server")]
 from demo_inputs import archive
 from evidence.reader import parse
+from evidence.vault import classify
 from knowledge.csv_preview import inspect_csv,compare_rows
 
 
 class DemoInputs(unittest.TestCase):
+    def test_repair_receipts(self):
+        with ZipFile(io.BytesIO(archive())) as kit:
+            for name in ("partial-repair.jsonl","repair.jsonl","risk-approval.jsonl"):
+                record = kit.read("followup/"+name)
+                self.assertIn(b"DEMO ONLY",record)
+                classify(name,record)
+
     def test_upload_ready(self):
         blob = archive()
         self.assertEqual(blob,archive())
