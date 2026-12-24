@@ -58,4 +58,6 @@ def exercise(analyst, reviewer, other, case, period, strict, deposit, submit, wa
     check(diff["scope"]=="full" and diff["persistent"]==[result["items"][0]["id"]] and
           len(diff["added"])==len(diff["absent"])==1, "A+B vs A+C")
     check(api(analyst, "findings/"+diff["absent"][0]+scope, period=period)["verdict"]=="pending", "auto-close")
+    import decisions_probe
+    decisions_probe.exercise(analyst, reviewer, other, case, period, strict, deposit, submit, wait, batch)
     print("D07.2: two receipts, replay, assignment scope, counts and full window comparison OK", flush=True)
