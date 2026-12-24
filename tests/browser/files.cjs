@@ -78,7 +78,18 @@ module.exports=async function files(page){
   await page.reload({waitUntil:"domcontentloaded"});
   await wait("[data-applied]");
   console.log("D06.3 browser: verified copy, partial result, field locator, comparison, acceptance and reload OK");
+  await click("[data-assets-link]");
+  await wait("[data-asset-node]");
+  assert.equal((await page.$$("[data-asset-node]")).length,1);
+  assert.equal((await page.$$("[data-edge]")).length,0);
+  await click("[data-citation]");
+  await wait("[data-observation-detail]");
+  await page.goBack();
+  await wait("[data-citation]");
+  await page.goBack();
+  await wait("[data-applied]");
   await click(".evidence>a");
   await wait("[data-case-state=active]");
+  console.log("D07.1 applied reading to asset, observation and back OK");
   console.log("D06.1: external batch, same names, back, working copy, reload and phone OK");
 };
