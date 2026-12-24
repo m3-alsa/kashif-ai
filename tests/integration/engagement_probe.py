@@ -11,6 +11,8 @@ def main():
         cur.execute("SELECT current_database(),current_user")
         check(cur.fetchone() == ("kashif_test", "kashif_test_runtime"), "unsafe target")
     manager, session = identity("manager")
+    import suggestion_probe
+    suggestion_probe.enable(manager,session)
     analyst, _ = identity("analyst")
     other, _ = identity("analyst")
     reviewer, _ = identity("reviewer")

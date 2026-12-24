@@ -6,3 +6,11 @@
 .rvWriter details p{padding:4px 6px;background:#f6f9fc}
 .rvDesk .rvActions span{font-size:13px;color:#415c76}
 .console .caseTabs:has(a[href^="/reports"]) a{padding-inline:10px}
+
+.rvAssistant .rvModel{display:flex;align-items:center;justify-content:space-between;background:#edf6fa;padding:8px 12px;margin-bottom:10px;border-radius:8px;color:#145675}
+.rvAssistant .rvModel button{padding:5px 8px}
+.rvAssistant .rvProposal{padding:0 10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.rvAssistant .rvProposal small{margin-bottom:8px}
+.rvAssistant .rvProposal p{padding:8px;background:#f4f8fa}
+.rvAssistant .rvRow{font-weight:500}
+.rvAssistant h2 small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

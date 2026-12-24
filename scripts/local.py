@@ -189,6 +189,7 @@ def main():
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
             manage("migrate", "knowledge", "0002", "--noinput")
+            manage("migrate", "reviews", "0004", "--noinput")
             manage("migrate", "reviews", "0003", "--noinput")
             manage("migrate", "reviews", "0002", "--noinput")
             manage("migrate", "reviews", "0001", "--noinput")
@@ -227,7 +228,7 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_reader_profile, "
                                  "k_profile_version TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_health_measurement TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (active,settings,version) ON k_component TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (active,settings,release,version) ON k_component TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT (released_at,expires_at) ON k_job_lease TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_workflow_decision, "
                                  "k_job_event, k_outbox_event TO {}").format(runtime))
@@ -243,6 +244,10 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_observation, k_reading_issue TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_recommendation TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (choice,reviewer_id,decided_at,version) ON k_suggestion_item TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE (proposal,version) ON k_suggestion_item TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT ON k_report_version TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT UPDATE (working_text, editor_id, updated_at, version) ON k_report TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_report, k_report_version, k_recommendation, k_review_decision, "

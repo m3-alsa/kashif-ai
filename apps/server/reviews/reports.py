@@ -82,7 +82,7 @@ def read(request,live,action,pk):
     case,_ = context(request,live,action,pk)
     row = request.target = found(Report.objects.all(),pk=pk,engagement=case)
     if action=="editor":
-        return editor(row)
+        return response_editor(row)
     if action=="reportPreview":
         return preview(row,content(row))
     try:
@@ -104,6 +104,11 @@ def read(request,live,action,pk):
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+def response_editor(row):
+    from .assistance import status
+    return dict(editor(row),assistant=status())
 
 
 def edit_input(request):
@@ -130,17 +135,19 @@ def save(actor,row,data):
             SnapshotItem.objects.filter(snapshot_id=snapshot_id,pk__in=ids).count()==len(ids),"recommendations")
     # Autosaving the summary must not duplicate unchanged recommendations.
     prior = (row.working_text or {}).get("recommendations",[])
-    selected = {(r.item_id,r.body,r.provenance):r for r in
+    selected = {(r.item_id,r.body):r for r in
                 Recommendation.objects.filter(decision_id=row.decision_id,pk__in=prior)}
-    keys = [(note["item_id"],note["body"],note["provenance"]) for note in notes]
+    keys = [(note["item_id"],note["body"]) for note in notes]
     # Django 5.2 treats a database-default UUID as already assigned on bulk insert.
     # Allocate these keys here because the same transaction serializes them into the editor.
     created = Recommendation.objects.bulk_create([
         Recommendation(id=uuid4(),decision_id=row.decision_id,engagement_id=row.engagement_id,
                        author=actor,snapshot_id=snapshot_id,**note)
         for key,note in zip(keys,notes,strict=True) if key not in selected])
-    selected.update({(r.item_id,r.body,r.provenance):r for r in created})
+    selected.update({(r.item_id,r.body):r for r in created})
     work = dict(text=data["working_text"],recommendations=[str(selected[key].pk) for key in keys])
+    sources = (row.working_text or {}).get("sources",{})
+    work["sources"] = {key:sources[key] for key in work["recommendations"] if key in sources}
     return bump(row,editor=actor,working_text=work,updated_at=now())
 
 
@@ -171,4 +178,4 @@ def write(request,live,action,pk):
     if isinstance(result,Denied):
         return result
     request.target = result
-    return editor(result) if editing else dict(job_id=result.pk,state="queued")
+    return response_editor(result) if editing else dict(job_id=result.pk,state="queued")

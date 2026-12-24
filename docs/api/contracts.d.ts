@@ -87,7 +87,7 @@ export type Report = { "id": string, "reference": string, "version": number, "de
 export type Edition = { "id": string, "revision": number, "sha256": string, "issued_at": string, "replaced_at": string | null }
 export type Delivery = { "id": string, "report_version_id": string, "recipient_ref": string, "requested_at": string, "available_at": string, "received_at": string, "sha256": string, "receipt_ref": string }
 export type ComponentImpact = { "id": string, "engagement_id": string, "engagement": string, "task_id": string, "task": string, "task_state": string, "position": number, "revision": number, "release": string, "state": string }
-export type Component = { "id": string, "linked"?: number, "reader_id"?: string, "reader_name"?: string, "source"?: string, "code": string, "kind": string, "active": boolean, "release": string, "readiness": "ready" | "degraded" | "unavailable" | "unknown", "stale": boolean, "measured_at": string | null, "version": number, "contract_version": number }
+export type Component = { "id": string, "waiting"?: number, "wait_seconds"?: number, "diagnostic"?: "ready" | "credentials" | "not_listed" | "offline" | "invalid" | "unknown", "linked"?: number, "reader_id"?: string, "reader_name"?: string, "source"?: string, "code": string, "kind": string, "active": boolean, "release": string, "readiness": "ready" | "degraded" | "unavailable" | "unknown", "stale": boolean, "measured_at": string | null, "version": number, "contract_version": number }
 export type Measurement = { "measured_at": string, "cpu_pct": number | null, "memory_bytes": number | null, "free_bytes": number | null, "readiness": "ready" | "degraded" | "unavailable" | "unknown" }
 export type Audit = { "id": string, "actor_id": string | null, "occurred_at": string, "action": string, "result": "allowed" | "denied" | "failed", "reason_code": string | null }
 export type Notice = { "id": string, "kind": string, "alert_id": string | null, "read_at": string | null, "created_at": string, "version": number, "object_ref": string | null }
@@ -140,7 +140,8 @@ export type ReturnResult = { "decision_id": string, "new_cycle_id": string | nul
 export type DraftInput = { "summary": string, "items": Array<string>, "gaps": Array<string> }
 export type SubmissionInput = { "preview_id": string }
 export type Review = { "snapshot_id": string, "accepted": boolean, "reason"?: string, "notes"?: Array<Note> }
-export type Editor = { "version": number, "working_text": string | null, "recommendations": Array<Recommendation>, "correction_id": string | null }
+export type Assistant = { "enabled": boolean, "ready": boolean, "model_release": string }
+export type Editor = { "assistant"?: Assistant, "version": number, "working_text": string | null, "recommendations": Array<Recommendation>, "correction_id": string | null }
 export type Recommendation = { "item_id": string, "body": string, "provenance": "manual" | "assisted", "suggestion_item_id"?: string }
 export type ReportInput = { "working_text": string, "recommendations": Array<Recommendation>, "correction_id"?: string }
 export type ReportPreview = { "preview_digest": string, "template_release": string, "version": number, "sections": Array<string>, "issues": Array<Issue>, "inventory"?: Array<ReportAsset>, "links"?: Array<ReportLink>, "partial"?: Array<string> }
@@ -153,9 +154,9 @@ export type Replacement = { "previous_id": string, "report_version": number, "pr
 export type DeliveryPreview = { "report_version_id": string, "sha256": string, "grants": Array<DeliveryGrant> }
 export type DeliveryInput = { "authorization_id": string, "report_version_id": string, "sha256": string, "recipient_ref": string, "requested_at": string, "available_at": string, "received_at": string, "receipt_ref": string }
 export type SuggestInput = { "snapshot_id": string, "items": Array<string> }
-export type Choice = { "choice": "kept" | "edited" | "rejected", "body"?: string }
+export type Choice = { "report_version": number, "choice": "kept" | "edited" | "rejected", "body"?: string }
 export type MonitorOption = { "key": "sample_interval_seconds" | "stale_after_seconds", "value": "15" | "30" | "60" | "120" | "300" | "600" }
-export type Settings = { "active": boolean, "values": Array<MonitorOption>, "reason": "maintenance" | "quality_review" | "monitoring_policy" | "return_to_service" }
+export type Settings = { "model_release"?: string, "active": boolean, "values": Array<MonitorOption>, "reason": "maintenance" | "quality_review" | "monitoring_policy" | "return_to_service" }
 export type Ack = { "cycle": number }
 export type ReadNotice = { "read": true }
 export type ScheduleInput = { "destination_ref": string, "cadence": "daily" | "weekly", "weekday"?: number, "local_time": string, "zone": string, "keep_count": number, "enabled": boolean }
@@ -375,9 +376,9 @@ export interface Operations {
   deliveries: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: DeliveryPage } }
   deliver: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: DeliveryInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Delivery } }
   suggest: { parameters: { "id": string, "Idempotency-Key": string, "X-Period-ID": string }, body: SuggestInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 202: SuggestionAccepted } }
-  suggestions: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionPage } }
+  suggestions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionPage } }
   cancelSuggestion: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Reason, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Suggestion } }
-  suggestionItems: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionItemPage } }
+  suggestionItems: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionItemPage } }
   chooseSuggestion: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Choice, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: SuggestionItem } }
   components: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ComponentPage } }
   componentImpact: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ComponentImpactPage } }

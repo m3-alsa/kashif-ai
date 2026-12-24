@@ -16,7 +16,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from evidence import api as readers, files, readings
 from findings import inventory, comparison, queries, decisions
 from workflow import composer, confirmation, dashboard, interventions, operation_view
-from reviews import api as reviews, reports
+from reviews import api as reviews, reports, assistance
 from knowledge.api import catalog, views as dictionary
 from operations import inbox
 from operations.models import AuditEvent
@@ -84,6 +84,8 @@ def page(request, live, action, parent=None):
         raise Denied("invalid",400)
     if action == "dashboard":
         rows, project, counts, total, term = dashboard.listing(request, live)
+    elif action in assistance.PAGES:
+        rows, project, term = assistance.listing(request,action,parent)
     elif action in reports.PAGES:
         rows, project, term = reports.listing(request,live,action,parent)
     elif action in reviews.PAGES:
@@ -165,13 +167,13 @@ def handle(request, action, pk):
         return session(user,live)
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
-    assignment_writes = reports.WRITES | reviews.WRITES | decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
+    assignment_writes = assistance.WRITES | reports.WRITES | reviews.WRITES | decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     scoped = scoped_status or action in assignment_writes
     actor, live = services.authorize(request, action, None if scoped else period)
     if scoped_status:
-        if request.GET["action"] in {"review","editReport","issueReport"}:
+        if request.GET["action"] in assistance.WRITES | {"review","editReport","issueReport"}:
             live = reviews.reviewer_assignment(actor,identifier(request,"X-Period-ID"))
         else:
             live = composer.assignment(actor, identifier(request, "X-Period-ID"))
@@ -179,6 +181,8 @@ def handle(request, action, pk):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
         return operation_view.detail(request, live, pk)
+    if action in assistance.WRITES:
+        return assistance.write(request,action,pk)
     if action in reports.WRITES:
         return reports.write(request,live,action,pk)
     if action in reports.READS:
@@ -236,7 +240,7 @@ def handle(request, action, pk):
         services.sign_out(request,actor,live,change,version)
         request.target = actor
         return {"signed_out":True}
-    if action in (reports.PAGES | reviews.PAGES | readers.PAGES | catalog.PAGES):
+    if action in (assistance.PAGES | reports.PAGES | reviews.PAGES | readers.PAGES | catalog.PAGES):
         return page(request,live,action,pk)
     if action == "profile":
         return readers.detail(request,pk)
@@ -283,7 +287,7 @@ def endpoint(request, actions, pk=None):
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):
         query = {"limit","cursor"}
-    if action in (reports.PAGES | reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
+    if action in (assistance.PAGES | reports.PAGES | reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
         query = {"limit","cursor"}
         if action in ("listClients","listEngagements","importRows","revisions"):
             query.add("q")
@@ -316,7 +320,7 @@ def endpoint(request, actions, pk=None):
             created = action in (catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
                 "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
-            status = 202 if action in interventions.ACTIONS or action in ("issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
+            status = 202 if action in interventions.ACTIONS or action in ("suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)
         return response
     except Denied as problem:

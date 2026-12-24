@@ -14,7 +14,9 @@ function Policy({row,settings,total,period,saved}:{row:Component;settings:Settin
   const [active,enable]=useState(row.active),[values,patch]=useState(settings.values);
   const [reason,choose]=useState(""),[busy,wait]=useState(false),[error,fail]=useState("");
   const [preview,review]=useState(false);
-  const dirty=active!==row.active||values.some((v,i)=>v.value!==settings.values[i].value);
+  const model=row.kind==="local_model";
+  const [release,setRelease]=useState(row.release);
+  const dirty=release!==row.release||active!==row.active||values.some((v,i)=>v.value!==settings.values[i].value);
   const guard=useBlocker(dirty||busy);
   useEffect(()=>{
     if(guard.state==="blocked"){
@@ -33,14 +35,18 @@ function Policy({row,settings,total,period,saved}:{row:Component;settings:Settin
     wait(true);fail("");
     try{
       await api("components/"+row.id,{period,method:"PUT",version:settings.version,key:crypto.randomUUID(),
-        body:{active,reason,values}});
+        body:{active,reason,values,...(model?{model_release:release}:{})}});
       saved();
     }catch(e){fail(explain(e));wait(false);}
   }
   return <section className="box cpPolicy">
-    <div className="cpLine"><h2><Settings2/> Reader policy</h2><small>Version {settings.version}</small></div>
+    <div className="cpLine"><h2><Settings2/> {model?"Local model":"Reader policy"}</h2><small>Version {settings.version}</small></div>
     <label className="cpSwitch"><input type="checkbox" data-enable="" checked={active} disabled={preview}
       onChange={e=>enable(e.target.checked)}/> Enable for new work</label>
+    {model&&<label>LM Studio model ID
+      <input data-model-id value={release} maxLength={96} disabled={preview} onChange={e=>setRelease(e.target.value)}/>
+      <small>Local server · 127.0.0.1 · Only abstract labels are shared.</small>
+    </label>}
     {values.map(({key,value},i)=>{
       const interval=key==="sample_interval_seconds",base=settings.defaults.find(v=>v.key===key)?.value;
       return <label key={key}>{interval?"Check interval":"Consider stale after"}
@@ -58,13 +64,14 @@ function Policy({row,settings,total,period,saved}:{row:Component;settings:Settin
       <strong>Review changes</strong>
       {active!==row.active&&<p>{row.active?"Enabled → Disabled":"Disabled → Enabled"}</p>}
       {values.map((v,i)=>v.value!==settings.values[i].value&&<p key={v.key}>{label(v.key)} · {settings.values[i].value} → {v.value}</p>)}
-      <p>{total} linked operations, including history. Pinned revisions are preserved.</p>
-      {!active&&<p>New selections stop. Running sample tasks wait at their next checkpoint.</p>}
+      {model?<p>Model · {release}. A change invalidates pending requests.</p>:
+        <p>{total} linked operations, including history. Pinned revisions are preserved.</p>}
+      {!model&&!active&&<p>New selections stop. Running sample tasks wait at their next checkpoint.</p>}
       <div className="cpActions"><button disabled={busy} onClick={()=>review(false)}>Edit</button>
         <button data-confirm-policy="" disabled={busy} className="primary" onClick={save}>Confirm changes</button></div>
     </div>:<div className="cpActions">
       <button onClick={()=>patch(settings.defaults)}>Use defaults</button>
-      <button data-review="" className="primary" disabled={!dirty||!reason} onClick={()=>review(true)}>Review <ArrowRight/></button>
+      <button data-review="" className="primary" disabled={!dirty||!reason||(model&&!release.trim())} onClick={()=>review(true)}>Review <ArrowRight/></button>
     </div>}
     {error&&<p role="alert">{error}</p>}
   </section>;
@@ -104,7 +111,7 @@ export function Detail({row,period,reload}:Props){
     <div className="cpLine"><div><h1>{nameOf(row)}</h1>
       <p>{row.source?.toUpperCase()} {label(row.kind)} · {row.release} · Contract v{row.contract_version}</p></div>
       <div className="cpActions">{row.reader_id&&<Link className="button" to={"/integrations/"+row.source+"?reader="+row.reader_id}>Reading library</Link>}
-        <button disabled={busy} onClick={()=>{if(!data||!row.reader_id||window.confirm("Reload this view and discard any unsaved changes?")){notify("");reset();}}}><RefreshCw/> Reload</button></div></div>
+        <button disabled={busy} onClick={()=>{if(!data||(!row.reader_id&&row.kind!=="local_model")||window.confirm("Reload this view and discard any unsaved changes?")){notify("");reset();}}}><RefreshCw/> Reload</button></div></div>
     {notice&&<p role="status" data-policy-saved="">{notice}</p>}
     {error&&<p role="alert">{error}</p>}
     {mismatch&&<p role="alert">The policy changed. Reload to see its current version.</p>}
@@ -114,7 +121,7 @@ export function Detail({row,period,reload}:Props){
         <section className="box">
           <div className="cpLine"><h2><Activity/> Readiness</h2><div className="cpActions">{row.active?"Enabled":"Disabled"} <Status row={row}/></div></div>
           <p>{row.reader_id?"Local contract and format self-test. Resource usage is measured on the sample worker.":
-            row.kind==="worker"?"Sample worker process CPU and memory, with free space on the evidence volume.":"Broker connectivity observed by the local worker."}
+            row.kind==="local_model"?"The worker checks the configured ID in the local model catalog. Generation is verified per request.":row.kind==="worker"?"Sample worker process CPU and memory, with free space on the evidence volume.":"Broker connectivity observed by the local worker."}
             {row.stale&&row.measured_at?" Last sample is stale.":""}</p>
           {!data.samples.total?<p>No measurements yet.</p>:<div className="cpScroll"><table>
             <thead><tr><th>Sample time</th><th>Result</th><th>CPU</th><th>Memory</th><th>Disk free</th></tr></thead>
@@ -123,6 +130,18 @@ export function Detail({row,period,reload}:Props){
           </table></div>}
           {data.samples.next_cursor&&<button disabled={busy} onClick={()=>more("measurements")}>Older samples</button>}
         </section>
+        {row.kind==="local_model"&&<section className="box">
+          <h2><ClipboardList/> Local queue</h2>
+          <p>{row.waiting??0} waiting · Oldest wait {row.wait_seconds??0} s · One active request · 90 s timeout</p>
+          <p>{!row.active?"Enable the model to start checks.":({
+            credentials:"LM Studio denied access. Check the worker credential.",
+            not_listed:"The configured model ID was not listed by LM Studio.",
+            offline:"The worker could not reach the local server.",
+            invalid:"Check the local response format and credential file.",
+            ready:"The configured model was listed at the last check.",
+            unknown:"Waiting for the first check of this configuration."
+          })[row.diagnostic??"unknown"]}</p>
+        </section>}
         {row.reader_id&&<section className="box">
           <h2><ClipboardList/> Linked operations · {data.impact.total}</h2>
           {data.impact.total?<div className="cpScroll"><table>
@@ -134,7 +153,7 @@ export function Detail({row,period,reload}:Props){
           </table></div>:<p>No operations pinned to this reader.</p>}
           {data.impact.next_cursor&&<button disabled={busy} onClick={()=>more("impact")}>More operations</button>}
         </section>}
-        {row.reader_id&&<section className="box">
+        {(row.reader_id||row.kind==="local_model")&&<section className="box">
           <div className="cpLine"><h2>Recent policy changes</h2><Link to="/audit">Audit log</Link></div>
           {data.settings.history.length?<div className="cpScroll"><table>
             <thead><tr><th>Changed at</th><th>Manager</th><th>Record</th><th>Reason</th></tr></thead>
@@ -145,7 +164,7 @@ export function Detail({row,period,reload}:Props){
           </table></div>:<p>No policy changes recorded.</p>}
         </section>}
       </div>
-      {!row.reader_id?<section className="box"><h2>Infrastructure</h2><p>Read-only. This component is managed by the local deployment.</p></section>:
+      {!row.reader_id&&row.kind!=="local_model"?<section className="box"><h2>Infrastructure</h2><p>Read-only. This component is managed by the local deployment.</p></section>:
         !mismatch&&<Policy key={data.settings.version} row={row} settings={data.settings} total={data.impact.total}
           period={period} saved={()=>{notify("Reader policy saved.");reset();}}/>}
     </div>}

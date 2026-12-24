@@ -136,3 +136,37 @@ class ReportVersion(Versioned):
 
     class Meta:
         db_table = "k_report_version"
+
+
+class SuggestionRequest(Versioned):
+    """One successful response per accepted decision, pinned to the requesting mandate."""
+
+    decision = reference(ReviewDecision)
+    accepted = models.BooleanField(db_default=True)
+    engagement = reference("access.Engagement")
+    snapshot = reference(Snapshot)
+    authority = reference("access.DecisionContext")
+    job = reference("workflow.Job")
+    model_release = models.CharField(max_length=128)
+    context_digest = models.CharField(max_length=64)
+    state = models.CharField(max_length=32,db_default="queued")
+    ended_at = models.DateTimeField(null=True)
+    reason = models.TextField(null=True)
+
+    class Meta:
+        db_table = "k_suggestion_request"
+
+
+class SuggestionItem(Versioned):
+    """An explicitly selected snapshot item and its independent human decision."""
+
+    request = reference(SuggestionRequest)
+    snapshot = reference(Snapshot)
+    item = reference(SnapshotItem)
+    proposal = models.TextField(null=True)
+    choice = models.CharField(max_length=32,db_default="pending")
+    reviewer = reference("access.Account",null=True)
+    decided_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_suggestion_item"

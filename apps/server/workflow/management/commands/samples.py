@@ -10,6 +10,7 @@ from django.db.models import Exists, OuterRef, Q
 
 from evidence.custody import prepare_next
 from reviews.publisher import publish_next
+from reviews.advisor import Advisor
 from evidence.processor import ReaderLanes
 from operations.health import Sampler
 from operations.inbox import task_notice
@@ -123,6 +124,7 @@ class Command(BaseCommand):
     def handle(self,*args,**kwargs):
         next_repair=0
         sampler = Sampler()
+        advisor = Advisor()
         readers = ReaderLanes()
         while True:
             try:
@@ -135,6 +137,7 @@ class Command(BaseCommand):
                             next_repair=monotonic()+10
                         prepare_next()
                         publish_next()
+                        advisor.tick()
                         readers.tick()
                         busy = cycle(ch)
                         if monotonic() >= next_broker:

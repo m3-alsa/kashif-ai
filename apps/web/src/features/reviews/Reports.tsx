@@ -5,6 +5,7 @@ import type {Accepted,Edition,Editor,Engagement,FrozenItem,Job,Report,ReportInpu
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {short,stamp,useResult} from "../findings/data";
+import {Assistance} from "./Assistance";
 import {useLeaveGuard} from "./ReviewPanel";
 import "./submissions.css";
 import "./reports.css";
@@ -102,6 +103,7 @@ function FileLink({row,edition,period}:{row:Report;edition:Edition;period:string
 function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period:string;refresh:()=>void}){
   const {summary,overview}=meta;
   const path="reports/"+row.id;
+  const [assisting,assist]=useState(false);
   const [text,write]=useState(editor.working_text??"");
   const [notes,annotate]=useState<Record<string,string>>(()=>Object.fromEntries(editor.recommendations.map(r=>[r.item_id,r.body])));
   const [saved,commit]=useState(editor);
@@ -114,9 +116,10 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
     item_id:i.item_id,body:notes[i.item_id].trim(),provenance:"manual" as const
   }));
   const changed=text!==(saved.working_text??"")||recommendations.length!==saved.recommendations.length||
-    recommendations.some((v,i)=>v.item_id!==saved.recommendations[i]?.item_id||v.body!==saved.recommendations[i]?.body);
+    saved.recommendations.some(r=>notes[r.item_id]?.trim()!==r.body);
   const blocked=busy||!!job;
-  useLeaveGuard(busy,changed);
+  const [pending,guard]=useState(false);
+  useLeaveGuard(busy,changed||pending);
   const action=useRef(false);
   async function perform(kind:"save"|"preview"|"issue"){
     if(action.current||job)return;
@@ -181,17 +184,17 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         <h2>Report editor <small>{busy?"Checking…":changed?"Unsaved":"Revision "+saved.version}</small></h2>
         <div className="rvScroll rvEdit">
           <label>Executive summary
-            <textarea data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview} value={text}
+            <textarea data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview||assisting} value={text}
               onChange={e=>write(e.target.value)} placeholder="Summarize the impact, coverage and limitations in English."/>
           </label>
           <details><summary>Accepted analyst summary</summary><p dir="auto">{summary}</p>
-            <button disabled={blocked||!!preview||!!text} onClick={()=>write(summary)}>Use as starting text</button></details>
+            <button disabled={blocked||!!preview||assisting||!!text} onClick={()=>write(summary)}>Use as starting text</button></details>
           <small>{text.length} / 50,000 characters · Autosaves after 4.5 seconds</small>
         </div>
         <div className="rvActions">{preview?
           <button disabled={blocked} onClick={()=>show(undefined)}>Return to editor</button>:<>
           <button data-save-report disabled={blocked||!changed||!text.trim()} onClick={()=>perform("save")}><Save/>Save now</button>
-          <button data-preview-report className="rvPrimary" disabled={blocked||changed||!text.trim()} onClick={()=>perform("preview")}><Eye/>Preview report</button>
+          <button data-preview-report className="rvPrimary" disabled={blocked||assisting||changed||!text.trim()} onClick={()=>perform("preview")}><Eye/>Preview report</button>
         </>}</div>
       </article>
       {preview?<article className="rvCard">
@@ -225,7 +228,11 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
           <button data-issue-report className="rvPrimary" disabled={blocked||!!preview.issues.length}
             onClick={()=>perform("issue")}><CheckCircle2/>Issue Word report</button>
         </>}</div>
-      </article>:<article className="rvCard">
+      </article>:assisting?<Assistance report={row} period={period} editor={saved} items={items}
+        initial={index} guard={guard} back={()=>{assist(false);guard(false);}} update={next=>{
+          commit(next);write(next.working_text??"");
+          annotate(Object.fromEntries(next.recommendations.map(r=>[r.item_id,r.body])));
+        }}/>:<article className="rvCard">
         <h2>Recommendations <small>{recommendations.length} written · {items.length} items</small></h2>
         <div className="rvScroll rvEdit">
           <label>Accepted finding
@@ -235,7 +242,8 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
           </label>
           {item&&<>
             <p>{item.values.filter(v=>["severity","verdict","priority"].includes(v.key)).map(v=>v.value).join(" · ")} · {item.evidence.length} {item.evidence.length===1?"citation":"citations"}</p>
-            <label>Manual recommendation
+            <label>{saved.recommendations.some(r=>r.item_id===item.item_id&&r.provenance==="assisted"&&r.body===notes[item.item_id])
+              ?"Reviewed suggestion":"Manual recommendation"}
               <textarea data-action value={notes[item.item_id]??""} rows={5} maxLength={4000} disabled={blocked}
                 onChange={e=>annotate({...notes,[item.item_id]:e.target.value})} placeholder="Describe the recommended action and verification."/>
             </label>
@@ -245,6 +253,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         <div className="rvActions">
           <button disabled={index===0} onClick={()=>choose(index-1)}>Previous</button>
           <span>{index+1} of {items.length}</span>
+          <button data-assist disabled={blocked||changed} onClick={()=>assist(true)}>Local assistant</button>
           <button disabled={index>=items.length-1} onClick={()=>choose(index+1)}>Next item</button>
         </div>
       </article>}

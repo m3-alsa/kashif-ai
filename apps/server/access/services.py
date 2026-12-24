@@ -88,7 +88,7 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    if action in ("reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
+    if action in ("suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
                   "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition"):
@@ -117,7 +117,7 @@ def authorize(request, action, period):
             shared.add(action)
         if action in ("editions","reportFile") and actor.role==Account.Role.REVIEWER:
             shared.add(action)
-        if action in ("review","editor","editReport","issueReport","reportPreview"):
+        if action in ("suggest","suggestions","cancelSuggestion","suggestionItems","chooseSuggestion","review","editor","editReport","issueReport","reportPreview"):
             if actor.role != Account.Role.REVIEWER:
                 raise Denied("forbidden")
             shared.add(action)

@@ -11,7 +11,9 @@ def editor(row):
     by_key = {str(key):action for key,action in actions.items()}
     return dict(version=row.version,working_text=working.get("text"),correction_id=None,
         recommendations=[dict(item_id=str(by_key[key].item_id),body=by_key[key].body,
-                              provenance=by_key[key].provenance) for key in ids])
+                              provenance=by_key[key].provenance,
+                              **({"suggestion_item_id":working["sources"][key]}
+                                 if key in working.get("sources",{}) else {})) for key in ids])
 
 
 def content(row):

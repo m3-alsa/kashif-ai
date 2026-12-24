@@ -7,6 +7,8 @@ async function run(){
   try{
     const page=await browser.newPage(), errors=[];
     let role="reviewer",editor={version:1,working_text:null,recommendations:[]},issued=false;
+    const assistant={enabled:true,ready:true,model_release:"Synthetic local model"};
+    let requests=[],entries=[];
     const start=()=>process.env.WEB_ORIGIN+"/reports?case=one&period="+role;
     const of=items=>({items,total:items.length,next_cursor:null});
     const report={id:"r1",reference:"KAI-2026-017",decision_id:"d1",snapshot_id:"s1",version:1};
@@ -24,7 +26,27 @@ async function run(){
       if(path==="reports/r1/editor"&&r.method()==="PUT")editor={version:editor.version+1,...JSON.parse(r.postData())};
       if(path==="reports/r1/issue")issued=true;
       if(role!=="reviewer"&&path==="reports/r1/editor")errors.push("editor leak");
+      if(path==="decisions/d1/suggestions"&&r.method()==="POST"){
+        const selection=JSON.parse(r.postData());
+        assert.equal(selection.snapshot_id,"s1");
+        const first=!requests.length;
+        requests.unshift({id:first?"a":"b",model_release:assistant.model_release,version:1,state:first?"working":"succeeded"});
+        entries=selection.items.map((item_id,i)=>({id:"s"+i,item_id,version:1,choice:"pending",
+          proposal:"Review account ownership. Confirm the assigned owner and record the verification date."}));
+      }
+      if(path==="suggestions/a/cancel")requests[0].state="cancelled";
+      if(path.startsWith("suggestion-items/")){
+        const entry=entries.find(v=>v.id===path.split("/")[1]),body=JSON.parse(r.postData());
+        assert.equal(body.report_version,editor.version);
+        entry.choice=body.choice;
+        if(entry.choice!=="rejected"){
+          editor.version++;
+          editor.recommendations=editor.recommendations.filter(v=>v.item_id!==entry.item_id).concat([
+            {item_id:entry.item_id,body:body.body??entry.proposal,provenance:"assisted",suggestion_item_id:entry.id}]);
+        }
+      }
       const routes={
+        "decisions/d1/suggestions":of(requests),"suggestions/b/items":of(entries),
         "auth/session":{user:{role,display_name:"Dana Lee"},period_id:role},"auth/csrf":{csrf_token:"test"},
         "engagements/one":{id:"one",period_id:role,client_name:"Cedar Trading",reference:"E07",name:"Annual review"},
         "engagements/one/submissions":of([version]),
@@ -32,7 +54,7 @@ async function run(){
         "submissions/v1":{submission:version,summary:"The assessment covers the finance department.",gaps:[],overview:{findings:25,assets:1,services:4,relations:0,receipts:[],operations:[],scope:{limits:["Office"],exclusions:[]}}},
         "submissions/v1/items":of(Array.from({length:25},(_,i)=>({item_id:"item-"+i,title:"Access policy "+(i+1),
           values:[{key:"severity",value:"medium"}],evidence:[{locator:"line "+(i+1),field:"title"}]}))),
-        "reports/r1/editor":editor,"reports/r1/preview":{version:editor.version,template_release:"assessment-en-1",
+        "reports/r1/editor":{...editor,assistant},"reports/r1/preview":{version:editor.version,template_release:"assessment-en-1",
           preview_digest:"c".repeat(64),issues:[],sections:["Executive Summary","Scope and Coverage","Assets and Services","Findings","Recommendations","Evidence Index"]},
         "reports/r1/issue":{job_id:"j1",state:"queued"},"jobs/j1":{state:"done"},
         "reports/r1/versions":of(issued?[{id:"edition",revision:1,sha256:"d".repeat(64),issued_at:"2026-12-24T10:00:00Z",replaced_at:null}]:[])
@@ -61,6 +83,32 @@ async function run(){
     assert.ok(await fits());
     assert.equal(editor.recommendations[0].item_id,"item-0");
     assert.equal(editor.recommendations[0].provenance,"manual");
+    await page.goto(start());
+    await click("[data-assist]");
+    await click("[data-request-assist]:enabled");
+    await click("[data-cancel-assist]");
+    await wait("[data-request-assist]:enabled");
+    await page.waitForFunction(()=>document.querySelector(".rvAssistant").textContent.includes("cancelled"));
+    for(let i=2;i<=4;i++)await click(".rvAssistant label:nth-of-type("+i+") input");
+    assert.equal(await page.$$eval(".rvAssistant input:disabled",nodes=>nodes.length),21);
+    await click("[data-request-assist]");
+    await wait("[data-keep]");
+    assert.ok(await fits());
+    assert.equal(editor.recommendations.length,1);
+    if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/d102-assistant.png"});
+    await click("[data-reject]");
+    await wait("[data-choice=rejected]");
+    await click("[data-edit-suggestion]");
+    await page.type(".rvAssistant textarea","Reviewed. ");
+    await click("[data-apply-edit]");
+    await wait("[data-choice=edited]");
+    await click("[data-keep]");
+    await wait("[data-choice=kept]");
+    assert.equal(editor.recommendations.length,3);
+    assert.equal(editor.recommendations[0].provenance,"manual");
+    assert.equal(editor.recommendations[1].provenance,"assisted");
+    await click("[data-manual]");
+    await click("[data-preview-report]:enabled");
     await click("[data-issue-report]");
     await wait("[data-download-report]");
     await click("[data-download-report]");
@@ -76,7 +124,7 @@ async function run(){
       assert.ok(await fits());
     }
     assert.deepEqual(errors,[]);
-    console.log("D10.1 laptop manual editor, preview, issue and role separation OK");
+    console.log("D10.1 / D10.2 laptop assistance, cancel, reject, edit, keep, manual editor, preview, issue and role separation OK");
   }finally{await browser.close();}
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

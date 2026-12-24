@@ -19521,6 +19521,15 @@
             }
           },
           {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -19840,6 +19849,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -31580,6 +31598,27 @@
             "type": "string",
             "format": "uuid"
           },
+          "waiting": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "wait_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "diagnostic": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "credentials",
+              "not_listed",
+              "offline",
+              "invalid",
+              "unknown"
+            ]
+          },
           "linked": {
             "type": "integer",
             "minimum": 0,
@@ -33518,9 +33557,35 @@
           }
         ]
       },
+      "Assistant": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "model_release": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "enabled",
+          "ready",
+          "model_release"
+        ],
+        "additionalProperties": false
+      },
       "Editor": {
         "type": "object",
         "properties": {
+          "assistant": {
+            "$ref": "#/components/schemas/Assistant"
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -34005,6 +34070,11 @@
       "Choice": {
         "type": "object",
         "properties": {
+          "report_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "choice": {
             "type": "string",
             "enum": [
@@ -34021,6 +34091,7 @@
           }
         },
         "required": [
+          "report_version",
           "choice"
         ],
         "additionalProperties": false,
@@ -34118,6 +34189,12 @@
       "Settings": {
         "type": "object",
         "properties": {
+          "model_release": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          },
           "active": {
             "type": "boolean"
           },

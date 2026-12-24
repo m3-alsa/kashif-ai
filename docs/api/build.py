@@ -164,7 +164,7 @@ Report id:uid reference:80 version:pos decision_id:uid current_id:uid? correctio
 Edition id:uid revision:pos sha256:digest issued_at:time replaced_at:time?
 Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time available_at:time received_at:time sha256:digest receipt_ref:160
 ComponentImpact id:uid engagement_id:uid engagement:240 task_id:uid task:240 task_state:32 position:pos revision:pos release:80 state:32
-Component id:uid linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
+Component id:uid waiting?:num wait_seconds?:num diagnostic?:ready|credentials|not_listed|offline|invalid|unknown linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
 Measurement measured_at:time cpu_pct:pct? memory_bytes:num? free_bytes:num? readiness:ready|degraded|unavailable|unknown
 Audit id:uid actor_id:uid? occurred_at:time action:120 result:allowed|denied|failed reason_code:80?
 Notice id:uid kind:80 alert_id:uid? read_at:time? created_at:time version:pos object_ref:uid?
@@ -220,7 +220,8 @@ ReturnResult decision_id:uid new_cycle_id:uid?
 DraftInput summary:text items:*uid gaps:*text
 SubmissionInput preview_id:512
 Review snapshot_id:uid accepted:flag reason?:text notes?:*Note
-Editor version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
+Assistant enabled:flag ready:flag model_release:96
+Editor assistant?:Assistant version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
 Recommendation item_id:uid body:text provenance:manual|assisted suggestion_item_id?:uid
 ReportInput working_text:50000 recommendations:*Recommendation correction_id?:uid
 ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue inventory?:*ReportAsset links?:*ReportLink partial?:*text
@@ -233,9 +234,9 @@ Replacement previous_id:uid report_version:pos preview_digest:digest template_re
 DeliveryPreview report_version_id:uid sha256:digest grants:*Grant
 DeliveryInput authorization_id:uid report_version_id:uid sha256:digest recipient_ref:180 requested_at:time available_at:time received_at:time receipt_ref:160
 SuggestInput snapshot_id:uid items:+uid
-Choice choice:kept|edited|rejected body?:text
+Choice report_version:pos choice:kept|edited|rejected body?:text
 MonitorOption key:sample_interval_seconds|stale_after_seconds value:15|30|60|120|300|600
-Settings active:flag values:*MonitorOption reason:maintenance|quality_review|monitoring_policy|return_to_service
+Settings model_release?:96 active:flag values:*MonitorOption reason:maintenance|quality_review|monitoring_policy|return_to_service
 Ack cycle:pos
 ReadNotice read:flag
 ScheduleInput destination_ref:uid cadence:daily|weekly weekday?:pos local_time:5 zone:64 keep_count:pos enabled:flag
@@ -421,7 +422,7 @@ def assemble():
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",
-                "reports","editor","editions","reportPreview","reportFile")):
+                "suggestions","suggestionItems","reports","editor","editions","reportPreview","reportFile")):
             args.append(param("X-Period-ID", "uid", "header", True))
         if op == "requestStatus":
             args.append(param("action", "80", required=True))

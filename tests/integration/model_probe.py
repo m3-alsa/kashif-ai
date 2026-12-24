@@ -37,6 +37,39 @@ class LocalContract(TestCase):
             with self.assertRaises(ValueError):
                 model.validate(example(),data)
 
+    def test_health_discloses_only_a_fixed_code(self):
+        for failure,code in [(model.AuthenticationRequired("secret"),"credentials"),
+                             (TimeoutError(),"offline"),(ValueError(),"invalid")]:
+            with patch.object(model,"request",side_effect=failure):
+                self.assertEqual(model.diagnostic("local",None),code)
+        with patch.object(model,"request",return_value={"data":[{"id":"local"}]}):
+            self.assertEqual(model.diagnostic("local",None),"ready")
+            self.assertEqual(model.diagnostic("other",None),"not_listed")
+
+    def test_loopback_transport_and_response_envelope(self):
+        import json
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as folder, patch.object(model,"HTTPConnection") as connection:
+            path=Path(folder)/"fake.txt"
+            path.write_text("synthetic-value\n",encoding="utf8")
+            client=connection.return_value
+            reply=client.getresponse.return_value
+            reply.status=200
+            message=dict(content=json.dumps(response()))
+            reply.read.return_value=json.dumps(dict(choices=[dict(message=message,finish_reason="stop")])).encode()
+            self.assertEqual(set(model.generate("local",example(),path)),{"F1","F2"})
+            connection.assert_called_once_with("127.0.0.1",1234,timeout=model.TIMEOUT)
+            method,endpoint,body,headers=client.request.call_args.args
+            self.assertEqual((method,endpoint),("POST","/v1/chat/completions"))
+            self.assertEqual(headers["Authorization"],"Bearer synthetic-value")
+            self.assertNotIn(b"synthetic-value",body)
+            self.assertNotIn("tools",json.loads(body))
+            reply.status=401
+            self.assertEqual(model.diagnostic("local",path),"credentials")
+            reply.status=302
+            self.assertEqual(model.diagnostic("local",path),"offline")
+            self.assertEqual(client.request.call_count,3)
+
     def test_unavailable_does_not_retry(self):
         with patch.object(model,"request",side_effect=TimeoutError) as call:
             with self.assertRaises(TimeoutError):
@@ -48,7 +81,7 @@ if __name__=="__main__":
     if "--live" in sys.argv:
         name=sys.argv[-1]
         start=monotonic()
-        data=model.generate(name,example())
+        data=model.generate(name,example(),Path(__file__).resolve().parents[2]/".local/development/lm-token.txt")
         assert set(data)=={"F1","F2"}
         print("LM Studio",name,len(data),"verified synthetic items",round(monotonic()-start,2),"s")
     else:

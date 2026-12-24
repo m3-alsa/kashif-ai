@@ -32,6 +32,11 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     saved = save(dict(body,working_text="A corrected manual report."))
     check(saved["recommendations"]==[recommendation],"manual recommendation lost")
     check(Recommendation.objects.filter(decision_id=decision["id"]).count()==1,"duplicated manual action")
+    import suggestion_probe
+    saved = suggestion_probe.exercise(reviewer,analyst,period,analyst_period,row,editor,item,saved)
+    again = save(dict(body,recommendations=[dict(recommendation,body="Reviewed guidance")]))
+    check(again["recommendations"]==saved["recommendations"],"autosave dropped source")
+    saved = again
     current = api(reviewer,preview,period=period)
     check(not current["issues"] and current["preview_digest"]!=old["preview_digest"],"preview stale")
 
@@ -63,6 +68,12 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
           sha256(response.content).hexdigest()==edition["sha256"],"unverified file")
     check(analyst.get(url+edition["id"],secure=True,headers={"X-Period-ID":analyst_period}).status_code==403,
           "analyst received report")
+    from io import BytesIO
+    from zipfile import ZipFile
+    with ZipFile(BytesIO(response.content)) as archive:
+        xml = archive.read("word/document.xml")
+    check(b"Reviewed guidance" in xml and b"Document the owner." not in xml,
+          "unreviewed model content in Word")
     print("D10.1: manual edit, stale preview, one issued revision and scoped download OK",flush=True)
 
 
