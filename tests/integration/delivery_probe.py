@@ -57,4 +57,6 @@ def exercise(manager,analyst,reviewer,other,path,write,delivery,grants,grant):
     api(other,path,expected=404)
     check(api(reviewer,path)["status"]=="closed","last reviewer lost archive")
     print("D10.3: historic receipt, blocked close, scoped assignments and separate archive OK",flush=True)
+    import risk_probe
+    risk_probe.exercise(manager,other,analyst,reviewer,write,grant,grants,path)
     transaction.set_rollback(True)
