@@ -78,7 +78,7 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
 
 
 def revoked(reviewer,case):
-    edition = ReportVersion.objects.get(engagement_id=case.split("/")[-1])
+    edition = ReportVersion.objects.get(engagement_id=case.split("/")[-1],replaced_at=None)
     url = f"/api/v1/reports/{edition.report_id}/file?version_id={edition.pk}"
     response = reviewer.get(url,secure=True,headers={"X-Period-ID":str(edition.authority.assignment_id)})
     check(response.status_code==404 and not response.content.startswith(b"PK"),"revoked report access")

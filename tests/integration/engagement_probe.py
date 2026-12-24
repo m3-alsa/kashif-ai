@@ -136,6 +136,8 @@ def main():
                                      scope, analyst, other, reviewer)
     import delivery_probe
     delivery_probe.exercise(manager,analyst,reviewer,other,path,write,delivery,grants,grant)
+    import corrections_probe
+    corrections_probe.exercise(manager,reviewer,analyst,path,write,delivery)
     reason = {"reason":"Contract ended"}
     revoke = "authorizations/"+permit["id"]+"/revoke"
     write(revoke, reason, 200, 1)
