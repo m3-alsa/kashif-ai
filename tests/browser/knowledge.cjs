@@ -15,11 +15,11 @@ async function exercise(){
       const url=new URL(r.url());
       if(!url.pathname.startsWith("/api/v1/"))return r.continue();
       const path=url.pathname.slice(8);
-      const items=path==="knowledge/batches"?batches:path.endsWith("/rows")?
+      const items=path==="clients"?[{id:"client1",name:"Cedar",reference:"A",active:true}]:path==="knowledge/batches"?batches:path.endsWith("/rows")?
         Array.from({length:30},(_,i)=>({ordinal:i+1,external_key:"CVE-2026-"+(1000+i),
           disposition:i?"add":"reject",reason:i?null:"Invalid date",
           diff:[{field:"product",before:null,after:"Service",locator:"line "+(2+i)}]})):[];
-      let data={items,total:items.length,next_cursor:null};
+      let data=path.endsWith('/rows')?{items,total:100,next_cursor:'next'}:{items,total:items.length,next_cursor:null};
       if(path==="auth/session")data={user:{role,display_name:"Case manager"},period_id:"pw"};
       if(path==="auth/csrf")data={csrf_token:"mock"};
       if(r.method()==="POST"){
@@ -60,6 +60,15 @@ async function exercise(){
     await wait("[data-reverse]");
     assert.equal(writes[1][2].acknowledge_exclusions,true);
     assert.equal(writes[1][1]["x-expected-version"],"1");
+    await page.goto(start+"?tab=Deadlines");
+    await click(".kbSelect");
+    await click("[data-new-policy]");
+    await page.type("[name=critical]","7");
+    await page.$eval("[name=effective]",e=>{e.value="2026-12-15T09:00";});
+    await click("[data-save-policy]");
+    await wait("[data-new-policy]");
+    assert.equal(writes.at(-1)[0],"clients/client1/deadline-policies");
+    assert.equal(writes.at(-1)[2].rules[0].days,7);
     role="analyst";
     await page.goto(start);
     await wait("[data-suggest]");

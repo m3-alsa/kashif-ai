@@ -130,7 +130,7 @@ Observation id:uid ordinal:pos kind:80 locator:240 normalized:*Option field_sour
 Asset id:uid kind:80 display_name:240 version:pos criticality:rank? last_seen:time? criticality_basis:text?
 Service id:uid asset_id:uid transport:24 port:port endpoint:255 name:128? product:180? release:96? version:pos
 Relation id:uid from_asset_id:uid to_asset_id:uid kind:80 state:observed|inferred|rejected sources:+uid version:pos
-Finding id:uid asset_id:uid service_id:uid? title:320 severity:unknown|info|low|medium|high|critical verdict:pending|potential|confirmed|false_positive|inconclusive version:pos priority:rank? priority_reason:text
+Finding id:uid asset_id:uid service_id:uid? title:320 severity:unknown|info|low|medium|high|critical verdict:pending|potential|confirmed|false_positive|inconclusive version:pos priority:rank? priority_reason:text asset_importance?:rank? created_at?:time
 Source field:120 observation_id:uid reading_id:uid receipt_id:uid input_id:uid? job_id:uid attempt_id:uid? locator:240 attempt_number:pos? batch_id:uid
 Occurrence id:uid batch_id:uid observed_at:time? sources:+Source
 BatchDiff id:uid scope:full|partial|incompatible persistent:*uid added:*uid absent:*uid rationale:text
@@ -248,7 +248,7 @@ AssetFact asset_id:uid service_id:uid? field:120 value:text observation_id:uid l
 MatchSnapshot linked:flag left_version:pos right_version:pos left_verdict:pending|potential|confirmed|false_positive|inconclusive right_verdict:pending|potential|confirmed|false_positive|inconclusive left_sources:*uid right_sources:*uid
 VerdictView id:uid revision:pos verdict:potential|confirmed|false_positive|inconclusive previous:pending|potential|confirmed|false_positive|inconclusive occurrence_id:uid sources:*uid reason:text decided_at:time actor_id:uid
 MatchView decided_at:time before:MatchSnapshot after:MatchSnapshot id:uid left_finding_id:uid right_finding_id:uid action:merge|separate|reject|undo previous_id:uid? rule_release:80 reason:text
-EnrichmentView id:uid revision_id:uid policy_release:80 explanation:text prior_version:pos
+EnrichmentView id:uid revision_id:uid policy_release:80 explanation:text prior_version:pos external_key:160 revision:pos priority:rank? severity:32 criticality:rank? verdict:32 reference_severity:cell? created_at:time
 SnapshotView submission:Submission summary:text gaps:*text can_accept:flag blockers:*Issue
 Trace edition_id:uid action:80 occurred_at:time role:manager|analyst|reviewer reference_id:uid
 CycleAssignment id:uid role:owner|reviewer account_id:uid starts_at:time ends_at:time? permissions:+80 version:pos

@@ -10,11 +10,12 @@ from access.mandates import found, visible
 from access.services import Denied
 from evidence.models import Reading, Receipt
 from workflow.models import Attempt
+from knowledge import priority
 from .models import FieldSource, Finding, Occurrence, AssetSource, FindingDecision, MatchDecision
 from .rules import LEVELS
 
-PAGES = {"findings", "occurrences", "matches", "decisions"}
-DETAILS = {"occurrences", "finding", "matches", "decisions"}
+PAGES = {"findings", "occurrences", "matches", "decisions", "enrichmentHistory"}
+DETAILS = {"occurrences", "finding", "matches", "decisions", "enrichmentHistory"}
 LINKS = {"operation_id": "operation_id", "attempt_id": "job__attempt_id", "reading_id": "pk"}
 FILTERS = set(LINKS) | {"severity", "verdict", "q", "asset_id", "batch_id"}
 VERDICTS = {"pending", "potential", "confirmed", "false_positive", "inconclusive"}
@@ -97,6 +98,7 @@ def candidates(case, params):
         Case(When(occurrence__finding_id=F("owner"), then=Value(0)), default=Value(1)),
         F("observation__observed_at").desc(nulls_last=True), "-created_at", "pk")
     rows = rows.alias(latest=Subquery(records.values("observation__normalized")[:1])).annotate(
+        importance=F("asset__criticality"),
         display_title=Coalesce(KeyTextTransform("info.name", "latest"), KeyTextTransform("template-id", "latest")),
         reported=Lower(KeyTextTransform("info.severity", "latest")))
     for field, choices in (("severity", LEVELS), ("verdict", VERDICTS)):
@@ -120,9 +122,9 @@ def candidates(case, params):
 
 def finding_view(row):
     return dict(id=row.pk, title=row.display_title, severity=row.reported if row.reported in LEVELS else "unknown",
-                verdict=row.verdict,
+                verdict=row.verdict, asset_importance=row.importance, created_at=row.created_at.isoformat().replace("+00:00","Z"),
                 asset_id=row.asset_id, service_id=row.service_id, version=row.version,
-                priority=row.priority, priority_reason="No priority decision" if row.priority is None else "Assigned")
+                priority=row.priority, priority_reason=priority.explain(row))
 
 
 def source_view(source):
@@ -175,6 +177,10 @@ def read(request, live, action, pk):
             finding_id=pk, client_id=case.client_id).select_related("authority")
         return verdicts, decision_view, scope
     request.target = found(rows, pk=pk)
+    if action == "enrichmentHistory":
+        items = priority.Enrichment.objects.filter(finding_id=pk, client=case.client_id,
+            authority__engagement=case).select_related("revision")
+        return items, priority.view, scope
     if action == "finding":
         return finding_view(request.target)
     attempts = Attempt.objects.filter(engagement=case, pk=OuterRef("observation__reading__job__attempt_id"))

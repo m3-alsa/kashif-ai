@@ -113,7 +113,7 @@ function List({scope,data,change,reload,analyst}:ListProps){
           <div className="frScroll"><table><thead><tr><th>Finding</th><th>Severity</th><th>Verdict</th></tr></thead>
             <tbody>{rows.map(item=><tr key={item.id} aria-selected={item.id===target?.id}>
               <td><button data-finding onClick={()=>change({...reset,finding:item.id})}>
-                <bdi>{item.title}</bdi><small>{short(item.id)}</small></button></td>
+                <bdi>{item.title}</bdi><small>{item.priority?"P"+item.priority+" · ":""}{short(item.id)}</small></button></td>
               <td><span className="frBadge" data-level={item.severity}>{item.severity}</span></td>
               <td>{item.verdict.replace("_"," ")}</td></tr>)}</tbody>
           </table></div>}

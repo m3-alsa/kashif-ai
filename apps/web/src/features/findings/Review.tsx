@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {useBlocker} from "react-router";
 import {History,Undo2} from "lucide-react";
-import type {Finding,MatchView,Occurrence,Verdict,VerdictView} from "../../../../../docs/api/contracts";
+import type {Finding,MatchView,Occurrence,Verdict,VerdictView,EnrichmentView,Reference as Revision} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {short,stamp,useResult,type Reference} from "./data";
@@ -9,12 +9,13 @@ import {short,stamp,useResult,type Reference} from "./data";
 type Judgement=VerdictView;
 type Event=MatchView;
 type Props={row:Finding;scope:Reference;occurrence:Occurrence;analyst:boolean;reload:()=>void;children:ReactNode};
-type Mode="evidence"|"verdict"|"match"|"history";
-const names={evidence:"Evidence",verdict:"Verdict",match:"Match",history:"History"};
+type Mode="evidence"|"verdict"|"match"|"history"|"analysis";
+const names={evidence:"Evidence",verdict:"Verdict",match:"Match",analysis:"Analysis",history:"History"};
 const options:Verdict["verdict"][]=["confirmed","potential","false_positive","inconclusive"];
 
 /** One visible panel owns the navigation guard and the pending write key. */
 export function Review({row,scope,occurrence,analyst,reload,children}:Props){
+  const [term,search]=useState("");
   const [mode,setMode]=useState<Mode>("evidence");
   const [reason,explain]=useState(""), [verdict,judge]=useState(""), [action,choose]=useState("");
   const [partner,select]=useState(""),[previous,restore]=useState<Event>();
@@ -37,7 +38,7 @@ export function Review({row,scope,occurrence,analyst,reload,children}:Props){
   const root="findings/"+row.id;
   const suffix="?engagement_id="+scope.caseId;
   const {value,failed}=useResult(mode,async signal=>{
-    if(mode==="evidence"||mode==="verdict")return;
+    if(mode==="evidence"||mode==="verdict"||mode==="analysis")return;
     const [events,history,items]=await Promise.all([
       all<Event>(root+"/matches"+suffix,scope.period,signal),
       all<Judgement>(root+"/decisions"+suffix,scope.period,signal),
@@ -46,26 +47,39 @@ export function Review({row,scope,occurrence,analyst,reload,children}:Props){
     return {events,history,items:items.filter(item=>item.id!==row.id &&
       item.asset_id===row.asset_id&&item.service_id===row.service_id)};
   });
+  const log=useResult(mode,signal=>mode==="analysis"?
+    all<EnrichmentView>(root+"/enrichments"+suffix,scope.period,signal):Promise.resolve([]));
+  const lookup=useResult(mode+term,async signal=>{
+    if(mode!=="analysis"||!analyst||!term)return [];
+    const refs=await all<Revision>("knowledge/revisions?q="+encodeURIComponent(term),scope.period,signal);
+    const newest=new Map<string,Revision>();
+    for(const ref of refs){
+      const k=ref.source+"/"+ref.external_key;
+      if((newest.get(k)?.revision??0)<ref.revision)newest.set(k,ref);
+    }
+    return [...newest.values()].filter(ref=>ref.action!=="withdraw");
+  });
+  const chosen=lookup.value?.find(item=>item.id===partner);
   const other=value?.items.find(r=>r.id===partner);
   const right=previous?.right_finding_id??other?.id;
   const rightVersion=previous?.after.right_version??other?.version;
-  const ready=mode==="verdict"?!!verdict:!!(action&&right&&rightVersion);
+  const ready=mode==="analysis"?!!chosen:mode==="verdict"?!!verdict:!!(action&&right&&rightVersion);
   function switchTo(next:Mode,event?:Event,operation=""){
     if(busy||dirty&&!discard())return;
-    setMode(next);restore(event);choose(operation);select("");judge("");explain("");fail("");
+    search("");setMode(next);restore(event);choose(operation);select("");judge("");explain("");fail("");
     intent.current={key:"",body:""};
   }
   async function submit(){
     if(!analyst||busy||!ready||!reason.trim())return;
     const judgement=mode==="verdict";
-    const body=judgement?{occurrence_id:occurrence.id,verdict,reason:reason.trim()}:
+    const body=mode==="analysis"?{revision_id:partner,explanation:reason.trim()}:judgement?{occurrence_id:occurrence.id,verdict,reason:reason.trim()}:
       {right_id:right,right_version:rightVersion,action,reason:reason.trim(),
         ...(action==="undo"?{previous_id:previous?.id}:{})};
     const signature=JSON.stringify(body);
     if(intent.current.body!==signature)intent.current={body:signature,key:crypto.randomUUID()};
     wait(true);fail("");
     try{
-      await api(root+(judgement?"/decisions":"/matches"),{method:"POST",period:scope.period,
+      await api(root+(mode==="analysis"?"/enrichments":judgement?"/decisions":"/matches"),{method:"POST",period:scope.period,
         key:intent.current.key,version:row.version,body});
       reload();
     }catch(err){
@@ -78,7 +92,7 @@ export function Review({row,scope,occurrence,analyst,reload,children}:Props){
   }
   return <>
     <div className="frReviewTabs" role="group" aria-label="Finding review">
-      {(Object.keys(names) as Mode[]).filter(key=>analyst||key==="history"||key==="evidence").map(key=>
+      {(Object.keys(names) as Mode[]).filter(key=>analyst||key==="history"||key==="analysis"||key==="evidence").map(key=>
         <button data-mode={key} key={key} aria-pressed={mode===key} disabled={busy}
           onClick={()=>switchTo(key)}>{names[key]}</button>)}
     </div>
@@ -114,7 +128,29 @@ export function Review({row,scope,occurrence,analyst,reload,children}:Props){
         </>}
       </section>:
       <section className="frReview">
-        {mode==="verdict"?<>
+        {mode==="analysis"?<>
+          <h3>Reference assessment</h3><p>{row.priority_reason}</p>
+          {analyst&&<><form className="frLine" onSubmit={e=>{
+            e.preventDefault();select("");search(String(new FormData(e.currentTarget).get("term")).trim());
+          }}><input aria-label="Reference ID" name="term" required minLength={4} maxLength={120}
+            placeholder="CVE identifier" disabled={busy}/><button disabled={busy}>Find</button></form>
+          {term&&(lookup.failed?<p role="alert">Could not verify current references.</p>:!lookup.value?<small>Checking…</small>:
+            <select data-reference aria-label="Local revision" value={partner} disabled={busy} onChange={e=>select(e.target.value)}>
+              <option value="">{lookup.value.length?"Choose a revision":"No published reference"}</option>
+              {lookup.value.map(r=><option value={r.id} key={r.id}>{r.source} · {r.external_key} · v{r.revision}</option>)}
+            </select>)}
+          {chosen&&<details open><summary>Review reference fields</summary>
+            <small>Reference severity · {chosen.values.find(v=>v.key==="severity")?.value||"Unknown"}</small>
+            {chosen.values.filter(v=>v.value).map(v=><p key={v.key}><b>{v.key}</b> · {v.value}</p>)}</details>}
+          </>}
+          {log.failed?<p role="alert">Could not verify history.</p>:log.value?.length===0?<small>No reference linked.</small>:
+            log.value?.map(item=><article className="frDecision" key={item.id} data-enrichment>
+              <strong>{item.external_key} · v{item.revision} · {item.priority?"P"+item.priority:"Unassigned"}</strong>
+              <small>Source {item.severity} · Reference {item.reference_severity??"unknown"} · {item.verdict}</small>
+              <small>Asset importance · {item.criticality??"Not recorded"}</small>
+              <p>{item.explanation}</p><small>{item.policy_release} · {stamp(item.created_at)}</small>
+            </article>)}
+        </>:mode==="verdict"?<>
           <small>Evidence · {short(occurrence.id)} · {stamp(occurrence.observed_at)}</small>
           <label>Technical verdict<select data-verdict value={verdict} disabled={busy} onChange={e=>judge(e.target.value)}>
             <option value="">Choose a verdict</option>
@@ -133,12 +169,12 @@ export function Review({row,scope,occurrence,analyst,reload,children}:Props){
               <option value="reject">Reject match</option></select></label>
             {action==="merge"&&<small>This finding keeps its verdict. Both original records remain in history.</small>}
           </>}
-        <label>Reason<textarea data-reason disabled={busy} maxLength={4000} rows={3} value={reason}
+        {analyst&&<><label>{mode==="analysis"?"Explain this reference link":"Reason"}<textarea data-reason disabled={busy} maxLength={4000} rows={3} value={reason}
           onChange={e=>explain(e.target.value)} placeholder="Explain the supporting evidence" /></label>
         {error&&<p role="alert">{error}</p>}
         <div className="frLine"><button disabled={busy} onClick={()=>switchTo("evidence")}>Cancel</button>
           <button className="frPrimary" disabled={busy||!ready||!reason.trim()} data-submit-review onClick={submit}>
-            {busy?"Saving…":"Record decision"}</button></div>
+            {busy?"Saving…":mode==="analysis"?"Link reference":"Record decision"}</button></div></>}
       </section>}
   </>;
 }

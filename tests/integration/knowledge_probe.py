@@ -51,6 +51,13 @@ def exercise():
     first = preview(sample())
     check([first[k] for k in ("total","additions","updates","duplicates","rejected")]==[100,60,20,15,5],"S29")
     check(api(owner,"knowledge/batches/"+first["id"]+"/rows?limit=100")["total"]==100,"lost rows")
+    rows_url = "knowledge/batches/"+first["id"]+"/rows?limit=8"
+    page = api(owner,rows_url)
+    check([r["ordinal"] for r in page["items"]]==list(range(1,9)), "CSV out of order")
+    from urllib.parse import quote
+    next_page = rows_url+"&cursor="+quote(page["next_cursor"])
+    check(api(owner,next_page)["items"][0]["ordinal"]==9, "CSV cursor skipped a record")
+    api(owner,next_page+"&q=reject",expected=400)
     decide(first,"cancel")
     decide(first,"apply",409,acknowledge_exclusions=True)
     check(api(owner,"knowledge/revisions")["total"]==20,"preview changed knowledge")

@@ -5,13 +5,13 @@ from rest_framework import serializers
 from access.api.inputs import identifier, payload
 from access.mandates import bump, found, require
 from access.services import Denied, recorded_write, require_version
-from knowledge import imports
+from knowledge import imports, deadlines
 from knowledge.models import (DictionaryEntry, DictionaryProposal, KnowledgeBatch,
                               KnowledgeRow, ReferenceRevision)
 from knowledge.services import lock_catalog
 
-PAGES = {"proposals", "imports", "importRows", "revisions"}
-CREATES = {"propose", "previewImport"}
+PAGES = {"policies", "proposals", "imports", "importRows", "revisions"}
+CREATES = {"policy","propose", "previewImport"}
 VERSIONED = {"decideProposal", "applyImport"}
 
 
@@ -64,6 +64,9 @@ def reference(row):
 
 
 def listing(request, action, pk):
+    if action == "policies":
+        request.target = found(deadlines.Client.objects.all(),pk=pk)
+        return deadlines.DeadlinePolicy.objects.filter(client_id=pk), deadlines.view
     if action == "proposals":
         rows = DictionaryProposal.objects.all()
         if request.actor.role != "manager":
@@ -104,13 +107,17 @@ def decide_proposal(actor, pk, version, body):
 def write(request, live, action, pk, version):
     key = identifier(request, "Idempotency-Key")
     actor = request.actor
-    if action == "previewImport":
+    if action == "policy":
+        body = deadlines.read(request)
+    elif action == "previewImport":
         body, data = imports.upload(request)
     else:
         schema = {"propose":Suggestion, "decideProposal":Review, "applyImport":ImportDecision}
         body = payload(request,action,schema[action])
 
     def apply():
+        if action == "policy":
+            return deadlines.approve(actor, pk, body)
         if action == "previewImport":
             return imports.preview(actor, body, data)
         if action == "applyImport":
@@ -121,6 +128,8 @@ def write(request, live, action, pk, version):
 
     model, project = ((KnowledgeBatch, batch) if action in {"previewImport","applyImport"}
                       else (DictionaryProposal, proposal))
+    if action == "policy":
+        model, project = deadlines.DeadlinePolicy, lambda row: dict(id=row.pk)
     result = recorded_write(request, live, action, key, version, body, model, apply)
     if isinstance(result, Denied):
         return result

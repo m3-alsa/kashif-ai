@@ -24,6 +24,8 @@ async function run(){
       const body={
         "auth/session":{user:{role,display_name:"Case analyst"},period_id:id(90)},
         "auth/csrf":{csrf_token:"fixture"},
+        "knowledge/revisions":of([{id:id(100),external_key:"CVE-2026-1000",revision:2,source:"KEV",
+          action:"publish",values:[{key:"product",value:"Service"}]}]),
         [root]:{id:id(99),name:"Annual review",reference:"E07",client_name:"Cedar Trading",period_id:period},
         [root+"/findings"]:of(rows.filter((x,i)=>i!==1||!linked)),
         [root+"/summary"]:{rows:6,unique_findings:linked?4:5,confirmed:decisions.length,partial:false},
@@ -44,6 +46,8 @@ async function run(){
             reason:input.reason,decided_at:"2026-11-03T12:00:00Z",before:{linked:!!linked,left_version:row.version-1,right_version:rows[1].version-1},
             after:{linked:input.action==="merge",left_version:row.version,right_version:rows[1].version}});
           data={id:matches[0].id,version:row.version};
+        }else if(path.endsWith("/enrichments")){
+          data={id:id(101),version:row.version};
         }else{
           row.verdict=input.verdict;
           decisions.unshift({id:id(70),previous:"pending",verdict:input.verdict,reason:input.reason,revision:2,
@@ -112,11 +116,21 @@ async function run(){
     await submit("Keep the updated verdict while separating");
     assert.equal(writes.at(-1)[0].action,"separate");
     assert.equal(writes.at(-1)[0].right_version,4);
+    await click("[data-mode=analysis]");
+    await wait("input[name=term]");
+    await page.type("input[name=term]","CVE-2026-1000");
+    await page.keyboard.press("Enter");
+    await wait("[data-reference]");
+    await page.select("[data-reference]",id(100));
+    await submit("Matching local reference metadata");
+    assert.equal(writes.at(-1)[0].revision_id,id(100));
     role="reviewer";
     await page.goto(start);
     await wait("[data-mode=history]");
     assert.equal(await page.$("[data-mode=verdict]"),null);
     assert.equal(await page.$("[data-mode=match]"),null);
+    await click("[data-mode=analysis]");
+    assert.equal(await page.$("[data-submit-review]"),null);
     assert.deepEqual(errors,[]);
     console.log("D08.1 laptop verdict, matching, version headers, history, undo and reviewer controls OK");
   } finally {await browser.close();}

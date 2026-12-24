@@ -43,3 +43,9 @@
 .kbAction div{justify-content:flex-end}
 .kbDesk [role=alert]{padding-right:28px;color:#a33122}
 @media(max-height:760px){.kbDesk .kbPane{padding:12px;gap:8px}.kbDesk button{padding-block:6px}.kbDesk .kbSelect{padding:10px}.kbDesk .kbRight{overflow:auto}}
+
+.kbDesk header{border-radius:10px}
+.console .kbDesk header button[aria-pressed=true]{background:#d9f6f4;color:#064858;border-color:#70e4d8}
+.console .kbDesk header button.kbPrimary{background:#48dfd4;color:#062c45;border-color:#48dfd4}
+.console .kbDesk header button:hover{background:#c3f7f3;color:#15324c}
+.kbDesk header>svg{color:#48dfd4}

@@ -4,6 +4,8 @@ from .views import endpoint
 urlpatterns = [
     path(route, endpoint, {"actions": actions})
     for route, actions in [
+        ("clients/<uuid:pk>/deadline-policies", {"GET":"policies","POST":"policy"}),
+        ("findings/<uuid:pk>/enrichments", {"GET":"enrichmentHistory","POST":"enrich"}),
         ("proposals", {"GET":"proposals", "POST":"propose"}),
         ("proposals/<uuid:pk>/decision", {"POST":"decideProposal"}),
         ("knowledge/previews", {"POST":"previewImport"}),

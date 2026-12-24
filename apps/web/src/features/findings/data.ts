@@ -38,6 +38,12 @@ export async function register(path:string,period:string,query:string,signal:Abo
     all<Finding>(path+"/findings"+query,period,signal),
     api<Summary>(path+"/summary"+query,{period})
   ]);
+  // Preserve the server order for unranked reports. Importance never promotes a severity.
+  rows.sort((a,b)=>{
+    if(!a.priority&&!b.priority)return 0;
+    return (a.priority??6)-(b.priority??6)||(b.asset_importance??0)-(a.asset_importance??0)
+      ||(a.created_at??"").localeCompare(b.created_at??"")||a.id.localeCompare(b.id);
+  });
   return {rows,counts};
 }
 

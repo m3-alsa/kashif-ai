@@ -51,6 +51,9 @@ def preview(actor, body, data):
         duplicates=counts["duplicate"], rejected=counts["reject"], metadata=metadata)
     pending = []
     for item in rows:
+        # A repeated large value must not multiply a previous payload across all its duplicates.
+        if item["disposition"] in ("reject","duplicate"):
+            item["before"] = None
         previous = prior.get(item["external_key"])
         diff = {k:item.pop(k) for k in ("before","after","line")}
         diff["prior"] = str(previous.pk) if previous else None
@@ -64,7 +67,7 @@ def published(batch):
 
 
 def newer_keys(batch):
-    originals = {r.external_key:r.pk for r in published(batch)}
+    originals = dict(published(batch).values_list("external_key","pk"))
     return sorted(k for k,r in heads(batch.source,originals).items() if originals[k]!=r.pk)
 
 

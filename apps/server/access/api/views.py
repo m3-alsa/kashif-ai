@@ -119,6 +119,8 @@ def page(request, live, action, parent=None):
     if action != "dashboard":
         total = rows.count()
     # A backfilled sample belongs at its measurement time, regardless of insertion order.
+    # One bulk import may share a timestamp. Use the unique file order within a batch.
+    by_line = action == "importRows"
     order = "measured_at" if action == "measurements" else "created_at"
     scope = services.digest("cursor", json.dumps([str(live.pk),action,str(parent),term,size]))
     if "cursor" in request.GET:
@@ -127,15 +129,19 @@ def page(request, live, action, parent=None):
             if len(cursor)>2048:
                 raise ValueError
             date, pk = signing.loads(cursor, salt=scope, max_age=900)
-            at = parse_datetime(date)
-            rows = rows.filter(Q(**{order+"__lt":at}) | Q(**{order:at},pk__gt=pk))
+            if by_line:
+                rows = rows.filter(ordinal__gt=int(date))
+            else:
+                at = parse_datetime(date)
+                rows = rows.filter(Q(**{order+"__lt":at}) | Q(**{order:at},pk__gt=pk))
         except (ValueError,signing.BadSignature):
             raise Denied("invalid_cursor",400) from None
-    window = list(rows.order_by("-"+order,"pk")[:size+1])
+    window = list(rows.order_by("ordinal" if by_line else "-"+order,"pk")[:size+1])
     after = None
     if len(window)>size:
         last = window[size-1]
-        after = signing.dumps([stamp(getattr(last,order)),str(last.id)],salt=scope)
+        position = last.ordinal if by_line else stamp(getattr(last,order))
+        after = signing.dumps([position,str(last.id)],salt=scope)
 
     data = dict(items=[project(row) for row in window[:size]], total=total,next_cursor=after)
     if action == "dashboard":
@@ -292,7 +298,7 @@ def endpoint(request, actions, pk=None):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
-                "createBatch", "uploadReceipt", "compareBatch", "match",
+                "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)

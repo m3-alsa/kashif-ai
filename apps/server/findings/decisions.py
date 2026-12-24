@@ -6,11 +6,12 @@ from access.mandates import bump, found, require, visible
 from access.models import Assignment, DecisionContext
 from access.services import Denied, recorded_write, require_version
 from workflow.jobs import now
+from knowledge import priority
 from .match_rules import transition
 from .models import Finding, FindingDecision, MatchDecision, Occurrence
 from .queries import VERDICTS, candidates, citations, finding_view, links, match_log
 
-WRITES = {"decideFinding", "match"}
+WRITES = {"decideFinding", "match", "enrich"}
 
 
 class Verdict(serializers.Serializer):
@@ -95,7 +96,7 @@ def write(request, action, pk):
     key = identifier(request, "Idempotency-Key")
     version = number(request.headers.get("X-Expected-Version",""),9007199254740991)
     matching = action == "match"
-    body = payload(request, action, Match if matching else Verdict)
+    body = payload(request, action, {"match":Match, "decideFinding":Verdict, "enrich":priority.Enrich}[action])
     targets = {pk}
     if matching:
         require(body["right_id"] != pk, "right_id")
@@ -115,15 +116,19 @@ def write(request, action, pk):
             actor_role=request.actor.role, authorization_id=case.scope_version.authorization_id,
             action=action, decided_at=now())
         request.decision_context_id = authority.pk
+        if action == "enrich":
+            return priority.attach(case, left, body, authority)
         if matching:
             return record_link(case, left, locked[body["right_id"]], body, authority)
         return record_verdict(case, left, body, authority)
 
-    model = MatchDecision if matching else FindingDecision
+    model = {"match":MatchDecision,"decideFinding":FindingDecision,"enrich":priority.Enrichment}[action]
     result = recorded_write(request, assignment, action, key, version, body, model, decide)
     if isinstance(result, Denied):
         return result
     request.target = result
+    if action == "enrich":
+        return dict(id=result.pk,version=result.prior_version+1)
     if matching:
         return dict(id=result.pk,version=result.after_values["left_version"])
     return {name:value for name,value in result.after_values.items() if name!="sources"}

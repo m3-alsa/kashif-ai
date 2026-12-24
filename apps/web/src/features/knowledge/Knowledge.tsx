@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useBlocker,useSearchParams} from "react-router";
 import {Database,FileUp,History,MessageSquarePlus,Undo2,X} from "lucide-react";
-import type {Session,Import as Batch,ImportRow,Reference,Proposal,Dictionary,Entry} from "../../../../../docs/api/contracts";
+import {Policies} from './Policies';
+import type {Client,Session,Import as Batch,ImportRow,Reference,Proposal,Dictionary,Entry} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {useResult,stamp} from "../findings/data";
@@ -16,13 +17,13 @@ const root="knowledge/batches";
 function Pages<T>({path,render}:{path:string;render:(row:T)=>ReactNode}){
   const [stack,set]=useState<string[]>([]);
   const cursor=stack.at(-1)??"";
-  const target=path+(path.includes("?")?"&":"?")+"limit=30&cursor="+encodeURIComponent(cursor);
-  const {value,failed}=useResult(target,()=>api<Page<T>>(cursor?target:target.split("&cursor=")[0]));
+  const target=path+(path.includes("?")?"&":"?")+"limit=30"+(cursor?"&cursor="+encodeURIComponent(cursor):"");
+  const {value,failed}=useResult(target,()=>api<Page<T>>(target));
   if(failed)return <p role="alert">Could not load this page. Refresh and try again.</p>;
   if(!value)return <p>Checking records…</p>;
   const next=value.next_cursor;
   return <><div className="kbScroll">{value.items.length?value.items.map(render):<p>No records in this view.</p>}</div>
-    <footer><small>{value.total} records · Page {stack.length+1}</small>
+    <footer><small>{value.total} {value.total===1?"record":"records"} · Page {stack.length+1}</small>
       <button disabled={!stack.length} onClick={()=>set(stack.slice(0,-1))}>Previous</button>
       <button disabled={!next} onClick={()=>next&&set([...stack,next])}>Next</button></footer></>;
 }
@@ -126,14 +127,14 @@ function Suggestion({row,manager,period,busy,save}:Controls&{manager:boolean;row
 export function Knowledge({session}: {session:Session}){
   const manager=session.user.role==="manager";
   const [params,setParams]=useSearchParams();
-  const tabs=manager?["Imports","References","Suggestions"]:["References","Suggestions"];
+  const tabs=manager?["Imports","References","Suggestions","Deadlines"]:["References","Suggestions"];
   const tab=tabs.find(name=>name===params.get("tab"))??tabs[0];
-  const [selection,select]=useState<Batch|Proposal|Reference|"new">();
+  const [selection,select]=useState<Batch|Proposal|Reference|Client|"new">();
   const [revision,reload]=useState(0),[busy,wait]=useState(false),[error,fail]=useState("");
   const [dirty,mark]=useState(false);
   const [search,filter]=useState("");
   const pending=useRef<{identity:string;key:string}|null>(null);
-  const path=tab==="Imports"?root:tab==="Suggestions"?"proposals":"knowledge/revisions"+(search?"?q="+encodeURIComponent(search):"");
+  const path=tab==="Deadlines"?"clients":tab==="Imports"?root:tab==="Suggestions"?"proposals":"knowledge/revisions"+(search?"?q="+encodeURIComponent(search):"");
   const blocker=useBlocker(dirty||busy);
   useEffect(()=>{
     if(blocker.state==="blocked"){
@@ -158,7 +159,7 @@ export function Knowledge({session}: {session:Session}){
     wait(true);fail("");
     try {
       const result=await api<Batch|Proposal>(path,{method:"POST",key:pending.current.key,body,version,period:session.period_id});
-      pending.current=null;mark(false);select(result);reload(n=>n+1);
+      pending.current=null;mark(false);if(tab!=="Deadlines")select(result);reload(n=>n+1);
     } catch(err){
       if(err instanceof Fault){
         pending.current=null;
@@ -179,15 +180,15 @@ export function Knowledge({session}: {session:Session}){
     </header>
     <div className="kbPanels">
       <section className="kbPane">
-        <h2><History/>{tab==="Imports"?"Import history":tab==="References"?"Reference revisions":"Term suggestions"}</h2>
+        <h2><History/>{tab==="Deadlines"?"Client policies":tab==="Imports"?"Import history":tab==="References"?"Reference revisions":"Term suggestions"}</h2>
         {tab==="References"&&<form className="kbSearch" onSubmit={e=>{
           e.preventDefault();filter(String(new FormData(e.currentTarget).get("q")).trim());pick();
         }}><input name="q" aria-label="Reference ID" placeholder="Find a CVE…" maxLength={120}/><button>Search</button></form>}
-        <Pages<Batch|Reference|Proposal> path={path} key={path+revision} render={r=>
+        <Pages<Batch|Reference|Proposal|Client> path={path} key={path+revision} render={r=>
           <button className="kbSelect" key={r.id} aria-pressed={r.id===detail?.id} onClick={()=>pick(r)}>
-            <span className="kbTag">{"state" in r?r.state:r.action}</span>
-            <strong>{"filename" in r?r.filename:"label" in r?r.label:r.external_key}</strong>
-            <small>{"created_at" in r?r.total+" rows · "+stamp(r.created_at):"label" in r?r.category:r.source+" · revision "+r.revision}</small>
+            <span className="kbTag">{"active" in r?(r.active?"Active":"Inactive"):"state" in r?r.state:r.action}</span>
+            <strong>{"active" in r?r.name:"filename" in r?r.filename:"label" in r?r.label:r.external_key}</strong>
+            <small>{"active" in r?r.reference:"created_at" in r?r.total+" rows · "+stamp(r.created_at):"label" in r?r.category:r.source+" · revision "+r.revision}</small>
           </button>}/>
       </section>
       <section className="kbPane kbRight" aria-busy={busy} key={tab+revision+(detail?.id??selection??"")}
@@ -197,6 +198,7 @@ export function Knowledge({session}: {session:Session}){
         {!selection?<div className="kbEmpty"><Database/><h2>{tab==="Imports"?"Review a CSV before publishing":"Select a record"}</h2>
           <p>{tab==="Imports"?"Choose a batch or import a KEV file to check new, updated and excluded rows.":"Open an item to inspect its details."}</p></div>:
           selection==="new"?(tab==="Imports"&&manager?<ImportForm {...control}/>:!manager&&tab==="Suggestions"?<Suggestion {...control} manager={false}/>:null):
+          "active" in selection?<Policies client={selection} {...control}/>:
           "filename" in selection?<ReviewBatch row={selection} {...control}/>:
           "label" in selection?<Suggestion {...control} row={selection} manager={manager}/>:
           <article className="kbForm"><h2>{selection.external_key}</h2><small>{selection.action} · Revision {selection.revision}</small>
