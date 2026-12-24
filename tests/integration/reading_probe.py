@@ -158,5 +158,7 @@ def exercise(write, analyst, reviewer, other, case, period):
     check(api(analyst,lines+"/readings")["total"]==4,"new receipt or lost history")
     deposit("comma.csv",csv,3)
     deposit("semicolon.csv",csv.replace(b",", b";"),4)
+    from findings_probe import exercise as inspect_findings
+    inspect_findings(analyst, reviewer, other, case, period, strict, deposit, submit, wait, batch)
     print("D06.3: isolated XML/JSONL/CSV, failed vs partial, provenance, concurrency, stale apply and trust OK",flush=True)
     return source
