@@ -37,6 +37,20 @@ def exercise():
     send("storage/cleanup",dict(reason="Invalid cleanup",confirmed=True,digest=data["digest"]),409)
     print("D12.1: scoped schedule, database archive, independent verification, protected latest copy OK",flush=True)
 
+    action="bundles/"+bundle["id"]+"/restores"
+    restore=dict(isolated_target_ref=dest,manifest_digest=bundle["manifest_digest"],confirmed=True)
+    send(action,restore,422,bundle["version"])
+    restore["isolated_target_ref"]=locations[1]["id"]
+    send(action,dict(restore,manifest_digest="0"*64),409,bundle["version"])
+    task=send(action,restore,202,bundle["version"])
+    lookup="restores/"+task["restore_id"]
+    result=complete(manager,lookup)
+    checks=api(manager,lookup+"/checks")["items"]
+    check(result["state"]=="verified" and len(checks)>=3 and all(c["outcome"]=="verified" for c in checks),
+          "Recovery checks failed "+str(checks))
+    api(analyst,lookup,expected=403)
+    print("D12.2: invalid target, stale digest, isolated PostgreSQL recovery and checks OK",flush=True)
+
 
 if __name__=="__main__":
     exercise()

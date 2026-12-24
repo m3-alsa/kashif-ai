@@ -138,3 +138,33 @@ class ManifestItem(Record):
 
     class Meta:
         db_table = "k_manifest_item"
+
+
+class RestoreAttempt(Versioned):
+    """Restoration targets are isolated. No transition enables application access."""
+    bundle = reference(BackupBundle)
+    job = reference("workflow.Job")
+    target_ref = models.UUIDField()
+    manager = reference("access.Account")
+    confirmed_at = models.DateTimeField()
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True)
+    state = models.CharField(max_length=32,db_default="running")
+
+    class Meta:
+        db_table = "k_restore_attempt"
+
+
+class RestoreCheck(Record):
+    restore = reference(RestoreAttempt)
+    kind = models.CharField(max_length=64)
+    resource_ref = models.UUIDField(null=True)
+    source_ref = models.UUIDField(null=True)
+    covered_until = models.DateTimeField(null=True)
+    checked_at = models.DateTimeField()
+    reviewer = reference("access.Account")
+    outcome = models.CharField(max_length=32)
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "k_restore_check"

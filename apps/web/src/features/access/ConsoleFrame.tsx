@@ -95,7 +95,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
     if(parent==="/components")return ["ready","degraded","unavailable","unknown","stale","disabled"].map(s=>({
       name:s[0].toUpperCase()+s.slice(1),to:parent+"?status="+s,current:pathname===parent&&query.get("status")===s
     }));
-    const tabs=parent==="/storage"?["Backups","Schedules","Retention"]:parent==="/knowledge"?(manager?["Imports","References","Suggestions","Deadlines"]:["References","Suggestions"]):
+    const tabs=parent==="/storage"?["Backups","Schedules","Retention","Recovery"]:parent==="/knowledge"?(manager?["Imports","References","Suggestions","Deadlines"]:["References","Suggestions"]):
       parent==="/followups"?["Responsibility","Deadline","Risk","Proof","History"]:[];
     return tabs.map(name=>{
       const params=new URLSearchParams({tab:name});

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {Archive,RefreshCw,ShieldCheck} from "lucide-react";
-import type {Backup,Bundle,CleanupPreview,Location,Schedule,ScheduleInput} from "../../../../../docs/api/contracts";
+import type {Backup,Bundle,Restore,Check,CleanupPreview,Location,Schedule,ScheduleInput} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {stamp,useResult} from "../findings/data";
@@ -9,7 +9,7 @@ import {useLeaveGuard} from "../reviews/ReviewPanel";
 import "../reviews/submissions.css";
 import "./storage.css";
 
-const tabs=["Backups","Schedules","Retention"];
+const tabs=["Backups","Schedules","Retention","Recovery"];
 const size=(n:number)=>n>=1048576?(n/1048576).toFixed(2)+" MiB":n.toLocaleString()+" B";
 type View={period:string;tab:string};
 
@@ -25,14 +25,15 @@ function Desk({period,tab}:View){
   const token=useRef({signature:"",key:""});
   useLeaveGuard(busy,dirty);
   const {value,failed}=useResult(String(tick),async signal=>{
-    const [locations,backups,bundles,rules,preview]=await Promise.all([
+    const [locations,backups,bundles,rules,preview,restores]=await Promise.all([
       all<Location>("storage/locations",period,signal),all<Backup>("backups",period,signal),
       all<Bundle>("bundles",period,signal),all<Schedule>("backup-schedules",period,signal),
-      tab==="Retention"?api<CleanupPreview>("storage/cleanup-preview"):undefined]);
-    return {locations,backups,bundles,rules,preview};
+      tab==="Retention"?api<CleanupPreview>("storage/cleanup-preview"):undefined,
+      tab==="Recovery"?all<Restore>("restores",period,signal):[]]);
+    return {locations,backups,bundles,rules,preview,restores};
   });
   useEffect(()=>{
-    if(busy||dirty||!value?.backups.some(b=>b.state==="running"))return;
+    if(busy||dirty||!value||![...value.backups,...value.restores].some(b=>b.state==="running"||b.state==="reconciling"))return;
     const timer=window.setTimeout(()=>refresh(n=>n+1),4000);
     return ()=>window.clearTimeout(timer);
   },[busy,dirty,value]);
@@ -65,7 +66,8 @@ function Desk({period,tab}:View){
     </div>
     {message&&<p role="status">{message}</p>}
     {failed?<p role="alert">Storage unavailable. Refresh to retry.</p>:!value||!dest?<p>Checking registered storage…</p>:
-    <div className="rvGrid">
+    tab==="Recovery"?<Recovery {...{period,mark,send,busy}} target={value.locations.find(l=>l.purpose==="isolated_restore")}
+      bundles={value.bundles} restores={value.restores}/>:<div className="rvGrid">
       <article className="rvCard">
         <h2><ShieldCheck/>{dest.label}<small>{dest.available?"Online":"Service offline"}</small></h2>
         <div className="rvScroll">
@@ -138,4 +140,57 @@ function Rule({send,busy,mark,editing,initial,dest}:{send:(path:string,body:obje
     <label><input type="checkbox" name="enabled" defaultChecked={initial?.enabled??false}/> Enable automatic backups</label>
     <button className="rvPrimary" disabled={busy}>Save schedule</button>
   </form>;
+}
+
+type RecoveryProps={period:string;target?:Location;bundles:Bundle[];restores:Restore[];busy:boolean;
+  mark:(v:boolean)=>void;send:(path:string,body:object,version?:number)=>Promise<void>};
+
+function Recovery({period,target,bundles,restores,mark,send,busy}:RecoveryProps){
+  const [choice,choose]=useState(bundles[0]?.id??"");
+  const [selected,show]=useState(restores[0]?.id);
+  const current=bundles.find(b=>b.id===choice);
+  const {value:checks,failed}=useResult(selected??"",signal=>selected?
+    all<Check>("restores/"+selected+"/checks",period,signal):Promise.resolve([]));
+  return <div className="rvGrid">
+    <article className="rvCard">
+      <h2>{target?.label??"Recovery"}<small>{target?.available?"Isolated · offline after restore":"Service offline"}</small></h2>
+      <div className="rvScroll">
+        <p>Each request creates a new database without network access. The running application stays on its current database.</p>
+        {current&&target?<form key={current.id} onChange={()=>mark(true)} onSubmit={e=>{
+          e.preventDefault();
+          void send("bundles/"+current.id+"/restores",{manifest_digest:current.manifest_digest,
+            confirmed:true,isolated_target_ref:target.id},current.version);
+        }}>
+          <label>Verified bundle<select value={choice} onChange={e=>choose(e.target.value)}>
+            {bundles.map(b=><option key={b.id} value={b.id}>{stamp(b.cutoff_at)} · {b.id.slice(0,8)}</option>)}
+          </select></label>
+          <small>Expected SHA-256</small><code>{current.manifest_digest}</code>
+          <label><input required type="checkbox"/> Restore only in the isolated lab</label>
+          <button className="rvPrimary" disabled={busy||!target.available}>Start isolated restore</button>
+        </form>:<p>No verified archive available.</p>}
+        <details><summary>Rediscover an existing local archive</summary>
+          <form onChange={()=>mark(true)} onSubmit={e=>{
+            e.preventDefault();
+            void send("bundles/rediscover",Object.fromEntries(new FormData(e.currentTarget)));
+          }}>
+            <label>Manifest reference<input name="manifest_ref" required maxLength={36}/></label>
+            <label>Manifest SHA-256<input name="manifest_digest" required pattern="[0-9a-f]{64}"/></label>
+            <button disabled={busy||!target?.available}>Verify manifest</button>
+          </form>
+        </details>
+      </div>
+    </article>
+    <article className="rvCard">
+      <h2>Recovery checks <small>{restores.length} attempts</small></h2>
+      <div className="rvScroll">
+        {restores.length?<label>Attempt<select value={selected} onChange={e=>show(e.target.value)}>
+          {restores.map(r=><option key={r.id} value={r.id}>{r.state} · {r.id.slice(0,10)}</option>)}
+        </select></label>:<p>No restore requested.</p>}
+        {selected&&<><code>kashif-recovery-{selected.replace(/-/g,"")}</code>
+          <p>Verification does not authorize reopening. Review conflicts before any handover.</p></>}
+        {failed?<p role="alert">Checks unavailable.</p>:checks?.map(c=><div className="archiveRow" key={c.id}>
+          <strong>{c.kind}</strong><span>{c.outcome}</span><small>{c.reason}</small></div>)}
+      </div>
+    </article>
+  </div>;
 }

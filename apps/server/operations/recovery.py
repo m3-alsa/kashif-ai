@@ -1,0 +1,156 @@
+"""Restore only into a fresh, networkless PostgreSQL instance. Never attach a web process."""
+from contextlib import contextmanager
+import os
+import re
+import secrets
+import shutil
+import subprocess
+from time import monotonic, sleep
+
+from django.conf import settings
+from django.db import connection, transaction
+from django.utils.timezone import now
+
+from access.mandates import bump
+from access.models import RequestRecord
+from evidence.custody import event
+from .archive import direct, fingerprint, material, TARGET, verify
+from .backups import directory
+from .models import RestoreAttempt, RestoreCheck, BackupBundle
+
+
+def docker(*args,**options):
+    return subprocess.run(["docker",*args],check=True,timeout=300,
+                          stdout=subprocess.PIPE,stderr=subprocess.PIPE,**options).stdout
+
+
+def local(container,*args,**options):
+    return docker("exec","-i","--user","postgres",container,*args,**options)
+
+
+@contextmanager
+def isolated(ref):
+    """Pin the local image by ID. No host mounts, published ports, external image pulls or shared volumes."""
+    source = os.environ["KASHIF_ARCHIVE_DB"]
+    if not re.fullmatch("[a-f0-9]{64}",source):
+        raise ValueError("Unknown source")
+    image = docker("inspect","--format","{{.Image}}",source).decode().strip()
+    if not re.fullmatch("sha256:[a-f0-9]{64}",image):
+        raise ValueError("Unknown local image")
+    ephemeral = settings.ENVIRONMENT=="test"
+    name = "kashif-recovery-"+ref.hex
+    options = ["--rm"] if ephemeral else []
+    lab = docker("run","--detach","--pull=never","--network","none","--name",name,
+                 "--label","kashif.isolated=true","--env","POSTGRES_PASSWORD",*options,image,
+                 "postgres","-c","listen_addresses=",env=dict(os.environ,POSTGRES_PASSWORD=secrets.token_hex(32))
+                 ).decode().strip()
+    if lab==source or not re.fullmatch("[0-9a-f]{64}",lab):
+        raise ValueError("Unexpected recovery identity")
+    try:
+        deadline=monotonic()+45
+        while True:
+            try:
+                # PID 1 is postgres only after the image finishes its initialisation phase.
+                if local(lab,"cat","/proc/1/comm").strip()==b"postgres":
+                    local(lab,"pg_isready","-U","postgres","-d","postgres")
+                    break
+            except subprocess.CalledProcessError:
+                pass
+            if monotonic()>deadline:
+                raise ValueError("Target unavailable")
+            sleep(.5)
+        yield lab
+    finally:
+        docker("stop","--timeout","15",lab)
+
+
+def query(lab,statement):
+    return local(lab,"psql","-XAt","-v","ON_ERROR_STOP=1","-U","postgres","-d","postgres",
+                 "-c",statement).decode().strip()
+
+
+def check(row,kind,valid,reason):
+    RestoreCheck.objects.create(restore=row,kind=kind,source_ref=row.bundle.manifest_ref,
+        checked_at=now(),covered_until=now(),reviewer=row.manager,
+        outcome="verified" if valid else "blocked",reason=reason)
+
+
+def reconcile(lab):
+    """A snapshot never confers eligibility to reopen. Compare mutable authorities and work on the live side."""
+    groups = {
+        "authorization":["account","authorization","assignment","engagement","client"],
+        "publications":["report","report_version","report_correction"],
+        "deadlines":["followup_cycle","risk_acceptance","followup_assignment"],
+        "work":["task","operation","job"],
+    }
+    with connection.cursor() as cursor:
+        for kind,names in groups.items():
+            sql = []
+            for name in names:
+                where = " WHERE queue <> 'archives'" if name=="job" else ""
+                sql.append(f"SELECT '{name}' AS kind,id,version FROM k_{name}"+where)
+            statement="SELECT coalesce(string_agg(kind||id::text||':'||version::text,',' ORDER BY kind,id),'') FROM ("+" UNION ALL ".join(sql)+") s"
+            cursor.execute(statement)
+            yield kind,cursor.fetchone()[0]==query(lab,statement)
+
+
+def recover(job,key):
+    row = RestoreAttempt.objects.select_related("bundle","manager").get(job=job,state="running")
+    if row.target_ref!=TARGET or row.bundle.removed_at or not row.manager.is_active or row.manager.role!="manager":
+        raise ValueError("Unavailable target or authority")
+    source = direct(directory()/row.bundle.storage_key.hex)
+    data = verify(source,row.bundle.manifest_digest,key)
+    if data["ref"]!=str(row.bundle.manifest_ref):
+        raise ValueError("Unexpected manifest")
+    check(row,"manifest",True,"Archive signature and content digests match.")
+    valid=True
+    with isolated(row.pk) as lab:
+        with (source/"database.dump").open("rb") as stream:
+            local(lab,"pg_restore","--exit-on-error","--no-owner","--no-acl","--single-transaction",
+                  "-U","postgres","-d","postgres",stdin=stream)
+        if not data["counts"] or not all(re.fullmatch(r"k_[a-z_0-9]+",t) for t in data["counts"]):
+            raise ValueError("Unknown relation")
+        counts=" UNION ALL ".join(f"SELECT '{name}',count(*) FROM {name}" for name in data["counts"])
+        loaded = dict(line.split("|") for line in query(lab,counts).splitlines())
+        if {n:int(v) for n,v in loaded.items()}!=data["counts"]:
+            raise ValueError("Table count mismatch")
+        check(row,"database",True,"Restored table counts match. PostgreSQL rebuilt the constraints.")
+        # No recovery target should carry a usable browser session from the original deployment.
+        query(lab,"DELETE FROM django_session")
+        staged = direct(directory()/("lab-"+row.pk.hex))
+        staged.mkdir(mode=0o700)
+        # Compare the restored references before exposing even a local offline copy of the files.
+        refs = query(lab,"SELECT 'original',id,storage_key,sha256 FROM k_receipt UNION ALL "
+                         "SELECT 'working',id,storage_key,sha256 FROM k_working_copy WHERE state='ready' AND removed_at IS NULL UNION ALL "
+                         "SELECT 'report',id,storage_key,sha256 FROM k_report_version WHERE replaced_at IS NULL")
+        expected = {"|".join([a["kind"],a["ref"],a["key"],a["sha256"]]) for a in data["assets"]}
+        if set(refs.splitlines())!=expected:
+            raise ValueError("Reference mismatch")
+        for kind,match in reconcile(lab):
+            check(row,kind,match,"Versions match the current deployment." if match else "Newer records require reconciliation.")
+            valid = valid and match
+        if valid:
+            for item in data["assets"]:
+                output = material(staged,item["kind"],item["key"])
+                output.parent.mkdir(mode=0o700,exist_ok=True)
+                with material(source,item["kind"],item["key"]).open("rb") as src,output.open("xb") as dest:
+                    shutil.copyfileobj(src,dest)
+                if fingerprint(output)!=item["sha256"]:
+                    raise ValueError("Restored asset mismatch")
+        check(row,"assets",valid,"References and restored hashes match." if valid else "Material withheld.")
+    with transaction.atomic():
+        bump(row,state="verified" if valid else "blocked",ended_at=now())
+        event(job,"done" if valid else "failed","restore_verified" if valid else "restore_blocked")
+
+
+@transaction.atomic
+def rediscover(job,key,register):
+    record = RequestRecord.objects.select_related("actor").get(pk=job.request_id)
+    if record.action!="rediscover" or record.actor.role!="manager" or not record.actor.is_active:
+        raise ValueError("Authority changed")
+    digest = job.jobevent_set.get(sequence=1).data["digest"]
+    data = verify(direct(directory()/job.owner_ref.hex),digest,key)
+    if str(job.owner_ref)!=data["ref"] or BackupBundle.objects.filter(manifest_ref=job.owner_ref).exists():
+        raise ValueError("Duplicate manifest")
+    register(data,digest,actor=record.actor)
+    event(job,"done","archive_recovered")

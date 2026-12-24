@@ -91,7 +91,7 @@ def register(data,digest,attempt=None,actor=None):
 def backup(job):
     row = BackupAttempt.objects.select_related("manager","schedule__manager").get(job=job,state="running")
     actor = row.manager or row.schedule.manager
-    if not actor.is_active or actor.role!="manager":
+    if not actor.is_active or actor.role!="manager" or (row.schedule_id and not row.schedule.enabled):
         raise ValueError("Invalid authority")
     ref = job.effect_key
     final = direct(directory()/ref.hex)
@@ -122,6 +122,10 @@ def schedule():
 @transaction.atomic
 def cleanup(job):
     """Only explicitly confirmed excess scheduled archives can leave the active catalogue."""
+    from access.models import RequestRecord
+    record = RequestRecord.objects.select_related("actor").get(pk=job.request_id)
+    if record.action!="cleanup" or record.actor.role!="manager" or not record.actor.is_active:
+        raise ValueError("Cleanup authority changed")
     list(BackupSchedule.objects.select_for_update().values_list("pk",flat=True))
     check,eligible = preview()
     intent = job.jobevent_set.get(sequence=1).data
@@ -158,6 +162,12 @@ def process():
     try:
         if job.owner_type=="storage.backup":
             backup(job)
+        elif job.owner_type=="storage.restore":
+            from operations.recovery import recover
+            recover(job,key())
+        elif job.owner_type=="storage.rediscover":
+            from operations.recovery import rediscover
+            rediscover(job,key(),register)
         elif job.owner_type=="storage.cleanup":
             cleanup(job)
         else:
@@ -167,6 +177,11 @@ def process():
             row = BackupAttempt.objects.filter(job=job,state="running").first()
             if row:
                 bump(row,state="failed",ended_at=now(),reason_code="archive_failed")
+            if job.owner_type=="storage.restore":
+                from operations.recovery import RestoreAttempt, check
+                target = RestoreAttempt.objects.get(job=job)
+                check(target,"recovery",False,"Integrity, isolation or restoration checks failed.")
+                bump(target,state="failed",ended_at=now())
             event(job,"failed","archive_failed")
 
 

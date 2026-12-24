@@ -201,6 +201,7 @@ def main():
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
             manage("migrate", "knowledge", "0002", "--noinput")
+            manage("migrate", "operations", "0005", "--noinput")
             manage("migrate", "operations", "0004", "--noinput")
             manage("migrate", "operations", "0003", "--noinput")
             manage("migrate", "remediation", "0003", "--noinput")
@@ -269,6 +270,8 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE (proposal,version) ON k_suggestion_item TO {}").format(worker))
             # PostgreSQL requires an UPDATE column for the receipt trigger's FOR SHARE lock.
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_restore_attempt TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_restore_check TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_backup_schedule TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_backup_attempt TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_backup_bundle, k_manifest_item TO {}").format(runtime))

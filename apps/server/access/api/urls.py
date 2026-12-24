@@ -4,6 +4,11 @@ from .views import endpoint
 urlpatterns = [
     path(route, endpoint, {"actions": actions})
     for route, actions in [
+        ("bundles/rediscover", {'POST': 'rediscover'}),
+        ("bundles/<uuid:pk>/restores", {'POST': 'restore'}),
+        ("restores/<uuid:pk>", {'GET': 'restoreStatus'}),
+        ("restores/<uuid:pk>/checks", {'GET': 'checks'}),
+        ("restores", {'GET': 'restores'}),
         ("backup-schedules", {'GET': 'schedules', 'POST': 'newSchedule'}),
         ("backup-schedules/<uuid:pk>", {'PUT': 'updateSchedule'}),
         ("backups", {'POST': 'backup', 'GET': 'backups'}),

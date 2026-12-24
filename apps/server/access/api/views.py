@@ -86,7 +86,7 @@ def page(request, live, action, parent=None):
     if action == "dashboard":
         rows, project, counts, total, term = dashboard.listing(request, live)
     elif action in backups.PAGES:
-        rows,project = backups.listing(action)
+        rows,project = backups.listing(action,parent)
     elif action in risks.PAGES:
         rows, project, term = risks.listing(request,live,action,parent)
     elif action in delivery.PAGES:
@@ -345,7 +345,7 @@ def endpoint(request, actions, pk=None):
             created = action in (verification.CREATES | risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
                 "newSchedule", "requestCorrection", "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
-            status = 202 if action in interventions.ACTIONS or action in ("backup","cleanup","applyCorrection","suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
+            status = 202 if action in interventions.ACTIONS or action in ("backup","cleanup","restore","rediscover","applyCorrection","suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)
         return response
     except Denied as problem:

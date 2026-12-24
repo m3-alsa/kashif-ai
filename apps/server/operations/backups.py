@@ -16,12 +16,12 @@ from access.models import RequestRecord
 from access.services import Denied, recorded_write, require_version
 from evidence.custody import event
 from workflow.models import Job
-from .archive import DESTINATION, direct, next_run
-from .models import BackupAttempt, BackupBundle, BackupSchedule
+from .archive import DESTINATION, TARGET, direct, next_run
+from .models import BackupAttempt, BackupBundle, BackupSchedule, RestoreAttempt, RestoreCheck
 
-PAGES = {"backups","bundles","schedules","locations"}
-READS = {"backupStatus","cleanupPreview"}
-WRITES = {"newSchedule","updateSchedule","backup","cleanup"}
+PAGES = {"checks","restores","backups","bundles","schedules","locations"}
+READS = {"restoreStatus","backupStatus","cleanupPreview"}
+WRITES = {"restore","rediscover","newSchedule","updateSchedule","backup","cleanup"}
 
 
 def directory():
@@ -49,6 +49,17 @@ class ScheduleInput(s.Serializer):
 class Manual(s.Serializer):
     destination_ref = s.UUIDField()
     reason = s.CharField(max_length=4000)
+
+
+class Recovery(s.Serializer):
+    manifest_digest = s.RegexField(r"^[0-9a-f]{64}$")
+    isolated_target_ref = s.UUIDField()
+    confirmed = s.BooleanField()
+
+
+class Manifest(s.Serializer):
+    manifest_digest = s.RegexField(r"^[0-9a-f]{64}$")
+    manifest_ref = s.UUIDField()
 
 
 class Cleanup(s.Serializer):
@@ -85,7 +96,20 @@ def bundle(row):
                 source=row.source,version=row.version,manifest_ref=row.manifest_ref,cutoff_at=row.cutoff_at)
 
 
-def listing(action):
+def restoration(row):
+    return dict(id=row.pk,job_id=row.job_id,state=row.state,bundle_id=row.bundle_id,
+                target_ref=row.target_ref,version=row.version)
+
+
+def check_view(row):
+    return dict(id=row.pk,kind=row.kind,outcome=row.outcome,reason=row.reason)
+
+
+def listing(action,parent):
+    if action=="checks":
+        return RestoreCheck.objects.filter(restore=found(RestoreAttempt.objects.all(),pk=parent)),check_view
+    if action=="restores":
+        return RestoreAttempt.objects.all(),restoration
     return {"schedules":(BackupSchedule.objects.all(),schedule),
             "backups":(BackupAttempt.objects.all(),attempt),
             "bundles":(BackupBundle.objects.filter(removed_at=None),bundle)}[action]
@@ -102,7 +126,8 @@ def preview():
         rule = row.attempt.schedule if row.attempt_id else None
         if rule:
             seen[rule.pk] = seen.get(rule.pk,0)+1
-        excess = bool(rule and seen[rule.pk]>rule.keep_count)
+        excess = bool(rule and seen[rule.pk]>rule.keep_count and not
+                      RestoreAttempt.objects.filter(bundle=row,state__in=("running","reconciling")).exists())
         rows.append((str(row.pk),row.manifest_digest,row.version,rule.version if rule else 0,excess))
         if excess:
             eligible.append(row)
@@ -115,10 +140,13 @@ def preview():
 
 
 def read(action,pk):
+    if action=="restoreStatus":
+        return restoration(found(RestoreAttempt.objects.all(),pk=pk))
     if action=="locations":
         ready = online()
-        return dict(items=[dict(id=DESTINATION,label="Local private archive",purpose="backup",available=ready)],
-                    total=1,next_cursor=None)
+        return dict(items=[dict(id=DESTINATION,label="Local private archive",purpose="backup",available=ready),
+                           dict(id=TARGET,label="Isolated recovery lab",purpose="isolated_restore",available=ready)],
+                    total=2,next_cursor=None)
     if action=="cleanupPreview":
         return preview()[0]
     return attempt(found(BackupAttempt.objects.all(),pk=pk))
@@ -136,9 +164,9 @@ def enqueue(record=None,manager=None,rule=None):
 
 def write(request,live,action,pk):
     key = identifier(request,"Idempotency-Key")
-    version = number(request.headers.get("X-Expected-Version",""),9007199254740991) if action=="updateSchedule" else None
-    data = payload(request,action,{"backup":Manual,"cleanup":Cleanup}.get(action,ScheduleInput))
-    model = {"backup":BackupAttempt,"cleanup":Job}.get(action,BackupSchedule)
+    version = number(request.headers.get("X-Expected-Version",""),9007199254740991) if action in ("updateSchedule","restore") else None
+    data = payload(request,action,{"backup":Manual,"cleanup":Cleanup,"restore":Recovery,"rediscover":Manifest}.get(action,ScheduleInput))
+    model = {"backup":BackupAttempt,"cleanup":Job,"restore":RestoreAttempt,"rediscover":Job}.get(action,BackupSchedule)
 
     def apply():
         if action=="newSchedule":
@@ -152,6 +180,25 @@ def write(request,live,action,pk):
         if action=="backup":
             require(data["destination_ref"]==DESTINATION,"destination_ref")
             return enqueue(record,request.actor)
+        if action=="rediscover":
+            require(not BackupBundle.objects.filter(manifest_ref=data["manifest_ref"]).exists())
+            job = Job.objects.create(owner_type="storage.rediscover",owner_ref=data["manifest_ref"],
+                                     request_id=record.pk,queue="archives",effect_key=uuid4())
+            event(job,"queued","discover_requested",digest=data["manifest_digest"])
+            return job
+        if action=="restore":
+            require(data["confirmed"] and data["isolated_target_ref"]==TARGET,"isolated_target_ref")
+            bundle = found(BackupBundle.objects.all(),pk=pk,removed_at=None)
+            require_version(bundle,version)
+            require(bundle.manifest_digest==data["manifest_digest"])
+            ref = uuid4()
+            job = Job.objects.create(owner_type="storage.restore",owner_ref=ref,request_id=record.pk,
+                                     queue="archives",effect_key=uuid4())
+            stamp = now()
+            row = RestoreAttempt.objects.create(id=ref,job=job,manager=request.actor,bundle=bundle,target_ref=TARGET,
+                                                 confirmed_at=stamp,started_at=stamp)
+            event(job,"queued","restore_requested")
+            return row
         check,eligible = preview()
         require(data["confirmed"] and eligible and check["digest"]==data["digest"])
         job = Job.objects.create(owner_type="storage.cleanup",owner_ref=record.pk,request_id=record.pk,
@@ -165,6 +212,8 @@ def write(request,live,action,pk):
     request.target = row
     if action=="backup":
         return dict(backup_id=row.pk,job_id=row.job_id,state="queued")
-    if action=="cleanup":
+    if action=="restore":
+        return dict(restore_id=row.pk,job_id=row.job_id,state="queued")
+    if action in ("cleanup","rediscover"):
         return dict(job_id=row.pk,state="queued")
     return schedule(row)
