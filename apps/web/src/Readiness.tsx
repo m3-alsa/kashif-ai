@@ -28,7 +28,7 @@ export function useReadiness() {
         const response = await fetch("/health/ready/", {
           cache: "no-store", signal: controller.signal,
         });
-        if (response.ok && (await response.json())?.ready === true) result = "ready";
+        if (response.status === 200 && (await response.json())?.ready === true) result = "ready";
       } catch {
         // A network failure must never leave an earlier success visible.
       } finally {
@@ -54,6 +54,7 @@ export function Readiness() {
         <small className="eyebrow">Local API · PostgreSQL</small>
         <h1 tabIndex={-1}>System readiness</h1>
         <p role="status" className={status}>{messages[status]}</p>
+        <p>This checks the API and database only. A manager can check component health in Components. Verify processing with a test file before a review.</p>
         <footer className="actions">
           <span>{status !== "checking" && "Last check · " + checkedAt}</span>
           <button className="primary" disabled={status === "checking"} onClick={refresh}>
