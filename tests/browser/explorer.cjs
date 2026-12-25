@@ -16,7 +16,8 @@ async function run(){
       if(r.method()!=="GET")writes++;
       if(path.endsWith("/schema"))reads++;
       const body=path.endsWith("/session")?{user:{role,display_name:"Demo"},period_id:"demo"}:
-        path.endsWith("/schema")?spec:{items:[],total:0};
+        path.endsWith("/schema")?spec:path.endsWith("/notifications")?
+          {items:[{kind:"evidence_completed",id:"1",created_at:"2032-01-01T12:00:00Z"}],total:1}:{items:[],total:0};
       return r.respond({status:200,contentType:"application/json",body:JSON.stringify(body)});
     });
     const url=process.env.WEB_ORIGIN+"/api-explorer";
@@ -26,6 +27,16 @@ async function run(){
     await page.locator('[data-operation="createAccount"]').click();
     await page.waitForFunction(()=>document.querySelector("[data-api-detail]")?.textContent.includes("Idempotency-Key"));
     assert.ok(await page.$eval("[data-api-detail]",el=>el.textContent.includes("display_name")));
+    await page.select(".appBar [data-language]","ar");
+    assert.equal(await page.$eval("[data-api-search]",el=>el.value),"createAccount");
+    assert.match(await page.$eval("[data-api-detail]",el=>el.innerText),/الاستجابات/);
+    assert.equal(await page.$eval(".axPath code",el=>getComputedStyle(el).direction),"ltr");
+    await page.click("[data-bell]");
+    await page.waitForSelector("[data-notice=evidence_completed]");
+    assert.match(await page.$eval(".liveInbox",el=>el.innerText),/معالجة الأدلة/);
+    await page.click("[data-feed=Unread]");
+    await page.keyboard.press("Escape");
+    await page.select(".appBar [data-language]","en");
     await page.locator('[data-api-model="Account"]').click();
     await page.waitForFunction(()=>document.querySelector("[data-api-model-detail]")?.textContent.includes("is_active"));
     await page.goBack();

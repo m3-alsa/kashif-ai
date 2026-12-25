@@ -8,14 +8,14 @@
 .console header .liveInbox button {color:#195777;background:#fff;border:1px solid var(--rule);padding:7px 10px;font-size:.81rem;min-height:33px;white-space:normal}
 .console header .liveInbox button:hover {background:var(--hover)}
 .liveInbox .liveRow,.liveInbox nav {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.liveRow h2,.liveRow strong,.liveRow span {margin-right:auto}
+.liveRow h2,.liveRow strong,.liveRow span {margin-inline-end:auto}
 .liveInbox h2 {font-size:1.25rem}
 .liveInbox nav {margin:14px 0}
 .console header .liveInbox button[aria-pressed=true],.console header .liveInbox button.primary {background:#0c577f;color:white}
 .console header .liveInbox .liveHot {background:#fff0ee;color:#9f283a;margin-bottom:12px;width:100%}
 .liveInbox article {padding:12px 14px;border:1px solid var(--rule);margin:9px 0;border-radius:8px;font-size:.93rem}
-.liveInbox article[data-unread=true] {border-left:4px solid #008bb3;background:#f1f9fe}
-.liveInbox article.urgent {border-left:4px solid #c93340}
+.liveInbox article[data-unread=true] {border-inline-start:4px solid #008bb3;background:#f1f9fe}
+.liveInbox article.urgent {border-inline-start:4px solid #c93340}
 .console header .liveInbox small {color:#53667e;text-transform:none;padding-block:7px}
 .liveInbox p {padding:10px 0}
 @media(max-width:540px){.console dialog.liveInbox{padding:14px}.liveInbox .liveRow {gap:8px}.liveInbox .liveRow strong{flex-basis:100%}}

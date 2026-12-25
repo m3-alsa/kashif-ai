@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {Copy,Download,Search} from "lucide-react";
@@ -13,20 +14,23 @@ type Contract={openapi:string;info:{version:string};servers:{url:string}[];paths
   components:{schemas:Record<string,Schema>}};
 const reference=(s:Schema)=>s.$ref?.split("/").pop();
 function Kind({s}:{s:Schema}){
+  const t=useText();
   const name=reference(s);
   if(name)return <Link data-api-model={name} to={"?model="+encodeURIComponent(name)}>{name}</Link>;
-  if(s.items)return <>Array of <Kind s={s.items}/></>;
-  if(s.anyOf&&!s.type)return <>{s.anyOf.map((item,i)=><span key={i}>{i?" or ":""}<Kind s={item}/></span>)}</>;
-  return <>{s.enum?.join(" | ")||s.format||s.type||"See schema"}</>;
+  if(s.items)return <>{t("Array of")} <Kind s={s.items}/></>;
+  if(s.anyOf&&!s.type)return <>{s.anyOf.map((item,i)=><span key={i}>{i?" "+t("or")+" ":""}<Kind s={item}/></span>)}</>;
+  return <>{s.enum?.join(" | ")||s.format||s.type||t("See schema")}</>;
 }
 function Fields({model}:{model:Schema}){
+  const t=useText();
   return <div className="axFields">{Object.entries(model.properties??{}).map(([name,s])=>
-    <div key={name}><code>{name}</code><span>{model.required?.includes(name)?"Required":"Optional"}</span><span><Kind s={s}/></span></div>)}
-    <details><summary>Schema and constraints</summary><pre>{JSON.stringify(model,null,2)}</pre></details></div>;
+    <div key={name}><code>{name}</code><span>{model.required?.includes(name)?t("Required"):t("Optional")}</span><span><Kind s={s}/></span></div>)}
+    <details><summary>{t("Schema and constraints")}</summary><pre>{JSON.stringify(model,null,2)}</pre></details></div>;
 }
 
 /** Only the manager schema endpoint is fetched. Example operations never receive session data. */
 export function Explorer(){
+  const t=useText();
   const [query]=useSearchParams();
   const [spec,set]=useState<Contract>(),[failed,fail]=useState(false),[attempt,retry]=useState(0);
   const [term,search]=useState(""),[verb,filter]=useState(""),[tag,group]=useState("");
@@ -41,7 +45,7 @@ export function Explorer(){
     return ()=>{active=false;};
   },[attempt]);
   useEffect(()=>label(""),[query]);
-  if(!spec)return failed?<p role="alert">Could not load API contract. <button onClick={()=>retry(x=>x+1)}>Retry</button></p>:<p role="status">Reading API contract…</p>;
+  if(!spec)return failed?<p role="alert">{t("Could not load API contract.")} <button onClick={()=>retry(x=>x+1)}>{t("Retry")}</button></p>:<p role="status">{t("Reading API contract…")}</p>;
   const models=spec.components.schemas;
   const all=Object.entries(spec.paths).flatMap(([path,methods])=>Object.entries(methods)
     .filter(([,o])=>o.operationId).map(([method,o])=>({method:method.toUpperCase(),path,o})));
@@ -59,35 +63,35 @@ export function Explorer(){
       {expand&&<Fields model={name?models[name]??schema:schema}/>}</div>;
   });
   return <section className="ax">
-    <header><h1>API explorer</h1><small>OpenAPI {spec.openapi} · {spec.info.version} · Read only</small>
+    <header><h1>{t("API explorer")}</h1><small>OpenAPI {spec.openapi} · {spec.info.version} {t("· Read only")}</small>
       <a href="/api/v1/schema" download="kashif-openapi.json"><Download size={16}/> OpenAPI JSON</a></header>
     <div className="axGrid"><aside>
-      <label><Search size={16}/><input type="search" data-api-search aria-label="Search API" placeholder="Path, action or model" value={term} onChange={e=>search(e.target.value)}/></label>
+      <label><Search size={16}/><input type="search" data-api-search aria-label={t("Search API")} placeholder={t("Path, action or model")} value={term} onChange={e=>search(e.target.value)}/></label>
       <div className="axSelect">{[[verb,filter,all.map(r=>r.method),"All methods"],[tag,group,all.flatMap(r=>r.o.tags),"All groups"]].map(([value,change,options,title])=>
-        <select key={String(title)} aria-label={String(title)} value={String(value)} onChange={e=>(change as (v:string)=>void)(e.target.value)}>
-          <option value="">{String(title)}</option>{[...new Set(options as string[])].sort().map(t=><option key={t}>{t}</option>)}</select>)}</div>
-      <nav><b>Operations · {rows.length} / {all.length}</b>
+        <select key={t(String(title))} aria-label={t(String(title))} value={String(value)} onChange={e=>(change as (v:string)=>void)(e.target.value)}>
+          <option value="">{t(String(title))}</option>{[...new Set(options as string[])].sort().map(t=><option key={t}>{t}</option>)}</select>)}</div>
+      <nav><b>{t("Operations ·")} {rows.length} / {all.length}</b>
         {rows.map(({path,method,o})=><Link key={o.operationId} data-operation={o.operationId}
           aria-current={!model&&o===selected?.o?"page":undefined} to={"?op="+encodeURIComponent(o.operationId)}>
           <strong data-method={method}>{method}</strong><code>{path}</code></Link>)}
-        {!verb&&!tag&&<><b>Data models</b>{Object.keys(models).filter(matches).sort().map(name=>
+        {!verb&&!tag&&<><b>{t("Data models")}</b>{Object.keys(models).filter(matches).sort().map(name=>
           <Link key={name} aria-current={name===model?"page":undefined} to={"?model="+encodeURIComponent(name)}>{name}</Link>)}</>}
       </nav>
     </aside>
     <article key={model??o?.operationId}>
-      {model?Object.hasOwn(models,model)?<div data-api-model-detail><h2>{model}</h2><Fields model={models[model]}/></div>:<p>Unknown data model.</p>:
-        !o?<p>No matching operation.</p>:<div data-api-detail>
-        <small>{o.tags?.join(" / ")} · {o["x-mounted"]===true?"Route registered":o["x-mounted"]===false?"Contract only":"Registration unknown"}</small>
-        <h2>{o.operationId}</h2><div className="axPath"><strong data-method={selected.method}>{selected.method}</strong><code>{target}</code>
-          <button onClick={async()=>{try{await navigator.clipboard.writeText(target);label("Copied");}catch{label("Select path to copy");}}}><Copy size={14}/>{copy||"Copy path"}</button></div>
+      {model?Object.hasOwn(models,model)?<div data-api-model-detail><h2>{model}</h2><Fields model={models[model]}/></div>:<p>{t("Unknown data model.")}</p>:
+        !o?<p>{t("No matching operation.")}</p>:<div data-api-detail>
+        <small>{o.tags?.join(" / ")} · {o["x-mounted"]===true?t("Route registered"):o["x-mounted"]===false?t("Contract only"):t("Registration unknown")}</small>
+        <h2>{o.operationId}</h2><div className="axPath"><strong data-method={selected.method}>{selected.method}</strong><code dir="ltr">{target}</code>
+          <button onClick={async()=>{try{await navigator.clipboard.writeText(target);label("Copied");}catch{label("Select path to copy");}}}><Copy size={14}/>{t(copy||"Copy path")}</button></div>
         <p dir="auto">{o.summary} · {o.description}</p>
-        <p>Roles · {o["x-roles"]?.join(", ")||"See contract"} &nbsp; / &nbsp; Authentication · {o.security?.map(s=>Object.keys(s).join(" + ")).join(" or ")||"Public"}</p>
-        <h3>Parameters</h3><div className="axFields">{o.parameters?.length?o.parameters.map(p=>
-          <div key={p.in+p.name}><code>{p.name}</code><span>{p.in} · {p.required?"required":"optional"}</span><span><Kind s={p.schema}/></span></div>):"None"}</div>
-        {o.requestBody&&<><h3>Request body</h3>{message(o.requestBody,true)}</>}
-        <h3>Responses</h3>{Object.entries(o.responses).map(([status,r])=>
+        <p>{t("Roles ·")} {o["x-roles"]?.map(t).join(", ")||t("See contract")} {t("/ Authentication ·")} {o.security?.map(s=>Object.keys(s).join(" + ")).join(" "+t("or")+" ")||t("Public")}</p>
+        <h3>{t("Parameters")}</h3><div className="axFields">{o.parameters?.length?o.parameters.map(p=>
+          <div key={p.in+p.name}><code>{p.name}</code><span>{p.in} · {p.required?t("required"):t("optional")}</span><span><Kind s={p.schema}/></span></div>):t("None")}</div>
+        {o.requestBody&&<><h3>{t("Request body")}</h3>{message(o.requestBody,true)}</>}
+        <h3>{t("Responses")}</h3>{Object.entries(o.responses).map(([status,r])=>
           <section key={status}><b>{status}</b> <bdi>{r.description}</bdi>{message(r)}</section>)}
-        <details><summary>Operation JSON</summary><pre>{JSON.stringify(o,null,2)}</pre></details>
+        <details><summary>{t("Operation JSON")}</summary><pre>{JSON.stringify(o,null,2)}</pre></details>
       </div>}
     </article></div>
   </section>;
