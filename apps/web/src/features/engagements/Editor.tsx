@@ -8,6 +8,15 @@ import type {Outcome} from "../../../../../docs/api/contracts";
 
 type Props={data:Data; intent:Intent; period:string; close:()=>void; saved:(id:string)=>void};
 
+// Resolve the server's field pointer to a UI label without rendering raw paths.
+const fieldLabels:Record<string,string>={
+  name:"Name",reference:"Reference",active:"Active client",contract_ref:"Contract reference",
+  grantor:"Granted by",purpose:"Purpose",recipient_ref:"Recipient reference",
+  scope:"Authorized limits",starts_at:"Starts · local time",ends_at:"Ends · local time",
+  dictionary_version_id:"Dictionary",authorization_id:"Assessment authorization",
+  limits:"Authorized limits",exclusions:"Exclusions · one per line",account_id:"Account",reason:"Reason",
+};
+
 function local(value:string) {
   const instant=new Date(value);
   return new Date(instant.getTime()-instant.getTimezoneOffset()*60000).toISOString().slice(0,16);
@@ -33,7 +42,7 @@ export function Editor({data:d,intent,period,close,saved}:Props) {
   const [permitId,choose]=useState(permits.find(g=>g.id===d.scope?.authorization_id)?.id??permits[0]?.id);
   const selected=permits.find(g=>g.id===permitId);
   const [purpose,select]=useState("assessment");
-  const [busy,wait]=useState(false), [dirty,mark]=useState(false), [error,fail]=useState("");
+  const [busy,wait]=useState(false), [dirty,mark]=useState(false), [error,fail]=useState<string|{field:string}>("");
   const [uncertain,remember]=useState("");
   const modal=useRef<HTMLDialogElement>(null);
   const blocker=useBlocker(dirty||busy);
@@ -90,9 +99,10 @@ export function Editor({data:d,intent,period,close,saved}:Props) {
       saved(result.id);
     }catch(err){
       if(err instanceof Fault && !["unavailable","pending","internal_error"].includes(err.problem.code)){
-        const field=err.problem.issues?.[0]?.path.slice(1).replaceAll("_"," ");
+        const pointer=err.problem.issues?.[0]?.path?.split("/")[1];
+        const field=pointer&&Object.hasOwn(fieldLabels,pointer)?fieldLabels[pointer]:undefined;
         fail(err.problem.code==="invalid_transition"?"This action is no longer available. Reload and check the authorization and assignments.":
-          field?"Check "+field+" and try again.":explain(err));
+          field&&err.problem.code==="invalid"?{field}:explain(err));
       } else {remember(key);await check(key);}
     }finally{wait(false);}
   }
@@ -140,7 +150,7 @@ export function Editor({data:d,intent,period,close,saved}:Props) {
       {k==="activate"&&<p>{t("Activate")} {j?.name} {t("with scope revision")} {d.scope?.revision} {t("and dictionary revision")} {d.edition?.revision}{t("? The draft will be locked.")}</p>}
       {k==="revoke"&&<p>{t("Revoke")} {grant?.contract_ref} {t("· Revision")} {grant?.revision}{t("? Access based on this authorization will end immediately.")}</p>}
       {(assigning||k==="revoke"||k==="cancelEngagement")&&<label>{t("Reason")}<textarea name="reason" required maxLength={4000}/></label>}
-      {error&&<p role="alert">{t(error)}</p>}
+      {error&&<p role="alert">{typeof error==="string"?t(error):<>{t("Check")} <bdi>{t(error.field)}</bdi> {t("and try again.")}</>}</p>}
       {uncertain?<button type="button" disabled={busy} onClick={()=>check(uncertain)}>{t("Check outcome")}</button>:
         <button type="submit" className={k==="revoke"||k==="cancelEngagement"?"danger":"primary"} disabled={busy}>{busy?t("Saving…"):t(actions[k])}</button>}
     </form>

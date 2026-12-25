@@ -5,7 +5,8 @@ async function run(){
   const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH});
   try{
     const page=await browser.newPage(), errors=[];
-    let role="analyst",draft;
+    let role="analyst",draft,blocked=true;
+    const issue={code:"missing_evidence",path:"/evidence",message:"Restore all cited originals and verify their fingerprints."};
     const versions=[],decisions={};
     page.on("pageerror",e=>errors.push(e.message));
     const path="engagements/one", start=process.env.WEB_ORIGIN+"/submissions?case=one&period=analyst";
@@ -28,7 +29,7 @@ async function run(){
         [path]:{id:"one",period_id:role,client_name:"Cedar Trading",name:"Annual review",reference:"E07"},
         [path+"/draft"]:draft,[path+"/findings"]:of(rows),
         [path+"/submissions"]:of(versions),
-        [path+"/preview"]:{version:1,preview_id:"p",issues:[],selected:[rows[0]],overview:view,expires_at:"2026-12-24T10:10:00Z"},
+        [path+"/preview"]:{version:1,preview_id:"p",issues:blocked?[issue]:[],selected:[rows[0]],overview:view,expires_at:"2026-12-24T10:10:00Z"},
         "submissions/v1":{submission:version,summary:"Verified evidence",gaps:[],blockers:[],overview:view},
         "submissions/v1/items":of([{item_id:"i",occurrence_id:"occ-1",title:"Account policy 1",values:[{key:"verdict",value:"confirmed"}],
             evidence:[
@@ -76,6 +77,17 @@ async function run(){
     await click("[data-preview-draft]");
     await wait("[data-submit-draft]");
     assert.deepEqual(draft.items,["r0"]);
+    assert.equal(await page.$eval("[data-submit-draft]",el=>el.disabled),true);
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval(".rvScroll [role=alert]",e=>e.textContent),/استعد.*البصمات/);
+    assert.equal(await page.$eval("[data-summary]",el=>el.value),"Verified evidence");
+    assert.equal(versions.length,0);
+    await page.select(".appBar [data-language]","en");
+    assert.equal(await page.$eval(".rvScroll [role=alert]",e=>e.textContent),issue.message);
+    blocked=false;
+    await click(".rvActions button:not([data-submit-draft])");
+    await click("[data-preview-draft]");
+    await wait("[data-submit-draft]:enabled");
     if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/d091-preview.png"});
     await click("[data-submit-draft]");
     await wait("[data-frozen]");

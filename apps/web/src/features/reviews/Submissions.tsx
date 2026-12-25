@@ -98,7 +98,7 @@ function Frozen({version,scope,previous,refresh}:{version:Submission;previous?:S
     <article className="rvCard"><h2><FileCheck2/>{t("Version")} {version.number} · {t(meta.submission.state)}</h2>
       <div className="rvScroll"><small>{t("Submitted")} {stamp(version.submitted_at)}</small>
         <code>{version.sha256}</code>
-        {meta.blockers.map((problem,i)=><p key={i} role="alert">{problem.message}</p>)}
+        {meta.blockers.map((problem,i)=><p key={i} role="alert">{t(problem.message)}</p>)}
         {previous&&<CompareSubmission previous={previous} period={period} current={meta} items={items}/>}
         <h3>{t("Executive summary")}</h3><p>{meta.summary}</p>
         <h3>{t("Coverage gaps")}</h3>{meta.gaps.length?meta.gaps.map((g,i)=><p key={i}>{g}</p>):<p>{t("None recorded")}</p>}
@@ -192,7 +192,7 @@ function Work({correction,draft,rows,path,period,sent}:Props){
       {preview?<article className="rvCard">
         <h2>{t("Submission preview")} <small>{t("Expires")} {stamp(preview.expires_at)}</small></h2>
         <div className="rvScroll">
-          {preview.issues.map((issue,i)=><p role="alert" key={i}>{issue.message}</p>)}
+          {preview.issues.map((issue,i)=><p role="alert" key={i}>{t(issue.message)}</p>)}
           <Overview data={preview.overview}/>
           <details><summary>{t("Selected findings")}</summary>{preview.selected.map(r=>
             <p key={r.id}>{r.title} · {r.severity} · {r.verdict}</p>)}</details>

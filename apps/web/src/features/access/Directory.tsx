@@ -51,7 +51,10 @@ function Editor({item,session,close,done}:{item:Account|null;session:Session;clo
       });
       done();
     } catch (err) {
-      if (err instanceof Fault && !["unavailable","internal_error","pending"].includes(err.problem.code)) show(explain(err));
+      if (err instanceof Fault && !["unavailable","internal_error","pending"].includes(err.problem.code)) {
+        const disablingManager=item?.role==="manager"&&item.is_active&&!data.has("is_active");
+        show(explain(err,disablingManager?"disable-manager":undefined));
+      }
       else {setKey(key); await status(key);}
     } finally {wait(false);}
   }

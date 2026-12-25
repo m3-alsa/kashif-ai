@@ -24,6 +24,8 @@ async function run(){
       if(r.method()!=="GET"){
         const data=JSON.parse(r.postData());
         writes.push([path,r.method(),r.headers()["x-expected-version"],data.is_active,data.reason]);
+        if(writes.length===1)return r.respond({status:409,contentType:"application/json",
+          body:JSON.stringify({code:"invalid_transition",message:"Invalid transition.",issues:[]})});
         if(path==="accounts/"+ref(1))Object.assign(staff[1],data);
         return reply(staff[1]);
       }
@@ -62,8 +64,18 @@ async function run(){
     await click('input[name=is_active]');
     await page.type('[name=reason]',"End of placement");
     await click('dialog[open] button[type=submit]');
+    await page.waitForSelector("dialog[open] [role=alert]");
+    const hint=()=>page.$eval("dialog[open] [role=alert]",e=>e.textContent);
+    assert.match(await hint(),/current state/);
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await hint(),/الحالة الحالية/);
+    assert.doesNotMatch(await hint(),/مدير/);
+    assert.equal(await page.$eval("[name=reason]",e=>e.value),"End of placement");
+    assert.equal(staff[1].is_active,true);
+    await page.select(".appBar [data-language]","en");
+    await click('dialog[open] button[type=submit]');
     await page.waitForFunction(()=>document.querySelector('[aria-label="Edit sami.ali"]')?.closest("tr").innerText.includes("Disabled"));
-    assert.deepEqual(writes,[["accounts/"+ref(1),"PUT","1",false,"End of placement"]]);
+    assert.deepEqual(writes,Array(2).fill(["accounts/"+ref(1),"PUT","1",false,"End of placement"]));
     assert.equal(staff[1].phone,"+1 202 555 0101");
     assert.equal(staff[1].email,"sami@example.test");
     assert.equal(staff[1].digital_address,"@sami:example.test");
