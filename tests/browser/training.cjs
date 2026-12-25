@@ -24,9 +24,16 @@ async function run(){
     const fits=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&
       document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector(".frScroll").clientHeight>130);
     await page.goto(process.env.WEB_ORIGIN+"/training");
+    await page.waitForSelector("[data-exercise=deduplicate]");
+    const lang=value=>page.select(".appBar [data-language]",value);
+    await lang("ar");
+    assert.doesNotMatch(await page.$eval(".rgLab",el=>el.innerText),/[a-z]/i);
     await click("[data-exercise=deduplicate]");
     await rows(20);
     assert.ok(await fits());
+    assert.match(await page.$eval(".frDesk",el=>el.innerText),/نظام تشغيل غير مدعوم/);
+    await page.screenshot({path:".local/training-ar.png"});
+    await lang("en");
     await page.screenshot({path:".local/training-list.png"});
     await click('button[aria-label^="Bookmark "]');
     await click('[aria-label="Bookmarked findings"]');
@@ -43,6 +50,9 @@ async function run(){
     await click("a[data-finding]");
     await page.waitForSelector(".rgTrace");
     assert.equal((await page.$$(".rgTrace")).length,2);
+    await lang("ar");
+    assert.match(await page.$eval(".rgTrace",el=>el.innerText),/الحقول المطبّعة/);
+    await lang("en");
     await click('[aria-label="Close finding"]');
     await click('[aria-label="Clear filters"]');
     await rows(20);
@@ -64,6 +74,20 @@ async function run(){
     assert.match(await page.$eval(".frTotals",el=>el.textContent),/2 rejected/);
     await page.goto(process.env.WEB_ORIGIN+"/training?exercise=normalize");
     await rows(12);
+    await page.goto(process.env.WEB_ORIGIN+"/sample");
+    await page.waitForSelector(".tablePanel");
+    await page.select("header [data-language]","ar");
+    assert.equal(await page.$eval("html",el=>el.dir),"rtl");
+    assert.match(await page.$eval(".tablePanel",el=>el.innerText),/نظام تشغيل غير مدعوم/);
+    assert.doesNotMatch(await page.$eval(".tablePanel thead",el=>el.innerText),/[a-z]/i);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    assert.doesNotMatch(await page.$eval("[data-sample-shell]",el=>el.innerText),/Critical|Medium|High|Low|Info\b|Quick views|Workspace|Engagement|Dec 22/i);
+    assert.ok(await page.evaluate(()=>document.querySelector(".pagination").getBoundingClientRect().bottom<=innerHeight));
+    assert.ok(await page.$$eval(".stats .stat",cards=>cards.length===5 && cards.every(card=>
+      card.querySelector(".trend").getBoundingClientRect().top >= card.querySelector("span").getBoundingClientRect().bottom)));
+    await page.screenshot({path:".local/sample-ar.png"});
+    await page.select("header [data-language]","en");
+    assert.match(await page.$eval(".tablePanel",el=>el.innerText),/Unsupported operating system/);
     assert.deepEqual(errors,[]);
     console.log("PASS 3 exercises, 2 source records, bookmark, sort, columns, partial rows and laptop size");
   }finally{await browser.close();}

@@ -1,3 +1,4 @@
+import {Language,useText} from "../../locale";
 import { useEffect, useState, useRef, useContext, createContext, type ReactNode } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { Activity, Bell, Bookmark, Building2, Check, ChevronDown, ChevronRight, CircleDot,
@@ -35,12 +36,13 @@ function preferences(): Preferences {
 }
 
 function Connection({status, checkedAt, refresh}:ReturnType<typeof useReadiness>) {
+  const t=useText();
   const label = {ready:"Connected", checking:"Checking", unavailable:"Unavailable"}[status];
   return <div className="connection">
-    <Link to="/readiness" title={"API · " + label} aria-label={"API · " + label}>
-      <i className={label}/><span>API {label.toLowerCase()}<small>Checked {checkedAt || "—"}</small></span>
+    <Link to="/readiness" title={"API · " + t(label)} aria-label={"API · " + t(label)}>
+      <i className={label}/><span>API {t(label).toLowerCase()}<small>{t("Checked")} {checkedAt || "—"}</small></span>
     </Link>
-    <button className="icon" aria-label="Refresh API status" onClick={refresh}><RefreshCw/></button>
+    <button className="icon" aria-label={t("Refresh API status")} onClick={refresh}><RefreshCw/></button>
   </div>;
 }
 
@@ -76,6 +78,7 @@ export function Popover({trigger, children, label, className="", active=false}:{
 
 const pending = findings.filter(f=>f.status==="In review");
 export function Workspace() {
+  const t=useText();
   const [prefs, change] = useState(preferences);
   const api = useReadiness();
   const [bookmarks, mark] = useState(["F-035", "F-028", "F-014"]);
@@ -107,24 +110,24 @@ export function Workspace() {
   function hide(hidden:string[]) { change(p => ({...p, hidden})); }
   function bookmark(id:string) { mark(before=>before.includes(id) ? before.filter(i=>i!==id) : [...before,id]); }
   function nav(label:string, url:string, Icon:LucideIcon, selected:boolean, count?:number) {
-    return <Link to={url} title={label} aria-label={label} aria-current={selected ? "page" : undefined}>
-      <Icon/><span>{label}</span>{count !== undefined && <small>{count}</small>}</Link>;
+    return <Link to={url} title={t(label)} aria-label={t(label)} aria-current={selected ? "page" : undefined}>
+      <Icon/><span>{t(label)}</span>{count !== undefined && <small>{count}</small>}</Link>;
   }
   function sidebar(isMobile:boolean) {
     return <>
-      <div className="brand"><Link to={list} aria-label="kashif AI findings">
+      <div className="brand"><Link to={list} aria-label={t("kashif AI findings")}>
         <img src={prefs.collapsed && !isMobile ? "/mark.png" : "/logo.png"} alt="kashif AI"/>
       </Link>{isMobile && <button className="icon" aria-label="Close navigation" onClick={()=>setMobile(false)}><X/></button>}</div>
       <nav aria-label="Analyst">
-        <Link className="client" to={base} title="Cedar Trading · Engagement 142">
-          <Building2/><span>Cedar Trading<small>Engagement 142</small></span><ChevronRight/>
+        <Link className="client" to={base} title={t("Cedar Trading · Engagement 142")}>
+          <Building2/><span>{t("Cedar Trading")}<small>{t("Engagement 142")}</small></span><ChevronRight/>
         </Link>
-        <h3>Workspace</h3>
+        <h3>{t("Workspace")}</h3>
         {nav("Overview",base,LayoutDashboard,pathname===base)}
         {nav("Findings",list,ShieldAlert,section==="findings"&&!saved&&!review,findings.length)}
         {nav("Assets",base+"/assets",Server,section==="assets",assets.length)}
         {nav("Evidence",base+"/evidence",FileStack,section==="evidence")}
-        <h3>Quick views</h3>
+        <h3>{t("Quick views")}</h3>
         {nav("Bookmarked",list+"?view=saved",Bookmark,saved,bookmarks.length)}
         {nav("In review",list+"?view=review",CircleDot,review,pending.length)}
       </nav>
@@ -136,36 +139,37 @@ export function Workspace() {
     </>;
   }
   return <SessionContext.Provider value={{bookmarks,bookmark,query,search,hidden:prefs.hidden,hide}}>
-    <div className={[prefs.dark?"dark":"light",prefs.compact?"compact":"",prefs.collapsed?"collapsed":""].join(" ")}>
+    <div data-sample-shell="" className={[prefs.dark?"dark":"light",prefs.compact?"compact":"",prefs.collapsed?"collapsed":""].join(" ")}>
       <Navigation>
-        <a href="#content" className="skip">Skip to content</a>
+        <a href="#content" className="skip">{t("Skip to content")}</a>
         <aside className="rail">{sidebar(false)}</aside>
-        <dialog ref={drawer} className="mobileMenu" aria-label="Workspace navigation" onCancel={()=>setMobile(false)}>
+        <dialog ref={drawer} className="mobileMenu" aria-label={t("Workspace navigation")} onCancel={()=>setMobile(false)}>
           {mobile && sidebar(true)}
         </dialog>
         <div className="body" id="content" tabIndex={-1}>
           <header>
-            <button className="icon desktop" aria-label="Toggle sidebar" aria-expanded={!prefs.collapsed}
+            <button className="icon desktop" aria-label={t("Toggle sidebar")} aria-expanded={!prefs.collapsed}
               onClick={()=>toggle("collapsed")}><PanelLeft/></button>
-            <button className="icon mobile" aria-label="Open navigation" onClick={()=>setMobile(true)}><Menu/></button>
+            <button className="icon mobile" aria-label={t("Open navigation")} onClick={()=>setMobile(true)}><Menu/></button>
             <div className="crumbs">
-              {!check && <><Link to={base}>Cedar Trading</Link><ChevronRight/></>}
-              <strong>{title}</strong>
+              {!check && <><Link to={base}>{t("Cedar Trading")}</Link><ChevronRight/></>}
+              <strong>{t(title)}</strong>
             </div>
-            {!check&&<Link data-leave-sample className="trainingExit" to={origin}><FlaskConical/> Exit sample</Link>}
-            <button className="icon" title="Switch theme" aria-label="Switch theme" onClick={()=>toggle("dark")}>
+            <Language/>
+            {!check&&<Link data-leave-sample className="trainingExit" to={origin}><FlaskConical/> {t("Exit sample")}</Link>}
+            <button className="icon" title={t("Switch theme")} aria-label={t("Switch theme")} onClick={()=>toggle("dark")}>
               {prefs.dark ? <Sun/> : <Moon/>}</button>
-            <Popover className="icon" label="Notifications" trigger={<><Bell/><i className="alertDot"/></>}>
-              <strong>Sample notifications</strong>
-              <Link to={list+"?view=review"}>{pending.length} findings awaiting review</Link>
-              <Link to={base+"/evidence"}>Evidence records available</Link>
+            <Popover className="icon" label={t("Notifications")} trigger={<><Bell/><i className="alertDot"/></>}>
+              <strong>{t("Sample notifications")}</strong>
+              <Link to={list+"?view=review"}>{pending.length} {t("findings awaiting review")}</Link>
+              <Link to={base+"/evidence"}>{t("Evidence records available")}</Link>
             </Popover>
-            <Popover className="profile" label="Analyst preferences" trigger={<>
-              <b>SA</b><span>Samir Ali<small>Analyst</small></span><ChevronDown/></>}>
-              <strong><Settings2/> Appearance</strong>
-              <label><input type="checkbox" checked={prefs.dark} onChange={()=>toggle("dark")}/> Dark mode</label>
-              <label><input type="checkbox" checked={prefs.compact} onChange={()=>toggle("compact")}/> Compact rows</label>
-              <div className="muted"><Check/> Local sample profile</div>
+            <Popover className="profile" label={t("Analyst preferences")} trigger={<>
+              <b>SA</b><span>{t("Samir Ali")}<small>{t("Analyst")}</small></span><ChevronDown/></>}>
+              <strong><Settings2/> {t("Appearance")}</strong>
+              <label><input type="checkbox" checked={prefs.dark} onChange={()=>toggle("dark")}/> {t("Dark mode")}</label>
+              <label><input type="checkbox" checked={prefs.compact} onChange={()=>toggle("compact")}/> {t("Compact rows")}</label>
+              <div className="muted"><Check/> {t("Local sample profile")}</div>
             </Popover>
           </header>
           <Outlet context={api}/>

@@ -23,3 +23,29 @@ html[dir=rtl] :is(th,td,caption,.atService,.readDiff,.appTools){text-align:start
 .console .displaySettings button:last-child{background:#305e88;color:white}
 html[data-density=compact] .console table :is(td,th){padding-block:5px}
 html[data-motion=reduced] *,html[data-motion=reduced] *::before,html[data-motion=reduced] *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+
+[data-sample-shell] .languageChoice,
+[data-sample-shell] .languageChoice select {color:var(--ink);background:var(--card)}
+html[dir=rtl] [data-sample-shell] :is(.stat,table,.profile) {text-align:start}
+html[dir=rtl] [data-sample-shell] .stat .trend {right:auto;left:9%}
+html[dir=rtl] [data-sample-shell] .toolbar .search {margin-right:0;margin-left:auto}
+html[dir=rtl] [data-sample-shell] .popBody {right:auto;left:0}
+html[dir=rtl] [data-sample-shell] :is(nav a>small,.client svg:last-child,.attachment svg:last-child,.trainingExit,.sample,.popBody select) {margin-left:0;margin-right:auto}
+html[dir=rtl] [data-sample-shell] :is(.crumbs,.profile) {border-left:0;border-right:1px solid var(--rule);padding-left:0;padding-right:18px}
+html[dir=rtl] [data-sample-shell] :is(.pagination button svg,.crumbs svg,.client svg:last-child,.attachment svg:last-child,.back>svg) {transform:scaleX(-1)}
+
+@media(min-width:1024px) and (max-height:900px) {
+  [data-sample-shell] header {min-height:54px;height:54px}
+  [data-sample-shell] main {padding:12px 22px}
+  [data-sample-shell] :is(.heading,.stats) {margin-bottom:12px}
+  [data-sample-shell] .stat {padding:9px 14px}
+  [data-sample-shell] .stat strong {margin-top:3px;font-size:1.6rem}
+  [data-sample-shell] .stat .trend {height:26px;bottom:10px}
+  [data-sample-shell] :is(.toolbar,.pagination) {padding:7px 14px}
+  [data-sample-shell] .scroll {max-height:calc(100dvh - 338px)}
+  [data-sample-shell] .tablePanel:has(.chips) .scroll {max-height:calc(100dvh - 390px)}
+  [data-sample-shell] th {position:sticky;top:0;z-index:1}
+  [data-sample-shell] td {height:48px}
+  [data-sample-shell] .finding {padding:3px 0}
+  [data-sample-shell] nav h3 {margin-block:12px 4px;letter-spacing:normal}
+}
