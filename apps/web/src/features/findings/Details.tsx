@@ -1,9 +1,10 @@
 import {ArrowLeft, BookOpen, Network} from "lucide-react";
 import {Link, useSearchParams} from "react-router";
 import type {Batch, Finding, Observation, Source} from "../../../../../docs/api/contracts";
+import {useCitationPosition,type Position} from "./navigation";
 import {Review} from "./Review";
 import {api} from "../access/api";
-import {appearances, label, short, stamp, useResult, type Change, type Reference} from "./data";
+import {appearances, destination, label, short, stamp, useResult, type Change, type Reference} from "./data";
 
 function Origin({source,period,back}:{source:Source; period:string; back:()=>void}){
   const {value,failed}=useResult(source.observation_id,()=>api<Observation>(
@@ -25,10 +26,11 @@ function Origin({source,period,back}:{source:Source; period:string; back:()=>voi
   </section>;
 }
 
-type Props={analyst:boolean; reload:()=>void; active:Finding; id:string; batches:Batch[]; scope:Reference; change:Change};
-export function Details({analyst,reload,active,id,batches,scope,change}:Props){
+type Props={saved?:Position;analyst:boolean; reload:()=>void; active:Finding; id:string; batches:Batch[]; scope:Reference; change:Change};
+export function Details({saved,analyst,reload,active,id,batches,scope,change}:Props){
   const [query]=useSearchParams();
   const {value,failed}=useResult(id,signal=>appearances(id,scope,signal));
+  const citation=useCitationPosition(saved,!!value);
   if(failed)return <p role="alert">Finding unavailable. Refresh to verify its sources.</p>;
   if(!value)return <p role="status">Checking occurrences…</p>;
   const {row,items}=value;
@@ -56,7 +58,7 @@ export function Details({analyst,reload,active,id,batches,scope,change}:Props){
     <label>Occurrences · {items.length}
       <select aria-label="Occurrence" value={occurrence.id} onChange={e=>change({...clear,occurrence:e.target.value,
         batch_id:items.find(item=>item.id===e.target.value)?.batch_id??"",asset_id:"",reading_id:"",
-        operation_id:"",attempt_id:"",severity:"",q:""})}>
+        operation_id:"",attempt_id:"",severity:"",q:"",page:"",finding:id})}>
         {items.map(item=>{
           const batch=batches.find(b=>b.id===item.batch_id);
           return <option key={item.id} value={item.id}>{batch?label(batch):short(item.batch_id)+" · "+stamp(item.observed_at)}</option>;
@@ -64,16 +66,16 @@ export function Details({analyst,reload,active,id,batches,scope,change}:Props){
       </select>
     </label>
     {originBatch&&<small>{originBatch.source} · {originBatch.completeness} · {stamp(occurrence.observed_at)}</small>}
-    <div className="frLine"><h3>Field sources</h3><small>{receipts.size} {receipts.size===1?"file":"files"} · {records.size} {records.size===1?"record":"records"}</small></div>
+    <div ref={citation} className="frLine"><h3>Field sources</h3><small>{receipts.size} {receipts.size===1?"file":"files"} · {records.size} {records.size===1?"record":"records"}</small></div>
     {Array.from(records,record=>{
       const fields=occurrence.sources.filter(s=>s.observation_id===record);
       const first=fields[0];
       return <section className="frRecord" key={record}>
         <small>Receipt {short(first.receipt_id)} · Reading {short(first.reading_id)}
           {first.attempt_number?" · Attempt "+first.attempt_number:""}</small>
-        {fields.map(s=><button data-source key={s.field} onClick={()=>change({
-          occurrence:occurrence.id,observation:record,field:s.field})}>
-          <BookOpen/><b>{s.field}</b><code>{s.locator}</code></button>)}
+        {fields.map(s=><Link data-source={record+":"+s.field} key={s.field} preventScrollReset
+          to={destination(query,{finding:id,occurrence:occurrence.id,observation:record,field:s.field})}>
+          <BookOpen/><b>{s.field}</b><code>{s.locator}</code></Link>)}
       </section>;
     })}
     </Review>

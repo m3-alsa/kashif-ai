@@ -5,7 +5,7 @@ const id = n => String(n).padStart(8,"0")+"-0000-4000-8000-"+String(n).padStart(
 const period=id(98), root="engagements/"+id(99);
 const levels=["high","medium","critical","low","info","unknown"];
 const titles=["Certificate review","Access policy variance","Unsupported software","Cookie policy review","Version disclosure","Missing classification"];
-const items=Array.from({length:58},(_,i)=>({id:id(i+1),title:titles[i%6]+" · "+(i+1),
+const items=Array.from({length:58},(_,i)=>({id:id(i+1),title:"Office review · "+titles[i%6]+" · "+(i+1),
   severity:levels[i%6],verdict:i%4===0?"confirmed":"pending",asset_id:id(402+i),priority:null}));
 const batches=[0,1].map(i=>({id:id(201+i),source:"Office",reference:"Office review",
   observed_at:"2026-11-0"+(i+1)+"T10:00:00Z",version:2,completeness:"complete"}));
@@ -15,12 +15,20 @@ async function run(){
   try{
     const page=await browser.newPage(), errors=[];
     page.on("pageerror",e=>errors.push(e.message));
-    await page.setRequestInterception(true);
-    let writes=0;
-    page.on("request",r=>{
+    let writes=0, moved=false, updates=0, contextReads=0, interrupted=false;
+    async function fixture(tab){
+      await tab.setRequestInterception(true);
+      tab.on("request",r=>{
       const url=new URL(r.url());
       if(!url.pathname.startsWith("/api/v1/"))return r.continue();
       const path=url.pathname.slice(8);
+      if(path===root){
+        contextReads++;
+        if(interrupted)return r.respond({status:503,contentType:"application/json",body:"{}"});
+      }
+      if(moved&&path.startsWith(root)){
+        return r.respond({status:403,contentType:"application/json",body:JSON.stringify({code:"forbidden"})});
+      }
       const sources=[1,2].flatMap(n=>["info.severity","matched-at","template-id"].map(field=>({
         field,locator:"line "+n+" / "+field,receipt_id:id(300+n),observation_id:id(400+n),
         reading_id:id(500+n),batch_id:id(201),job_id:id(600+n),attempt_number:null
@@ -28,14 +36,16 @@ async function run(){
       const windowId=url.searchParams.get("batch_id");
       const visible=windowId===id(201)?items.slice(0,2):windowId===id(202)?
         [{...items[0],severity:"medium"},items[2]]:
-        items.filter(x=>!url.searchParams.get("severity")||x.severity===url.searchParams.get("severity"));
+        items.filter(x=>!url.searchParams.has("q")||x.title.toLowerCase().includes(url.searchParams.get("q")))
+          .filter(x=>!url.searchParams.has("verdict")||x.verdict===url.searchParams.get("verdict"))
+          .filter(x=>!url.searchParams.get("severity")||x.severity===url.searchParams.get("severity"));
       const body={
         "auth/session":{user:{role:"analyst",display_name:"Case analyst"},period_id:id(90)},
         "auth/csrf":{csrf_token:"fixture"},
         [root]:{id:id(99),name:"Annual review",reference:"ENG-01",client_name:"Cedar Trading",period_id:period},
         [root+"/batches"]:pageOf(batches),
         [root+"/findings"]:pageOf(visible),
-        [root+"/summary"]:{rows:visible.length===58?89:visible.length,unique_findings:visible.length,
+        [root+"/summary"]:{rows:visible.length>40?visible.length+31+updates:visible.length,unique_findings:visible.length,
           confirmed:visible.filter(row=>row.verdict==="confirmed").length,partial:true},
       };
       let data=body[path]||pageOf([]);
@@ -48,7 +58,9 @@ async function run(){
         data={scope:"full",persistent:[id(1)],added:[id(3)],absent:[id(2)],rationale:"Absence requires verification."};
       }
       return r.respond({status:200,contentType:"application/json",body:JSON.stringify(data)});
-    });
+      });
+    }
+    await fixture(page);
     const start=(process.env.WEB_ORIGIN||"http://127.0.0.1:4174")+"/findings?case="+id(99)+"&period="+period;
     const wait=s=>page.waitForSelector(s,{visible:true,timeout:6000});
     const click=s=>page.locator(s).setTimeout(5500).click();
@@ -92,6 +104,104 @@ async function run(){
       await page.goBack();
       await wait("[data-level=critical][aria-pressed=true]");
     }
+    await page.setViewport({width:1366,height:768});
+    const filtered=start+"&q=review";
+    await page.goto(filtered);
+    await wait("[data-finding]");
+    assert.equal((await page.$$("[data-finding]")).length,20,"expected a bounded first page");
+    await click('[aria-label="Next findings page"]');
+    await click('[aria-label="Next findings page"]');
+    await wait('[data-page="3"][aria-current="page"]');
+    assert.equal((await page.$$("[data-finding]")).length,18);
+    const row='a[data-finding="'+id(56)+'"]';
+    await wait(row);
+    const list=page.url();
+    const scroll=()=>page.$eval(".frScroll",el=>el.scrollTop);
+    await page.$eval(row,el=>el.scrollIntoView({block:"center"}));
+    const top=await scroll();
+    assert.ok(top>0);
+    await click(row);
+    await wait('[data-source]');
+    const detail=page.url();
+    const source='a[data-source]';
+    const sourceURL=await page.$eval(source,a=>a.href);
+    assert.equal(new URL(sourceURL).searchParams.get("finding"),id(56));
+    await click(source);
+    await wait("[data-origin] .frValue");
+    assert.equal(page.url(),sourceURL);
+    updates++;
+    await page.evaluate(()=>window.dispatchEvent(new Event("live-operations")));
+    await page.waitForFunction(()=>document.querySelector(".frTotals b")?.textContent==="90");
+    assert.equal(page.url(),sourceURL);
+    await page.goBack();
+    await wait(source);
+    await page.waitForFunction(()=>document.activeElement?.hasAttribute("data-source"));
+    assert.equal(page.url(),detail);
+    await page.goBack();
+    await wait(row);
+    await page.waitForFunction(id=>document.activeElement?.dataset.finding===id,{},id(56));
+    assert.equal(page.url(),list);
+    assert.ok(Math.abs(await scroll()-top)<3,"list scroll lost");
+    await fits();
+    await page.screenshot({path:".local/s27-list.png"});
+    await page.goForward();
+    await wait(source);
+    assert.equal(page.url(),detail);
+    await page.goForward();
+    await wait("[data-origin] .frValue");
+    assert.equal(page.url(),sourceURL);
+    const tab=await browser.newPage();
+    await tab.setViewport({width:1366,height:768});
+    await fixture(tab);
+    await tab.goto(sourceURL);
+    await tab.waitForSelector("[data-origin] .frValue",{timeout:7000});
+    assert.equal(await tab.$eval("tr[aria-selected=true] [data-finding]",a=>a.dataset.finding),id(56));
+    await tab.close();
+    await page.bringToFront();
+    await wait("[data-origin] .frValue");
+    await page.goBack();
+    await wait(source);
+    await click("[data-mode=verdict]");
+    await page.type("[data-reason]","Check later");
+    const prior=contextReads;
+    const other=await browser.newPage();
+    await other.bringToFront();
+    await page.waitForFunction(()=>document.hidden,{polling:50,timeout:3000});
+    interrupted=true;
+    await page.bringToFront();
+    await wait("main [role=alert] button");
+    assert.equal(await page.$eval(".frDesk",el=>el.hidden&&el.inert),true);
+    interrupted=false;
+    await click("main [role=alert] button");
+    await wait("[data-reason]");
+    assert.ok(contextReads>prior);
+    assert.equal(await page.$eval("[data-reason]",el=>el.value),"Check later");
+    await other.close();
+    async function cancelLeave(action){
+      const cancelled=new Promise(resolve=>page.once("dialog",async d=>{await d.dismiss();resolve();}));
+      await action();
+      await Promise.race([cancelled,new Promise((_,reject)=>setTimeout(()=>reject(Error("Missing unsaved warning")),4000))]);
+    }
+    await cancelLeave(()=>click('[aria-label="Refresh findings"]'));
+    assert.equal(await page.$eval("[data-reason]",el=>el.value),"Check later");
+    await cancelLeave(()=>page.evaluate(()=>history.back()));
+    // The router replays the blocked entry after the browser dispatches popstate.
+    await page.waitForFunction(url=>location.href===url,{timeout:3000},detail);
+    assert.equal(page.url(),detail);
+    assert.equal(await page.$eval("[data-reason]",el=>el.value),"Check later");
+    page.once("dialog",d=>d.accept());
+    await click("[data-mode=evidence]");
+    await wait(source);
+    moved=true;
+    const before=contextReads;
+    await page.goBack();
+    await wait("main [role=alert]");
+    assert.ok(contextReads>before);
+    assert.equal(await page.$("[data-finding],[data-origin],[data-source]"),null);
+    await page.goto(sourceURL);
+    await wait("main [role=alert]");
+    assert.equal(await page.$("[data-finding],[data-origin],[data-source]"),null);
+    console.log("S27: page 3, links, live totals, focus, scroll, Back/Forward, unsaved text and stale assignment OK");
     assert.equal(writes,3);
     assert.deepEqual(errors,[]);
     console.log("D07.2 laptop layouts, current citations, compare and native Back OK");

@@ -1,63 +1,103 @@
-import {useEffect,useState} from "react";
-import {Link,useSearchParams} from "react-router";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {Link,useLocation,useNavigationType,useSearchParams} from "react-router";
 import {GitCompare,RefreshCw,Search,ShieldCheck,ShieldQuestion,X} from "lucide-react";
 import {Compare} from "./Compare";
 import {Details} from "./Details";
-import {context, filters, levels, register, reset, short, useResult, type Change, type Reference} from "./data";
+import {Pager,pageSize,usePosition,type Positions} from "./navigation";
+import {Fault} from "../access/api";
+import {assignment, context, destination, filters, levels, register, reset, short, useResult, useTotals, type Change, type Reference} from "./data";
 import "./results.css";
 
 type Props={analyst:boolean};
 export function Results({analyst}:Props){
   const [query]=useSearchParams();
   const caseId=query.get("case")??"",period=query.get("period")??"";
-  const [revision,refresh]=useState(0), [hidden,mask]=useState(document.hidden);
-  useEffect(()=>{
-    function invalidate(){
-      mask(document.hidden||!navigator.onLine);
-      refresh(n=>n+1);
-    }
-    const events=["live-revoked","online","offline"];
-    events.forEach(name=>window.addEventListener(name,invalidate));
-    document.addEventListener("visibilitychange",invalidate);
-    return ()=>{
-      events.forEach(name=>window.removeEventListener(name,invalidate));
-      document.removeEventListener("visibilitychange",invalidate);
-    };
-  },[]);
-  if(hidden)return <p role="status">Waiting to verify your assignment…</p>;
-  return <Desk key={[caseId,period,revision].join(":")} scope={{caseId,period}} analyst={analyst}
-    reload={()=>refresh(n=>n+1)}/>;
+  return <Desk key={JSON.stringify([caseId,period])} scope={{caseId,period}} analyst={analyst}/>;
 }
 
-function Desk({scope,analyst,reload}:Props & {scope:Reference;reload:()=>void}){
+function Desk({scope,analyst}:Props & {scope:Reference}){
   const [query,go]=useSearchParams();
   const {caseId,period}=scope;
-  const {value,failed}=useResult("context",signal=>context(scope,signal));
+  const positions=useRef<Positions>(new Map());
+  const [revision,refresh]=useState(0);
+  const reload=()=>refresh(n=>n+1);
+  const {key,state}=useLocation(), action=useNavigationType();
+  const previous=useRef(key);
+  // A blocked POP never commits a location. Only recheck after the router accepts the move.
+  useLayoutEffect(()=>{
+    if(previous.current!==key&&(action==="POP"||action==="REPLACE"&&state?.refresh))reload();
+    previous.current=key;
+  },[key,action,state]);
+  const {value,failed}=useResult("context:"+revision,signal=>context(scope,signal));
   const compare=analyst && query.get("view")==="compare";
   const [opened,remember]=useState(compare);
   useEffect(()=>{if(compare)remember(true);},[compare]);
-  const change:Change=(changes,replace=false)=>{
-    const next=new URLSearchParams(query);
-    for(const [name,text] of Object.entries(changes))if(text)next.set(name,text);else next.delete(name);
-    go(next,{replace,preventScrollReset:true});
-  };
+  const change:Change=(changes,replace=false)=>go(destination(query,changes),{replace,preventScrollReset:true});
+
+  // Keep unsaved work mounted behind a closed gate on tab switches. Revocation clears it.
+  const [masked,mask]=useState(document.hidden||!navigator.onLine);
+  const [interrupted,interrupt]=useState(false);
+  const [retry,requestCheck]=useState(0);
+  useEffect(()=>{
+    let check:AbortController|undefined;
+    function resume(){
+      check?.abort();
+      interrupt(false);
+      mask(true);
+      if(document.hidden||!navigator.onLine)return;
+      check=new AbortController();
+      const {signal}=check;
+      assignment(scope).then(job=>{
+        if(signal.aborted)return;
+        if(job)mask(false);else revoke();
+      }).catch(error=>{
+        if(signal.aborted)return;
+        if(error instanceof Fault&&[401,403,404].includes(error.status))revoke();
+        else interrupt(true);
+      });
+    }
+    function revoke(){
+      check?.abort();
+      positions.current.clear();
+      interrupt(false);
+      mask(document.hidden||!navigator.onLine);
+      reload();
+    }
+    if(retry)resume();
+    window.addEventListener("live-revoked",revoke);
+    window.addEventListener("online",resume);
+    window.addEventListener("offline",resume);
+    document.addEventListener("visibilitychange",resume);
+    return ()=>{
+      check?.abort();
+      window.removeEventListener("live-revoked",revoke);
+      window.removeEventListener("online",resume);
+      window.removeEventListener("offline",resume);
+      document.removeEventListener("visibilitychange",resume);
+    };
+  },[caseId,period,retry]);
   if(failed)return <p role="alert">Unable to verify this engagement. <button onClick={reload}>Retry</button></p>;
-  if(!value)return <p role="status">Checking assignment…</p>;
-  const {job,path,batches}=value;
-  return <section className="frDesk">
-    <div className="frLine frTop">
+  const job=value?.job;
+  return <>
+    {interrupted?<p role="alert">Assignment check interrupted. <button onClick={()=>requestCheck(n=>n+1)}>Retry</button></p>:
+      (!value||masked)&&<p role="status">Checking assignment…</p>}
+    <section className="frDesk" hidden={masked||!value} inert={masked||!value}>
+    {job&&<div className="frLine frTop">
       <h1>Findings</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
-      <button onClick={reload} aria-label="Refresh findings"><RefreshCw/></button>
+      <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label="Refresh findings"><RefreshCw/></button>
       {analyst&&!compare&&<button className="frPrimary" data-compare onClick={()=>change({view:"compare"})}>
         <GitCompare/>Compare batches</button>}
-    </div>
-    {(compare||opened)&&<Compare active={compare} path={path} period={period} change={change} batches={batches}/>}
-    {!compare&&<List analyst={analyst} scope={{caseId,period}} data={value} change={change} reload={reload}/>}
-  </section>;
+    </div>}
+    {(compare||opened)&&<Compare active={!!value&&compare} path={"engagements/"+caseId}
+      period={period} change={change} batches={value?.batches??[]}/>}
+    {value&&!compare&&<List analyst={analyst} positions={positions.current} scope={scope}
+      data={value} change={change} reload={reload}/>}
+    </section>
+  </>;
 }
 
-type ListProps={analyst:boolean;scope:Reference;data:Awaited<ReturnType<typeof context>>;change:Change;reload:()=>void};
-function List({scope,data,change,reload,analyst}:ListProps){
+type ListProps={positions:Positions;analyst:boolean;scope:Reference;data:Awaited<ReturnType<typeof context>>;change:Change;reload:()=>void};
+function List({positions,scope,data,change,reload,analyst}:ListProps){
   const [query]=useSearchParams();
   const {path,batches}=data;
   const term=query.get("q")??"";
@@ -67,13 +107,17 @@ function List({scope,data,change,reload,analyst}:ListProps){
   const params=new URLSearchParams([...query].filter(([name])=>filters.includes(name)));
   const suffix=params.size?"?"+params:"";
   const {value,failed}=useResult(suffix,signal=>register(path,scope.period,suffix,signal));
-  const rows=value?.rows??[], counts=value?.counts;
-  const target=selected?rows.find(item=>item.id===selected):rows[0];
+  const rows=value?.rows??[], counts=useTotals(path+"/summary"+suffix,scope.period,value?.counts);
+  const {split,remember,saved}=usePosition(positions,!!value,selected);
+  const index=selected?rows.findIndex(item=>item.id===selected):-1;
+  const requested=Number(query.get("page"));
+  const last=Math.ceil(rows.length/pageSize);
+  const page=index>=0?Math.floor(index/pageSize)+1:
+    Number.isSafeInteger(requested)&&requested>0?Math.min(requested,last||1):1;
+  const visible=rows.slice((page-1)*pageSize,page*pageSize);
+  const target=selected?rows[index]:visible.find(item=>item.id===saved?.finding)??visible[0];
   const clear=()=>change({...reset,...Object.fromEntries(filters.map(k=>[k,""]))});
   const evidence="/files?"+new URLSearchParams({case:scope.caseId,period:scope.period});
-  useEffect(()=>{
-    if(selected && value)document.querySelector<HTMLElement>(".frList [aria-selected=true]")?.scrollIntoView({block:"nearest"});
-  },[selected,value]);
   return <>
     <div className="frTotals" aria-live="polite">
       <span><b>{counts?.rows??"—"}</b> Records</span>
@@ -100,9 +144,10 @@ function List({scope,data,change,reload,analyst}:ListProps){
       </div>
       {!!params.size&&<button onClick={clear} aria-label="Clear filters"><X/></button>}
     </div>
-    <div className="frSplit">
+    <div ref={split} className="frSplit" onClickCapture={remember}>
       <section className="frList">
-        <div className="frLine"><h3>{params.size?"Filtered findings":"All findings"} · {counts?.unique_findings??"—"}</h3>
+        <div className="frLine"><h3>{params.size?"Filtered findings":"All findings"} · {value?.counts.unique_findings??"—"}</h3>
+          {counts&&counts!==value?.counts&&<small>Live totals · Refresh to update the list</small>}
           {filters.slice(3).map(key=>params.has(key)&&<button key={key} onClick={()=>change({...reset,[key]:""})}>
             {key.replace("_id","")} {short(params.get(key)!)} <X/></button>)}</div>
         {failed?<p role="alert">Could not load findings. <button onClick={reload}>Retry</button></p>:
@@ -111,14 +156,16 @@ function List({scope,data,change,reload,analyst}:ListProps){
             <p>{counts?.rows===null?"No applied reading in this scope. Totals are unknown.":counts?.partial?"Some evidence is missing or incomplete.":"No results in applied readings."}</p>
             {params.size?<button onClick={clear}>Clear filters</button>:<Link to={evidence}>View evidence</Link>}</div>:
           <div className="frScroll"><table><thead><tr><th>Finding</th><th>Severity</th><th>Verdict</th></tr></thead>
-            <tbody>{rows.map(item=><tr key={item.id} aria-selected={item.id===target?.id}>
-              <td><button data-finding onClick={()=>change({...reset,finding:item.id})}>
-                <bdi>{item.title}</bdi><small>{item.priority?"P"+item.priority+" · ":""}{short(item.id)}</small></button></td>
+            <tbody>{visible.map(item=><tr key={item.id} aria-selected={item.id===target?.id}>
+              <td><Link data-finding={item.id} preventScrollReset
+                to={destination(query,{...reset,page:String(page),finding:item.id})}>
+                <bdi>{item.title}</bdi><small>{item.priority?"P"+item.priority+" · ":""}{short(item.id)}</small></Link></td>
               <td><span className="frBadge" data-level={item.severity}>{item.severity}</span></td>
               <td>{item.verdict.replace("_"," ")}</td></tr>)}</tbody>
           </table></div>}
+        <Pager page={page} total={rows.length}/>
       </section>
-      <aside className="frDetail">{target?<Details analyst={analyst} reload={reload} active={target} key={target.id} id={target.id} batches={batches} scope={scope} change={change}/>:
+      <aside className="frDetail">{target?<Details saved={saved} analyst={analyst} reload={reload} active={target} key={target.id} id={target.id} batches={batches} scope={scope} change={change}/>:
         <p>{selected?"Selection unavailable. Choose a visible finding.":"Select a finding to inspect its evidence."}</p>}
       </aside>
     </div>

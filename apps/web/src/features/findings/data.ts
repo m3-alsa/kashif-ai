@@ -1,6 +1,6 @@
 import {useEffect, useState} from "react";
 import type {Batch, Engagement, Finding, Occurrence, Summary} from "../../../../../docs/api/contracts";
-import {api} from "../access/api";
+import {api,Fault} from "../access/api";
 import {all, type Reference} from "../assets/data";
 
 export type {Reference};
@@ -10,7 +10,12 @@ export const stamp = (date:string|null)=>date ? new Date(date).toLocaleString("e
 export const label = (row:Batch)=>row.reference+" · "+short(row.id)+" · v"+row.version+" · "+stamp(row.observed_at);
 export const levels = ["critical","high","medium","low","info","unknown"] as const;
 export const filters = ["q","severity","verdict","asset_id","reading_id","batch_id","operation_id","attempt_id"];
-export const reset = {finding:"",occurrence:"",observation:"",field:""};
+export function destination(query:URLSearchParams,changes:Record<string,string>){
+  const next=new URLSearchParams(query);
+  for(const [name,text] of Object.entries(changes))if(text)next.set(name,text);else next.delete(name);
+  return "?"+next;
+}
+export const reset = {page:"",finding:"",occurrence:"",observation:"",field:""};
 
 /** Ignore late responses on route, filter and assignment changes, even before effect cleanup. */
 export function useResult<T>(key:string, load:(signal:AbortSignal)=>Promise<T>):{value?:T; failed?:boolean}{
@@ -25,12 +30,45 @@ export function useResult<T>(key:string, load:(signal:AbortSignal)=>Promise<T>):
   return result?.key===key ? result : {};
 }
 
-export async function context({caseId,period}:Reference,signal:AbortSignal){
+export async function assignment({caseId,period}:Reference){
   const path="engagements/"+caseId;
   const job=await api<Engagement>(path,{period});
-  if(job.id!==caseId || job.period_id!==period)throw Error("Assignment changed");
+  return job.id===caseId&&job.period_id===period?job:undefined;
+}
+
+export async function context(scope:Reference,signal:AbortSignal){
+  const {caseId,period}=scope;
+  const job=await assignment(scope);
+  if(!job)throw Error("Assignment changed");
+  const path="engagements/"+caseId;
   const batches=await all<Batch>(path+"/batches",period,signal);
   return {job,batches,path};
+}
+
+/** Coalesce live invalidations. Totals can refresh without replacing the record being reviewed. */
+export function useTotals(path:string,period:string,initial?:Summary){
+  const [update,set]=useState<{initial:Summary;counts:Summary}>();
+  useEffect(()=>{
+    if(!initial)return;
+    let timer:number|undefined,closed=false,sequence=0;
+    const schedule=()=>{
+      if(timer!==undefined||document.hidden||!navigator.onLine)return;
+      timer=window.setTimeout(async()=>{
+        timer=undefined;
+        const current=++sequence;
+        try{
+          const counts=await api<Summary>(path,{period});
+          if(!closed&&current===sequence)set({initial,counts});
+        }catch(error){
+          if(!closed&&current===sequence&&error instanceof Fault&&[403,404].includes(error.status))
+            window.dispatchEvent(new Event("live-revoked"));
+        }
+      },400);
+    };
+    window.addEventListener("live-operations",schedule);
+    return ()=>{closed=true;clearTimeout(timer);window.removeEventListener("live-operations",schedule);};
+  },[path,period,initial]);
+  return update&&initial===update.initial?update.counts:initial;
 }
 
 export async function register(path:string,period:string,query:string,signal:AbortSignal){
