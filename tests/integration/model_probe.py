@@ -70,6 +70,22 @@ class LocalContract(TestCase):
             self.assertEqual(model.diagnostic("local",path),"offline")
             self.assertEqual(client.request.call_count,3)
 
+    def test_deepseek_uses_constrained_completion(self):
+        import json
+        with patch.object(model,"request") as send:
+            choice={"finish_reason":"stop","text":json.dumps(response())}
+            send.return_value={"choices":[choice]}
+            self.assertEqual(set(model.generate(model.RELEASE,example())),{"F1","F2"})
+            route,body,_=send.call_args.args
+            self.assertEqual(route,"/v1/completions")
+            self.assertEqual(body["response_format"]["type"],"json_schema")
+            self.assertNotIn("messages",body)
+            self.assertIn("F2",body["prompt"])
+            for patch_values in ({"finish_reason":"length"},{"text":"{}"},{"tool_calls":[{}]}):
+                send.return_value={"choices":[dict(choice,**patch_values)]}
+                with self.assertRaises(ValueError):
+                    model.generate(model.RELEASE,example())
+
     def test_unavailable_does_not_retry(self):
         with patch.object(model,"request",side_effect=TimeoutError) as call:
             with self.assertRaises(TimeoutError):

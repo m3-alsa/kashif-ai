@@ -5,9 +5,9 @@ from pathlib import Path
 import re
 
 RELEASE = "deepseek-r1-0528-qwen3-8b"
-PROMPT = "defensive-guidance-en-v1"
+PROMPT = "defensive-guidance-en-v2"
 MAX_ITEMS = 4
-TIMEOUT = 90
+TIMEOUT = 240
 FIELDS = ("id","title","action","reason","limits")
 CATEGORIES = (
     ("access control", ("account","permission","access","authentication")),
@@ -120,11 +120,23 @@ def generate(release,rows,token_file=None):
     body = dict(model=release,temperature=0,max_tokens=1400,stream=False,
         messages=[dict(role="system",content=prompt),dict(role="user",content=json.dumps(rows))],
         response_format=dict(type="json_schema",json_schema=dict(name="guidance",strict=True,schema=schema)))
-    response = request("/v1/chat/completions",body,token_file)
+    # This R1 chat template spends the response budget on reasoning before emitting JSON.
+    # Keep the schema, citation validation and one-request boundary for both transports.
+    direct = release == RELEASE
+    if direct:
+        body.pop("messages")
+        body["max_tokens"] = 80 + 90 * len(rows)
+        body["prompt"] = (
+            prompt + " Each text field: 2 to 6 words. No reasoning.\nInput: " + json.dumps(rows)
+            + '\nOutput format: {"items":[{"id":"F1","title":"...","action":"...","reason":"...","limits":"..."}]}'
+            + "\nInclude every input id exactly once.\nOutput JSON:\n"
+        )
+    response = request("/v1/completions" if direct else "/v1/chat/completions",body,token_file)
     try:
         choice = response["choices"][0]
-        if choice["finish_reason"]!="stop" or choice["message"].get("tool_calls"):
+        if choice["finish_reason"]!="stop" or choice.get("tool_calls") or choice.get("message",{}).get("tool_calls"):
             raise ValueError("Unexpected response")
-        return validate(rows,json.loads(choice["message"]["content"],object_pairs_hook=unique))
+        text = choice["text"] if direct else choice["message"]["content"]
+        return validate(rows,json.loads(text,object_pairs_hook=unique))
     except (AttributeError,TypeError,KeyError,IndexError,RecursionError):
         raise ValueError("Malformed response") from None

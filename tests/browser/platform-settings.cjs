@@ -9,7 +9,7 @@ async function run(){
       const page=await browser.newPage();
       await page.setViewport({width:1280,height:720});
       const requests=[],errors=[];
-      const model={id:"ai",version:3,active:true,kind:"local_model",release:"sample",code:"assistant.local",readiness:"ready"};
+      const model={id:"ai",version:3,active:true,kind:"local_model",release:"sample",code:"assistant.local",readiness:"unavailable",diagnostic:"credentials"};
       const config={version:3,values:[],defaults:[],history:[]};
       const empty={items:[],total:0,next_cursor:null};
       page.on("pageerror",e=>errors.push(e.message));
@@ -50,6 +50,8 @@ async function run(){
         await page.click("[data-setting-id=ai]");
         await wait("[data-enable]");
         assert.match(await page.$eval(".cpPolicy",e=>e.innerText),/النموذج المحلي/);
+        assert.match(await page.$eval(".cpPolicy",e=>e.innerText),/رمز الدخول/);
+        assert.match(await page.$eval(".cpPolicy",e=>e.innerText),/127\.0\.0\.1:1234/);
         await page.click("[data-enable]");
         await page.select("[data-reason]","maintenance");
         await page.click("[data-review]");

@@ -11,6 +11,22 @@ const bytes=(n:number|null)=>n===null?"Unknown":n>=2**30?(n/2**30).toFixed(2)+" 
 type Details={settings:SettingsView;samples:MeasurementPage;impact:ComponentImpactPage};
 type Props={row:Component;period:string;reload:()=>void};
 
+// Readiness comes from the worker. Browser settings never receive a token or contact LM Studio.
+function ModelDiagnostic({row}:{row:Component}){
+  const t=useText();
+  const messages={
+    credentials:"LM Studio rejected access. Check the API token in lm-token.txt on the worker.",
+    not_listed:"The configured model ID was not listed by LM Studio.",
+    offline:"The worker could not reach the local server.",
+    invalid:"Check the local response format and credential file.",
+    ready:"Model listed. Generation is checked separately for each request.",
+    unknown:"Waiting for the first check of this configuration."
+  };
+  const message=!row.active?"Enable the model to start checks.":
+    row.stale&&row.measured_at?"Last sample is stale.":messages[row.diagnostic??"unknown"];
+  return <small role="status"><bdi dir="ltr">127.0.0.1:1234</bdi> · {t(message)}</small>;
+}
+
 export function Policy({row,settings,total,period,saved}:{row:Component;settings:SettingsView;total:number;period:string;saved:()=>void}){
   const t=useText();
   const [active,enable]=useState(row.active),[values,patch]=useState(settings.values);
@@ -47,8 +63,9 @@ export function Policy({row,settings,total,period,saved}:{row:Component;settings
       onChange={e=>enable(e.target.checked)}/> {t("Enable for new work")}</label>
     {model&&<label>{t("LM Studio model ID")}
       <input data-model-id value={release} maxLength={96} disabled={preview} onChange={e=>setRelease(e.target.value)}/>
-      <small>{t("Local server · 127.0.0.1 · Only abstract labels are shared.")}</small>
+      <small>{t("Only abstract labels are shared.")}</small>
     </label>}
+    {model&&<ModelDiagnostic row={row}/>}
     {values.map(({key,value},i)=>{
       const interval=key==="sample_interval_seconds",base=settings.defaults.find(v=>v.key===key)?.value;
       return <label key={key}>{interval?t("Check interval"):t("Consider stale after")}
@@ -128,22 +145,15 @@ export function Detail({row,period,reload}:Props){
             {row.stale&&row.measured_at?t("Last sample is stale."):""}</p>
           {!data.samples.total?<p>{t("No measurements yet.")}</p>:<div className="cpScroll"><table>
             <thead><tr><th>{t("Sample time")}</th><th>{t("Result")}</th><th>{t("CPU")}</th><th>{t("Memory")}</th><th>{t("Disk free")}</th></tr></thead>
-            <tbody>{data.samples.items.map((m,i)=><tr key={i}><td data-label="Sample time">{time(m.measured_at)}</td><td data-label="Result">{label(m.readiness)}</td>
-              <td data-label="CPU">{m.cpu_pct===null?t("Unknown"):m.cpu_pct+"%"}</td><td data-label="Memory">{bytes(m.memory_bytes)}</td><td data-label="Disk free">{bytes(m.free_bytes)}</td></tr>)}</tbody>
+            <tbody>{data.samples.items.map((m,i)=><tr key={i}><td data-label="Sample time">{time(m.measured_at)}</td><td data-label="Result">{t(label(m.readiness))}</td>
+              <td data-label="CPU">{m.cpu_pct===null?t("Unknown"):m.cpu_pct+"%"}</td><td data-label="Memory">{t(bytes(m.memory_bytes))}</td><td data-label="Disk free">{t(bytes(m.free_bytes))}</td></tr>)}</tbody>
           </table></div>}
           {data.samples.next_cursor&&<button disabled={busy} onClick={()=>more("measurements")}>{t("Older samples")}</button>}
         </section>
         {row.kind==="local_model"&&<section className="box">
           <h2><ClipboardList/> {t("Local queue")}</h2>
-          <p>{row.waiting??0} {t("waiting · Oldest wait")} {row.wait_seconds??0} {t("s · One active request · 90 s timeout")}</p>
-          <p>{!row.active?t("Enable the model to start checks."):({
-            credentials:"LM Studio denied access. Check the worker credential.",
-            not_listed:"The configured model ID was not listed by LM Studio.",
-            offline:"The worker could not reach the local server.",
-            invalid:"Check the local response format and credential file.",
-            ready:"The configured model was listed at the last check.",
-            unknown:"Waiting for the first check of this configuration."
-          })[row.diagnostic??"unknown"]}</p>
+          <p>{row.waiting??0} {t("waiting · Oldest wait")} {row.wait_seconds??0} {t("s · One active request · 240 s timeout")}</p>
+
         </section>}
         {row.reader_id&&<section className="box">
           <h2><ClipboardList/> {t("Linked operations ·")} {data.impact.total}</h2>

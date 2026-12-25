@@ -4,6 +4,13 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "LM Studio rejected access. Check the API token in lm-token.txt on the worker.":"رفض LM Studio الاتصال. تحقّق من رمز الدخول في ملف lm-token.txt لدى العامل.",
+  "The configured model ID was not listed by LM Studio.":"معرّف النموذج المحدّد غير مدرج في قائمة LM Studio.",
+  "The worker could not reach the local server.":"تعذّر على العامل الوصول إلى الخادم المحلي.",
+  "Check the local response format and credential file.":"تحقّق من صيغة استجابة الخادم وملف رمز الدخول.",
+  "Model listed. Generation is checked separately for each request.":"النموذج مُدرج. يُفحص التوليد عند كل طلب على حدة.",
+  "Waiting for the first check of this configuration.":"بانتظار الفحص الأول لهذه الإعدادات.",
+  "Only abstract labels are shared.":"تُرسل التصنيفات المجرّدة فقط.",
   "Word · Arabic":"Word · العربية",
   "Word · English":"Word · الإنجليزية",
   "Write and save the executive summary.":"اكتب الملخص التنفيذي واحفظه.",
@@ -1227,7 +1234,7 @@ const ar:Record<string,string>={
   "Older samples":"عينات أقدم",
   "Local queue":"الطابور المحلي",
   "waiting · Oldest wait":"بالانتظار · أطول انتظار",
-  "s · One active request · 90 s timeout":"ث · طلب نشط واحد · مهلة ٩٠ ثانية",
+  "s · One active request · 240 s timeout":"ث · طلب نشط واحد · مهلة ٢٤٠ ثانية",
   "Enable the model to start checks.":"فعّل النموذج لبدء التحقق.",
   "Linked operations ·":"العمليات المرتبطة ·",
   "Task / engagement":"المهمة / التكليف",
