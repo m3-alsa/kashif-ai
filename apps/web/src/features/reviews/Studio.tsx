@@ -3,7 +3,7 @@ import {ArrowDownToLine,Check,FileUp,List,ListOrdered,Undo2,X} from "lucide-reac
 import {useText} from "../../locale";
 import "./studio.css";
 
-type Props={summary:string;count:number;finding?:string;initial:string;close:()=>void;apply:(text:string)=>void};
+type Props={summary:string;count:number;occurrences:number;finding?:string;initial:string;close:()=>void;apply:(text:string)=>void};
 
 // Expand only named fields, once. Evidence text can itself contain token-like content.
 function render(body:string,fields:Map<string,string>){
@@ -20,15 +20,15 @@ function render(body:string,fields:Map<string,string>){
   return valid?value:null;
 }
 
-export function Studio({summary,count,finding,initial,close,apply}:Props){
+export function Studio({summary,count,occurrences,finding,initial,close,apply}:Props){
   const t=useText(),dialog=useRef<HTMLDialogElement>(null),paper=useRef<HTMLTextAreaElement>(null);
   const action=finding!==undefined,limit=action?4000:50000;
-  const fields=new Map([["count",String(count)],...(action?[["finding",finding] as const]:[["summary",summary] as const])]);
+  const fields=new Map([["count",String(count)],["occurrences",String(occurrences)],...(action?[["finding",finding] as const]:[["summary",summary] as const])]);
   const options=action?[
     [t("Remediation"),t("Finding: {{finding}}\nRecommended action:\nVerification:")],
     [t("Follow-up"),t("{{finding}}\nOwner:\nDue date:\nEvidence of closure:")]
   ]:[
-    [t("Executive brief"),t("Accepted findings: {{count}}\n{{summary}}\n\nPriorities:")],
+    [t("Executive brief"),t("Unique findings: {{count}} · Occurrences: {{occurrences}}\n{{summary}}\n\nPriorities:")],
     [t("Scope and limitations"),t("Scope:\n{{summary}}\n\nCoverage limits:\nNext steps:")]
   ];
   const [draft,setDraft]=useState(initial),[body,setBody]=useState(options[0][1]);
@@ -126,7 +126,7 @@ export function Studio({summary,count,finding,initial,close,apply}:Props){
         <small>{t("UTF-8 · 64 KiB maximum. Keep client details out of templates.")}</small>
         <textarea rows={4} dir="auto" data-pattern disabled={loading} aria-label={t("Template text")} value={body}
           onChange={e=>{setBody(e.target.value);fail(false);}}/>
-        <div className="studioRow">{[...fields.keys()].map(key=><button key={key} disabled={loading}
+        <div className="studioRow">{[...fields.keys()].map(key=><button key={key} title={key==="count"?t("Unique findings"):key==="occurrences"?t("Occurrences"):key==="summary"?t("Accepted analyst summary"):t("Accepted finding")} disabled={loading}
           onClick={()=>{setBody(body+"{{"+key+"}}");fail(false);}}><bdi dir="ltr">{"{{"+key+"}}"}</bdi></button>)}</div>
         <strong>{t("Insertion preview")}</strong>
         {failure||preview===null?<p role="alert">{t("Check the TXT file, its size and the allowed fields.")}</p>:

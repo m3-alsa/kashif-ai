@@ -237,7 +237,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
 
   return <>
     {error&&<p role="alert">{t(error)}</p>}
-    {studio&&<Studio initial={studio==="summary"?text:notes[item.item_id]??""} count={items.length}
+    {studio&&<Studio initial={studio==="summary"?text:notes[item.item_id]??""} count={overview.findings} occurrences={overview.occurrences}
       summary={summary} finding={studio==="action"?item.title:undefined} close={()=>openStudio(undefined)}
       apply={value=>{
         if(studio==="summary")write(value);else annotate({...notes,[item.item_id]:value});

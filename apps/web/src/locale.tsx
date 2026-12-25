@@ -4,12 +4,14 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Unique findings":"النتائج الفريدة",
+  "Occurrences":"الظهورات",
   "Find text":"بحث في النص",
   "Replace with":"استبدال بـ",
   "Replace all":"استبدال الكل",
   "Finding: {{finding}}\nRecommended action:\nVerification:":"النتيجة: {{finding}}\nالإجراء الموصى به:\nالتحقق:",
   "{{finding}}\nOwner:\nDue date:\nEvidence of closure:":"{{finding}}\nالمسؤول:\nالموعد النهائي:\nدليل الإغلاق:",
-  "Accepted findings: {{count}}\n{{summary}}\n\nPriorities:":"النتائج المقبولة: {{count}}\n{{summary}}\n\nالأولويات:",
+  "Unique findings: {{count}} · Occurrences: {{occurrences}}\n{{summary}}\n\nPriorities:":"النتائج الفريدة: {{count}} · الظهورات: {{occurrences}}\n{{summary}}\n\nالأولويات:",
   "Scope:\n{{summary}}\n\nCoverage limits:\nNext steps:":"النطاق:\n{{summary}}\n\nحدود التغطية:\nالخطوات التالية:",
   "Remediation":"المعالجة",
   "Executive brief":"موجز تنفيذي",

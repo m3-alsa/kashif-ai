@@ -54,7 +54,7 @@ async function run(){
         "engagements/one":{id:"one",period_id:role,client_name:"Cedar Trading",reference:"E07",name:"Annual review"},
         "engagements/one/submissions":of([version]),
         "engagements/one/reports":of([{...report,current_id:issued?"edition":null}]),
-        "submissions/v1":{submission:mismatch?{...version,sha256:"0".repeat(64)}:version,summary:"The assessment covers the finance department.",gaps:[],overview:{findings:25,assets:1,services:4,relations:0,receipts:[{id:"ev",number:9,original_name:"review.jsonl",sha256:"a".repeat(64)}],operations:[],tasks:[],attempts:[],scope:{limits:["Office"],exclusions:[]}}},
+        "submissions/v1":{submission:mismatch?{...version,sha256:"0".repeat(64)}:version,summary:"The assessment covers the finance department.",gaps:[],overview:{findings:19,occurrences:25,assets:1,services:4,relations:0,receipts:[{id:"ev",number:9,original_name:"review.jsonl",sha256:"a".repeat(64)}],operations:[],tasks:[],attempts:[],scope:{limits:["Office"],exclusions:[]}}},
         "submissions/v1/items":of(Array.from({length:25},(_,i)=>({item_id:"item-"+i,title:"Access policy "+(i+1),
           values:[{key:"severity",value:"medium"}],evidence:[{locator:"line "+(i+1),field:"title",receipt_id:"ev",reading_id:"reading-7",observation_id:"obs-"+i,batch_id:"batch-5",job_id:"job-4"}]}))),
         "reports/r1/editor":{...editor,assistant},"reports/r1/preview":{version:editor.version,template_release:r.headers()["accept-language"]==="ar"?"assessment-ar-1":"assessment-en-2",
@@ -86,11 +86,11 @@ async function run(){
     await attach("{{invalid}}");
     await wait("[data-studio] [role=alert]");
     assert.ok(await page.$("[data-insert]:disabled"));
-    await attach("Scope {{summary}} · {{count}}");
+    await attach("Scope {{summary}} · {{count}} / {{occurrences}}\n• مراجعة النطاق");
     await wait("[data-insert]:enabled");
-    assert.match(await page.$eval("[data-template-preview]",el=>el.innerText),/finance department.*25/);
+    assert.match(await page.$eval("[data-template-preview]",el=>el.innerText),/finance department.*19 \/ 25/);
     const template=await page.$eval("[data-export-template]",el=>decodeURIComponent(el.href));
-    assert.ok(template.endsWith("Scope {{summary}} · {{count}}")&&!template.includes("finance"));
+    assert.ok(template.endsWith("Scope {{summary}} · {{count}} / {{occurrences}}\n• مراجعة النطاق")&&!template.includes("finance"));
     await click("[data-insert]");
     assert.equal(await page.$eval("[data-report-text]",el=>el.value),"");
     assert.ok(await page.$eval("[data-studio]",el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().bottom<=innerHeight));
@@ -99,7 +99,7 @@ async function run(){
     await click("[data-replace]");
     assert.match(await page.$eval("[data-paper]",el=>el.value),/^Coverage/);
     await click("[data-apply-studio]");
-    assert.match(await page.$eval("[data-report-text]",el=>el.value),/finance department.*25/);
+    assert.match(await page.$eval("[data-report-text]",el=>el.value),/finance department.*19 \/ 25/);
     await page.type("[data-report-text]","Manual assessment of office access.");
     await page.type("[data-action]","Review privileges with the account owner.");
     await page.select(".appBar [data-language]","ar");
@@ -113,6 +113,9 @@ async function run(){
     await page.keyboard.press("Escape");
     await wait("[data-report-sources]");
     assert.equal(await page.$eval("[data-action]",el=>el.value),"Review privileges with the account owner.");
+    await click("[data-open-studio=action]");
+    await click("[data-insert]");
+    await click("[data-apply-studio]");
     await click("[data-report-sources] summary");
     await wait('[data-citation="obs-0"]');
     const citation='[data-citation="obs-0"]';
@@ -130,6 +133,10 @@ async function run(){
     await wait("[data-preview-report]:enabled");
     await page.type("[data-report-text]"," Verified.");
     await page.waitForFunction(()=>!document.querySelector("[data-preview-report]").disabled,{timeout:14000});
+    if(process.env.WORD_PYTHON){
+      require("node:child_process").execFileSync(process.env.WORD_PYTHON,["-B","tests/integration/template_word.py"],{
+        input:JSON.stringify(editor),stdio:["pipe","inherit","inherit"]});
+    }
     assert.ok(editor.working_text.endsWith("Verified."),"idle save");
     await wait("[data-preview-report]:enabled");
     assert.ok(await fits());
