@@ -11,7 +11,7 @@ async function run() {
     const wait = selector=>page.waitForSelector(selector,{visible:true,timeout:6000});
     const errors = [];
     page.on('pageerror', e=>errors.push(e.message));
-    for (const width of [1440,390]) {
+    for (const width of [1440,1366]) {
       await page.setViewport({width,height:850});
       await page.goto(base+'/accounts',{waitUntil:'networkidle0'});
       assert.ok(await page.$('input[autocomplete="username"]'), 'Sign-in required for Accounts');
@@ -50,9 +50,7 @@ async function run() {
       await login(secret);
       await wait('[data-dashboard="manager"]');
       await wait('[data-filter="total"]');
-      await page.click('[data-open-nav]');
-      await wait('dialog[open] a[href="/accounts"]');
-      await page.click('dialog[open] a[href="/accounts"]');
+      await page.click('.railHead a[href="/accounts"]');
       await wait('[data-create]');
       await page.click('[data-create]');
       await wait('input[name=temporary_password]');
@@ -67,7 +65,15 @@ async function run() {
       await page.click('input[name=is_active]');
       await page.type('[name=reason]','Review complete');
       await submit();
-      await page.waitForFunction(()=>document.body.innerText.includes('Disabled'),{timeout:5000});
+      const disabled=()=>page.waitForFunction(()=>
+        document.querySelector('[aria-label="Edit ui-analyst"]')?.closest('tr').querySelector('.state')?.innerText==="Disabled",
+        {timeout:5000});
+      await disabled();
+      await page.click('[aria-label="Activity for ui-analyst"]');
+      await page.waitForFunction(()=>["createAccount","updateAccount"].every(action=>
+        document.querySelector(".adminDesk tbody")?.innerText.includes(action)),{timeout:5000});
+      await page.goBack();
+      await disabled();
       // Fixture-only screenshot. No real account data, credentials or browser storage.
       if (process.env.CAPTURE_SAMPLE_UI==="1") {
         await page.screenshot({path:"docs/.10x/reviews/d03-accounts.png",fullPage:true});
@@ -104,7 +110,7 @@ async function run() {
       console.log('First password, sign-in, create, edit, audit, sign-out and Back OK');
     }
     assert.deepEqual(errors,[]);
-    console.log('Private route blocked at 1440 and 390');
+    console.log('Private route blocked at 1440 and 1366');
   } finally { await browser.close(); }
 }
 run().catch(error=>{console.error(error);process.exitCode=1});

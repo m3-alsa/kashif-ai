@@ -66,7 +66,7 @@ module.exports=async function confirmation(page){
   await wait("[data-confirm-task]:enabled");
   assert.equal((await page.$$("[data-blocked=false]")).length,2);
   const size=page.viewport();
-  for(const width of [1440,390]){
+  for(const width of [1440,1366]){
     await page.setViewport({width,height:980});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"confirmation overflow");
     if(process.env.CAPTURE_ROLES==="1"){

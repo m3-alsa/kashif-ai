@@ -111,7 +111,7 @@ for number, label in re.findall(r"^\| S(\d+) \| ([^|]+)\|", strategy, re.M):
     scenarios.setdefault(number, rendered)
 stages = dict(re.findall(r"^\| (D\d\d) \| ([^|]+)\|", strategy, re.M))
 require(len(stages) == 12 and len(tables) == 83, "stage or database drift")
-require(len(api) == len(ops) == 167, "operation drift")
+require(len(api) == len(ops) == 168, "operation drift")
 require(len(tasks) == 31 and len(views) == 31, "review changes in task or screen inventory")
 require({k[:3] for k in tasks} == stages.keys(), "stage coverage")
 require({i for row in tasks.values() for i in row[4].split()} ==

@@ -39,7 +39,7 @@ module.exports=async function workspace(page){
   await wait('[data-slot="0"] [data-tab="outputs"][aria-pressed=true]');
   await wait('[data-sort="release"]');
   assert.deepEqual(await ids(),pinned);
-  for(const width of [1440,1024,390]){
+  for(const width of [1440,1280,1366]){
     await page.setViewport({width,height:940});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"workspace overflow "+width);
     assert.ok(await page.evaluate(()=>[".wCrumb .wGrow",".wSummary .wGrow",".wTools select"].every(
@@ -47,12 +47,15 @@ module.exports=async function workspace(page){
     if(process.env.CAPTURE_WORKSPACE==="1")await page.screenshot({
       path:"docs/.10x/reviews/d05-1-workspace-"+width+".png",fullPage:true});
   }
+  // A compact laptop window uses the single-panel switch. Wider layouts show both.
+  assert.ok(await page.$$eval("[data-window]",panes=>panes.length===2&&panes.every(p=>p.offsetWidth>0)));
+  await page.setViewport({width:1200,height:800});
   await click('[data-pane="1"]');
   await wait('[data-pane="1"][aria-pressed=true]');
   await click('[data-expand]');
   await wait('[data-slot="1"] [data-tab="timeline"][aria-pressed=true]');
   if(process.env.CAPTURE_WORKSPACE==="1")await page.screenshot({
-    path:"docs/.10x/reviews/d05-1-detail-390.png",fullPage:true});
+    path:"docs/.10x/reviews/d05-1-detail-1200.png",fullPage:true});
   await page.goBack();
   await wait('[data-operation]');
   await page.setViewport({width:1440,height:900});
@@ -72,6 +75,7 @@ module.exports=async function workspace(page){
   const link=await page.$eval('[data-slot="0"] a[target="_blank"]',el=>el.href);
   const detail=await page.browserContext().newPage();
   try{
+    await detail.setViewport({width:1366,height:768});
     await detail.goto(link);
     await detail.waitForSelector('[data-window="'+pinned[0]+'"]');
     assert.equal(await detail.$$eval("[data-window]",els=>els.length),1);

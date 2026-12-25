@@ -56,7 +56,7 @@ module.exports=async function composer(page){
   await click("[data-save-task]");
   await page.waitForFunction(()=>document.querySelector(".cActions")?.innerText.includes("v2"),{timeout:10000});
   assert.equal(await value("[name=sections]"),"hosts_services","lost active row on save");
-  for(const width of [1440,390]){
+  for(const width of [1440,1366]){
     await page.setViewport({width,height:920});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"overflow at "+width);
     if(process.env.CAPTURE_COMPOSER==="1")await page.screenshot({

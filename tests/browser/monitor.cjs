@@ -38,7 +38,7 @@ module.exports=async function monitor(page){
   await wait(".mLog");
   await click(".mTabs button:first-child");
   await wait('[data-details="3"] .mAttempt');
-  for(const width of [1440,390]){
+  for(const width of [1440,1366]){
     await page.setViewport({width,height:930});
     assert.ok(await page.evaluate(()=>innerWidth>=document.documentElement.scrollWidth),"overflow "+width);
     if(process.env.CAPTURE_MONITOR==="1")await page.screenshot({

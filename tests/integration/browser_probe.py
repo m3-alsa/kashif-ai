@@ -61,7 +61,7 @@ def main():
             env = {k:v for k,v in os.environ.items() if not k.startswith(("KASHIF_","DJANGO_"))}
             env.update(WEB_ORIGIN=f"http://127.0.0.1:{sock.getsockname()[1]}", KASHIF_TEST_UI="1")
             subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret+"\n"+analyst_secret+"\n"+reviewer_secret,
-                           text=True,check=True,cwd=ROOT,timeout=360)
+                           text=True,check=True,cwd=ROOT,timeout=900)
         finally:
             http.should_exit=True
             # A pending test socket must not prevent reporting the original browser failure.

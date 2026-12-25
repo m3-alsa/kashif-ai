@@ -50,7 +50,7 @@ module.exports = async function dictionary(page) {
   await reason("[data-new-revision]");
   await wait('[aria-label="Edit Endpoint"]');
   assert.ok(await page.$eval("main",m=>m.innerText.includes("نقطة تقديم الخدمة")));
-  for(const width of [1440,1024,390]) {
+  for(const width of [1440,1280,1366]) {
     await page.setViewport({width,height:920});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"overflow "+width);
     if (process.env.CAPTURE_DICTIONARY==="1")

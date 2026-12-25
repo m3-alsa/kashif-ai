@@ -39,14 +39,38 @@ module.exports=async function followup(page){
   const second=id();
   await wait('[data-partial-notice]');
   assert.ok(!await page.$("[data-applied]"));
-  await click("[data-compare]");
-  await wait("[data-apply]:disabled");
+  // Wait for the linked reading to settle before recording the comparison response.
+  await wait('[data-reading-id="'+second+'"] [data-observation]');
+  const [comparison]=await Promise.all([
+    page.waitForResponse(r=>new URL(r.url()).pathname.endsWith("/readings/"+second+"/comparison"),
+      {timeout:30000}),
+    click('[data-reading-id="'+second+'"] [data-compare]'),
+  ]);
+  assert.equal(comparison.status(),200,"Compare the selected attempt");
+  await wait("[data-apply]");
+  assert.ok(await page.$eval("[data-apply]",button=>button.disabled),"partial reading applied without consent");
   await page.goBack();
   const link='[data-slot="1"] [data-open-reading]';
   await wait(link);
   await wait('[data-mode="files"][aria-pressed=true]');
   await page.waitForFunction(s=>document.activeElement===document.querySelector(s),{},link);
-  assert.equal(await page.$$eval('[data-tab="findings"]',els=>els.length),0);
+  // Both panels now have findings. A pending partial reading must not claim zero findings.
+  assert.equal(await page.$$eval('[data-tab="findings"]',els=>els.length),2);
+  const attempt=new URL(await page.$eval(link,a=>a.href)).searchParams.get("attempt");
+  assert.ok(attempt);
+  await click('[data-slot="1"] [data-tab="findings"]');
+  await wait('[data-slot="1"] [data-tab="findings"][aria-pressed=true]');
+  const summary='[data-slot="1"] .wReading > p';
+  await page.waitForFunction(s=>{
+    const text=document.querySelector(s)?.textContent;
+    return text&&!text.includes("Checking evidence");
+  },{timeout:15000},summary);
+  assert.equal(await page.$eval(summary,p=>p.textContent),"No applied reading. Totals are unknown.");
+  const detail=await page.$eval('[data-slot="1"] .wReading a[href*="attempt_id="]',a=>a.href);
+  assert.equal(new URL(detail).searchParams.get("attempt_id"),attempt);
+  await click('[data-slot="1"] [data-tab="outputs"]');
+  await wait('[data-slot="1"] [data-tab="outputs"][aria-pressed=true]');
+  await wait(link);
   await page.type('[aria-label="Find operations"]',"inline.xml");
   await page.waitForFunction(()=>new URL(location.href).searchParams.get("q")==="inline.xml");
   await click(".wMetrics .gap");

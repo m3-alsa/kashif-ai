@@ -4,7 +4,7 @@ module.exports=async function profiles(page,analyst) {
   const wait=selector=>page.waitForSelector(selector,{visible:true,timeout:9000});
   const click=async selector=>{await wait(selector);await page.click(selector);};
   const capture=async name=>{
-    for(const width of [1440,390]){
+    for(const width of [1440,1366]){
       await page.setViewport({width,height:920});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"overflow "+name+" "+width);
       if(process.env.CAPTURE_PROFILES==="1") await page.screenshot({
@@ -22,9 +22,10 @@ module.exports=async function profiles(page,analyst) {
   }
   for(const source of ["nmap","nuclei"]){
     await click('a[href="/integrations"]');
-    await wait('a[href="/integrations/'+source+'"]');
-    assert.equal(await page.$eval("main h1",heading=>heading.textContent),"File readers");
-    await click('a[href="/integrations/'+source+'"]');
+    // The persistent navigation contains the same links before the library is mounted.
+    await wait('[data-library] h1');
+    assert.equal(await page.$eval("[data-library] h1",heading=>heading.textContent),"File readers");
+    await click('[data-library] a[href="/integrations/'+source+'"]');
     await click("[data-register]");
     await click("dialog[open] button[type=submit]");
     await click("[data-new-profile]");
@@ -61,6 +62,7 @@ module.exports=async function profiles(page,analyst) {
   const ctx=await page.browser().createBrowserContext();
   try {
     const staff=await ctx.newPage();
+    await staff.setViewport({width:1366,height:768});
     await staff.goto(new URL("/integrations/nuclei",page.url()).href,{waitUntil:"networkidle0"});
     await staff.type("[name=login]","case-analyst");
     await staff.type("[name=password]",analyst);

@@ -5,7 +5,7 @@ module.exports = async function components(page) {
   const wait = selector=>page.waitForSelector(selector,{visible:true,timeout:15000});
   const click = async selector=>{await wait(selector);await page.click(selector);};
   async function capture(name){
-    for(const width of [1440,390]){
+    for(const width of [1440,1366]){
       await page.setViewport({width,height:920});
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"overflow "+name+" "+width);
       if(process.env.CAPTURE_COMPONENTS==="1")await page.screenshot({

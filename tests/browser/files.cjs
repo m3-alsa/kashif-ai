@@ -38,11 +38,11 @@ module.exports=async function files(page){
   await page.reload();
   await wait('[data-selected="2"]');
   assert.equal((await page.$$("[data-receipt]")).length,2);
-  for(const width of [1440,390]){
+  for(const width of [1440,1366]){
     await page.setViewport({width,height:950});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"files overflow");
-    if(width===390)assert.ok(await page.$eval(".fileTable",el=>el.scrollWidth<=el.clientWidth &&
-        el.scrollHeight<=el.clientHeight),"both short receipts should fit on a phone");
+    if(width===1366)assert.ok(await page.$eval(".fileTable",el=>el.scrollWidth<=el.clientWidth &&
+        el.scrollHeight<=el.clientHeight),"both short receipts should fit on a laptop");
     if(process.env.CAPTURE_FILES)await page.screenshot({path:"docs/.10x/reviews/d06-1-files-"+width+".png",fullPage:true});
   }
   if(size)await page.setViewport(size);
@@ -67,7 +67,7 @@ module.exports=async function files(page){
   assert.equal(await page.$eval("[data-comparison] textarea",el=>el.value),"");
   await click("[data-comparison] input");
   await page.type("[data-comparison] textarea","One host incomplete. Preserve the gap.");
-  for(const width of [1440,390]){
+  for(const width of [1440,1366]){
     await page.setViewport({width,height:950});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"reading overflow");
     if(process.env.CAPTURE_READINGS)await page.screenshot({path:"docs/.10x/reviews/d06-3-comparison-"+width+".png",fullPage:true});
@@ -91,5 +91,5 @@ module.exports=async function files(page){
   await click(".evidence>a");
   await wait("[data-case-state=active]");
   console.log("D07.1 applied reading to asset, observation and back OK");
-  console.log("D06.1: external batch, same names, back, working copy, reload and phone OK");
+  console.log("D06.1: external batch, same names, back, working copy, reload and laptop layout OK");
 };

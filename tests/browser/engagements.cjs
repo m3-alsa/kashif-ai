@@ -22,7 +22,7 @@ module.exports = async function engagements(page,analyst,reviewer) {
   await act("analyst",{reason:"Initial staffing"});
   await act("reviewer",{reason:"Independent review"});
   await wait("[data-case-action=activate]:enabled");
-  for (const width of [1440,390]) {
+  for (const width of [1440,1366]) {
     await page.setViewport({width,height:930});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"overflow "+width);
     if(process.env.CAPTURE_ENGAGEMENTS==="1")
@@ -42,6 +42,7 @@ module.exports = async function engagements(page,analyst,reviewer) {
   }
   const ctx=await page.browser().createBrowserContext();
   const staff=await ctx.newPage();
+  await staff.setViewport({width:1366,height:768});
   const received=new Set();
   const debug=await staff.createCDPSession();
   await debug.send("Network.enable");
@@ -98,7 +99,7 @@ module.exports = async function engagements(page,analyst,reviewer) {
     await staff.click(selector+' [data-read]');
     await staff.waitForSelector(selector+'[data-unread="false"]');
     if(process.env.CAPTURE_LIVE==="1"){
-      for(const width of [1440,390]){
+      for(const width of [1440,1366]){
         await staff.setViewport({width,height:940});
         assert.ok(await staff.$eval(".liveInbox",d=>d.scrollWidth<=d.clientWidth),"inbox overflow");
         await staff.screenshot({path:"docs/.10x/reviews/d05-2-inbox-"+width+".png"});
