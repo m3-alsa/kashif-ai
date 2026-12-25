@@ -23,9 +23,16 @@ def inspect_csv(data):
     """Reject ambiguous structure before comparing any rows to the catalog."""
     if len(data) > MAX_BYTES or b"\0" in data:
         raise ValueError("Invalid file")
-    reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
+    content = data.decode("utf-8-sig")
+    delimiter = ";" if ";" in content.partition("\n")[0] else ","
+    reader = csv.reader(io.StringIO(content, newline=""), delimiter=delimiter, strict=True)
     try:
         columns = [name.strip() for name in next(reader, [])]
+        canonical = {k.casefold(): k for k in (
+            "cveID", "vendorProject", "product", "vulnerabilityName", "dateAdded",
+            "shortDescription", "requiredAction", "dueDate", "knownRansomwareCampaignUse", "notes", "cwes",
+        )}
+        columns = [canonical.get(name.casefold(), name) for name in columns]
         if ("cveID" not in columns or len(columns) > 32 or
                 len(set(name.casefold() for name in columns)) != len(columns) or
                 any(not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9_-]{0,63}", name) for name in columns)):
@@ -36,6 +43,8 @@ def inspect_csv(data):
             cells = next(reader, None)
             if cells is None:
                 break
+            if not cells:
+                continue
             if len(rows) >= MAX_ROWS or len(cells) != len(columns):
                 raise ValueError("Unexpected row size")
             values = dict(zip(columns, (cell.strip() for cell in cells), strict=True))

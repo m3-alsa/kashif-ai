@@ -4,6 +4,23 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Upload Nmap XML or asset CSV for inventory, or Nuclei JSONL for findings.":"ارفع Nmap XML أو CSV لجرد الأصول، أو Nuclei JSONL للنتائج.",
+  "Configure how analysts read CSV results":"إعداد قراءة ملفات جرد الأصول CSV",
+  "Reading settings for CSV results":"إعدادات قارئ ملفات جرد الأصول CSV",
+  "Auto":"تلقائي",
+  "Read IP addresses and status from CSV. Commas and semicolons are detected automatically.":"قراءة عناوين IP وحالتها مع التعرّف التلقائي على الفاصلة والفاصلة المنقوطة.",
+  "Automatic":"تلقائي",
+  "Delimiter":"فاصل الأعمدة",
+  "CSV reports":"تقارير CSV",
+  "One IP per row. Status must be up, down or unknown. Only these two columns are accepted.":"عنوان IP واحد في كل صف وحالته up أو down أو unknown. يُقبل هذان العمودان فقط.",
+  "Applied CSV rows update assets. They do not create findings.":"يحدّث اعتماد CSV سجل الأصول فقط ولا ينشئ نتائج.",
+  "No compatible reader for this file.":"لا يوجد قارئ متوافق مع هذا الملف.",
+  "Asset CSV · address and status only. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.":"ملف أصول بعمودين فقط address وstatus. الحالة up أو down أو unknown. حد القراءة ٥٠٠٠ صف و٨ ميبيبايت. استورد KEV من قاعدة المعرفة.",
+  "KEV · UTF-8 CSV with cveID. Use commas or semicolons. For asset files, open Evidence.":"ملف KEV بترميز UTF-8 وعمود cveID. افصل الأعمدة بفاصلة أو فاصلة منقوطة. لملفات الأصول افتح الأدلة.",
+  "Download a JSON template, then open its library to import settings. XML, JSONL and CSV are sample reports.":"نزّل قالب JSON ثم افتح مكتبته لاستيراد الإعدادات. ملفات XML وJSONL وCSV أمثلة للتقارير.",
+  "Upload XML, JSONL or CSV from Evidence inside a test engagement.":"ارفع XML أو JSONL أو CSV من الأدلة داخل تكليف تجريبي.",
+  "Inventory":"الجرد",
+  "CSV":"CSV",
   "Latest Nuclei readings awaiting review":"أحدث قراءات Nuclei بانتظار المراجعة",
   "Compare before approval. Observation counts may differ from finding counts.":"قارن قبل الاعتماد. قد يختلف عدد المشاهدات عن عدد النتائج.",
   "Complete reading":"قراءة كاملة",

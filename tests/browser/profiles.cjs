@@ -20,7 +20,7 @@ module.exports=async function profiles(page,analyst) {
     await wait("[data-profile-state=published]");
     assert.ok(!await page.$("[data-edit-profile]"));
   }
-  for(const source of ["nmap","nuclei"]){
+  for(const source of ["nmap","nuclei","csv"]){
     await click('a[href="/integrations"]');
     // The persistent navigation contains the same links before the library is mounted.
     await wait('[data-library] h1');
@@ -28,7 +28,6 @@ module.exports=async function profiles(page,analyst) {
     await click('[data-library] a[href="/integrations/'+source+'"]');
     await click("[data-register]");
     await click("dialog[open] button[type=submit]");
-    await click("[data-new-profile]");
     await wait("[data-profile-editor]");
     await click("input[name=editable]");
     await page.goBack();
@@ -46,7 +45,7 @@ module.exports=async function profiles(page,analyst) {
     const pinned=page.url();
     await click("[data-derive]");
     await wait("[data-profile-editor]");
-    await page.select("select[name=setting]",source==="nmap"?"hosts":"partial_review");
+    await page.select("select[name=setting]",source==="csv"?";":source==="nmap"?"hosts":"partial_review");
     await click("[data-save-profile]");
     await wait("[data-profile-state=draft]");
     await wait(".rCompare .changed");

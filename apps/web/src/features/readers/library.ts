@@ -5,11 +5,16 @@ import {api} from "../access/api";
 export type Source = keyof typeof registry;
 export type {Profile,Reader,ProfileInput,Session};
 export const sources = {
-  nmap:{name:"Nmap",title:"Reading profiles",format:"XML",description:"Choose host and service sections and how to handle incomplete records."},
-  nuclei:{name:"Nuclei",title:"Reading profiles",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
-};
+  csv:{extension:".csv",media:"text/csv",name:"Inventory",title:"Reading profiles",format:"CSV",description:"Read IP addresses and status from CSV. Commas and semicolons are detected automatically."},
+  nmap:{extension:".xml",media:"application/xml",name:"Nmap",title:"Reading profiles",format:"XML",description:"Choose host and service sections and how to handle incomplete records."},
+  nuclei:{extension:".jsonl",media:"application/x-ndjson",name:"Nuclei",title:"Reading profiles",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
+} as const;
+// One allowlist drives navigation, upload restrictions and receipt resolution.
+export const readerSources=Object.keys(registry) as Source[];
+export const isSource=(key?:string):key is Source=>!!key&&Object.hasOwn(registry,key);
+export const readerFor=(media:string)=>readerSources.find(key=>sources[key].media===media);
 export const packages = registry as Record<Source,ProfileInput>;
-const captions:Record<string,string>={hosts_services:"Hosts and services",true:"Yes",false:"No",flag:"Flag for review",reject:"Reject file"};
+const captions:Record<string,string>={auto:"Automatic",delimiter:"Delimiter",hosts_services:"Hosts and services",true:"Yes",false:"No",flag:"Flag for review",reject:"Reject file"};
 export const label=(key:string)=>captions[key]??key.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 export const time=(stamp:string|null)=>stamp&&Number.isFinite(Date.parse(stamp))?new Date(stamp).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB"):"No measurement";
 export const base=(source:Source)=>"/integrations/"+source;

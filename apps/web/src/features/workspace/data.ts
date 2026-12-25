@@ -33,7 +33,7 @@ export async function preferences(){
   try{return await api<Layout>("preferences");}
   catch(error){if(error instanceof Fault&&error.problem.code==="not_found")return defaults;throw error;}
 }
-export const source=(r:Item)=>r.source==="nmap"?"Nmap XML":r.source==="nuclei"?"Nuclei JSONL":"Unassigned";
+export const source=(r:Item)=>r.source==="nmap"?"Nmap XML":r.source==="csv"?"CSV":r.source==="nuclei"?"Nuclei JSONL":"Unassigned";
 export const when=(s?:string|null)=>s&&Number.isFinite(Date.parse(s))?new Date(s).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB",{
   month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}):"Unknown";
 export const tag=(r:Item)=>"#"+r.task_number+"."+r.position;

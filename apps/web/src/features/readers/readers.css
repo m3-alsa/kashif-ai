@@ -8,7 +8,7 @@
 .rLine { justify-content:space-between; gap:14px }
 .readOnly,.rGood { font-size:.9rem; color:#07644e; font-weight:600 }
 .rBack { font-size:.86rem; width:fit-content; margin-bottom:15px }
-.readerCards { display:grid; grid-template-columns:1fr 1fr; gap:22px }
+.readerCards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
 .readerCard.box { color:var(--ink); padding:28px; border-top:4px solid var(--family); gap:18px; min-width:0 }
 .readerCard.box:hover { box-shadow:0 6px 20px #14365712; border-color:var(--family) }
 .readerCard .rLine { color:var(--family); font-size:.92rem }

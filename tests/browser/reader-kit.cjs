@@ -447,6 +447,9 @@ async function run(){
     await wait("[data-preflight]");
     assert.ok(task.rows.every(row=>row.inputs[0].receipt_id==="file"));
     await click('[aria-label="File readers sections"]');
+    await click('.railChildren a[href="/integrations/csv"]');
+    await wait('[download="office.csv"]');
+    assert.match(decodeURIComponent(await page.$eval('[download="office.csv"]',el=>el.href)),/address,status/);
     await click('.railChildren a[href="/integrations/nuclei"]');
     await wait('[download="office.jsonl"]');
     assert.equal(await page.$("[data-import-profile]"),null);

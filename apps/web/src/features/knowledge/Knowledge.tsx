@@ -41,7 +41,7 @@ function ImportForm({busy,save}:Controls){
     <h2>{t("Preview a CSV")}</h2>
     <div className="kbHint"><strong>{t("Only a preview. No changes are applied until you confirm.")}</strong>
       <a download="kev-template.csv" href={"data:text/csv;charset=utf-8,"+encodeURIComponent(header+"\r\n")}>{t("Download CSV template")}</a></div>
-    <label>{t("Source")}<select name="source"><option value="KEV">{t("Known Exploited Vulnerabilities")}</option></select></label>
+    <input type="hidden" name="source" value="KEV"/><p>{t("KEV · UTF-8 CSV with cveID. Use commas or semicolons. For asset files, open Evidence.")}</p>
     <label>{t("Source release")}<input dir="ltr" disabled={busy} name="source_release" defaultValue="v1" maxLength={64} required pattern="[A-Za-z0-9._\-]+"/></label>
     <label>{t("CSV file")}<input data-csv name="file" type="file" accept=".csv" required disabled={busy}
       onChange={e=>{

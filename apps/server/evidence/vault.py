@@ -39,7 +39,7 @@ def classify(name, data):
             return "application/x-ndjson"
         if suffix == ".csv":
             header = text.partition("\n")[0]
-            rows = csv.reader(StringIO(text), delimiter=";" if ";" in header and "," not in header else ",", strict=True)
+            rows = csv.reader(StringIO(text, newline=""), delimiter=";" if ";" in header and "," not in header else ",", strict=True)
             width = len(next(rows, []))
             if width >= 2 and all(len(row) == width for row in rows if row):
                 return "text/csv"

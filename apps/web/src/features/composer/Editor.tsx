@@ -4,7 +4,7 @@ import {useBlocker,useLocation,useNavigate} from "react-router";
 import {ArrowDown,ArrowUp,CheckCircle2,CircleAlert,Copy,FileCode2,FileJson2,Save,Trash2} from "lucide-react";
 import type {TaskInput,Row,DraftSaved,Preflight} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
-import {sources,type Source} from "../readers/library";
+import {sources,readerSources,isSource,type Source} from "../readers/library";
 import {SampleLink} from "../readers/Kit";
 import {TestBatch} from "./TestBatch";
 import {PrepareCopies} from "./PrepareCopies";
@@ -87,7 +87,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
     }
     change({rows:[...rows,row]});select(row.row_id);
   }
-  const testSources=[...new Set(rows.map(r=>r.source).filter((s):s is Source=>s==="nmap"||s==="nuclei"))];
+  const testSources=[...new Set(rows.map(r=>r.source).filter(isSource))];
   async function train(){
     if(locked||originals.length||rows.length>50)return;
     const targets:Row[]=rows.length?rows:["nmap","nuclei"].map(source=>({row_id:crypto.randomUUID(),source,overrides:[]}));
@@ -98,7 +98,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
       setPins(choices);needed.forEach(s=>loaded.current.add(s));
       const next=targets.map(row=>{
         const source=row.source as Source;
-        if(!source)return row;
+        if(!source||source==="csv")return row;
         const available=choices.filter(p=>p.available&&p.reader.source===source);
         return {...row,profile_version_id:row.profile_version_id??(available.length===1?available[0].profile.id:undefined),
           inputs:[{role:"primary" as const,receipt_id:samples[source].id}]};
@@ -158,11 +158,11 @@ export function Editor({data:initial,editable,base,denied}:Props){
     <div className="cMode box" data-mode={mode}>
       <label>{t("Input mode")}<select name="input-mode" disabled={locked||!!linked||!!conflict} value={mode}
         onChange={e=>{review(undefined);choose(e.target.value as Mode);}}>
-        <option value="evidence">{t("Upload or use saved results")}</option><option value="training">{t("Training")}</option>
+        <option value="evidence">{t("Upload or use saved results")}</option><option value="training" disabled={rows.some(r=>r.source==="csv")}>{t("Training")}</option>
       </select></label>
       <div className="kitTools">
         {editable&&!originals.length&&rows.length<=50&&(!rows.length||rows.some(r=>!r.inputs?.length))&&
-          <button type="button" data-quick-training disabled={locked} onClick={train}>{t("Use training samples")}</button>}
+          <button type="button" data-quick-training disabled={locked||rows.some(r=>r.source==="csv")} onClick={train}>{t("Use training samples")}</button>}
         {demo&&editable&&linked&&<button type="button" disabled={locked} onClick={()=>{
           choose("evidence");change({rows:rows.map(row=>({...row,inputs:[]}))});
         }}>{t("Clear training samples")}</button>}
@@ -173,7 +173,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
               change({name:value.name.trim()?value.name:t("Office file review"),rows:rows.map(row=>({...row,
                 inputs:[{role:"primary",receipt_id:receipts[testSources.indexOf(row.source as Source)].id}]}))});
             }}/>}
-        {!demo&&<><span>{t("Examples")}</span><SampleLink source="nmap"/><SampleLink source="nuclei"/></>}
+        {!demo&&<><span>{t("Examples")}</span><SampleLink source="nmap"/><SampleLink source="nuclei"/><SampleLink source="csv"/></>}
         {!!originals.length&&editable&&<PrepareCopies key={originals.join(",")} ids={originals} period={data.job.period_id}
           locked={locked} lock={prepare} denied={denied} refresh={()=>{review(undefined);refreshCopies(n=>n+1);}}/>}
         <small>{demo?t("Save draft → Run sample. Training does not create findings."):
@@ -194,9 +194,9 @@ export function Editor({data:initial,editable,base,denied}:Props){
       <section className="box cList">
         <div className="cBar"><h2>{t("Operations ·")} {rows.length}</h2><small aria-live="polite">
           {missing?missing+(missing===1?t(" needs review"):t(" need review")):rows.length?t("All inputs linked"):t("No inputs")}</small></div>
-        {editable&&<div className="cAdd">{(["nmap","nuclei"] as const).map(source=>
+        {editable&&<div className="cAdd">{readerSources.filter(s=>!demo||s!=="csv").map(source=>
           <button type="button" data-add={source} key={source} onClick={()=>addSource(source)} disabled={locked||rows.length>=500}>
-            {source==="nmap"?<FileCode2/>:<FileJson2/>} + {sources[source].name} <small>{sources[source].format}</small>
+            {source==="nmap"?<FileCode2/>:<FileJson2/>} + {t(sources[source].name)} <small>{sources[source].format}</small>
           </button>)}</div>}
         {!rows.length&&<p>{t("Add an operation for each")} {demo?t("training sample"):t("saved file")} {t("you want to review.")}</p>}
         {rows.map((r,i)=>{
@@ -206,7 +206,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
           return <div key={r.row_id} className={"cRow"+(r.row_id===active?" chosen":"")} data-row={r.row_id}>
             <button className="cPick" type="button" aria-pressed={active===r.row_id} onClick={()=>select(r.row_id)}>
               <span className="cIndex">{String(i+1).padStart(2,"0")}</span>
-              <span><strong>{r.source?sources[r.source as Source].name:t("Select source")} {pin&&t("· r")+pin.profile.revision}</strong>
+              <span><strong>{r.source?t(sources[r.source as Source].name):t("Select source")} {pin&&t("· r")+pin.profile.revision}</strong>
                 <small className={issue?"cWarn":""}>{issue?<CircleAlert/>:<CheckCircle2/>} {t(issue||(demo?"Training sample linked":"Receipt linked"))}
                   {!!r.overrides?.length&&" · "+r.overrides.length+" "+t("changed")}</small>
                 {!!parents.length&&<small>{t("After")} {parents.map(n=>"#"+n).join(", ")}</small>}</span>

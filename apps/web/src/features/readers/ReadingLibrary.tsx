@@ -2,7 +2,7 @@ import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useNavigate,useParams,useSearchParams} from "react-router";
 import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck,Upload} from "lucide-react";
-import {base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
+import {readerSources,isSource,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
 import {ReaderKit,SampleLink} from "./Kit";
@@ -13,12 +13,12 @@ function Cards({readers,manager}:{readers:Reader[];manager:boolean}) {
     <div className="heading"><div><h1>{t("File readers")}</h1><p>{t("Reading profiles for saved evidence files")}</p></div>
       <span className="readOnly"><ShieldCheck/>{t("Reading only")}</span></div>
     <ReaderKit manager={manager}/>
-    <div className="readerCards">{(["nmap","nuclei"] as const).map(source=>{
+    <div className="readerCards">{readerSources.map(source=>{
       const info=sources[source], rows=readers.filter(r=>r.source===source);
       const Icon=source==="nmap"?FileCode2:FileJson2;
       return <Link key={source} className={"box readerCard "+source} to={base(source)}>
         <div className="rLine"><span className="formatIcon"><Icon/></span><strong>{info.format}</strong></div>
-        <div><h2>{info.name}</h2><h3>{t(info.title)}</h3></div>
+        <div><h2>{t(info.name)}</h2><h3>{t(info.title)}</h3></div>
         <p>{t(info.description)}</p>
         <div className="rLine"><span>{rows.length?rows.filter(r=>r.active).length+" "+t("of")+" "+rows.length+" "+t("enabled"):t("No readers registered")}</span>
           <strong>{t("Open library")} <ArrowRight/></strong></div>
@@ -95,7 +95,7 @@ function Review({source,reader,row,versions,manage,ask}:{source:Source;reader:Re
 export function ReadingLibrary({session}:{session:Session}){
   const t=useText();
   const {source:route}=useParams();
-  const source=route==="nmap"||route==="nuclei"?route:undefined;
+  const source=isSource(route)?route:undefined;
   const [params]=useSearchParams();
   const {key,state}=useLocation();
   const navigate=useNavigate();
@@ -132,14 +132,14 @@ export function ReadingLibrary({session}:{session:Session}){
   const all=data.readers.filter(r=>r.source===source);
   function saved(ref:string){
     set(undefined);ask(undefined);filter("");
-    if(action==="register")open(link(source!,ref));
+    if(action==="register")open(link(source!,ref,undefined,"new"));
     else if(action==="toggle")refresh(v=>v+1);
     else if(reader)open(link(source!,reader.id,ref));
   }
   return <section className={"readerUI "+source}>
     <Link className="rBack" to="/integrations"><ChevronLeft/>{t("File readers")}</Link>
     <div className="heading">
-      <div><h1>{info.name} · {t(info.title)}</h1><p>{t((manager?"Configure how analysts read ":"Reading settings for ")+info.format+" results")}</p></div>
+      <div><h1>{t(info.name)} · {t(info.title)}</h1><p>{t((manager?"Configure how analysts read ":"Reading settings for ")+info.format+" results")}</p></div>
       {!editor&&<div className="actions">
         <button aria-label={t("Refresh library")} onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
         {manager&&<button data-register onClick={()=>ask("register")}><Plus/>{t("Register reader")}</button>}
@@ -171,7 +171,7 @@ export function ReadingLibrary({session}:{session:Session}){
             <Health reader={reader}/>
             {!editor&&(manager?<div className="kitTools profileEntry">
               <div><strong>{t("Reader settings ·")} {source}{t(".json · up to 64 KiB")}</strong>
-                <small>{t("Use the Kashif template below.")} {source==="nmap"?t("Zenmap profiles and XML reports"):t("Nuclei YAML templates and JSONL reports")} {t("are not accepted here.")}</small></div>
+                <small>{t("Use the Kashif template below.")} {source==="csv"?t("CSV reports"):source==="nmap"?t("Zenmap profiles and XML reports"):t("Nuclei YAML templates and JSONL reports")} {t("are not accepted here.")}</small></div>
               <Link className="button primary" data-import-profile state={{focusImport:true}}
                 to={link(source,reader.id,draft?.id,draft?"edit":"new")}><Upload/>{t("Import profile JSON")}</Link>
               <SampleLink source={source} profile/>

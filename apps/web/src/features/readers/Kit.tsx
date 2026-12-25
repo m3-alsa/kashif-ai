@@ -5,7 +5,7 @@ import findings from "../../../../../tests/fixtures/d08-1-e07.jsonl?raw";
 import {packages,sources,type Source,type ProfileInput,compatible} from "./library";
 import "./kit.css";
 
-export const samples={nmap:inventory,nuclei:findings};
+export const samples={csv:"address,status\n192.0.2.10,up\n192.0.2.11,down\n",nmap:inventory,nuclei:findings};
 export function starter(source:Source):ProfileInput{
   const pkg=packages[source];
   return {...pkg,defaults:pkg.defaults.map(pair=>({...pair,value:pair.key==="missing_fields"?"reject":
@@ -47,8 +47,8 @@ export function ReaderKit({manager}:{manager:boolean}){
   const t=useText();
   return <section className="kitPanel" aria-label={t("Reader downloads")}>
     <div><strong>{manager?t("Reader templates & example results"):t("Example results")}</strong>
-      <small>{manager?t("Download a JSON template, then open its library to import settings. XML and JSONL are sample reports."):t("Upload XML or JSONL from Evidence inside a test engagement.")}</small></div>
-    <SampleLink source="nmap"/><SampleLink source="nuclei"/>
-    {manager&&<><SampleLink source="nmap" profile/><SampleLink source="nuclei" profile/></>}
+      <small>{manager?t("Download a JSON template, then open its library to import settings. XML, JSONL and CSV are sample reports."):t("Upload XML, JSONL or CSV from Evidence inside a test engagement.")}</small></div>
+    <SampleLink source="nmap"/><SampleLink source="nuclei"/><SampleLink source="csv"/>
+    {manager&&<><SampleLink source="nmap" profile/><SampleLink source="nuclei" profile/><SampleLink source="csv" profile/></>}
   </section>;
 }

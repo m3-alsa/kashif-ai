@@ -102,7 +102,7 @@ export function ReadAction({receipt,source,period,row,verified,blocked,queued,re
   const info=sources[source];
   return <div className="readAction">
     {profiles?.length?<div className="readForm">
-      <label>{info.name} · {info.format} {t("reader")}<select data-profile-choice="" disabled={!!intent||!!status}
+      <label>{t(info.name)} · {info.format} {t("reader")}<select data-profile-choice="" disabled={!!intent||!!status}
         value={choice} onChange={e=>choose(e.target.value)}>
         <option value="">{t("Choose a published reader")}</option>
         {profiles.map(({name,profile:p})=>{
@@ -116,7 +116,7 @@ export function ReadAction({receipt,source,period,row,verified,blocked,queued,re
         <Play/> {intent?t("Resume request"):!verified?t("Prepare & read"):row?.input_id?t("Read independently"):row?t("Read again"):t("Read file")}
       </button>
       <small role="status">{t(status||(verified?"Verified copy ready.":"A working copy will be verified first."))} {t("Review and apply the results separately.")}</small>
-    </div>:profiles?<p>{t("No published")} {info.name} {t("reader fits this file. Ask a manager to check the reader and size limit in File readers.")}</p>:
+    </div>:profiles?<p>{t("No published")} {t(info.name)} {t("reader fits this file. Ask a manager to check the reader and size limit in File readers.")}</p>:
       !error&&<p role="status">{t("Checking published readers…")}</p>}
     {error&&<p role="alert">{t(error)}</p>}
     {!profiles?.length&&(error||profiles)&&<button onClick={()=>{fail("");offer(undefined);reload(n=>n+1);}}>{t("Check readers again")}</button>}

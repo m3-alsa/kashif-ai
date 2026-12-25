@@ -4,7 +4,7 @@ import {Link,useSearchParams} from "react-router";
 import {BookOpenCheck,CheckCircle2,GitCompare,History,RefreshCw} from "lucide-react";
 import type {Comparison,ObservationPage,Reading,Receipt} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
-import {label,time,type Source} from "../readers/library";
+import {readerFor,label,time,type Source} from "../readers/library";
 import {Changes} from "./Changes";
 import {ReadAction} from "./ReadAction";
 import {selectReading} from "../workspace/navigation";
@@ -12,7 +12,7 @@ import "./readings.css";
 
 type Props={receipt:Receipt;period:string;analyst:boolean;original:boolean;verified:boolean;
   copying:boolean;lock:(busy:boolean)=>void;refresh:()=>void};
-const family:Partial<Record<string,Source>>={"application/xml":"nmap","application/x-ndjson":"nuclei"};
+
 
 function problem(e:unknown){
   if(e instanceof Fault&&e.problem.code==="invalid_transition")return "Check the working copy, reader availability and publication status.";
@@ -116,7 +116,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
         !comp&&(partial||row.state==="complete")&&<button data-compare="" disabled={busy} onClick={decide}><GitCompare/> {t("Compare with current")}</button>}
     </div>
     <small>{t("Reading")} {row.id.slice(0,8)} · {row.attempt_id?t("Attempt")+" "+row.attempt_id.slice(0,8):t("Independent reading")} {t("· Context")} {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {t(time(row.started_at))}</small>
-    {row.applied&&source&&<p data-reading-guide>{source==="nmap"
+    {row.applied&&source&&<p data-reading-guide>{source==="csv"?t("Applied CSV rows update assets. They do not create findings."):source==="nmap"
       ?t("This reading updates the asset and service inventory. An open port alone is not a vulnerability.")
       :t("View the findings linked to this reading and review their supporting evidence.")}</p>}
     {partial&&!row.applied&&<p data-partial-notice="">{t("This reading has gaps and has not been applied. An analyst must compare it with the current reading, accept the gaps and record a reason.")}</p>}
@@ -124,6 +124,8 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
     {row.state==="running"&&<p role="status">{t("Waiting for the isolated reader…")}</p>}
     {row.issues.length>0&&<div className="readIssues">
       <strong>{row.state==="failed"?t("Reading blocked"):t("Partial reading")} · {row.issues.length} {row.issues.length===1?t("issue"):t("issues")}</strong>
+      {source==="csv"&&row.issues.some(i=>["invalid_record","invalid_document"].includes(i.code))&&
+        <p>{t("Asset CSV · address and status only. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
       {row.issues.map((issue,i)=>issue.code==="row_limit"?<div key={i}>
         <p>{issue.path==="file"?t("This reading exceeded its observation limit."):<><code>{issue.path}</code> · {t(issue.message)}</>} {t("No observations were saved.")}</p>
         <p>{source==="nmap"?t("Each host and each port count separately when services are included."):""}
@@ -154,7 +156,7 @@ export function Readings({receipt,period,analyst,original,verified,copying,lock,
   const [history,set]=useState<Reading[]>();
   const [reopen,open]=useState("");
   const [error,fail]=useState(""),[tick,reload]=useState(0),[pending,track]=useState("");
-  const path="receipts/"+receipt.id+"/readings",source=family[receipt.media_type];
+  const path="receipts/"+receipt.id+"/readings",source=readerFor(receipt.media_type);
   const selected=params.get("reading");
   const row=history&&selectReading(history,params);
   const reread=!!row&&reopen===row.id;
@@ -199,7 +201,7 @@ export function Readings({receipt,period,analyst,original,verified,copying,lock,
     </div>
     {error&&<p role="alert">{t(error)}</p>}
     <div hidden={!!row&&!reread}>
-    {analyst&&(!source?<p>{t("CSV is stored as evidence only. Upload Nmap XML or Nuclei JSONL to read results.")}</p>:
+    {analyst&&(!source?<p>{t("No compatible reader for this file.")}</p>:
       !original?<p role="alert">{t("A verified original is required before reading.")}</p>:
       <ReadAction key={source+":"+selected} revision={tick} receipt={receipt} source={source} period={period} row={row}
         verified={verified} refresh={refresh} blocked={!history||!!pending||invalid||copying||row?.state==="running"}

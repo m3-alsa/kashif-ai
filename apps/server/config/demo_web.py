@@ -9,7 +9,7 @@ WEB = Path(__file__).resolve().parents[2] / "web" / "dist"
 PAGES = frozenset("""
 login accounts audit password dictionary knowledge engagements components storage followups
 findings submissions reports assets files workspace monitor composer integrations
-integrations/nmap integrations/nuclei sample readiness
+integrations/nmap integrations/nuclei integrations/csv sample readiness
 """.split())
 TYPES = {".ico": "image/x-icon", ".png": "image/png", ".html": "text/html; charset=utf-8",
          ".css": "text/css", ".js": "text/javascript"}

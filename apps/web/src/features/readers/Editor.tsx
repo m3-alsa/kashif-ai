@@ -52,6 +52,11 @@ function useSave({period,saved}:WriteProps) {
 export function Sample({source,value}:{source:Source;value:ProfileInput|Profile}) {
   const t=useText();
   const option=(name:string)=>value.defaults.find(pair=>pair.key===name)?.value;
+  if(source==="csv")return <section className="samplePreview">
+    <h3><FileSearch/> {t("Synthetic preview")}</h3>
+    <code dir="ltr">{["address","status"].join(option("delimiter")===";"?";":",")}</code>
+    <p>{t("One IP per row. Status must be up, down or unknown. Only these two columns are accepted.")}</p>
+  </section>;
   const xml=source==="nmap";
   const sample=xml?'<host><status state="up"/></host>':'{"template-id":"sample-02"}';
   const skip=xml?option("missing_fields")==="flag":option("invalid_lines")==="partial_review";

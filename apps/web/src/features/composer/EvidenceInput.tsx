@@ -70,7 +70,7 @@ function Picker({job,source,file,show,denied,link,locked}:Props&{link:(file:Evid
         set([created,...batches]);pick(created.id);
       }})}>{t("New batch")}</button>
       {batch&&<button type="button" data-inline-upload disabled={locked}
-        onClick={()=>show({mode:"upload",batch,accept:source==="nmap"?".xml":".jsonl",
+        onClick={()=>show({mode:"upload",batch,accept:sources[source].extension,
           saved:(_,details)=>link({...details!.receipt!,batch})})}>{t("Upload")} {sources[source].format} {t("results")}</button>}
     </div>
     {batch&&<ReceiptList key={batch.id} {...{batch,source,period,link,denied,locked}}/>}
@@ -93,7 +93,7 @@ function ReceiptList({batch,source,period,link,denied,locked}:{
     }).catch(e=>{if(!stale){if(deniedAccess(e))denied();else fail(true);wait(false);}});
     return ()=>{stale=true;};
   },[batch.id,cursor,period]);
-  const items=page?.items.filter(r=>r.batch_id===batch.id&&r.media_type===(source==="nmap"?"application/xml":"application/x-ndjson"));
+  const items=page?.items.filter(r=>r.batch_id===batch.id&&r.media_type===sources[source].media);
   return <>
     {items?.length?<label>{t("Saved receipt")}<select name="receipt" disabled={locked} value="" onChange={e=>{
       const row=items.find(r=>r.id===e.target.value);

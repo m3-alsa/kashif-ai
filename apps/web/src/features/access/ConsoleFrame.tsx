@@ -1,3 +1,4 @@
+import {readerSources} from "../readers/library";
 import {WorkspaceSlot} from "../shell/WorkspacePanel";
 import {DisplaySettings,Language,ThemeToggle,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
@@ -93,9 +94,9 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
       }
       return list;
     }
-    if(parent==="/integrations")return ["nmap","nuclei"].map(source=>{
+    if(parent==="/integrations")return readerSources.map(source=>{
       const to=parent+"/"+source;
-      return {name:source==="nmap"?"Nmap XML":"Nuclei JSONL",to,current:pathname===to};
+      return {name:source==="nmap"?"Nmap XML":source==="csv"?"CSV":"Nuclei JSONL",to,current:pathname===to};
     });
     if(parent==="/accounts")return ["manager","analyst","reviewer"].map(role=>({
       name:role[0].toUpperCase()+role.slice(1)+"s",to:parent+"?role="+role,

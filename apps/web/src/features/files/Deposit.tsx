@@ -6,7 +6,7 @@ import {api,Fault,explain} from "../access/api";
 
 export type DepositResult={batch?:string;receipt?:string;job?:string};
 type Props={mode:"batch"|"upload"|"copy"; engagement:string; period:string; batch?:Batch; receipt?:Receipt;
-  embedded?:boolean;uploadNext?:boolean;accept?:".xml"|".jsonl";close:()=>void;
+  embedded?:boolean;uploadNext?:boolean;accept?:".xml"|".jsonl"|".csv";close:()=>void;
   saved:(result:DepositResult,details?:{batch?:Batch;receipt?:Receipt})=>void};
 
 // React Router allows one blocker. A containing draft owns its own navigation guard.
@@ -43,7 +43,7 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
   const invalid=file&&(!file.size||file.size>16777216||
     !(accept?[accept]:[".xml",".jsonl",".csv"]).some(ext=>file.name.toLowerCase().endsWith(ext)));
   const hint=file?.name.toLowerCase().endsWith(".xml")?"Nmap XML":
-    file?.name.toLowerCase().endsWith(".jsonl")?"Nuclei JSONL":"CSV · storage only";
+    file?.name.toLowerCase().endsWith(".jsonl")?"Nuclei JSONL":"CSV";
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     if(busy||invalid)return;
@@ -104,6 +104,7 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
         <p>{t("Batch")} <strong>{batch?.reference}</strong> · {accept??t("XML, JSONL or CSV")} {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
         <label>{t("Choose one file")}<input required type="file" accept={accept??".xml,.jsonl,.csv"} name="file"
           onChange={e=>choose(e.target.files?.[0])}/></label>
+        {file&&!invalid&&hint==="CSV"&&<p>{t("Asset CSV · address and status only. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
         {file&&<p role={invalid?"alert":"status"}>{file.name} · {formatCount(file.size)} {t("bytes")}
           {invalid?t("· Check the extension and choose a non-empty file within the size limit."):` · ${t("Expected")} ${t(hint)}. ${t("Contents will be checked on upload.")}`}</p>}
       </>:<>
