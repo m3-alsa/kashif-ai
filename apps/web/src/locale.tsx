@@ -4,6 +4,9 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "dependency":"تبعية",
+  "service":"خدمة",
+  "result":"نتيجة",
   "Check for unfinished text":"راجع الحقول التي قد تكون غير مكتملة",
   "Attached templates":"القوالب المرفقة",
   "Replace files":"استبدال الملفات",

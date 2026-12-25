@@ -72,7 +72,12 @@ async function run(){
     await wait("[data-asset-node]");
     await click("[data-table-mode]");
     await wait("[data-relation-table]");
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval("[data-relation-table]",el=>el.innerText),/تبعية/);
     await click("[data-relation-source]");
+    await wait("[data-observation-detail] strong");
+    assert.match(await page.$eval("[data-observation-detail] strong",el=>el.innerText),/خدمة/);
+    await page.select(".appBar [data-language]","en");
     await wait("[data-observation-detail]");
     await page.goto(start+"&asset="+id(80));
     await wait("[data-missing-asset]");

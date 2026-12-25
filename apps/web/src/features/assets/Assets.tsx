@@ -33,7 +33,7 @@ function ObservationDetail({id,period,field,close}:{id:string;period:string;fiel
     <h2 ref={heading} tabIndex={-1}>{t("Source observation")}</h2>
     {failed?<p role="alert">{t("Observation unavailable. Check your assignment.")}</p>:!record?
       <p role="status">{t("Verifying source…")}</p>:<>
-        <strong>{record.kind} · #{record.ordinal}</strong>
+        <strong>{t(record.kind)} · #{record.ordinal}</strong>
         <p><code>{record.locator}</code></p>
         <small>{t("Observed")} · {date(record.observed_at)??t("Not recorded")}</small>
         {record.normalized.map(pair=><div className="atField" data-match={field===pair.key} key={pair.key}>
@@ -51,7 +51,7 @@ function Relations({rows,names,inspect}:{rows:Relation[];names:Map<string,string
       <thead><tr><th>{t("From → To")}</th><th>{t("Type")}</th><th>{t("Basis")}</th><th>{t("Sources")}</th></tr></thead>
       <tbody>{rows.map(row=><tr key={row.id}>
         <td>{names.get(row.from_asset_id)} <ArrowRight/> {names.get(row.to_asset_id)}</td>
-        <td>{row.kind}</td><td><strong>{t(row.state)}</strong></td>
+        <td>{t(row.kind)}</td><td><strong>{t(row.state)}</strong></td>
         <td>{row.sources.map(id=><button data-relation-source key={id} onClick={()=>inspect(id)}>
           <BookOpen/>{short(id)}</button>)}</td>
       </tr>)}</tbody>
@@ -170,7 +170,7 @@ function InventoryPage(scope:Reference){
   const view=query.get("view");
   const table=view==="table"||(!view&&assets.length>100);
   const zoom=Math.min(200,Math.max(50,Number(query.get("zoom"))||100));
-  const rows=assets.filter(a=>[a.display_name,a.kind,a.id].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
+  const rows=assets.filter(a=>[a.display_name,a.kind,t(a.kind),a.id].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
   const selected=target?rows.find(a=>a.id===target):rows[0];
   // Derive the window from the selection, so back/forward and bookmarks agree.
   const size=25;

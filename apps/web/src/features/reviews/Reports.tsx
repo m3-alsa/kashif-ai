@@ -324,7 +324,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
               </>:section==="Assets and Services"?<>
                 <p>{t("Assets")} {overview.assets} {t("· Services")} {overview.services} {t("· Relationships")} {overview.relations}</p>
                 {preview.inventory?.map((asset,i)=><p key={i}>{asset.name} · {asset.services.join(", ")||t("Not established")}</p>)}
-                {preview.links?.map((edge,i)=><p key={i}>{edge.source} · {edge.kind} · {edge.target}</p>)}
+                {preview.links?.map((edge,i)=><p key={i}><bdi>{edge.source}</bdi> · {t(edge.kind)} · <bdi>{edge.target}</bdi></p>)}
               </>:section==="Evidence Index"?<EvidenceIndex items={items} overview={overview}/>:
                 <p>{t("From the accepted submission ·")} {short(row.snapshot_id)}</p>}
           </details>)}

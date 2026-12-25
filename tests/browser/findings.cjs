@@ -190,6 +190,7 @@ async function run(){
     await click("[data-finding]");
     await wait("[data-source]");
     assert.match(await page.$eval(".frDetail",el=>el.innerText),/مصادر الحقول/);
+    assert.match(await page.$eval("[data-origin-batch]",el=>el.innerText),/مكتملة/);
     await fits();
     await page.select(".appBar [data-language]","en");
     await page.goto(start+"&focus=urgent");
