@@ -13,6 +13,7 @@ import {Assistance} from "./Assistance";
 import {FrozenSources,useFrozenSources,verifySubmission} from "./FrozenSources";
 import {useLeaveGuard} from "./ReviewPanel";
 import "./submissions.css";
+import {Studio} from "./Studio";
 import "./reports.css";
 
 type Scope={id:string;period:string;role:string};
@@ -172,7 +173,8 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
     saved.recommendations.some(r=>notes[r.item_id]?.trim()!==r.body);
   const blocked=busy||!!job;
   const [pending,guard]=useState(false);
-  useLeaveGuard(busy,changed||pending);
+  const [studio,openStudio]=useState<"summary"|"action">();
+  useLeaveGuard(busy,changed||pending||!!studio);
   const action=useRef(false);
   async function perform(kind:"save"|"preview"|"issue"){
     if(action.current||job)return;
@@ -207,10 +209,10 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   }
 
   useEffect(()=>{
-    if(!changed||blocked||error||preview||!text.trim())return;
+    if(studio||!changed||blocked||error||preview||!text.trim())return;
     const timer=window.setTimeout(()=>void perform("save"),4500);
     return ()=>window.clearTimeout(timer);
-  },[text,notes,changed,blocked,error,preview]);
+  },[text,notes,changed,blocked,error,preview,studio]);
 
   useEffect(()=>{
     if(!job)return;
@@ -235,10 +237,17 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
 
   return <>
     {error&&<p role="alert">{t(error)}</p>}
+    {studio&&<Studio initial={studio==="summary"?text:notes[item.item_id]??""} count={items.length}
+      summary={summary} finding={studio==="action"?item.title:undefined} close={()=>openStudio(undefined)}
+      apply={value=>{
+        if(studio==="summary")write(value);else annotate({...notes,[item.item_id]:value});
+        openStudio(undefined);
+      }}/>}
     <div className="rvGrid rvWriter">
       <article className="rvCard">
         <h2>{saved.correction_id?t("Replacement draft"):t("Report editor")} <small>{busy?t("Checking…"):changed?t("Unsaved"):t("Revision")+" "+saved.version}</small></h2>
         <div className="rvScroll rvEdit">
+          {!preview&&!assisting&&<button data-open-studio="summary" disabled={blocked} onClick={()=>openStudio("summary")}><FileText/>{t("Templates and expanded editor")}</button>}
           <label>{t("Executive summary")}
             <textarea data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview||assisting} value={text}
               onChange={e=>write(e.target.value)} placeholder={t("Summarize the impact, coverage and limitations in English.")}/>
@@ -301,6 +310,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
           </label>
           {item&&<>
             <p>{item.values.filter(v=>["severity","verdict","priority"].includes(v.key)).map(v=>valueLabel(v,t)).join(" · ")} · {item.evidence.length} {item.evidence.length===1?t("citation"):t("citations")}</p>
+            <button data-open-studio="action" disabled={blocked} onClick={()=>openStudio("action")}><FileText/>{t("Templates and expanded editor")}</button>
             <label>{saved.recommendations.some(r=>r.item_id===item.item_id&&r.provenance==="assisted"&&r.body===notes[item.item_id])
               ?t("Reviewed suggestion"):t("Manual recommendation")}
               <textarea data-action value={notes[item.item_id]??""} rows={5} maxLength={4000} disabled={blocked}
