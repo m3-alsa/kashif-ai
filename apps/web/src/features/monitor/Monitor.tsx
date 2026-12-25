@@ -6,7 +6,7 @@ import {Activity,ArrowLeft,ArrowUpDown,CheckCircle2,ChevronRight,ClipboardList,F
 import type {Attempt,Delta,Session} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
 import {policies} from "../composer/data";
-import {available,captions,group,groups,intent,name,reason,stamp,terminal,title,type Intent,type Row,type Run} from "./data";
+import {available,captions,group,groups,intent,name,reason,reasonLabel,stamp,terminal,title,type Intent,type Row,type Run} from "./data";
 import {Control} from "./Control";
 import {useJob} from "../live/channel";
 import {FollowLink} from "../workspace/FollowLink";
@@ -85,7 +85,7 @@ function Board({id,period,caseId,analyst}:Route){
   const byId=new Map(run.rows.map(item=>[item.id,item]));
   const query=search.trim().toLowerCase();
   const rows=run.rows.filter(r=>(filter==="all"||group(r)===filter)&&
-    (!query||[name(r),r.state,translate(title(r.state)),reason(r,byId),reason(r,byId,translate),"#"+r.position]
+    (!query||[name(r),translate(name(r)),r.state,translate(title(r.state)),reason(r,byId),reason(r,byId,translate),"#"+r.position]
       .join(" ").toLowerCase().includes(query)));
   if(reverse)rows.reverse();
   const row=rows.find(r=>r.id===selected)??rows[0];
@@ -126,7 +126,7 @@ function Board({id,period,caseId,analyst}:Route){
           <th>{t("Status")}</th><th>{run.scenario==="evidence"?t("Files"):t("Sample blocks")}</th><th>{t("Depends on")}</th><th/></tr></thead>
           <tbody>{rows.map(r=><tr key={r.id} data-position={r.position} aria-selected={r===row} onClick={()=>change({operation:r.id})}>
             <td><button className="mSelect" aria-pressed={r===row}>{r.source==="nmap"?<FileCode2/>:<FileJson2/>}
-              <span dir="ltr">#{r.position} · {name(r)}</span></button></td>
+              <span dir="ltr">#{r.position} · {t(name(r))}</span></button></td>
             <td><span className={"mPill "+group(r)}>{r.reason==="unknown"?t("Unknown"):t(title(r.state))}</span>
               {r.reason&&<small>{reason(r,byId,t)}</small>}</td>
             <td>{r.total?<><progress max={r.total} value={r.done}/><small dir="ltr">{r.done} / {r.total}</small></>:"—"}</td>
@@ -136,7 +136,7 @@ function Board({id,period,caseId,analyst}:Route){
       {row&&<aside className="mCard" data-details={row.position}>
         <div className="mHeading"><h2><ClipboardList/> <span>{t("Operation #")}{row.position}</span></h2>
           <span className={"mPill "+group(row)}>{t(title(row.state))}</span></div>
-        <div className="mBody"><strong>{name(row)}</strong>
+        <div className="mBody"><strong>{t(name(row))}</strong>
           <p>{reason(row,byId,t)||t(run.scenario==="evidence"?"Saved file":"Sample blocks committed")}{row.total>0&&<> · <bdi dir="ltr">{row.done} / {row.total}</bdi></>}</p>
           <div className="mActions">{actions(row)}</div>
           <h3>{t("Attempts")}</h3>
@@ -146,7 +146,7 @@ function Board({id,period,caseId,analyst}:Route){
     </div>:tab==="Decisions"?<div className="mCard"><div className="mHeading"><h2>{t("Last 30 decisions")}</h2></div>
       {!run.decisions.length&&<p className="mEmpty">{t("No interventions recorded.")}</p>}
       {run.decisions.map(d=><div className="mLog" key={d.id}><time>{stamp(d.at)}</time>
-        <strong>{t(title(d.action))} · {d.operation_id?"#"+byId.get(d.operation_id)?.position:t("Task")}</strong>
+        <strong>{t(d.action==="reconcile"?captions.reconcile:title(d.action))} · {d.operation_id?"#"+byId.get(d.operation_id)?.position:t("Task")}</strong>
         <span><bdi>{d.actor}</bdi> · <bdi>{d.reason}</bdi></span></div>)}</div>:
       <Events run={run} period={period}/>}
     {request&&<Control request={request} run={run} period={period} close={msg=>{
@@ -185,7 +185,7 @@ function Attempts({row,period,run}:{row:Row;period:string;run:Run}){
       row.state==="paused"?<Pause/>:<Activity/>}
     <div><strong>#{a.number} · {a.outcome==="running"?t(title(row.state)):t(title(a.outcome))}</strong>
       <small>{a.ended_at?stamp(a.started_at)+" – "+stamp(a.ended_at):t("Started ")+stamp(a.started_at)}</small>
-      {a.reason&&<p>{t(a.reason)}</p>}
+      {a.reason&&<p><bdi>{a.reason}</bdi></p>}
       <div className="mActions">
         <FollowLink id={"monitor-attempt-"+a.id} data-attempt-link to={link}>{t("Attempt details")}</FollowLink>
         {reading&&<FollowLink id={"monitor-reading-"+a.id} data-monitor-reading to={reading}>{t("Inspect reading")}</FollowLink>}
@@ -205,6 +205,6 @@ function Events({run,period}:{run:Run;period:string}){
   return <div className="mCard"><div className="mHeading"><h2>{t("Latest 50 job events")}</h2></div>
     {!delta?<p className="mEmpty">{t("Checking job events…")}</p>:delta.mode==="snapshot"?<p className="mEmpty">{t("History unavailable. Current state ·")} {delta.snapshot?.state&&t(title(delta.snapshot.state))}</p>:
       delta?.events.slice().reverse().map(e=><div key={e.event_id} className="mLog"><time>{stamp(e.occurred_at)}</time>
-        <strong>#{e.sequence} · {t(title(e.data.reason_code??e.category))}</strong><span>{t(title(e.data.state))}</span></div>)}
+        <strong>#{e.sequence} · {t(reasonLabel(e.data.reason_code??e.category))}</strong><span>{t(title(e.data.state))}</span></div>)}
   </div>;
 }

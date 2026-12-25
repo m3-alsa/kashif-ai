@@ -61,5 +61,19 @@ for(const name of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith(".t
   }
   check(file);
 }
+// These workflow enums appear via title(code), outside literal JSX checks.
+const contracts=parse("../../../docs/api/contracts.d.ts");
+for(const [model,field] of Object.entries({Task:"state",Operation:"state",Attempt:"outcome",Output:"state",Reading:"state"})){
+  const definition=contracts.statements.find(s=>ts.isTypeAliasDeclaration(s)&&s.name.text===model);
+  const values=definition.type.members.find(m=>m.name.text===field).type.types;
+  for(const entry of values){
+    const key=entry.literal.text.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
+    const label=model==="Reading"&&key!=="Running"?"Reading "+key.toLowerCase():key;
+    if(!keys.has(label)){
+      console.error(model,field,"missing",label);
+      failures++;
+    }
+  }
+}
 if(failures)process.exitCode=1;
-else console.log("PASS static JSX copy and literal translation keys");
+else console.log("PASS static JSX, literal keys and workflow contract labels");

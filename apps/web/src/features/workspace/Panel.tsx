@@ -48,7 +48,7 @@ export function Panel({board,row,pin,index,change,outside}:Props){
         <dt>{t("Profile")}</dt><dd>{row.profile?"v"+row.profile:t("Unknown")} · {row.release??t("Unknown reader")}</dd>
         <dt>{t("Operation progress")}</dt><dd>{row.total&&row.done!==null?<><bdi dir="ltr">{row.done} / {row.total}</bdi> {t(row.sample?"blocks":"files")}</>:t("Not measured")}</dd>
         <dt>{t("Last event")}</dt><dd>{t(when(a?.updated))}</dd>
-        <dt>{t("Attempt reason")}</dt><dd>{a?.reason?t(title(a.reason)):"—"}</dd>
+        <dt>{t("Attempt reason")}</dt><dd>{a?.reason?<bdi>{a.reason}</bdi>:"—"}</dd>
         <dt>{t("Next step")}</dt><dd>{t(String(cells.next))}</dd></dl></>}
       {tab==="timeline"&&(a?<ol>{[[a.started,"Attempt started"],[a.updated,"Last job event"],[a.ended,status&&title(status)]].map(([at,label],i)=>
         at&&<li key={i}><Clock3/>{label&&t(label)}<time dateTime={at}>{t(when(at))}</time></li>)}</ol>:<p>{t("No attempts recorded.")}</p>)}

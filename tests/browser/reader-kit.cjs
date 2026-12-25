@@ -96,14 +96,14 @@ async function run(){
         "auth/session":{user:{role,display_name:"Dana Lee"},period_id:period},"auth/csrf":{csrf_token:"test"},
         ["tasks/"+taskId+"/monitor"]:{id:taskId,engagement_id:id,name:"Office review",number:5,
           scenario:"normal",policy:"wait",state:"running",version:3,last_seq:9,job_id:id,decisions:[],
-          rows:Array.from({length:40},(_,i)=>({id:"row"+i,source:i%2?"nuclei":"nmap",
+          rows:Array.from({length:40},(_,i)=>({id:"row"+i,source:i===2?"csv":i%2?"nuclei":"nmap",
             position:i+1,state:i?"queued":"running",done:i?0:2,total:4,parents:i?["row0"]:[],reason:i?"dependency":null,version:1}))},
         preferences:{theme:"light",density:"comfortable",version:1,pinned:[],
           columns:["operation","state","progress","attempt","updated","next","activity"],widths:[226,140,140,140,172,140,140]},
         [base+"/workspace"]:{id,period_id:period,name:job.name,rows:role==="manager"?[]:Array.from({length:25},(_,i)=>({
           id:"op"+i,task_id:taskId,task_name:"Office review",task_number:5,position:i+1,
-          source:i%2?"nuclei":"nmap",sample:true,state:i?"completed":"running",done:i?4:2,total:4,
-          health:{active:true,readiness:"ready",stale:false,measured_at:i?"2026-02-01T12:00:00Z":"2026-01-31T12:00:00Z"},profile:1,release:"catalog-1.0",attempts:[{id:"attempt"+i,number:1,outcome:i?"completed":"running",
+          source:i%2?"nuclei":"nmap",sample:true,state:i===2?"waiting":i?"completed":"running",reason:i===2?"backoff":null,done:i===2?1:i?4:2,total:4,
+          health:{active:true,readiness:"ready",stale:false,measured_at:i?"2026-02-01T12:00:00Z":"2026-01-31T12:00:00Z"},profile:1,release:"catalog-1.0",attempts:[{id:"attempt"+i,number:1,reason:i===0?"review_ticket_A":null,outcome:i===2?"failed":i?"completed":"running",
           started:"2026-02-01T12:00:00Z",updated:"2026-02-01T12:01:00Z",ended:i?"2026-02-01T12:01:00Z":null,
           output_id:"preview"+i,outputs:[]}]}))},
         [base]:job,[base+"/scope"]:{limits:["Training office"],exclusions:["Production"]},
@@ -153,6 +153,8 @@ async function run(){
     assert.match(await page.$eval(".wDesk h1",e=>e.innerText),/مساحة العمليات/);
     assert.equal(new URL(page.url()).searchParams.get("panes"),panes);
     assert.match(await page.$eval('[data-slot="1"] .wBody',e=>e.innerText),/بدء المحاولة/);
+    assert.match(await page.$eval('[data-operation="op2"]',e=>e.innerText),/إعادة المحاولة بعد 5 ثوانٍ/);
+    assert.match(await page.$eval('[data-slot="0"] .wBody',e=>e.innerText),/review_ticket_A/);
     if(process.env.CAPTURE_ENTRY)await page.screenshot({path:".local/workspace-ar.png"});
     assert.ok(await page.evaluate(()=>[...document.querySelectorAll(".wPanel")].every(el=>{
       const rect=el.getBoundingClientRect();
@@ -193,6 +195,7 @@ async function run(){
     await wait("[data-monitor=running]");
     await page.select(".appBar [data-language]","ar");
     assert.match(await page.$eval(".mMetrics",e=>e.innerText),/جميع العمليات/);
+    assert.match(await page.$eval('[data-position="3"]',e=>e.innerText),/CSV/);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1),"monitor overflow");
     assert.equal(await page.$eval(".mScroll progress + small",el=>getComputedStyle(el).direction),"ltr");
     assert.ok(await page.$eval(".mScroll",el=>{
@@ -448,8 +451,8 @@ async function run(){
     assert.ok(task.rows.every(row=>row.inputs[0].receipt_id==="file"));
     await click('[aria-label="File readers sections"]');
     await click('.railChildren a[href="/integrations/csv"]');
-    await wait('[download="office.csv"]');
-    assert.match(decodeURIComponent(await page.$eval('[download="office.csv"]',el=>el.href)),/address,status/);
+    const csvLink=await page.waitForFunction(()=>document.querySelector('[download="office.csv"]')?.href,{timeout:9000});
+    assert.match(decodeURIComponent(await csvLink.jsonValue()),/address,status/);
     await click('.railChildren a[href="/integrations/nuclei"]');
     await wait('[download="office.jsonl"]');
     assert.equal(await page.$("[data-import-profile]"),null);

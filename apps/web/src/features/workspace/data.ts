@@ -1,7 +1,7 @@
 import type {Attempt,Layout,Operation,Window as Pin,Output} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
 import {translate} from "../../locale";
-import {title} from "../monitor/data";
+import {name as source,reasonLabel,title} from "../monitor/data";
 
 export type {Layout,Pin};
 export type HistoryItem=Pick<Attempt,"id"|"number"|"outcome"|"reason">&{
@@ -33,7 +33,7 @@ export async function preferences(){
   try{return await api<Layout>("preferences");}
   catch(error){if(error instanceof Fault&&error.problem.code==="not_found")return defaults;throw error;}
 }
-export const source=(r:Item)=>r.source==="nmap"?"Nmap XML":r.source==="csv"?"CSV":r.source==="nuclei"?"Nuclei JSONL":"Unassigned";
+export {source};
 export const when=(s?:string|null)=>s&&Number.isFinite(Date.parse(s))?new Date(s).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB",{
   month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}):"Unknown";
 export const tag=(r:Item)=>"#"+r.task_number+"."+r.position;
@@ -57,7 +57,7 @@ export function values(r:Item){
     next:stage==="draft"?"Open draft":r.reason==="unknown"?"Check receipt":r.state==="failed"?"Review failure":
       r.state==="paused"?"Review pause":stage==="gap"?"Review gap":stage==="done"?"View history":"Monitor",
     activity:stage==="draft"?"Preparation":r.sample?"Training":"File reading",stage:title(stage),
-    reason:r.reason?title(r.reason):null,release:r.release,profile:r.profile,host,service,
+    reason:r.reason?reasonLabel(r.reason):null,release:r.release,profile:r.profile,host,service,
     outputs:a?r.sample?title(fixture(a).state):a.outputs.length:null,
     health:r.health?r.health.active?(r.health.stale?"Stale":title(r.health.readiness)):"Disabled":null,
     checked:r.health?.measured_at??null,
