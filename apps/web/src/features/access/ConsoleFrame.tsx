@@ -131,7 +131,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
     })}</>;
   }
   const menu=(compact:boolean)=><>
-    <div className="appBrand"><Link to="/" aria-label="kashif AI home"><img src="/logo.png" alt="kashif AI"/><img className="appMark" src="/mark.png" alt=""/></Link>
+    <div className="appBrand"><Link to="/" aria-label={t("kashif AI home")}><img src="/logo.png" alt="kashif AI"/><img className="appMark" src="/mark.png" alt=""/></Link>
       {compact&&<button className="icon" aria-label={t("Close navigation")} onClick={()=>drawer.current?.close()}><X/></button>}</div>
     <nav data-app-nav aria-label={t("Platform")}>
       {group("Workspace",work)}

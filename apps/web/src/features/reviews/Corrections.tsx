@@ -51,9 +51,9 @@ export function Corrections({row,period,editions,manager,url,refresh}:Props){
           <textarea value={reason} disabled={busy} maxLength={4000} rows={3} onChange={e=>write(e.target.value)}/>
         </label>}
         {pending&&manager&&<small>{t("Cancellation discards the correction draft and leaves the issued report intact.")}</small>}
-        {error&&<p role="alert">{error}</p>}
+        {error&&<p role="alert">{t(error)}</p>}
         {value.filter(r=>r.state!=="pending").map(r=><details key={r.id}>
-          <summary>r{edition(r.previous_id)?.revision} {r.replacement_id&&" → r"+edition(r.replacement_id)?.revision} · {r.state}</summary>
+          <summary>r{edition(r.previous_id)?.revision} {r.replacement_id&&" → r"+edition(r.replacement_id)?.revision} · {t(r.state)}</summary>
           <p dir="auto">{r.reason}</p>
           {r.cancellation_reason&&<p dir="auto">{r.cancellation_reason}</p>}
           <code>{t("Original ·")} {edition(r.previous_id)?.sha256}</code>

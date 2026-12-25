@@ -54,7 +54,7 @@ function Desk({scope}:{scope:Scope}){
     <div className="rvBar"><FileText/><h1>{t("Submissions")}</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
       {!!releases.length&&<select aria-label={t("Version")} value={selected?.id??""} onChange={e=>switchTo(e.target.value)}>
         {canEdit&&<option value="">{t("Working draft")}</option>}
-        {releases.map(r=><option key={r.id} value={r.id}>{t("Version")} {r.number} · {r.state}</option>)}
+        {releases.map(r=><option key={r.id} value={r.id}>{t("Version")} {r.number} · {t(r.state)}</option>)}
       </select>}</div>
     {selected?<Frozen key={selected.id} version={selected} previous={releases.find(r=>r.number===selected.number-1)} scope={scope} refresh={()=>refresh(n=>n+1)}/>:
       canEdit?<Editor scope={scope} previous={latest} sent={()=>refresh(n=>n+1)}/>:
@@ -66,15 +66,15 @@ function Overview({data}:{data:SubmissionOverview}){
   const t=useText();
   return <div className="rvOverview">
     <div className="rvStats">{(["assets","services","relations","findings","occurrences"] as const).map(k=>
-      <div key={k}><b>{data[k]}</b>{k}</div>)}</div>
+      <div key={k}><b>{data[k]}</b>{t(k)}</div>)}</div>
     <details open><summary>{t("Scope & exclusions")}</summary>
-      <p>{data.scope.limits.join(" · ")}</p><small>{t("Excluded ·")} {data.scope.exclusions.join(" · ")||"None"}</small></details>
+      <p>{data.scope.limits.join(" · ")}</p><small>{t("Excluded ·")} {data.scope.exclusions.join(" · ")||t("None")}</small></details>
     <details><summary>{t("Activity ·")} {data.tasks.length} {t("tasks,")} {data.operations.length} {t("operations,")} {data.attempts.length} {t("attempts")}</summary>
-      {data.tasks.map(task=><article key={task.id}><strong>#{task.number} · {task.name} · {task.state}</strong>
+      {data.tasks.map(task=><article key={task.id}><strong>#{task.number} · {task.name} · {t(task.state)}</strong>
         <small>{stamp(task.created_at)}</small>
-        {data.operations.filter(o=>o.task_id===task.id).map(o=><p key={o.id}>{o.position} · {o.source} · {o.state} {o.reason}
+        {data.operations.filter(o=>o.task_id===task.id).map(o=><p key={o.id}>{o.position} · {o.source} · {t(o.state)} {o.reason}
           {data.attempts.filter(a=>a.operation_id===o.id).map(a=>
-            <small key={a.id}>{t("Attempt")} {a.number} · {stamp(a.started_at)} · {a.outcome}</small>)}</p>)}</article>)}</details>
+            <small key={a.id}>{t("Attempt")} {a.number} · {stamp(a.started_at)} · {a.outcome&&t(a.outcome)}</small>)}</p>)}</article>)}</details>
     <details open><summary>{t("Cited evidence ·")} {data.receipts.length}</summary>
       {data.receipts.map(r=><article key={r.id}><strong>EV-{String(r.number).padStart(3,"0")} · {r.original_name}</strong>
         <code>{r.sha256}</code></article>)}</details>
@@ -95,7 +95,7 @@ function Frozen({version,scope,previous,refresh}:{version:Submission;previous?:S
   if(!value)return <p>{t("Verifying submitted evidence…")}</p>;
   const {meta,items}=value;
   return <div className="rvGrid" data-frozen>
-    <article className="rvCard"><h2><FileCheck2/>{t("Version")} {version.number} · {meta.submission.state}</h2>
+    <article className="rvCard"><h2><FileCheck2/>{t("Version")} {version.number} · {t(meta.submission.state)}</h2>
       <div className="rvScroll"><small>{t("Submitted")} {stamp(version.submitted_at)}</small>
         <code>{version.sha256}</code>
         {meta.blockers.map((problem,i)=><p key={i} role="alert">{problem.message}</p>)}
@@ -171,7 +171,7 @@ function Work({correction,draft,rows,path,period,sent}:Props){
   }
   const filtered=rows.filter(r=>r.title.toLowerCase().includes(term.trim().toLowerCase()));
   return <>
-    {error&&<div role="alert">{error}</div>}
+    {error&&<div role="alert">{t(error)}</div>}
     <div className="rvGrid">
       <article className="rvCard">
         <h2>{t("Working draft")} <small>{dirty?t("Unsaved"):saved.version?"Saved · v"+saved.version:t("New")}</small></h2>
@@ -197,7 +197,7 @@ function Work({correction,draft,rows,path,period,sent}:Props){
           <details><summary>{t("Selected findings")}</summary>{preview.selected.map(r=>
             <p key={r.id}>{r.title} · {r.severity} · {r.verdict}</p>)}</details>
         </div>
-        <div className="rvActions"><span>{t("Reviewer ·")} {preview.overview.reviewer||"Unassigned"}</span>
+        <div className="rvActions"><span>{t("Reviewer ·")} {preview.overview.reviewer||t("No reviewer assigned")}</span>
           <button data-submit-draft className="rvPrimary" disabled={busy||!!preview.issues.length}
             onClick={()=>perform("submissions")}><Send/>{t("Submit version")}</button></div>
       </article>:<article className="rvCard">

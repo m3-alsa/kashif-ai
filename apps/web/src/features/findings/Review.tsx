@@ -143,7 +143,7 @@ export function Review({row,scope,occurrence,analyst,reload,children}:Props){
               {lookup.value.map(r=><option value={r.id} key={r.id}>{r.source} · {r.external_key} · v{r.revision}</option>)}
             </select>)}
           {chosen&&<details open><summary>{t("Review reference fields")}</summary>
-            <small>{t("Reference severity ·")} {chosen.values.find(v=>v.key==="severity")?.value||"Unknown"}</small>
+            <small>{t("Reference severity ·")} {chosen.values.find(v=>v.key==="severity")?.value||t("Unknown")}</small>
             {chosen.values.filter(v=>v.value).map(v=><p key={v.key}><b>{v.key}</b> · {v.value}</p>)}</details>}
           </>}
           {log.failed?<p role="alert">{t("Could not verify history.")}</p>:log.value?.length===0?<small>{t("No reference linked.")}</small>:

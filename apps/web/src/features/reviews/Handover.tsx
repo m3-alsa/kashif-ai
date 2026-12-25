@@ -82,7 +82,7 @@ export function Handover({job,report,edition,refresh}:Props){
       </div>
       {notice&&<small role="status">{t(notice)}</small>}
       <div className="rvActions"><Link to={"/engagements?case="+job.id}>{t("Authorizations")}</Link>
-        <button disabled={busy} onClick={()=>{if(!dirty||window.confirm("Discard unsaved changes?")){mark(false);refresh();}}}>{t("Refresh")}</button></div>
+        <button disabled={busy} onClick={()=>{if(!dirty||window.confirm(t("Discard unsaved changes?"))){mark(false);refresh();}}}>{t("Refresh")}</button></div>
     </article>
     <article className="rvCard" onChange={e=>{if((e.target as HTMLElement).closest("form"))mark(true);}}>
       {error&&<p role="alert">{t(error)}</p>}
@@ -160,7 +160,7 @@ function Staff({required,people,policies,period,dirty,clear,...actions}:ActionPr
     <h2><Users/> {t("Follow-up assignments")} <small>{required.length} {t("confirmed")}</small></h2>
     <div className="rvScroll rvEdit">
       {item?<><label>{t("Finding")}<select data-need value={selected} onChange={e=>{
-        if(!dirty||window.confirm("Discard unsaved changes?")){clear();pick(e.target.value);}
+        if(!dirty||window.confirm(t("Discard unsaved changes?"))){clear();pick(e.target.value);}
       }}>{required.map(r=><option key={r.finding_id} value={r.finding_id}>
         {r.owner_assigned&&r.reviewer_assigned?"✓ ":""}{r.title} · {t(r.severity)} · {r.finding_id.slice(0,8)}
       </option>)}</select></label>

@@ -23,7 +23,7 @@ export function Assistance({report,period,editor,items,initial,back,update,guard
   const success=active?.state==="succeeded";
   const title=(id:string)=>{
     const index=items.findIndex(r=>r.item_id===id);
-    return "F-"+String(index+1).padStart(3,"0")+" · "+(items[index]?.title??"Unknown item");
+    return "F-"+String(index+1).padStart(3,"0")+" · "+(items[index]?.title??t("Unknown item"));
   };
   useEffect(()=>guard(busy||!!edit),[busy,edit,guard]);
   useEffect(()=>{
@@ -68,7 +68,7 @@ export function Assistance({report,period,editor,items,initial,back,update,guard
   }
   function choose(entry:SuggestionItem,choice:Choice["choice"]){
     const prior=editor.recommendations.find(r=>r.item_id===entry.item_id);
-    if(choice!=="rejected"&&prior&&!window.confirm("Replace the existing recommendation for this finding?"))return;
+    if(choice!=="rejected"&&prior&&!window.confirm(t("Replace the existing recommendation for this finding?")))return;
     const data:Choice={choice,report_version:editor.version,...(choice==="edited"?{body:edit!.body.trim()}:{})};
     void run("suggestion-items/"+entry.id+"/choice",data,entry.version);
   }
@@ -76,20 +76,20 @@ export function Assistance({report,period,editor,items,initial,back,update,guard
     <h2><Cpu/>{t("Local assistant")} <small>{active?.model_release??status?.model_release}</small></h2>
     <div className="rvScroll">
       <div className="rvModel" role="status">
-        <strong>{success?t("Review proposals"):working?"Request "+active.state:
+        <strong>{success?t("Review proposals"):working?t("Request")+" "+t(active.state):
           !status?.enabled?t("Disabled by manager"):status.ready?t("Model available"):t("Model unavailable")}</strong>
         <button disabled={busy||!!edit} onClick={()=>run()}><RefreshCw/>{t("Refresh")}</button>
       </div>
-      {error&&<p role="alert">{error}</p>}
+      {error&&<p role="alert">{t(error)}</p>}
       {!history?<p>{t("Checking request history…")}</p>:success?entries.map(entry=>{
         const pending=entry.choice==="pending";
         return <section className="rvProposal" data-choice={entry.choice} key={entry.id}>
           <h3>{title(entry.item_id)}</h3>
-          <small>{t("Local suggestion ·")} {entry.choice}</small>
+          <small>{t("Local suggestion ·")} {t(entry.choice)}</small>
           <details><summary>{t("Evidence and saved text")}</summary>
             {items.find(i=>i.item_id===entry.item_id)?.evidence.map((e,i)=>
               <p key={i}>{e.field} · {e.locator}</p>)}
-            <p dir="auto">{editor.recommendations.find(r=>r.item_id===entry.item_id)?.body??"No saved recommendation"}</p>
+            <p dir="auto">{editor.recommendations.find(r=>r.item_id===entry.item_id)?.body??t("No saved recommendation")}</p>
           </details>
           {edit?.id===entry.id?<textarea aria-label={t("Edited recommendation")} rows={5} maxLength={4000}
             disabled={busy} value={edit.body} onChange={e=>change({...edit,body:e.target.value})}/>:<p dir="auto">{entry.proposal}</p>}
@@ -103,7 +103,7 @@ export function Assistance({report,period,editor,items,initial,back,update,guard
           </div>)}
         </section>;
       }):working?<p>{t("The model is preparing guidance. Return to manual editing at any time. Your report stays unchanged until you apply a proposal.")}</p>:<>
-        {active&&<p>{t("Last request ·")} {active.state}{t(". The saved report is unchanged.")}</p>}
+        {active&&<p>{t("Last request ·")} {t(active.state)}{t(". The saved report is unchanged.")}</p>}
         <p>{t("Choose up to four findings for one successful request. Only temporary IDs, categories, severity and verdicts go to LM Studio.")}</p>
         {items.map(r=><label key={r.item_id} className="rvRow">
           <input type="checkbox" checked={selected.includes(r.item_id)} disabled={busy||(!selected.includes(r.item_id)&&selected.length>=4)}
@@ -116,10 +116,10 @@ export function Assistance({report,period,editor,items,initial,back,update,guard
         <small>{t("Use the manual editor. This decision already has a successful request.")}</small>
       </details>}
       {!!history?.length&&<details><summary>{t("Recent requests")}</summary>{history.map(r=>
-        <p key={r.id}>{r.state} · {r.model_release} · {r.id.slice(0,8)}</p>)}</details>}
+        <p key={r.id}>{t(r.state)} · {r.model_release} · {r.id.slice(0,8)}</p>)}</details>}
     </div>
     <div className="rvActions">
-      <button data-manual disabled={busy} onClick={()=>{if(!edit||window.confirm("Discard the edited suggestion?"))back();}}>{t("Manual editor")}</button>
+      <button data-manual disabled={busy} onClick={()=>{if(!edit||window.confirm(t("Discard the edited suggestion?")))back();}}>{t("Manual editor")}</button>
       {working?<button data-cancel-assist disabled={busy} onClick={()=>run("suggestions/"+active.id+"/cancel",
         {reason:"Cancelled by reviewer"},active.version)}>{t("Cancel request")}</button>:success?
         <strong>{entries.filter(r=>r.choice==="pending").length} {t("pending")}</strong>:

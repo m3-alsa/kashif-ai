@@ -1,0 +1,51 @@
+const fs=require("node:fs");
+const path=require("node:path");
+const ts=require("../../apps/web/node_modules/typescript");
+const root=path.resolve(__dirname,"../../apps/web/src");
+function parse(name){
+  return ts.createSourceFile(name,fs.readFileSync(path.join(root,name),"utf8"),ts.ScriptTarget.Latest,true);
+}
+const dictionary=parse("locale.tsx").statements.flatMap(s=>ts.isVariableStatement(s)?s.declarationList.declarations:[])
+  .find(d=>d.name.text==="ar").initializer;
+const keys=new Set(dictionary.properties.map(p=>p.name.text));
+const attributes=new Set(["title","placeholder","alt","aria-label","aria-description"]);
+// Product names, protocol identifiers, examples and stable record prefixes stay literal.
+// Never exempt a missing translation key even when it matches a technical label.
+const exceptions=new Set([
+  "English","kashif AI","name@example.org","OpenAPI","OpenAPI JSON","API","CSV",
+  "Nmap","Nuclei","SHA-256","SHA-256 ·","· SHA-256","MiB","Asia/Riyadh",
+  "host.status","host.address","template-id","matched-at","kashif-recovery-",
+  "F-","EV-","v","· v","r","· r","P","SA","A","B",
+]);
+let failures=0;
+for(const name of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith(".tsx"))){
+  const file=parse(name);
+  function check(node){
+    let kind;
+    if(ts.isJsxText(node))kind="literal";
+    if(ts.isStringLiteral(node)){
+      let branch=node;
+      // Follow rendered alternatives, excluding conditions and comparison operands.
+      while((ts.isConditionalExpression(branch.parent)&&branch!==branch.parent.condition)||
+        (ts.isBinaryExpression(branch.parent)&&branch===branch.parent.right&&
+          [ts.SyntaxKind.BarBarToken,ts.SyntaxKind.QuestionQuestionToken,ts.SyntaxKind.AmpersandAmpersandToken]
+            .includes(branch.parent.operatorToken.kind)))branch=branch.parent;
+      const parent=branch.parent;
+      if(ts.isCallExpression(parent)&&parent.expression.getText(file)==="t"&&!keys.has(node.text))kind="missing";
+      if(ts.isCallExpression(parent)&&parent.expression.getText(file)==="window.confirm")kind="dialog";
+      if(ts.isJsxAttribute(parent)&&attributes.has(parent.name.text))kind="attribute";
+      if(ts.isJsxExpression(parent)&&(!ts.isJsxAttribute(parent.parent)||attributes.has(parent.parent.name.text)))kind="expression";
+    }
+    if(kind){
+      const text=node.text.trim();
+      if(/[a-z]/i.test(text)&&(kind==="missing"||!exceptions.has(text))){
+        console.error(name+":"+(file.getLineAndCharacterOfPosition(node.getStart(file)).line+1),kind,text);
+        failures++;
+      }
+    }
+    ts.forEachChild(node,check);
+  }
+  check(file);
+}
+if(failures)process.exitCode=1;
+else console.log("PASS static JSX copy and literal translation keys");

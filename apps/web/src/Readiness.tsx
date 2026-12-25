@@ -1,3 +1,4 @@
+import {useText} from "./locale";
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
 
@@ -46,19 +47,20 @@ export function useReadiness() {
 }
 
 export function Readiness() {
+  const t=useText();
   const {status, checkedAt, refresh} = useOutletContext<ReturnType<typeof useReadiness>>();
 
   return (
     <main>
       <section className="box readiness">
-        <small className="eyebrow">Local API · PostgreSQL</small>
-        <h1 tabIndex={-1}>System readiness</h1>
-        <p role="status" className={status}>{messages[status]}</p>
-        <p>This checks the API and database only. A manager can check component health in Components. Verify processing with a test file before a review.</p>
+        <small className="eyebrow">{t("Local API · PostgreSQL")}</small>
+        <h1 tabIndex={-1}>{t("System readiness")}</h1>
+        <p role="status" className={status}>{t(messages[status])}</p>
+        <p>{t("This checks the API and database only. A manager can check component health in Components. Verify processing with a test file before a review.")}</p>
         <footer className="actions">
-          <span>{status !== "checking" && "Last check · " + checkedAt}</span>
+          <span>{status !== "checking" && t("Last check")+" · " + checkedAt}</span>
           <button className="primary" disabled={status === "checking"} onClick={refresh}>
-            Check again
+            {t("Check again")}
           </button>
         </footer>
       </section>

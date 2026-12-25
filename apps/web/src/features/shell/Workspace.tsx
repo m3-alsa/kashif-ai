@@ -117,8 +117,8 @@ export function Workspace() {
     return <>
       <div className="brand"><Link to={list} aria-label={t("kashif AI findings")}>
         <img src={prefs.collapsed && !isMobile ? "/mark.png" : "/logo.png"} alt="kashif AI"/>
-      </Link>{isMobile && <button className="icon" aria-label="Close navigation" onClick={()=>setMobile(false)}><X/></button>}</div>
-      <nav aria-label="Analyst">
+      </Link>{isMobile && <button className="icon" aria-label={t("Close navigation")} onClick={()=>setMobile(false)}><X/></button>}</div>
+      <nav aria-label={t("Analyst")}>
         <Link className="client" to={base} title={t("Cedar Trading · Engagement 142")}>
           <Building2/><span>{t("Cedar Trading")}<small>{t("Engagement 142")}</small></span><ChevronRight/>
         </Link>

@@ -244,7 +244,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
                 {preview.partial?.map((note,i)=><p key={i}>{t("Partial ·")} {note}</p>)}
               </>:section==="Assets and Services"?<>
                 <p>{t("Assets")} {overview.assets} {t("· Services")} {overview.services} {t("· Relationships")} {overview.relations}</p>
-                {preview.inventory?.map((asset,i)=><p key={i}>{asset.name} · {asset.services.join(", ")||"Not established"}</p>)}
+                {preview.inventory?.map((asset,i)=><p key={i}>{asset.name} · {asset.services.join(", ")||t("Not established")}</p>)}
                 {preview.links?.map((edge,i)=><p key={i}>{edge.source} · {edge.kind} · {edge.target}</p>)}
               </>:section==="Evidence Index"?overview.receipts.map(file=>
                 <p key={file.id}>EV-{String(file.number).padStart(3,"0")} · {file.original_name}<code>{file.sha256}</code></p>):

@@ -25,12 +25,13 @@ export function Feedback({decision,items}:Evidence & {decision:Decision}){
 
 /** Shared leave guard for the draft and unsubmitted reviewer notes. */
 export function useLeaveGuard(busy:boolean,dirty:boolean){
+  const t=useText();
   const blocker=useBlocker(busy||dirty);
   useEffect(()=>{
     if(blocker.state==="blocked"){
-      if(!busy&&window.confirm("Discard unsaved changes?"))blocker.proceed();else blocker.reset();
+      if(!busy&&window.confirm(t("Discard unsaved changes?")))blocker.proceed();else blocker.reset();
     }
-  },[busy,blocker]);
+  },[busy,blocker,t]);
   useEffect(()=>{
     if(!dirty&&!busy)return;
     const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=true;};
@@ -135,7 +136,7 @@ export function ReviewPanel({meta,items,period,reviewer,decision,refresh}:Props)
             onChange={e=>annotate({...notes,[item.item_id]:e.target.value})}/></label>)}
       </>}
     </div>
-    {error&&<div role="alert">{error}</div>}
+    {error&&<div role="alert">{t(error)}</div>}
     {pending&&<div className="rvActions">{mode==="items"?<>
       <button data-return onClick={()=>change("return")}><CornerUpLeft/>{t("Return for changes")}</button>
       {!meta.can_accept?<button onClick={refresh} disabled={unsaved}>{t("Recheck evidence")}</button>:
