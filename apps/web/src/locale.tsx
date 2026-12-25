@@ -4,6 +4,10 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "No file operations yet.":"لا توجد عمليات ملفات بعد.",
+  "View staged tasks":"عرض المهام المرحلية",
+  "The API responded. No worker measurement in the last 90 seconds. Check the processing worker. This page refreshes every 30 seconds.":"استجاب الخادم. لم يصل قياس من العامل خلال آخر 90 ثانية. تحقّق من تشغيل عامل المعالجة. تتحدّث الصفحة كل 30 ثانية.",
+  "Waiting for the first worker measurement. Check that the processing worker is running.":"بانتظار أول قياس من العامل. تأكد من تشغيل عامل المعالجة.",
   "line ":"السطر ",
   "Before change":"قبل التغيير",
   "After change":"بعد التغيير",

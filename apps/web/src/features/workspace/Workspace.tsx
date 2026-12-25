@@ -181,7 +181,7 @@ function Desk({board:b,layout,edit,session,deny}:Props){
             <option value="">{t("All tasks")}</option>{[...tasks].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
           <button data-clear onClick={clear}>{t("Clear")}</button>
         </div>
-        {!ledger.length?<div className="wEmpty">{training?t("No training runs yet."):t("No file operations yet. Start a draft in Staged tasks.")}</div>:
+        {!ledger.length?<div className="wEmpty">{training?t("No training runs yet."):<>{t("No file operations yet.")} <Link to={"/composer"+back}>{t("View staged tasks")}</Link></>}</div>:
         <Grid key={JSON.stringify([mode,axis,sort,desc,filter,search,task])} board={b} rows={rows} layout={shown}
           pins={pins} toggle={toggle} sort={Object.hasOwn(labels,sort)?sort:""} desc={desc}
           order={c=>change({sort:c,dir:c===sort&&!desc?"down":""})} focus={q.get("focus")??""} clear={clear}/>}
@@ -205,7 +205,7 @@ function Desk({board:b,layout,edit,session,deny}:Props){
         return <Panel key={i} index={i} board={b} pin={pin} row={row} outside={!rows.includes(row)}
           change={next=>update(next?pins.map((p,j)=>i===j?next:p):pins.filter((_,j)=>i!==j),next?"":row.id)}/>;
       })}
-      {pins.length<2&&!solo&&<div className="wEmpty">{pins.length?t("Pin a second operation to compare attempts."):t("Pin an operation to inspect its status, timeline and outputs.")}</div>}
+      {ledger.length>0&&pins.length<2&&!solo&&<div className="wEmpty">{pins.length?t("Pin a second operation to compare attempts."):t("Pin an operation to inspect its status, timeline and outputs.")}</div>}
     </div>
     {config&&<Columns layout={layout} set={customize} close={()=>configure(false)}/>}
   </section>;

@@ -20,10 +20,13 @@ function Capacity({stats:s}:{stats:Diagnostics}){
       <div key={title}><small>{t(title)}</small><strong>{n==null?t("Unavailable"):n.toFixed(1)+"%"}</strong>
         {n!=null&&<meter aria-label={t(title)} min={0} max={100} high={90} low={75} optimum={25} value={n}/>}</div>)}
     <div><small>{t("Evidence disk free")}</small><strong>{s.free_bytes==null?t("Unavailable"):(s.free_bytes/2**30).toFixed(2)+" GiB"}</strong></div>
-    <div><small>{t("Oldest ready job")}</small><strong>{s.wait_seconds==null?"—":s.wait_seconds+" s"}</strong></div>
+    <div><small>{t("Oldest ready job")}</small><strong>{s.wait_seconds==null?"—":<bdi>{s.wait_seconds} {t("seconds")}</bdi>}</strong></div>
     <div role="status"><strong>{t(({normal:"Normal",limited:"Limited",paused:"Paused",unknown:"No fresh reading"})[mode])}</strong>
       <small>{t(({normal:"Normal processing cadence",limited:"Heavy work checked every 5 s",paused:"New heavy work held",unknown:"Check the worker and refresh"})[mode])}</small>
     </div>
+    {mode==="unknown"&&<small className="cpMissing">{s.sampled_at
+      ?t("The API responded. No worker measurement in the last 90 seconds. Check the processing worker. This page refreshes every 30 seconds.")
+      :t("Waiting for the first worker measurement. Check that the processing worker is running.")}</small>}
   </section>;
 }
 
