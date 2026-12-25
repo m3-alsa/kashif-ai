@@ -1,6 +1,6 @@
 import {valueLabel} from "./findingLabels";
 import {useText} from "../../locale";
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {BookOpen,CheckCircle2,Download,Eye,FileText,Save} from "lucide-react";
 import type {Accepted,Edition,Editor,Engagement,FrozenItem,Job,Report,ReportInput,ReportPreview,SnapshotView,Submission} from "../../../../../docs/api/contracts";
@@ -10,6 +10,7 @@ import {short,stamp,useResult} from "../findings/data";
 import {Corrections} from "./Corrections";
 import {Handover} from "./Handover";
 import {Assistance} from "./Assistance";
+import {FrozenSources,useFrozenSources,verifySubmission} from "./FrozenSources";
 import {useLeaveGuard} from "./ReviewPanel";
 import "./submissions.css";
 import "./reports.css";
@@ -56,12 +57,13 @@ function Desk({id,period,role}:Scope){
         api<Editor>("reports/"+row.id+"/editor",{period}),all<FrozenItem>(route+"/items",period,signal),
         api<SnapshotView>(route,{period})
       ]);
+      verifySubmission(approved,meta.submission);
       if(editor.correction_id!==row.correction_id)throw Error();
       work={editor,items,meta};
     }
     return {engagement,row,work,edition,list};
   });
-  if(failed)return <p role="alert">{t("Report unavailable.")} <Link to="/engagements">{t("Check your assignment")}</Link></p>;
+  if(failed)return <p role="alert" data-report-unavailable="">{t("Report unavailable.")} <Link to="/engagements">{t("Check your assignment")}</Link></p>;
   if(!value)return <p role="status">{t("Checking report access…")}</p>;
   const {engagement,row,work,edition}=value;
   const back="/submissions?"+new URLSearchParams({case:id,period});
@@ -119,9 +121,35 @@ function FileLink({row,edition,period}:{row:Report;edition:Edition;period:string
   </div>;
 }
 
+const findingCode=(index:number)=>"F-"+String(index+1).padStart(3,"0");
+
+/** Match Word numbering by frozen ordinal. Multiple fields can cite one location. */
+function EvidenceIndex({items,overview}:{items:FrozenItem[];overview:SnapshotView["overview"]}){
+  const locations=useMemo(()=>{
+    const groups=new Map<string,Set<string>>();
+    items.forEach((item,index)=>{
+      for(const source of item.evidence){
+        const entries=groups.get(source.receipt_id)??new Set<string>();
+        entries.add(findingCode(index)+" · "+source.locator);
+        groups.set(source.receipt_id,entries);
+      }
+    });
+    return groups;
+  },[items]);
+  return <>{overview.receipts.map(file=>
+    <article key={file.id} className="reportReceipt">
+      <details open>
+        <summary><bdi>EV-{String(file.number).padStart(3,"0")}</bdi> · <bdi>{file.original_name}</bdi></summary>
+        <code dir="ltr">{file.sha256}</code>
+        <ul>{Array.from(locations.get(file.id)??[]).sort().map(loc=><li key={loc}><bdi>{loc}</bdi></li>)}</ul>
+      </details>
+    </article>)}</>;
+}
+
 function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period:string;refresh:()=>void}){
   const t=useText();
   const {summary,overview}=meta;
+  const sources=useFrozenSources(meta);
   const path="reports/"+row.id;
   const [assisting,assist]=useState(false);
   const [text,write]=useState(editor.working_text??"");
@@ -232,11 +260,11 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         <div className="rvScroll">
           {preview.issues.map(issue=><p key={issue.path} role="alert">{t(issue.message)}</p>)}
           <p>{row.reference} · {items.length} {t("items ·")} {recommendations.length} {t("recommendations")}</p>
-          {preview.sections.map((section,i)=><details key={section} open={i===0}>
+          {preview.sections.map((section,i)=><details key={section} data-report-index={section==="Evidence Index"?"":undefined} open={i===0}>
             <summary>{t(section)}</summary>
             {i===0?<p>{text}</p>:section==="Recommendations"?recommendations.map(r=>
               <p key={r.item_id}>{items.find(v=>v.item_id===r.item_id)?.title} · {r.body}</p>):
-              section==="Findings"?items.map(it=><p key={it.item_id}>{it.title}</p>):
+              section==="Findings"?items.map((it,i)=><p key={it.item_id}><bdi>{findingCode(i)}</bdi> · <bdi>{it.title}</bdi></p>):
               section==="Scope and Coverage"?<>
                 <p>{t("Included ·")} {overview.scope.limits.join(" · ")}</p>
                 <p>{t("Excluded ·")} {overview.scope.exclusions.join(" · ")||t("None")}</p>
@@ -247,8 +275,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
                 <p>{t("Assets")} {overview.assets} {t("· Services")} {overview.services} {t("· Relationships")} {overview.relations}</p>
                 {preview.inventory?.map((asset,i)=><p key={i}>{asset.name} · {asset.services.join(", ")||t("Not established")}</p>)}
                 {preview.links?.map((edge,i)=><p key={i}>{edge.source} · {edge.kind} · {edge.target}</p>)}
-              </>:section==="Evidence Index"?overview.receipts.map(file=>
-                <p key={file.id}>EV-{String(file.number).padStart(3,"0")} · {file.original_name}<code>{file.sha256}</code></p>):
+              </>:section==="Evidence Index"?<EvidenceIndex items={items} overview={overview}/>:
                 <p>{t("From the accepted submission ·")} {short(row.snapshot_id)}</p>}
           </details>)}
           <code>{preview.preview_digest}</code>
@@ -269,7 +296,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         <div className="rvScroll rvEdit">
           <label>{t("Accepted finding")}
             <select aria-label={t("Accepted finding")} value={index} onChange={e=>choose(Number(e.target.value))}>
-              {items.map((r,i)=><option key={r.item_id} value={i}>{notes[r.item_id]?.trim()?"✓ ":""}F-{String(i+1).padStart(3,"0")} · {r.title}</option>)}
+              {items.map((r,i)=><option key={r.item_id} value={i}>{notes[r.item_id]?.trim()?"✓ ":""}{findingCode(i)} · {r.title}</option>)}
             </select>
           </label>
           {item&&<>
@@ -279,7 +306,10 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
               <textarea data-action value={notes[item.item_id]??""} rows={5} maxLength={4000} disabled={blocked}
                 onChange={e=>annotate({...notes,[item.item_id]:e.target.value})} placeholder={t("Describe the recommended action and verification.")}/>
             </label>
-            <details><summary>{t("Source locations")}</summary>{item.evidence.map((e,i)=><p key={i}>{e.field} · {e.locator}</p>)}</details>
+            <details key={item.item_id} data-report-sources="">
+              <summary>{t("Source locations")} · {t("Accepted")} #{meta.submission.number}</summary>
+              <FrozenSources index={sources} item={item}/>
+            </details>
           </>}
         </div>
         <div className="rvActions">

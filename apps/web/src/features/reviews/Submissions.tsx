@@ -9,6 +9,7 @@ import {all} from "../assets/data";
 import {useResult,short,stamp} from "../findings/data";
 import {Feedback,ReviewPanel,useLeaveGuard} from "./ReviewPanel";
 import {CompareSubmission} from "./CompareSubmission";
+import {verifySubmission} from "./FrozenSources";
 import "./submissions.css";
 
 type Scope={id:string;period:string;role:string};
@@ -45,12 +46,17 @@ function Desk({scope}:{scope:Scope}){
   const {job,releases}=result.value;
   const latest=releases[0];
   const canEdit=role==="analyst"&&(!latest||latest.state==="returned");
-  const selected=releases.find(r=>r.id===query.get("version"))??(canEdit?undefined:latest);
+  const selected=query.has("version")?releases.find(r=>r.id===query.get("version")):canEdit?undefined:latest;
   const switchTo=(id?:string)=>{
     const next=new URLSearchParams(query);
     if(id)next.set("version",id);else next.delete("version");
     go(next);
   };
+  if(query.has("version")&&!selected)return <section className="rvCard" data-missing-version="">
+    <p role="alert">{t("Submitted version unavailable.")}</p>
+    {latest?<button data-show-latest="" onClick={()=>switchTo(latest.id)}>{t("Open latest submission")} · {latest.number}</button>:
+      <button onClick={()=>switchTo()}>{t("Submissions")}</button>}
+  </section>;
   return <section className="rvDesk">
     <div className="rvBar"><FileText/><h1>{t("Submissions")}</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
       {!!releases.length&&<select aria-label={t("Version")} value={selected?.id??""} onChange={e=>switchTo(e.target.value)}>
@@ -88,8 +94,10 @@ function Frozen({version,scope,previous,refresh}:{version:Submission;previous?:S
   const path="submissions/"+version.id;
   const {value,failed}=useResult(path,async signal=>{
     const meta=await api<SnapshotView>(path,{period});
+    verifySubmission(version,meta.submission);
     const items=await all<FrozenItem>(path+"/items",period,signal);
     const decision=meta.submission.state==="submitted"?undefined:await api<Decision>(path+"/decision",{period});
+    if(decision&&decision.accepted!==(version.state==="accepted"))throw Error("Decision changed");
     return {meta,items,decision};
   });
   if(failed)return <p role="alert">{t("Submitted version unavailable.")}</p>;

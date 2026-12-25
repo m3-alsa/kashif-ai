@@ -41,6 +41,10 @@ async function run(){
         const id="submissions/"+row.id;
         routes[id]={...routes["submissions/v1"],submission:row,summary:row.summary,can_accept:role==="reviewer"&&row.state==="submitted"};
         routes[id+"/items"]=routes["submissions/v1/items"];
+        if(row.number===2){
+          const original=routes[id+"/items"].items[0];
+          routes[id+"/items"]=of([{...original,evidence:[...original.evidence].reverse()}]);
+        }
         routes[id+"/decision"]=decisions[row.id];
       }
       let data=routes[route]??of([]),status=200;
@@ -148,6 +152,7 @@ async function run(){
     await click("[data-compare-submission]");
     await wait("[data-changes]");
     assert.match(await page.$eval("[data-changes]",e=>e.textContent),/Previous summary/);
+    assert.match(await page.$eval("[data-changes]",e=>e.textContent),/No changes to frozen findings or citations/);
     await click("[data-accept]");
     await click("[data-decide]");
     await wait("[data-report-reference]");
@@ -163,6 +168,11 @@ async function run(){
       assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1 &&
         document.documentElement.scrollWidth<=innerWidth+1));
     }
+    await page.goto(start.replace("analyst","reviewer")+"&version=missing");
+    await wait("[data-missing-version]");
+    assert.equal(await page.$("[data-frozen],[data-report-reference],[data-summary]"),null);
+    await click("[data-show-latest]");
+    await wait("[data-report-reference]");
     assert.deepEqual(errors,[]);
     console.log("D09.1 laptop guard, saved preview, submission and immutable reviewer view with D09.2 return, correction, accept and history OK");
   }finally{await browser.close();}

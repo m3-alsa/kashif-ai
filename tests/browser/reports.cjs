@@ -8,7 +8,7 @@ async function run(){
     const page=await browser.newPage(), errors=[];
     let role="reviewer",editor={version:1,working_text:null,recommendations:[]},issued=false;
     const assistant={enabled:true,ready:true,model_release:"Synthetic local model"};
-    let requests=[],entries=[];
+    let requests=[],entries=[],mismatch=false;
     const start=()=>process.env.WEB_ORIGIN+"/reports?case=one&period="+role;
     const of=items=>({items,total:items.length,next_cursor:null});
     const report={id:"r1",reference:"KAI-2026-017",decision_id:"d1",snapshot_id:"s1",version:1};
@@ -54,9 +54,9 @@ async function run(){
         "engagements/one":{id:"one",period_id:role,client_name:"Cedar Trading",reference:"E07",name:"Annual review"},
         "engagements/one/submissions":of([version]),
         "engagements/one/reports":of([{...report,current_id:issued?"edition":null}]),
-        "submissions/v1":{submission:version,summary:"The assessment covers the finance department.",gaps:[],overview:{findings:25,assets:1,services:4,relations:0,receipts:[],operations:[],scope:{limits:["Office"],exclusions:[]}}},
+        "submissions/v1":{submission:mismatch?{...version,sha256:"0".repeat(64)}:version,summary:"The assessment covers the finance department.",gaps:[],overview:{findings:25,assets:1,services:4,relations:0,receipts:[{id:"ev",number:9,original_name:"review.jsonl",sha256:"a".repeat(64)}],operations:[],tasks:[],attempts:[],scope:{limits:["Office"],exclusions:[]}}},
         "submissions/v1/items":of(Array.from({length:25},(_,i)=>({item_id:"item-"+i,title:"Access policy "+(i+1),
-          values:[{key:"severity",value:"medium"}],evidence:[{locator:"line "+(i+1),field:"title"}]}))),
+          values:[{key:"severity",value:"medium"}],evidence:[{locator:"line "+(i+1),field:"title",receipt_id:"ev",reading_id:"reading-7",observation_id:"obs-"+i,batch_id:"batch-5",job_id:"job-4"}]}))),
         "reports/r1/editor":{...editor,assistant},"reports/r1/preview":{version:editor.version,template_release:r.headers()["accept-language"]==="ar"?"assessment-ar-1":"assessment-en-2",
           preview_digest:"c".repeat(64),issues:[],sections:["Executive Summary","Scope and Coverage","Assets and Services","Findings","Recommendations","Evidence Index"]},
         "reports/r1/issue":{job_id:"j1",state:"queued"},"jobs/j1":{state:"done"},
@@ -68,6 +68,11 @@ async function run(){
     const wait=s=>page.waitForSelector(s,{visible:true,timeout:11000});
     const fits=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1);
     await page.setViewport({width:1280,height:720});
+    mismatch=true;
+    await page.goto(start());
+    await wait("[data-report-unavailable]");
+    assert.equal(await page.$("[data-report-text]"),null);
+    mismatch=false;
     await page.goto(start());
     await wait("[data-report-text]");
     await page.type("[data-report-text]","Manual assessment of office access.");
@@ -75,7 +80,16 @@ async function run(){
     await page.select(".appBar [data-language]","ar");
     assert.match(await page.$eval("[data-save-report]",e=>e.textContent),/حفظ/);
     assert.match(await page.$eval(".rvEdit:has([data-action])",el=>el.innerText),/متوسطة/);
+    await click("[data-report-sources] summary");
+    await wait('[data-citation="obs-0"]');
+    const citation='[data-citation="obs-0"]';
+    assert.match(await page.$eval(citation,e=>e.innerText),/EV-009.*review.jsonl/);
+    await click(citation+" summary");
+    const proof=await page.$eval(citation,e=>e.innerText);
+    for(const value of ["reading-7","obs-0","batch-5","a".repeat(64)])assert.ok(proof.includes(value));
+    assert.ok(await fits());
     await click("[data-next-missing]");
+    assert.equal(await page.$(citation),null);
     assert.equal(await page.$eval(".rvEdit select",e=>e.value),"1");
     assert.ok(await fits());
     await page.select(".appBar [data-language]","en");
@@ -90,6 +104,10 @@ async function run(){
     await click("[data-preview-report]");
     await wait("[data-issue-report]");
     assert.ok((await page.$eval(".rvWriter",e=>e.textContent)).includes("Included · Office"));
+    assert.ok(await fits());
+    await click("[data-report-index] > summary");
+    const index=await page.$eval("[data-report-index]",e=>e.innerText);
+    for(const value of ["EV-009","review.jsonl","F-001","line 1","F-025","line 25"])assert.ok(index.includes(value),value);
     assert.ok(await fits());
     assert.equal(editor.recommendations[0].item_id,"item-0");
     assert.equal(editor.recommendations[0].provenance,"manual");

@@ -5,9 +5,16 @@ import type {Decision,FrozenItem,SnapshotView,Submission} from "../../../../../d
 import {api} from "../access/api";
 import {all} from "../assets/data";
 import {useResult} from "../findings/data";
+import {verifySubmission} from "./FrozenSources";
 import {Feedback} from "./ReviewPanel";
 
 type Props={previous:Submission;period:string;current:SnapshotView;items:FrozenItem[]};
+
+// The API does not assign significance to key order or citation order. Preserve duplicates.
+function evidenceKeys(item:FrozenItem){
+  return item.evidence.map(source=>JSON.stringify(Object.entries(source).sort(([a],[b])=>
+    a===b?0:a<b?-1:1))).sort();
+}
 
 /** A new snapshot assigns new item IDs. Compare only stable occurrences, never titles. */
 function changes(previous:FrozenItem[],current:FrozenItem[],t:(text:string)=>string){
@@ -21,7 +28,8 @@ function changes(previous:FrozenItem[],current:FrozenItem[],t:(text:string)=>str
     const to=new Map(row.values.map(v=>[v.key,v.value]));
     const fields=[...new Set([...from.keys(),...to.keys()])].filter(k=>from.get(k)!==to.get(k));
     if(row.title!==old.title)fields.push("title");
-    if(JSON.stringify(old.evidence)!==JSON.stringify(row.evidence))fields.push("citations");
+    const prior=evidenceKeys(old),next=evidenceKeys(row);
+    if(prior.length!==next.length||prior.some((key,i)=>key!==next[i]))fields.push("citations");
     if(fields.length)diff.push(row.title+" · "+t("Changed")+" "+fields.map(key=>fieldLabel(key,t)).join(", "));
   }
   for(const row of before.values())diff.push(t("Removed")+" · "+row.title);
@@ -45,6 +53,7 @@ function Difference({previous,period,current,items}:Props){
       api<SnapshotView>(path,{period}),api<Decision>(path+"/decision",{period}),
       all<FrozenItem>(path+"/items",period,signal)
     ]);
+    verifySubmission(previous,meta.submission);
     return {meta,decision,rows};
   });
   const diff=useMemo(()=>value?changes(value.rows,items,t):[],[value,items,t]);

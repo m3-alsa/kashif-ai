@@ -1,5 +1,8 @@
 """Official replacement, stale references and failed storage on the isolated worker."""
 from hashlib import sha256
+from io import BytesIO
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 from time import monotonic,sleep
 from uuid import uuid4
 
@@ -19,11 +22,33 @@ def exercise(manager,reviewer,analyst,case,write,delivery):
     initial = report()
     root = "reports/"+initial["id"]
     first = ReportVersion.objects.get(pk=initial["current_id"])
+
+    # Compare the published document with the accepted snapshot, never with live inventory.
+    approved = next(s for s in api(reviewer,case+"/submissions",period=period)["items"]
+                    if s["state"]=="accepted" and s["snapshot_id"]==initial["snapshot_id"])
+    snapshot = "submissions/"+approved["id"]
+    meta = api(reviewer,snapshot,period=period)
+    items = api(reviewer,snapshot+"/items",period=period)["items"]
+    receipts = {r["id"]:r for r in meta["overview"]["receipts"]}
+    check(items and receipts and all(i["evidence"] for i in items), "missing approved evidence")
+
+    def verify_index(content):
+        with ZipFile(BytesIO(content)) as archive:
+            doc = ET.fromstring(archive.read("word/document.xml"))
+        rows = ["".join(row.itertext()) for row in doc.findall(".//{*}tr")]
+        for item in items:
+            for citation in item["evidence"]:
+                file = receipts[citation["receipt_id"]]
+                code = f"EV-{file['number']:03d}"
+                check(any(code in row and file["sha256"] in row for row in rows), "file digest drift")
+                check(any(code in row and citation["locator"] in row for row in rows), "locator drift")
+
     def download(version,expected=200):
         response = reviewer.get("/api/v1/"+root+"/file?version_id="+str(version.pk),secure=True,
                                 headers={"X-Period-ID":period})
         check(response.status_code==expected,"wrong publication status")
         if expected==200:
+            verify_index(response.content)
             check(sha256(response.content).hexdigest()==version.sha256,"report bytes changed")
         else:
             check(not response.content.startswith(b"PK"),"superseded report exposed")
@@ -89,6 +114,9 @@ def exercise(manager,reviewer,analyst,case,write,delivery):
     check(updated.revision==2 and not current["correction_id"],"invalid next revision")
     download(first,404)
     download(updated)
+    check(api(reviewer,snapshot,period=period)["submission"]==meta["submission"] and
+          api(reviewer,snapshot+"/items",period=period)["items"]==items, "approved evidence changed")
+    print("R3 Word: original and corrected editions match accepted receipt hashes and locators OK",flush=True)
     check(api(manager,send)["items"]==[receipt],"receipt changed or auto-delivery")
     check(api(manager,route,period=session)["total"]==2,"history incomplete")
     print("D11.3: cancellation, interrupted storage, successful replacement, superseded bytes denied, receipt retained OK",flush=True)
