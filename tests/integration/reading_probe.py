@@ -178,6 +178,12 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
     submit(hosts,xml,ctx,404)
     partial = wait(lines,submit(lines,lenient,ctx),"partial")
     check(partial["issues"][0]["path"]=="line 2" and partial["count"]==1,"lost rejection")
+    summary = case + "/summary"
+    queue = api(analyst, summary, period=period).get("review_readings", [])
+    check(len(queue)==1 and queue[0]["id"]==partial["id"] and queue[0]["count"]==1,
+          "incomplete or unrelated reading in approval guide")
+    check("review_readings" not in api(reviewer, summary), "reviewer received analyst shortcut")
+    check("review_readings" not in api(analyst, summary+"?severity=high", period=period), "filtered leakage")
     path = "readings/"+partial["id"]
     before = api(analyst,path+"/comparison",period=period)
     check(before["differences"],"no diff")
@@ -190,6 +196,8 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
     check(api(analyst,path+"/apply",body,version=1,period=period,key=token)==selected,"apply replay")
     api(analyst,path+"/apply",body,409,version=1,period=period,key=uuid4())
     candidates = [wait(lines,submit(lines,lenient,ctx),"partial") for _ in range(2)]
+    check(not api(analyst, summary, period=period).get("review_readings"), "replacement advertised as first approval")
+    print("R3 first approval guide: role, period, filters and replacements OK",flush=True)
     def decision(r):
         route = "readings/"+r["id"]
         comp = api(analyst, route+"/comparison",period=period)

@@ -204,8 +204,19 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
         {failed?<p role="alert">{t("Could not load findings. Refresh to retry.")}</p>:!ready?<p role="status">{t("Loading findings…")}</p>:
           !filtered.length?<div className="frEmpty"><h2>{active.length||bookmarked||focus?t("No matching findings"):t("No findings yet")}</h2>
           {!training&&evidence&&!active.length&&!bookmarked&&!focus?<div className="findingGuide">
-            <p>{analyst?t("Reading a file does not publish findings. Nmap updates assets and services. For Nuclei, open the reading, compare it with the current one and apply it after review."):
-              t("No findings have been applied. Ask the assigned analyst to review the Nuclei readings.")}</p>
+            {analyst&&counts?.review_readings?.length?<div className="reviewQueue">
+              <strong>{t("Latest Nuclei readings awaiting review")}</strong>
+              <small>{t("Compare before approval. Observation counts may differ from finding counts.")}</small>
+              {counts.review_readings.map(r=><Link key={r.id} data-reading-review="" to={evidence+"&"+new URLSearchParams({
+                batch:r.batch_id,receipt:r.receipt_id,reading:r.id
+              })}>
+                <span>{t("Receipt")} <bdi>#{r.number}</bdi></span>
+                <span>{t(r.state==="partial"?"Partial reading":"Complete reading")}</span>
+                <span>{r.count} {t("observations")}</span>
+                <strong>{t("Review reading")}</strong>
+              </Link>)}
+            </div>:<p>{analyst?t("Reading a file does not publish findings. Nmap updates assets and services. For Nuclei, open the reading, compare it with the current one and apply it after review."):
+              t("No findings have been applied. Ask the assigned analyst to review the Nuclei readings.")}</p>}
             <Link data-review-evidence to={evidence}>{t("Review evidence")}</Link>
           </div>:<p>{counts?.rows===null?t("No applied reading in this scope. Totals are unknown."):t("Try another filter or check the available evidence.")}</p>}</div>:
           <div className="frScroll"><table aria-label={t("Findings")}><thead><tr>{compact.map(c=>{

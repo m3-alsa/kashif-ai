@@ -35230,6 +35230,49 @@
         ],
         "additionalProperties": false
       },
+      "ReviewReading": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receipt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "receipt_id",
+          "number",
+          "state",
+          "count"
+        ],
+        "additionalProperties": false
+      },
       "Summary": {
         "type": "object",
         "properties": {
@@ -35271,6 +35314,14 @@
           },
           "partial": {
             "type": "boolean"
+          },
+          "review_readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewReading"
+            },
+            "minItems": 0,
+            "maxItems": 500
           }
         },
         "required": [

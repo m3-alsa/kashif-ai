@@ -4,6 +4,10 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Latest Nuclei readings awaiting review":"أحدث قراءات Nuclei بانتظار المراجعة",
+  "Compare before approval. Observation counts may differ from finding counts.":"قارن قبل الاعتماد. قد يختلف عدد المشاهدات عن عدد النتائج.",
+  "Complete reading":"قراءة كاملة",
+  "Review reading":"مراجعة القراءة",
   "Platform theme":"مظهر المنصة",
   "Page defaults":"المظهر الأصلي لكل صفحة",
   "Light mode":"الوضع الفاتح",

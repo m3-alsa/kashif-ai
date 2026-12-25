@@ -85,3 +85,11 @@
 .rg .rgTools form{margin-inline-start:0;margin-inline-end:auto}
 .rg .frTotals strong{color:var(--accent)}
 [dir=rtl] .rg .frList :is(td,th){text-align:start}
+
+.frDesk .frList>.frEmpty{overflow:auto;min-height:0;gap:6px}
+.rg .findingGuide:has(.reviewQueue){max-width:680px}
+.reviewQueue{display:grid;gap:5px;margin-bottom:10px}
+.reviewQueue small{color:var(--muted,var(--faint));font-size:13px}
+.rg .findingGuide .reviewQueue a{display:grid;grid-template-columns:1fr 1.2fr 1fr auto;gap:10px;align-items:center;text-align:start;background:var(--surface);color:var(--fg);border:1px solid var(--edge);font-size:13px}
+.rg .findingGuide .reviewQueue a strong{color:var(--accent)}
+.rg .findingGuide .reviewQueue a:is(:hover,:focus-visible){border-color:var(--accent);text-decoration:underline}

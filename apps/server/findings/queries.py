@@ -7,6 +7,7 @@ from django.db.models.functions import Coalesce, Lower
 
 from access.api.inputs import identifier
 from access.mandates import found, visible
+from access.models import Account
 from access.services import Denied
 from evidence.models import Reading, Receipt
 from workflow.models import Attempt
@@ -146,6 +147,28 @@ def occurrence_view(row):
                 sources=[source_view(s) for s in row.batch.current_sources])
 
 
+def first_review_options(case):
+    """Newest usable Nuclei reading per unapproved context, never a replacement.
+
+    Scope before ranking. Keep the response bounded and omit file names, issues
+    and raw observations. The evidence view rechecks access before comparison.
+    """
+    candidates = Reading.objects.filter(
+        engagement=case, context__engagement=case, receipt__engagement=case,
+        context__current_reading_id__isnull=True, source="nuclei",
+        state__in=("complete", "partial"), counts__observations__gt=0,
+    )
+    latest = candidates.order_by("context_id", "-started_at", "-pk").distinct("context_id")
+    rows = candidates.filter(pk__in=Subquery(latest.values("pk"))).order_by("-started_at", "-pk")
+    return [
+        dict(id=row.pk, batch_id=row.batch_id, receipt_id=row.receipt_id,
+             number=row.receipt.number, state=row.state, count=row.counts["observations"])
+        for row in rows.select_related("receipt").only(
+            "batch_id", "receipt_id", "receipt__number", "state", "counts"
+        )[:3]
+    ]
+
+
 def read(request, live, action, pk):
     query = request.GET
     detail = action in DETAILS
@@ -167,10 +190,15 @@ def read(request, live, action, pk):
         if "batch_id" in filters:
             scoped = scoped.filter(batch_id=uid(filters["batch_id"]))
         if not readings or not scoped.exists():
-            return dict(rows=None, unique_findings=None, confirmed=None, partial=True)
-        records = facts.filter(owner__in=rows.values("pk")).values("observation_id").distinct()
-        return dict(rows=records.count(), unique_findings=rows.count(),
-                    confirmed=rows.filter(verdict="confirmed").count(), partial=not complete)
+            result = dict(rows=None, unique_findings=None, confirmed=None, partial=True)
+        else:
+            records = facts.filter(owner__in=rows.values("pk")).values("observation_id").distinct()
+            result = dict(rows=records.count(), unique_findings=rows.count(),
+                          confirmed=rows.filter(verdict="confirmed").count(), partial=not complete)
+        if (request.actor.role == Account.Role.ANALYST and not filters
+                and not result["unique_findings"] and "X-Period-ID" in request.headers):
+            result["review_readings"] = first_review_options(case)
+        return result
     if action == "findings":
         return rows, finding_view, scope
     if action in ("matches","decisions"):

@@ -255,7 +255,8 @@ CycleEvent actor_name?:180 action?:80 previous_due?:time revised_due?:time reaso
 TrainingRecord finding_id:uid line:pos raw:text normalized:text
 TrainingIssue code:80 locator:80
 TrainingResults items:*Finding records:*TrainingRecord issues:*TrainingIssue state:partial|complete|failed
-Summary rows:num? unique_findings:num? confirmed:num? partial:flag
+ReviewReading id:uid batch_id:uid receipt_id:uid number:pos state:complete|partial count:num
+Summary rows:num? unique_findings:num? confirmed:num? partial:flag review_readings?:*ReviewReading
 Diagnostics admission?:normal|limited|paused|unknown host_cpu?:pct? host_memory?:pct? free_bytes?:num? sampled_at?:time? wait_seconds?:num measured_at:time pending:num stale_leases:num unconfirmed:num committed_effects:num
 FollowupNeed finding_id:uid confirmed_at:time title:320 severity:80 version:pos occurrence_id:uid? scope_key:96 cycle_id:uid? owner_assigned:flag reviewer_assigned:flag
 Readiness required:*FollowupNeed version:pos activation_issues:*Issue closure_issues:*Issue missing_followups:*uid

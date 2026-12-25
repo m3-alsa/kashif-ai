@@ -2,7 +2,7 @@
 .entryDisplay{display:flex;align-items:center;justify-content:flex-end;gap:10px}
 .displaySettings [data-theme-choice]{margin-inline-start:auto;max-width:60%;border:1px solid var(--control);border-radius:7px;padding:7px}
 .rg .findingGuide{max-width:58ch;line-height:1.7}
-.rg .findingGuide p{color:var(--faint);margin:0 0 14px}
+.rg .findingGuide p{color:var(--muted,var(--faint));margin:0 0 14px}
 .rg .findingGuide a{display:inline-flex;padding:6px 14px;border-radius:7px;background:#176da6;color:white;font-weight:600}
 
 html[data-theme=dark]{color-scheme:dark;background:#0a1626}

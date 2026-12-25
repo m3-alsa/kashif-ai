@@ -46,7 +46,9 @@ async function run(){
         [root+"/batches"]:pageOf(batches),
         [root+"/findings"]:pageOf(visible),
         [root+"/summary"]:{rows:visible.length>40?visible.length+31+updates:visible.length,unique_findings:visible.length,
-          confirmed:visible.filter(row=>row.verdict==="confirmed").length,partial:true},
+          confirmed:visible.filter(row=>row.verdict==="confirmed").length,partial:true,
+          review_readings:[{id:id(992),batch_id:id(201),receipt_id:id(991),number:3,state:"partial",count:129},
+            {id:id(994),batch_id:id(202),receipt_id:id(993),number:5,state:"complete",count:112}]},
       };
       let data=body[path]||pageOf([]);
       if(path.endsWith("/occurrences"))data=pageOf([{id:id(421),batch_id:id(201),observed_at:batches[0].observed_at,sources}]);
@@ -68,16 +70,26 @@ async function run(){
       const bounds=await page.evaluate(()=>[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth]);
       assert.ok(bounds.every(n=>n<=1),"page overflow "+bounds);
     }
+    await page.setViewport({width:1366,height:768});
     const records=items.splice(0);
     await page.goto(start);
     await wait(".frEmpty");
+    const links=await page.$$eval("[data-reading-review]",nodes=>nodes.map(el=>el.href));
+    assert.equal(links.length,2);
+    const target=new URL(links[0]);
+    assert.equal(target.pathname,"/files");
+    assert.deepEqual(Object.fromEntries(target.searchParams),{case:id(99),period,batch:id(201),receipt:id(991),reading:id(992)});
+    assert.match(await page.$eval("[data-reading-review]",el=>el.innerText),/129/);
     assert.ok(await page.$("[data-review-evidence]"));
     assert.equal(new URL(await page.$eval("[data-review-evidence]",el=>el.href)).searchParams.get("period"),period);
     await page.select(".appBar [data-language]","ar");
     assert.match(await page.$eval(".frEmpty",el=>el.innerText),/اعتماد/);
+    assert.match(await page.$eval("[data-reading-review]",el=>el.innerText),/جزئية/);
+    assert.ok(await page.$eval("[data-reading-review]",el=>el.getBoundingClientRect().bottom<=innerHeight));
     await page.select(".appBar [data-language]","en");
     await click("[data-theme-toggle]");
     await wait("html[data-theme=dark] .frEmpty");
+    if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/reading-queue.png"});
     await click("[data-theme-toggle]");
     await wait("html[data-theme=light] .frEmpty");
     assert.ok(await page.$eval(".rg .frList",el=>Number(getComputedStyle(el).backgroundColor.match(/\d+/)[0])>200));
@@ -87,6 +99,7 @@ async function run(){
       await page.setViewport({width,height});
       await page.goto(start);
       await wait("[data-finding]");
+      assert.equal(await page.$("[data-reading-review]"),null);
       assert.ok(await page.$("[data-live-workspace]"));
       assert.match(await page.$eval("[data-live-workspace] .client",el=>el.textContent),/ENG-01/);
       await click("[data-quick=pending]");
@@ -175,6 +188,7 @@ async function run(){
     await page.select(".appBar [data-language]","en");
     await page.goto(start+"&focus=urgent");
     await wait(".frEmpty");
+    assert.equal(await page.$("[data-reading-review]"),null);
     items[0].priority=2;
     items[4].priority=3;
     await page.reload();
