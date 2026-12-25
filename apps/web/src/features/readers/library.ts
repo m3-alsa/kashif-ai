@@ -11,7 +11,7 @@ export const sources = {
 export const packages = registry as Record<Source,ProfileInput>;
 const captions:Record<string,string>={hosts_services:"Hosts and services",true:"Yes",false:"No",flag:"Flag for review",reject:"Reject file"};
 export const label=(key:string)=>captions[key]??key.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
-export const time=(stamp:string|null)=>stamp?new Date(stamp).toLocaleString("en-GB"):"No measurement";
+export const time=(stamp:string|null)=>stamp&&Number.isFinite(Date.parse(stamp))?new Date(stamp).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB"):"No measurement";
 export const base=(source:Source)=>"/integrations/"+source;
 export function link(source:Source,reader:string,revision?:string,view?:string){
   const query=new URLSearchParams({reader});

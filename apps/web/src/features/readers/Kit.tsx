@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {Download} from "lucide-react";
 import inventory from "../../../../../tests/fixtures/d07-1-inventory.xml?raw";
 import findings from "../../../../../tests/fixtures/d08-1-e07.jsonl?raw";
@@ -35,16 +36,18 @@ export function readSettings(source:Source,raw:string):ProfileInput{
 }
 
 export function SampleLink({source,profile=false}:{source:Source;profile?:boolean}){
+  const t=useText();
   const raw=profile?JSON.stringify(starter(source),null,2):samples[source].replace(/\r\n/g,"\n");
   const ext=profile?"json":packages[source].format;
   return <a className="kitDownload" href={"data:application/octet-stream;charset=utf-8,"+encodeURIComponent(raw)}
     download={profile?source+".json":"office."+ext}>
-    <Download/>{profile?"Download "+source+".json":sources[source].name+" "+sources[source].format}</a>;
+    <Download/><span>{profile?t("Download "):""}<bdi dir="ltr">{profile?source+".json":sources[source].name+" "+sources[source].format}</bdi></span></a>;
 }
 export function ReaderKit({manager}:{manager:boolean}){
-  return <section className="kitPanel" aria-label="Reader downloads">
-    <div><strong>{manager?"Reader templates & example results":"Example results"}</strong>
-      <small>{manager?"Download a JSON template, then open its library to import settings. XML and JSONL are sample reports.":"Upload XML or JSONL from Evidence inside a test engagement."}</small></div>
+  const t=useText();
+  return <section className="kitPanel" aria-label={t("Reader downloads")}>
+    <div><strong>{manager?t("Reader templates & example results"):t("Example results")}</strong>
+      <small>{manager?t("Download a JSON template, then open its library to import settings. XML and JSONL are sample reports."):t("Upload XML or JSONL from Evidence inside a test engagement.")}</small></div>
     <SampleLink source="nmap"/><SampleLink source="nuclei"/>
     {manager&&<><SampleLink source="nmap" profile/><SampleLink source="nuclei" profile/></>}
   </section>;

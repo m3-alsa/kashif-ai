@@ -1,6 +1,6 @@
 .kitPanel,.kitTools,.kitDownload,.kitImport{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .kitPanel{margin:12px 0 16px;padding:13px 16px;border:1px solid #bedaed;background:#f2faff;border-radius:10px}
-.kitPanel>div{margin-right:auto}
+.kitPanel>div{margin-inline-end:auto}
 .kitPanel small,.kitTools small{display:block;color:#425d70}
 .console a.kitDownload{padding:5px 7px;gap:5px;font-size:.8rem;color:#075c82;font-weight:650;border-radius:5px;white-space:nowrap}
 .kitDownload svg{width:15px;height:15px}
