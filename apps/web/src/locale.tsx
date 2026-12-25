@@ -4,6 +4,8 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Next record with the same name or address":"السجل التالي بالاسم أو العنوان نفسه",
+  "Open evidence reading":"فتح قراءة الدليل",
   "Upload Nmap XML or asset CSV for inventory, or Nuclei JSONL for findings.":"ارفع Nmap XML أو CSV لجرد الأصول، أو Nuclei JSONL للنتائج.",
   "Configure how analysts read CSV results":"إعداد قراءة ملفات جرد الأصول CSV",
   "Reading settings for CSV results":"إعدادات قارئ ملفات جرد الأصول CSV",

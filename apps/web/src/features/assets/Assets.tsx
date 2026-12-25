@@ -59,8 +59,8 @@ function Relations({rows,names,inspect}:{rows:Relation[];names:Map<string,string
   </div>;
 }
 
-type PanelProps={asset:Asset;scope:Reference;service:string;change:Change;reload:()=>void};
-function AssetPanel({asset,scope,service,change,reload}:PanelProps){
+type PanelProps={asset:Asset;matches:Asset[];select:(id:string)=>void;scope:Reference;service:string;change:Change;reload:()=>void};
+function AssetPanel({asset,matches,select,scope,service,change,reload}:PanelProps){
   const t=useText();
   const [query]=useSearchParams();
   const [data,set]=useState<Details>();
@@ -91,12 +91,17 @@ function AssetPanel({asset,scope,service,change,reload}:PanelProps){
     }
     return <ObservationDetail key={observation} id={observation} period={period} field={field} close={close}/>;
   }
+  const position=matches.findIndex(item=>item.id===asset.id);
   return <section className="atDetails" data-asset-detail={asset.id}>
     <div className="atType"><Server/>{t(asset.kind)} · {short(asset.id)}</div>
     <h2><bdi>{asset.display_name}</bdi></h2>
     <Link to={"/findings?"+new URLSearchParams({case:caseId,period,asset_id:asset.id})}>{t("View findings")} <ArrowRight/></Link>
     <small>{t("Last observed")} · {date(asset.last_seen)??t("Not recorded")}</small>
     <p className="atHint">{t("Identity is tied to this source record. Matching addresses are kept separate.")}</p>
+    {matches.length>1&&<button type="button" data-next-match=""
+      onClick={()=>select(matches[(position+1)%matches.length].id)}>
+      {t("Next record with the same name or address")} <bdi>{position+1} / {matches.length}</bdi>
+    </button>}
     <h3>{t("Services")} <small>{matching.length} {t("of")} {services.length}</small></h3>
     {services.length>1&&<input type="search" data-service-search="" aria-label={t("Search services")}
       placeholder={t("Port, transport, product or version")} value={serviceTerm}
@@ -240,7 +245,8 @@ function InventoryPage(scope:Reference){
             <button onClick={all}>{t("Show all assets")}</button></div>:observation&&linkSource?
             <ObservationDetail key={observation} id={observation} period={scope.period} field={query.get("field")??""}
               close={()=>change({observation:"",field:""})}/>:
-            <AssetPanel key={selected.id} asset={selected} scope={scope} change={change}
+            <AssetPanel key={selected.id} asset={selected} select={select}
+              matches={rows.filter(a=>a.kind===selected.kind&&a.display_name===selected.display_name)} scope={scope} change={change}
               service={query.get("service")??""} reload={reload}/>}
         </aside>
       </div>}

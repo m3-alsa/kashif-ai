@@ -7,10 +7,12 @@ import {Review} from "./Review";
 import {api} from "../access/api";
 import {appearances, destination, label, short, stamp, useResult, type Change, type Reference} from "./data";
 
-function Origin({source,period,back}:{source:Source; period:string; back:()=>void}){
+function Origin({source,scope,back}:{source:Source; scope:Reference; back:()=>void}){
   const t=useText();
   const {value,failed}=useResult(source.observation_id,()=>api<Observation>(
-    "observations/"+source.observation_id,{period}));
+    "observations/"+source.observation_id,{period:scope.period}));
+  const reading="/files?"+new URLSearchParams({case:scope.caseId,period:scope.period,
+    batch:source.batch_id,receipt:source.receipt_id,reading:source.reading_id});
   const field=value?.normalized.find(item=>item.key===source.field);
   const path=value?.field_sources.find(item=>item.key===source.field)?.value;
   return <section data-origin>
@@ -21,10 +23,11 @@ function Origin({source,period,back}:{source:Source; period:string; back:()=>voi
         <p role="alert">{t("Could not verify the original field.")}</p>:
         <><div className="frValue"><small>{t("Reported value")}</small><strong><bdi>{field.value}</bdi></strong>
           <code>{path}</code></div>
+        <Link className="sourceReading" data-source-reading="" to={reading}><BookOpen/>{t("Open evidence reading")}</Link>
         <dl>{[["Observed",stamp(value.observed_at)],["Receipt",source.receipt_id],
           ["Reading",source.reading_id],["Observation",source.observation_id],["Job",source.job_id],
           ["Input",source.input_id],["Attempt",source.attempt_id]].map(([name,item])=>
-          item&&<div key={name}><dt>{name}</dt><dd>{item}</dd></div>)}</dl></>}
+          item&&<div key={name}><dt>{t(name!)}</dt><dd>{item}</dd></div>)}</dl></>}
   </section>;
 }
 
@@ -46,7 +49,7 @@ export function Details({saved,analyst,reload,active,id,batches,scope,change}:Pr
   if(!occurrence)return <button onClick={()=>change({...clear,occurrence:""})}>{t("Show current occurrences")}</button>;
   const originBatch=batches.find(b=>b.id===occurrence.batch_id);
   const source=occurrence.sources.find(s=>s.observation_id===observation&&s.field===query.get("field"));
-  if(observation)return source?<Origin key={observation} source={source} period={scope.period} back={back}/>:
+  if(observation)return source?<Origin key={observation} source={source} scope={scope} back={back}/>:
     <><p role="alert">{t("This citation is no longer current.")}</p><button onClick={back}>{t("Show current sources")}</button></>;
   const receipts=new Set(occurrence.sources.map(s=>s.receipt_id));
   const records=new Set(occurrence.sources.map(s=>s.observation_id));

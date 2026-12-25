@@ -39,7 +39,13 @@ async function run(){
         items.filter(x=>!url.searchParams.has("q")||x.title.toLowerCase().includes(url.searchParams.get("q")))
           .filter(x=>!url.searchParams.has("verdict")||x.verdict===url.searchParams.get("verdict"))
           .filter(x=>!url.searchParams.get("severity")||x.severity===url.searchParams.get("severity"));
+      const receipt={id:id(301),batch_id:id(201),number:1,original_name:"office.jsonl",
+        media_type:"application/x-ndjson",size_bytes:110,sha256:"aa".repeat(32),received_at:batches[0].observed_at};
       const body={
+        ["batches/"+id(201)+"/receipts"]:pageOf([receipt]),
+        ["receipts/"+receipt.id]:receipt,
+        ["receipts/"+receipt.id+"/readings"]:pageOf([{id:id(501),receipt_id:receipt.id,applied:true,
+          context_id:id(620),state:"complete",started_at:receipt.received_at,count:1,issues:[],reader_release:"fixture"}]),
         "auth/session":{user:{role:"analyst",display_name:"Case analyst"},period_id:id(90)},
         "auth/csrf":{csrf_token:"fixture"},
         [root]:{id:id(99),name:"Annual review",reference:"ENG-01",client_name:"Cedar Trading",period_id:period},
@@ -265,6 +271,23 @@ async function run(){
     await tab.goto(sourceURL);
     await tab.waitForSelector("[data-origin] .frValue",{timeout:7000});
     assert.equal(await tab.$eval("tr[aria-selected=true] [data-finding]",a=>a.dataset.finding),id(56));
+    const filteredSource=new URL(sourceURL);
+    filteredSource.searchParams.set("q","office");
+    await tab.goto(filteredSource.href);
+    for(const lang of ["en","ar"]){
+      await tab.select(".appBar [data-language]",lang);
+      await tab.waitForSelector("[data-origin] .frValue");
+      const link=await tab.$("[data-source-reading]");
+      assert.ok(link,"missing source reading link");
+      const dest=new URL(await link.evaluate(a=>a.href));
+      assert.deepEqual(Object.fromEntries(dest.searchParams),{case:id(99),period,batch:id(201),receipt:id(301),reading:id(501)});
+      await link.click();
+      await tab.waitForSelector('[data-reading-id="'+id(501)+'"]',{timeout:6000});
+      await tab.goBack();
+      await tab.waitForSelector("[data-origin] .frValue");
+      assert.equal(tab.url(),filteredSource.href);
+    }
+    await tab.select(".appBar [data-language]","en");
     await tab.close();
     await page.bringToFront();
     await wait("[data-origin] .frValue");

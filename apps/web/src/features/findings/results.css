@@ -101,3 +101,6 @@
 .frPager span{color:var(--muted);margin-right:auto;font-variant-numeric:tabular-nums}
 .frPager :is(a,button){min-width:29px;min-height:29px;padding:4px;justify-content:center;border-radius:5px}
 .frPager a[aria-current=page]{background:var(--ocean);color:white}
+
+.frDetail .sourceReading{display:inline-flex;align-self:flex-start;align-items:center;gap:7px;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.frDetail .sourceReading svg{width:16px;height:16px}

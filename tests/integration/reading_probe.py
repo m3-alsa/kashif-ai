@@ -127,6 +127,37 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
         check(list_time < 15, "inventory exceeded the web request deadline")
         print(f"R3 fleet PASS 600 hosts 5400 port rows 2000 services 28800 citations "
               f"intake={ready-start:.2f}s compare+guards={before-ready-page_time:.2f}s apply={applied-before:.2f}s", flush=True)
+        # A CSV can repeat an XML address. Preserve independent citations until human review.
+        from urllib.parse import quote
+        address = sources.filter(field="address", observation__kind="host").first()
+        label = address.observation.normalized["address"]
+        route = inventory + "?q=" + quote(label, safe="")
+        before_ids = {a["id"] for a in api(analyst, route, period=period)["items"]}
+        check(str(address.asset_id) in before_ids, "missing XML asset")
+        profile = publish("csv", "qa.inventory")
+        ref = deposit("office.csv", f"status;address\r\nup;{label}\r\n".encode(), 2)
+        imported = wait(ref, submit(ref, profile), "complete")
+        url = "readings/" + imported["id"]
+        comparison = api(analyst, url+"/comparison", period=period)
+        check({a["id"] for a in api(analyst, route, period=period)["items"]} == before_ids,
+              "CSV visible before approval")
+        api(analyst, url+"/apply", dict(comparison_id=comparison["comparison_id"], accept_partial=False),
+            version=1, period=period, key=uuid4())
+        after_ids = {a["id"] for a in api(analyst, route, period=period)["items"]}
+        check(before_ids < after_ids and len(after_ids-before_ids)==1, "address merged across receipts")
+        suffix = "?engagement_id="+case.split("/")[-1]
+        for asset, expected in [(str(address.asset_id), reading), ((after_ids-before_ids).pop(), imported)]:
+            path = "assets/"+asset+"/sources"+suffix
+            facts = api(analyst, path, period=period)["items"]
+            check(any(f["field"]=="address" and f["value"]==label for f in facts), "lost address")
+            for fact in facts:
+                observation = api(reviewer, "observations/"+fact["observation_id"])
+                locators = {f["key"]: f["value"] for f in observation["field_sources"]}
+                check(fact["locator"]==locators[fact["field"]], "citation drift")
+                check(AssetSource.objects.filter(asset_id=asset, observation_id=observation["id"],
+                      observation__reading_id=expected["id"], field=fact["field"]).exists(), "wrong reading")
+            api(other, path, expected=404)
+        print("R3 CSV and XML: shared address, approval boundary and separate field citations OK",flush=True)
         return
     strict = publish("nuclei","qa.strict")
     lenient = publish("nuclei","qa.partial",True)

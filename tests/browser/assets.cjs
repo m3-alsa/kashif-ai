@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict");
 const puppeteer=require("puppeteer");
 const id=n=>String(n).padStart(8,"0")+"-0000-4000-8000-"+String(n).padStart(12,"0");
-const hosts=["Accounts","Sales","Branch","Archive"].map((display_name,i)=>({
+const hosts=["Accounts","Sales","Branch","Accounts"].map((display_name,i)=>({
   id:id(i+1),display_name,kind:"host",version:1,last_seen:null,criticality:null,criticality_basis:null
 }));
 const edges=["observed","inferred","rejected"].map((state,i)=>({
@@ -44,6 +44,12 @@ async function run(){
     await click('[data-asset-node="'+id(1)+'"]');
     await wait("[data-service]");
     assert.match(await page.$eval("[data-service]",e=>e.textContent),/Unnamed/);
+    assert.ok(await page.$("[data-next-match]"),"same address navigation missing");
+    await click("[data-next-match]");
+    await wait('[data-asset-detail="'+id(4)+'"]');
+    assert.equal(new URL(page.url()).searchParams.get("asset"),id(4));
+    await page.goBack();
+    await wait('[data-asset-detail="'+id(1)+'"]');
     await page.type("[data-service-search]","53/tcp");
     assert.equal((await page.$$("[data-service]")).length,1);
     await click("[data-service]");
