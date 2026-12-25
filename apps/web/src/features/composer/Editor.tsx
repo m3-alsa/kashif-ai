@@ -156,7 +156,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
     <div className="cMode box" data-mode={mode}>
       <label>Input mode<select name="input-mode" disabled={locked||!!linked||!!conflict} value={mode}
         onChange={e=>{review(undefined);choose(e.target.value as Mode);}}>
-        <option value="evidence">Saved evidence</option><option value="training">Training</option>
+        <option value="evidence">Upload or use saved results</option><option value="training">Training</option>
       </select></label>
       <div className="kitTools">
         {editable&&!originals.length&&rows.length<=50&&(!rows.length||rows.some(r=>!r.inputs?.length))&&
@@ -171,12 +171,12 @@ export function Editor({data:initial,editable,base,denied}:Props){
               change({name:value.name.trim()?value.name:"Office file review",rows:rows.map(row=>({...row,
                 inputs:[{role:"primary",receipt_id:receipts[testSources.indexOf(row.source as Source)].id}]}))});
             }}/>}
-        {!demo&&<><SampleLink source="nmap"/><SampleLink source="nuclei"/></>}
+        {!demo&&<><span>Examples</span><SampleLink source="nmap"/><SampleLink source="nuclei"/></>}
         {!!originals.length&&editable&&<PrepareCopies key={originals.join(",")} ids={originals} period={data.job.period_id}
           locked={locked} lock={prepare} denied={denied} refresh={()=>{review(undefined);refreshCopies(n=>n+1);}}/>}
         <small>{demo?"Save draft → Run sample. Training does not create findings.":
           originals.length?"Link each file → Prepare linked copies → Save draft → Review task.":
-          rows.length?"Training fills empty inputs. Link test files saves real originals in a test engagement.":"For file processing, add operations below and choose Link test files. Training skips deposits."}
+          rows.length?"Choose Upload in the operation. Link test files stores examples in this engagement.":"Add Nmap for an XML report or Nuclei for JSONL, then choose Upload. Sample downloads are optional."}
           {editable&&linked&&!demo&&" Clear inputs to switch modes."}</small>
       </div>
     </div>

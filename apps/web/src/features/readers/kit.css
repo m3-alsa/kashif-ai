@@ -10,3 +10,9 @@ a.kitDownload:hover{background:#d9eef9;text-decoration:underline}
 .kitTools button{font-size:.84rem;padding:7px 11px}
 .kitTools small{flex-basis:100%}
 .composer .evSource [data-copy-state=verified]{color:#09745e}
+
+.profileEntry,.readerEditor .kitImport{padding:12px 14px;border:1px solid var(--line);border-radius:8px}
+.profileEntry>div,.readerEditor .kitImport>div{flex-basis:100%}
+.profileEntry small,.kitImport small{display:block;color:var(--muted)}
+.kitImport [role=status]{flex-basis:100%;font-weight:650;color:var(--ink)}
+.kitImport:focus-within{outline:2px solid #448ac1;outline-offset:1px}

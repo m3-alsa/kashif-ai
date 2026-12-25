@@ -27,7 +27,7 @@ export function EvidenceInput(props:Props){
   return <div className="evSource">
     <div className="cBar"><strong>Primary input · {sources[source].format}</strong>
       {!locked&&<button type="button" data-browse-receipts aria-expanded={open} onClick={()=>browse(!open)}>
-        {open?"Close picker":file?"Change file":"Choose or deposit file"}</button>}</div>
+        {open?"Close picker":file?"Change file":"Upload "+sources[source].format+" or choose existing"}</button>}</div>
     {open&&<Picker {...props} link={link}/>}
     {file?<div className="evSource" data-linked-receipt={file.id}>
       <strong>{file.batch.reference} · #{file.number} · <bdi>{file.original_name}</bdi></strong>
@@ -60,7 +60,7 @@ function Picker({job,source,file,show,denied,link,locked}:Props&{link:(file:Evid
   return <div className="evPicker">
     {batch?<label>Batch<select name="batch" disabled={locked} value={batch.id} onChange={e=>pick(e.target.value)}>
       {batches.map(b=><option key={b.id} value={b.id}>{b.reference} · {b.source}</option>)}
-    </select></label>:<p>Create a batch to record the source and coverage.</p>}
+    </select></label>:<p>Create a batch first to record where the results came from.</p>}
     <div className="cBar">
       <button type="button" data-inline-batch disabled={locked} onClick={()=>show({mode:"batch",saved:(_,details)=>{
         const created=details!.batch!;
@@ -68,7 +68,7 @@ function Picker({job,source,file,show,denied,link,locked}:Props&{link:(file:Evid
       }})}>New batch</button>
       {batch&&<button type="button" data-inline-upload disabled={locked}
         onClick={()=>show({mode:"upload",batch,accept:source==="nmap"?".xml":".jsonl",
-          saved:(_,details)=>link({...details!.receipt!,batch})})}>Deposit original</button>}
+          saved:(_,details)=>link({...details!.receipt!,batch})})}>Upload {sources[source].format} results</button>}
     </div>
     {batch&&<ReceiptList key={batch.id} {...{batch,source,period,link,denied,locked}}/>}
   </div>;

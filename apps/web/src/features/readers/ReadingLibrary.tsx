@@ -1,6 +1,6 @@
 import {useEffect,useState} from "react";
 import {Link,useLocation,useNavigate,useParams,useSearchParams} from "react-router";
-import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck} from "lucide-react";
+import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck,Upload} from "lucide-react";
 import {base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
@@ -91,7 +91,7 @@ export function ReadingLibrary({session}:{session:Session}){
   const {source:route}=useParams();
   const source=route==="nmap"||route==="nuclei"?route:undefined;
   const [params]=useSearchParams();
-  const {key}=useLocation();
+  const {key,state}=useLocation();
   const navigate=useNavigate();
   const readerId=params.get("reader"),id=params.get("revision"),view=params.get("view");
   // Never mount a form from a previous location while the requested revision loads.
@@ -122,6 +122,7 @@ export function ReadingLibrary({session}:{session:Session}){
     (view==="derive"&&selected&&["published","retired"].includes(selected.state))||
     (view==="edit"&&selected?.state==="draft"));
   const matches=(text:string)=>text.toLowerCase().includes(query.toLowerCase().trim());
+  const draft=versions.find(v=>v.state==="draft");
   const all=data.readers.filter(r=>r.source===source);
   function saved(ref:string){
     set(undefined);ask(undefined);filter("");
@@ -132,7 +133,7 @@ export function ReadingLibrary({session}:{session:Session}){
   return <section className={"readerUI "+source}>
     <Link className="rBack" to="/integrations"><ChevronLeft/>File readers</Link>
     <div className="heading">
-      <div><h1>{info.name} · {info.title}</h1><p>{info.format} files · Reading only</p></div>
+      <div><h1>{info.name} · {info.title}</h1><p>{manager?"Configure how analysts read "+info.format+" results":"Reading settings for "+info.format+" results"}</p></div>
       {!editor&&<div className="actions">
         <button aria-label="Refresh library" onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
         {manager&&<button data-register onClick={()=>ask("register")}><Plus/>Register reader</button>}
@@ -153,19 +154,27 @@ export function ReadingLibrary({session}:{session:Session}){
             </Link>)}</>}
       </aside>
       <div className="rBody">
-        {!reader?<section className="box"><h2>No readers yet</h2><p>{manager?"Register a reader to create a definition for saved "+info.format+" files.":"No reader is available for this format."}</p></section>:<>
+        {!reader?<section className="box"><h2>No readers yet</h2><p>{manager?"Register a reader first. Then import a Kashif "+source+".json profile (up to 64 KiB) or use the built-in settings.":"No reader is available for this format."}</p></section>:<>
           <section className="box">
             <div className="rLine"><h2><bdi>{reader.name}</bdi></h2>
               {manager&&!editor&&<div className="actions">
                 <button onClick={()=>ask("toggle")}>{reader.active?"Disable":"Enable"}</button>
-                {!versions.some(v=>v.state==="draft")&&<Link className="button primary" data-new-profile to={link(source,reader.id,undefined,"new")}><Plus/>New draft</Link>}
+                {!draft&&<Link className="button primary" data-new-profile to={link(source,reader.id,undefined,"new")}><Plus/>New draft</Link>}
               </div>}
             </div>
             <Health reader={reader}/>
-            <div className="kitTools"><SampleLink source={source}/>{manager&&<SampleLink source={source} profile/>}</div>
+            {!editor&&(manager?<div className="kitTools profileEntry">
+              <div><strong>Reader settings · {source}.json · up to 64 KiB</strong>
+                <small>Use the Kashif template below. {source==="nmap"?"Zenmap profiles and XML reports":"Nuclei YAML templates and JSONL reports"} are not accepted here.</small></div>
+              <Link className="button primary" data-import-profile state={{focusImport:true}}
+                to={link(source,reader.id,draft?.id,draft?"edit":"new")}><Upload/>Import profile JSON</Link>
+              <SampleLink source={source} profile/>
+              <small>{draft?"Opens draft "+draft.revision:"Opens a new draft"}. Review settings before saving and publishing.</small>
+            </div>:<div className="kitTools"><SampleLink source={source}/>
+              <small>To upload results, open your engagement and choose Evidence → Upload results.</small></div>)}
             {manager&&<Link to={"/components?reader="+reader.id}><Activity/> Component settings and history</Link>}
           </section>
-          {editor?<Editor key={key} source={source} reader={reader} period={session.period_id} original={view==="new"?undefined:selected}
+          {editor?<Editor focusImport={state?.focusImport===true} key={key} source={source} reader={reader} period={session.period_id} original={view==="new"?undefined:selected}
             saved={saved} cancel={()=>navigate(link(source,reader.id,id??undefined))}/>:
             selected?<Review key={selected.id} source={source} reader={reader} row={selected} versions={versions} manage={manager} ask={ask}/>:
             <section className="box"><h2>No available revision</h2><p>{manager?"Save a draft before reviewing it for publication.":"Only published revisions of enabled readers are available."}</p></section>}

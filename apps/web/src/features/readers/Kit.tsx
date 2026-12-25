@@ -39,11 +39,12 @@ export function SampleLink({source,profile=false}:{source:Source;profile?:boolea
   const ext=profile?"json":packages[source].format;
   return <a className="kitDownload" href={"data:application/octet-stream;charset=utf-8,"+encodeURIComponent(raw)}
     download={profile?source+".json":"office."+ext}>
-    <Download/>{sources[source].name} {profile?"profile JSON":sources[source].format}</a>;
+    <Download/>{profile?"Download "+source+".json":sources[source].name+" "+sources[source].format}</a>;
 }
 export function ReaderKit({manager}:{manager:boolean}){
   return <section className="kitPanel" aria-label="Reader downloads">
-    <div><strong>Test files</strong><small>Use XML and JSONL as task inputs in a test engagement only.</small></div>
+    <div><strong>{manager?"Reader templates & example results":"Example results"}</strong>
+      <small>{manager?"Download a JSON template, then open its library to import settings. XML and JSONL are sample reports.":"Upload XML or JSONL from Evidence inside a test engagement."}</small></div>
     <SampleLink source="nmap"/><SampleLink source="nuclei"/>
     {manager&&<><SampleLink source="nmap" profile/><SampleLink source="nuclei" profile/></>}
   </section>;

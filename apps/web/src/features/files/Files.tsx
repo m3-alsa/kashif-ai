@@ -41,7 +41,7 @@ export function Files({session}:{session:Session}){
   const analyst=session.user.role==="analyst";
   const [snapshot,set]=useState<Snapshot>(),[revision,tick]=useState(0);
   const [error,fail]=useState(false),[note,say]=useState("");
-  const [dialog,show]=useState<{mode:"batch"|"upload"|"copy";source:Snapshot}>();
+  const [dialog,show]=useState<{mode:"batch"|"upload"|"copy";source:Snapshot;uploadNext?:boolean}>();
   // Pin both identity and expected version for the full lifetime of the form.
   // A background refresh must never redirect an upload to a newer batch.
   const [next,open]=useState<{batch?:string;receipt?:string}>();
@@ -99,8 +99,12 @@ export function Files({session}:{session:Session}){
     <div className="fileBar"><h1>Evidence files</h1><div>
       <button onClick={refresh}><RefreshCw/> Refresh</button>
       {analyst&&<button data-batch-new onClick={()=>show({mode:"batch",source:snapshot})}><Plus/> New batch</button>}
-      {analyst&&batch&&<button className="primary" data-upload onClick={()=>show({mode:"upload",source:snapshot})}><Upload/> Deposit original</button>}
+      {analyst&&<button className="primary" data-upload
+        onClick={()=>show({mode:batch?"upload":"batch",source:snapshot,uploadNext:!batch})}>
+        <Upload/> Upload results</button>}
     </div></div>
+    {analyst&&<p>Upload Nmap XML or Nuclei JSONL for analysis. CSV is stored as evidence only.
+      {batch?<span> Selected batch: <strong>{batch.reference}</strong></span>:" First, give these files a batch name and source."}</p>}
     {note&&<p role="status">{note}</p>}
     <div className="fileLayout">
       <aside className="box"><h2>Batches · {batches.length}</h2>
@@ -108,7 +112,7 @@ export function Files({session}:{session:Session}){
           <FolderOpen/><span><strong>{x.reference}</strong><small>{x.source}</small></span></Link>)}
         {!batch&&<p>No batches yet.</p>}</aside>
       <div className="fileBody">
-      {!batch?<section className="box"><h2>Collect evidence</h2><p>{analyst?"Create a batch to record the source and coverage before depositing originals.":"No evidence has been deposited."}</p></section>:
+      {!batch?<section className="box"><h2>Collect evidence</h2><p>{analyst?"Choose Upload results to create your first batch and select a file. You can add more files to the same batch.":"No evidence has been deposited."}</p></section>:
         <section className="box">
           <div className="fileBar"><h2>{batch.reference} · {rows.length} receipts</h2><small>Coverage · {batch.completeness}</small></div>
           <p>Observed {batch.observed_at?date(batch.observed_at):"time unknown · "+batch.missing_reason}</p>
@@ -136,14 +140,20 @@ export function Files({session}:{session:Session}){
     </div>
     {receipt&&<Readings key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}
       verified={original?.outcome==="verified"&&checks.some(x=>x.copy_kind==="working"&&x.outcome==="verified")} refresh={refresh}/>}
-    {dialog&&<Deposit mode={dialog.mode} engagement={id} period={period} batch={dialog.source.batch} receipt={dialog.source.receipt}
-      close={()=>show(undefined)} saved={result=>{
+    {dialog&&<Deposit key={dialog.mode} uploadNext={dialog.uploadNext} mode={dialog.mode} engagement={id} period={period} batch={dialog.source.batch} receipt={dialog.source.receipt}
+      close={()=>{show(undefined);say("");}} saved={(result,details)=>{
+        if(dialog.uploadNext&&details?.batch){
+          // Keep the new batch pinned even if the list refreshes while choosing a file.
+          show({mode:"upload",source:{...dialog.source,batch:details.batch,receipt:undefined}});
+          say("Batch created. Choose a file to upload.");
+          open(result);refresh();return;
+        }
         show(undefined);
         if(result.job){
           track(result.job);say("Copy requested. Waiting for the local worker…");
           open({batch:dialog.source.batch!.id,receipt:dialog.source.receipt!.id});
         }
-        else{say(result.receipt?"Original deposited and verified.":"Batch created.");open(result);refresh();}
+        else{say(result.receipt?"Original verified. Prepare a copy to read the results.":"Batch created.");open(result);refresh();}
       }}/>}
   </section>;
 }

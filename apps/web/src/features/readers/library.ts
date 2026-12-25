@@ -6,7 +6,7 @@ export type Source = keyof typeof registry;
 export type {Profile,Reader,ProfileInput,Session};
 export const sources = {
   nmap:{name:"Nmap",title:"Reading profiles",format:"XML",description:"Choose host and service sections and how to handle incomplete records."},
-  nuclei:{name:"Nuclei",title:"Result templates",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
+  nuclei:{name:"Nuclei",title:"Reading profiles",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
 };
 export const packages = registry as Record<Source,ProfileInput>;
 const captions:Record<string,string>={hosts_services:"Hosts and services",true:"Yes",false:"No",flag:"Flag for review",reject:"Reject file"};

@@ -64,7 +64,7 @@ export function Sample({source,value}:{source:Source;value:ProfileInput|Profile}
   </section>;
 }
 
-export function Editor(props:WriteProps & {source:Source;reader:Reader;original?:Profile;cancel:()=>void}) {
+export function Editor(props:WriteProps & {source:Source;reader:Reader;original?:Profile;focusImport?:boolean;cancel:()=>void}) {
   const {source,reader,original}=props;
   const editing=original?.state==="draft";
   const pkg=packages[source];
@@ -90,10 +90,12 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
   async function importSettings(file:File){
     read(true);
     try{
-      if(file.size>65536)throw Error();
+      if(!file.name.toLowerCase().endsWith(".json")||!file.size||file.size>65536){
+        report("Choose a non-empty .json file up to 64 KiB. No settings changed.");return;
+      }
       set(readSettings(source,await file.text()));
       mark(true);report("Settings loaded. Check the draft before saving.");
-    }catch{report("Select a compatible "+sources[source].name+" profile JSON up to 64 KiB. No settings changed.");}
+    }catch{report("This file does not match the "+sources[source].name+" reading profile. Download "+source+".json below and keep its structure. No settings changed.");}
     finally{read(false);}
   }
   function save(e:FormEvent){
@@ -103,11 +105,13 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
       path:editing?"profiles/"+original.id:"readers/"+reader.id+"/versions",
       version:editing?original.version:reader.version,body:value});
   }
-  return <form className="readerEditor box" data-profile-editor onChange={()=>mark(true)} onSubmit={save}>
+  return <form className="readerEditor box" data-profile-editor onChange={e=>{if(!(e.target instanceof HTMLInputElement&&e.target.type==="file"))mark(true);}} onSubmit={save}>
     <div className="rLine"><h2>{editing?"Edit draft "+original.revision:original?"Derive from revision "+original.revision:"New reading profile"}</h2>
       <button type="button" disabled={disabled} onClick={props.cancel}>Cancel</button></div>
     <div className="kitImport">
-      <label>Load profile settings <input type="file" accept=".json" disabled={disabled||reading}
+      <div><strong>Import settings · {source}.json · up to 64 KiB</strong>
+        <small>Optional. Use this reader’s Kashif template or edit the defaults below. Import replaces the form values only.</small></div>
+      <label>Load profile settings <input autoFocus={props.focusImport} type="file" accept=".json" disabled={disabled||reading}
         onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void importSettings(file);}}/></label>
       <SampleLink source={source} profile/>
       {importNote&&<small role="status">{importNote}</small>}
