@@ -1,7 +1,7 @@
-import {useText} from "../../locale";
+import {useText,useTheme} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
-import {ArrowLeft,Columns3,FlaskConical,Moon,Save,Search,Sun} from "lucide-react";
+import {ArrowLeft,Columns3,FlaskConical,Save,Search} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {decode,encode,group,labels,makePin,preferences,tag,matchesQuery,type Board,type Item,type Layout,type Pin} from "./data";
@@ -88,7 +88,8 @@ function Desk({board:b,layout,edit,session,deny}:Props){
   const [replace,choose]=useState<Item>();
   const only=q.get("only")==="1",expanded=q.has("inspect");
   const solo=only||expanded;
-  const dark=layout.theme==="dark",compact=layout.density==="compact";
+  const theme=useTheme();
+  const compact=layout.density==="compact";
   // Router transitions can lag rapid keystrokes. The input updates synchronously.
   // Gate remounts this view from the URL on history traversal.
   const [search,find]=useState(q.get("q")??"");
@@ -150,14 +151,14 @@ function Desk({board:b,layout,edit,session,deny}:Props){
   const columns=[...new Set(["operation",...axisColumns,...layout.columns])].filter(c=>training||!["host","service"].includes(c));
   const shown={...layout,columns,widths:columns.map(c=>layout.widths[layout.columns.indexOf(c)]??142)};
   const back="?case="+b.id+"&period="+b.period_id;
-  return <section className={"wDesk "+layout.theme+(compact?" wCompact":"")}>
+  return <section className={"wDesk "+(theme==="default"?layout.theme:theme)+(compact?" wCompact":"")}>
     <div className="wLine wCrumb">{expanded?<button onClick={()=>change({inspect:"",focus:pins[active]?.operation_id??""})}>
       <ArrowLeft/> {t("Back to table")}</button>:<Link to={(only?"/workspace":"/composer")+back}>
       <ArrowLeft/>{only?t("All operations"):t("Staged tasks")}</Link>}
       <span className="wGrow">{b.name}</span>{training&&<small><FlaskConical/> {t("Training only")}</small>}</div>
     {!solo&&<>
       <div className="wLine wTitle"><h1 className="wGrow">{t("Operations workspace")}</h1>
-        <button onClick={()=>customize({...layout,theme:dark?"light":"dark"})} aria-label={t("Toggle theme")}>{dark?<Sun/>:<Moon/>}</button>
+
         <button aria-pressed={compact} onClick={()=>customize({...layout,density:compact?"comfortable":"compact"})}>{t("Compact")}</button>
         <button data-configure onClick={()=>configure(true)}><Columns3/> {t("Columns")}</button>
         <button data-save-layout className="primary" disabled={saving} onClick={save}><Save/>{saving?t("Saving…"):t("Save layout")}</button>

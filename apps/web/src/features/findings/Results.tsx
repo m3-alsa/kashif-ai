@@ -109,7 +109,7 @@ function List({masked,positions,scope,data,change,reload,analyst}:ListProps){
   const {value,failed}=useResult(suffix,signal=>register(path,scope.period,suffix,signal));
   const counts=useTotals(path+"/summary"+suffix,scope.period,value?.counts);
   const evidence="/files?"+new URLSearchParams({case:scope.caseId,period:scope.period});
-  return <Register workspace={masked?undefined:job} rows={value?.rows??[]} counts={counts} ready={!!value} failed={failed}
+  return <Register evidence={evidence} analyst={analyst} workspace={masked?undefined:job} rows={value?.rows??[]} counts={counts} ready={!!value} failed={failed}
     positions={positions} change={change}
     tools={<><small>{job.client_name} / {job.reference}</small>
       <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label={t("Refresh findings")}><RefreshCw/></button>

@@ -61,9 +61,9 @@ function Trend({days,level}:{days:number[];level:string}){
   </svg>;
 }
 
-type Props={workspace?:Engagement;rows:Finding[];counts?:Summary;ready:boolean;failed?:boolean;change:Change;positions:Positions;
+type Props={evidence?:string;analyst?:boolean;workspace?:Engagement;rows:Finding[];counts?:Summary;ready:boolean;failed?:boolean;change:Change;positions:Positions;
   tools:ReactNode;status:ReactNode;training?:boolean;detail:(row:Finding,saved?:Position)=>ReactNode};
-export function Register({workspace,rows,counts,ready,failed,change,positions,tools,status,training=false,detail}:Props){
+export function Register({evidence,analyst,workspace,rows,counts,ready,failed,change,positions,tools,status,training=false,detail}:Props){
   const t=useText();
   const [query]=useSearchParams();
   const date=useMemo(()=>formatter(document.documentElement.lang==="ar"?"ar":"en-GB"),[t]);
@@ -203,7 +203,11 @@ export function Register({workspace,rows,counts,ready,failed,change,positions,to
           <button onClick={()=>setColumns([])}>{t("Reset")}</button></div>}
         {failed?<p role="alert">{t("Could not load findings. Refresh to retry.")}</p>:!ready?<p role="status">{t("Loading findings…")}</p>:
           !filtered.length?<div className="frEmpty"><h2>{active.length||bookmarked||focus?t("No matching findings"):t("No findings yet")}</h2>
-          <p>{counts?.rows===null?t("No applied reading in this scope. Totals are unknown."):t("Try another filter or check the available evidence.")}</p></div>:
+          {!training&&evidence&&!active.length&&!bookmarked&&!focus?<div className="findingGuide">
+            <p>{analyst?t("Reading a file does not publish findings. Nmap updates assets and services. For Nuclei, open the reading, compare it with the current one and apply it after review."):
+              t("No findings have been applied. Ask the assigned analyst to review the Nuclei readings.")}</p>
+            <Link data-review-evidence to={evidence}>{t("Review evidence")}</Link>
+          </div>:<p>{counts?.rows===null?t("No applied reading in this scope. Totals are unknown."):t("Try another filter or check the available evidence.")}</p>}</div>:
           <div className="frScroll"><table aria-label={t("Findings")}><thead><tr>{compact.map(c=>{
             const Arrow=sort===c?descending?ArrowDown:ArrowUp:ArrowUpDown;
             return <th key={c} data-col={c} aria-sort={sort===c?descending?"descending":"ascending":"none"}>

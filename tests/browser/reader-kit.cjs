@@ -165,7 +165,7 @@ async function run(){
     await click(".wCrumb button");
     await wait("[data-sort=reason]");
     await page.setViewport({width:1366,height:768});
-    await click(".wTitle button:first-of-type");
+    await click(".appBar [data-theme-toggle]");
     await wait(".wDesk.dark");
     assert.ok(await page.$eval(".wScroll th",th=>{
       const luminance=color=>{
@@ -319,7 +319,10 @@ async function run(){
     assert.ok(await inView(),"decision remains available while inspecting an expanded host");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.select(".appBar [data-language]","ar");
-    await wait("html[dir=rtl] [data-comparison]");
+    await wait("html[dir=rtl][data-theme=dark] [data-comparison]");
+    assert.ok(await page.$eval(".readDecision",el=>Number(getComputedStyle(el).backgroundColor.match(/\d+/)[0])<100));
+    assert.doesNotMatch(await page.$eval("[data-readings]",el=>el.innerText),/No measurement/);
+    if(process.env.CAPTURE_THEME)await page.screenshot({path:".local/evidence-theme.png"});
     assert.match(await page.$eval("[data-apply]",el=>el.textContent),/اعتماد القراءة/);
     assert.equal(await page.$eval("[data-change-search]",el=>el.value),"fleet-600");
     assert.ok(await inView(),"Arabic decision should remain visible");

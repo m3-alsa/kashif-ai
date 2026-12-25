@@ -1,9 +1,15 @@
 import {useRef,useState,useSyncExternalStore} from "react";
-import {Languages,Settings2} from "lucide-react";
+import {Languages,Settings2,Moon,Sun} from "lucide-react";
 import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Platform theme":"مظهر المنصة",
+  "Page defaults":"المظهر الأصلي لكل صفحة",
+  "Light mode":"الوضع الفاتح",
+  "Reading a file does not publish findings. Nmap updates assets and services. For Nuclei, open the reading, compare it with the current one and apply it after review.":"قراءة الملف وحدها لا تنشر النتائج. تُحدّث قراءات Nmap الأصول والخدمات. لعرض نتائج Nuclei، افتح القراءة واختر «مقارنة بالقراءة الحالية» ثم «اعتماد القراءة» بعد المراجعة.",
+  "Review evidence":"مراجعة الأدلة",
+  "No findings have been applied. Ask the assigned analyst to review the Nuclei readings.":"لا توجد نتائج معتمدة. اطلب من المحلل المسؤول مراجعة قراءات Nuclei.",
   "Time unknown":"الوقت غير معروف",
   "Finding ID":"معرّف النتيجة",
   "Priority":"الأولوية",
@@ -2215,6 +2221,34 @@ export function Language(){
   </label>;
 }
 
+type Theme="default"|"light"|"dark";
+const themeKey="kashif.theme.v1";
+function readTheme():Theme{
+  try{
+    const saved=localStorage.getItem(themeKey);
+    if(saved==="light"||saved==="dark")return saved;
+  }catch{volatile=true;}
+  return "default";
+}
+let theme=readTheme();
+document.documentElement.dataset.theme=theme;
+export function useTheme(){
+  return useSyncExternalStore(subscribe,()=>theme);
+}
+export function setTheme(next:Theme){
+  theme=next;
+  document.documentElement.dataset.theme=theme;
+  try{localStorage.setItem(themeKey,next);}catch{volatile=true;}
+  subscribers.forEach(update=>update());
+}
+export function ThemeToggle(){
+  const t=useText();
+  const dark=useTheme()==="dark";
+  const label=t(dark?"Light mode":"Dark mode");
+  return <button type="button" className="icon" data-theme-toggle title={label} aria-label={label}
+    onClick={()=>setTheme(dark?"light":"dark")}>{dark?<Sun/>:<Moon/>}</button>;
+}
+
 const displayKey="kashif.display.v1";
 const defaults={compact:false,reduced:false};
 function readDisplay(){
@@ -2233,6 +2267,7 @@ applyDisplay(readDisplay());
 /** Browser preferences contain no identity, authorization or case state. */
 export function DisplaySettings(){
   const t=useText();
+  const selectedTheme=useTheme();
   const dialog=useRef<HTMLDialogElement>(null);
   const [value,setValue]=useState(readDisplay);
   function update(next:typeof defaults){
@@ -2247,12 +2282,19 @@ export function DisplaySettings(){
       <h2 id="display-title">{t("Display settings")}</h2>
       <p>{t("Applies to everyone using this browser. Changes take effect immediately.")}</p>
       <div><span>{t("Language")}</span><Language/></div>
+      <label>{t("Platform theme")}
+        <select data-theme-choice value={selectedTheme} onChange={e=>setTheme(e.target.value as Theme)}>
+          <option value="default">{t("Page defaults")}</option>
+          <option value="light">{t("Light mode")}</option>
+          <option value="dark">{t("Dark mode")}</option>
+        </select>
+      </label>
       <label><input type="checkbox" data-density-toggle checked={value.compact}
         onChange={e=>update({...value,compact:e.target.checked})}/>{t("Compact tables")}</label>
       <label><input type="checkbox" data-motion-toggle checked={value.reduced}
         onChange={e=>update({...value,reduced:e.target.checked})}/>{t("Reduce motion")}</label>
       {volatile&&<p role="status">{t("Settings will last only until reload.")}</p>}
-      <div><button data-reset-display onClick={()=>{update(defaults);setLanguage("en");}}>{t("Reset display")}</button>
+      <div><button data-reset-display onClick={()=>{update(defaults);setTheme("default");setLanguage("en");}}>{t("Reset display")}</button>
         <button onClick={()=>dialog.current?.close()}>{t("Close")}</button></div>
     </dialog>
   </>;

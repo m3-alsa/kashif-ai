@@ -1,5 +1,5 @@
 import {ClientCard} from "./WorkspacePanel";
-import {Language,useText} from "../../locale";
+import {Language,useText,useTheme,setTheme} from "../../locale";
 import { useEffect, useState, useRef, useContext, createContext, type ReactNode } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { Activity, Bell, Bookmark, Building2, Check, ChevronDown, ChevronRight, CircleDot,
@@ -81,6 +81,9 @@ const pending = findings.filter(f=>f.status==="In review");
 export function Workspace() {
   const t=useText();
   const [prefs, change] = useState(preferences);
+  const theme=useTheme();
+  const dark=theme==="default"?prefs.dark:theme==="dark";
+  const changeTheme=()=>setTheme(dark?"light":"dark");
   const api = useReadiness();
   const [bookmarks, mark] = useState(["F-035", "F-028", "F-014"]);
   const [query, search] = useState("");
@@ -138,7 +141,7 @@ export function Workspace() {
     </>;
   }
   return <SessionContext.Provider value={{bookmarks,bookmark,query,search,hidden:prefs.hidden,hide}}>
-    <div data-sample-shell="" className={[prefs.dark?"dark":"light",prefs.compact?"compact":"",prefs.collapsed?"collapsed":""].join(" ")}>
+    <div data-sample-shell="" className={[dark?"dark":"light",prefs.compact?"compact":"",prefs.collapsed?"collapsed":""].join(" ")}>
       <Navigation>
         <a href="#content" className="skip">{t("Skip to content")}</a>
         <aside className="rail">{sidebar(false)}</aside>
@@ -156,8 +159,8 @@ export function Workspace() {
             </div>
             <Language/>
             {!check&&<Link data-leave-sample className="trainingExit" to={origin}><FlaskConical/> {t("Exit sample")}</Link>}
-            <button className="icon" title={t("Switch theme")} aria-label={t("Switch theme")} onClick={()=>toggle("dark")}>
-              {prefs.dark ? <Sun/> : <Moon/>}</button>
+            <button className="icon" title={t("Switch theme")} aria-label={t("Switch theme")} onClick={changeTheme}>
+              {dark ? <Sun/> : <Moon/>}</button>
             <Popover className="icon" label={t("Notifications")} trigger={<><Bell/><i className="alertDot"/></>}>
               <strong>{t("Sample notifications")}</strong>
               <Link to={list+"?view=review"}>{pending.length} {t("findings awaiting review")}</Link>
@@ -166,7 +169,7 @@ export function Workspace() {
             <Popover className="profile" label={t("Analyst preferences")} trigger={<>
               <b>SA</b><span>{t("Samir Ali")}<small>{t("Analyst")}</small></span><ChevronDown/></>}>
               <strong><Settings2/> {t("Appearance")}</strong>
-              <label><input type="checkbox" checked={prefs.dark} onChange={()=>toggle("dark")}/> {t("Dark mode")}</label>
+              <label><input type="checkbox" checked={dark} onChange={changeTheme}/> {t("Dark mode")}</label>
               <label><input type="checkbox" checked={prefs.compact} onChange={()=>toggle("compact")}/> {t("Compact rows")}</label>
               <div className="muted"><Check/> {t("Local sample profile")}</div>
             </Popover>

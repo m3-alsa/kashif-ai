@@ -68,6 +68,21 @@ async function run(){
       const bounds=await page.evaluate(()=>[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth]);
       assert.ok(bounds.every(n=>n<=1),"page overflow "+bounds);
     }
+    const records=items.splice(0);
+    await page.goto(start);
+    await wait(".frEmpty");
+    assert.ok(await page.$("[data-review-evidence]"));
+    assert.equal(new URL(await page.$eval("[data-review-evidence]",el=>el.href)).searchParams.get("period"),period);
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval(".frEmpty",el=>el.innerText),/اعتماد/);
+    await page.select(".appBar [data-language]","en");
+    await click("[data-theme-toggle]");
+    await wait("html[data-theme=dark] .frEmpty");
+    await click("[data-theme-toggle]");
+    await wait("html[data-theme=light] .frEmpty");
+    assert.ok(await page.$eval(".rg .frList",el=>Number(getComputedStyle(el).backgroundColor.match(/\d+/)[0])>200));
+    await click("[data-theme-toggle]");
+    items.push(...records);
     for(const [width,height] of [[1366,768],[1280,720],[1536,864]]){
       await page.setViewport({width,height});
       await page.goto(start);

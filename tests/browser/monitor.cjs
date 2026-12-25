@@ -7,7 +7,9 @@ module.exports=async function monitor(page){
   const decide=async action=>{
     await click('.mTitle [data-action="'+action+'"]');
     await wait('dialog[open] textarea');
-    await page.type('dialog[open] textarea',"Review sample checkpoints");
+    // Insert in one browser event so typing latency does not consume the short sample.
+    await page.focus('dialog[open] textarea');
+    await page.keyboard.sendCharacter("Review sample checkpoints");
     await click('dialog[open] button[type=submit]:enabled');
     await page.waitForSelector("dialog[open]",{hidden:true,timeout:5000});
   };
@@ -21,7 +23,8 @@ module.exports=async function monitor(page){
   assert.equal(await page.$$eval("[data-position]",rows=>rows.length),3);
   await click('[data-position="3"] button');
   await wait('[data-details="3"] .mAttempt');
-  assert.ok(await page.$eval(".mAttempt",e=>e.textContent.includes("Paused")),"paused attempt labelled running");
+  const label=await page.$eval('[data-details="3"] .mAttempt strong',el=>el.textContent);
+  assert.match(label,/Paused/,"Expected paused attempt, got "+label);
   await click(".mMetrics .ok");
   await wait(".mEmpty");
   await click(".mMetrics .all");

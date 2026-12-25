@@ -12,9 +12,9 @@ module.exports=async function files(page){
     await page.type("dialog[open] [name="+name+"]",value);
   }
   await click(submit);
-  await wait("[data-upload]");
+  await page.waitForFunction(()=>!document.querySelector("dialog[open]")&&new URL(location.href).searchParams.has("batch"));
   for(const number of [1,2]){
-    await click("[data-upload]");
+    await click("[data-upload]:enabled");
     await wait('input[type=file]');
     await page.$eval("input[type=file]",(input,n)=>{
       const files=new DataTransfer();

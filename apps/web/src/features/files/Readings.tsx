@@ -115,7 +115,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
           {source==="nuclei"&&<Link data-findings-link to={"/findings?"+new URLSearchParams({case:params.get("case")??"",period,reading_id:row.id})}>{t("View findings")}</Link>}</>:
         !comp&&(partial||row.state==="complete")&&<button data-compare="" disabled={busy} onClick={decide}><GitCompare/> {t("Compare with current")}</button>}
     </div>
-    <small>{t("Reading")} {row.id.slice(0,8)} · {row.attempt_id?t("Attempt")+" "+row.attempt_id.slice(0,8):t("Independent reading")} {t("· Context")} {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {time(row.started_at)}</small>
+    <small>{t("Reading")} {row.id.slice(0,8)} · {row.attempt_id?t("Attempt")+" "+row.attempt_id.slice(0,8):t("Independent reading")} {t("· Context")} {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {t(time(row.started_at))}</small>
     {row.applied&&source&&<p data-reading-guide>{source==="nmap"
       ?t("This reading updates the asset and service inventory. An open port alone is not a vulnerability.")
       :t("View the findings linked to this reading and review their supporting evidence.")}</p>}
@@ -133,7 +133,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
       </div>:<p key={i}><code>{issue.path}</code> · {t(issue.message)}</p>)}
     </div>}
     {comp&&<div className="readCompare" data-comparison="">
-      <div className="fileBar"><strong>{comp.differences.length} {comp.differences.length===1?t("field change"):t("field changes")}</strong><small>{t("Expires")} {time(comp.expires_at)}</small></div>
+      <div className="fileBar"><strong>{formatCount(comp.differences.length)} {comp.differences.length===1?t("field change"):t("field changes")}</strong><small>{t("Expires")} {t(time(comp.expires_at))}</small></div>
       {!comp.differences.length&&<p>{t("The observed fields are identical. Selecting this reading still changes the evidence reference.")}</p>}
       {!!comp.differences.length&&<Changes rows={comp.differences}/> }
       {partial&&analyst&&<>
@@ -211,7 +211,7 @@ export function Readings({receipt,period,analyst,original,verified,copying,lock,
         {history.map((item,i)=><Link key={item.id} to={"?"+target(item.id)} aria-current={item.id===row?.id?"page":undefined}>
           <strong>#{history.length-i} · {t(label(item.state))}</strong>
           <small>{item.attempt_id?t("Attempt")+" "+item.attempt_id.slice(0,8):t("Independent")}</small>
-          <small>{time(item.started_at)}</small>{item.applied&&<small className="readApplied">{t("Current")}</small>}
+          <small>{t(time(item.started_at))}</small>{item.applied&&<small className="readApplied">{t("Current")}</small>}
         </Link>)}
       </div>
       {row&&<Review source={source} key={row.id+row.context_version+row.state} row={row} analyst={analyst} period={period} refresh={update}/>}

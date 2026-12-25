@@ -1,4 +1,4 @@
-import {Language,useText} from "../../locale";
+import {Language,ThemeToggle,useText} from "../../locale";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { ArrowRight, Fingerprint, FlaskConical, KeyRound, LogOut, ShieldCheck } from "lucide-react";
@@ -188,7 +188,7 @@ export function Access() {
       </section>
       <main>
         <div className="loginBox">
-          <Language/>
+          <div className="entryDisplay"><Language/><ThemeToggle/></div>
           {notice&&<p role="status">{t(notice)}</p>}
           <Credentials key={session?.period_id ?? "guest"} session={session??undefined} onSuccess={s=>transition(s,s?"":"Password changed. Sign in again.")}/>
           <div className="accessLinks">{session ? <>

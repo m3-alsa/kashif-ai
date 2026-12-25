@@ -1,5 +1,5 @@
 import {WorkspaceSlot} from "../shell/WorkspacePanel";
-import {DisplaySettings,Language,useText} from "../../locale";
+import {DisplaySettings,Language,ThemeToggle,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
 import {Settings2,ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
@@ -164,7 +164,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
           {inCase&&id&&period&&<><Link to={"/engagements?"+new URLSearchParams({case:id,period})}>{t("Engagement")}</Link><ChevronRight/></>}
           <b>{t(title)}</b>
         </div>
-        <Language/><DisplaySettings/>
+        <Language/><ThemeToggle/><DisplaySettings/>
         <Inbox session={session}/>
         <div className="accountBadge">
           <span className="accountInitials" aria-hidden="true">{session.user.display_name.trim().split(/\s+/).slice(0,2)

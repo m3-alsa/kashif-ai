@@ -1,0 +1,95 @@
+/* Explicit platform appearance takes precedence over historical per-page palettes. */
+.entryDisplay{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.displaySettings [data-theme-choice]{margin-inline-start:auto;max-width:60%;border:1px solid var(--control);border-radius:7px;padding:7px}
+.rg .findingGuide{max-width:58ch;line-height:1.7}
+.rg .findingGuide p{color:var(--faint);margin:0 0 14px}
+.rg .findingGuide a{display:inline-flex;padding:6px 14px;border-radius:7px;background:#176da6;color:white;font-weight:600}
+
+html[data-theme=dark]{color-scheme:dark;background:#0a1626}
+html[data-theme=dark] .light.access,html[data-theme=dark] .access .wDesk{
+  color-scheme:dark;
+  --page:#0a1626;--card:#13253a;--soft:#172d46;--ink:#f3f7ff;--copy:#d4e2f3;--muted:#a9bed7;
+  --rule:#2b435f;--control:#405c7b;--tint:#183e5c;--hover:#1a3653;
+  --focus:#68e8db;--accent:#85ceff;--cta:#176da6;--shadow:0 14px 38px #03091166;--drop:0 3px 8px #040b161a;
+  color:var(--ink);background:var(--page);caret-color:var(--accent)
+}
+html[data-theme=dark] .access .appBody{background:var(--page);color:var(--copy)}
+html[data-theme=dark] .console .appSide{background:linear-gradient(170deg,#132f50,#0a1e35);border-inline-end:1px solid var(--rule)}
+html[data-theme=dark] .access :is(.appBar,dialog:not(.appDrawer),.box,.homePanel,.homeOverview .homeMetrics button,.homeAdmin,
+  .homePanel .homeHead,.atCard,.atBlank,.atPage button.atNode,.ax aside,.ax article,.cpCapacity,.caseBlock,.caseReadiness,
+  .changeList details,.cPanel,.composer .cList .cAdd,.frSplit>*,.frCompare,.frColumns>section,.kbPane,.mCard,.rvCard,.rvDesk details article,
+  .fuDates>div,.fuEntry,.readerUI .rSave,.tablePanel,.tableCard,.adminStats .stat,.liveInbox,.frDetail){
+  background:var(--card);color:var(--copy);border-color:var(--rule)
+}
+html[data-theme=dark] .access :is(.languageChoice,.accountBadge small,.appPath,.appPath a,.caseTabs a,.displaySettings p,
+  .appBody main small,.homeMetrics button span,.homeMeta,.homeUpdate,.homeSource,.cBar>span,.readPanel code,.adminStats .stat span,.frDetail p,.frDetail dt,.rvCard p,.atStats,.homeCase small){color:var(--muted)}
+html[data-theme=dark] .access :is(h1,h2,h3,h4,.appPath b,.homeMetrics button strong,.homeCase strong,.rvCard label,td strong){color:var(--ink)}
+html[data-theme=dark] .access :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea,.cpSearch,.atTools label,
+ .readCompare,.readCompare .readDecision,.cIndex,.fileHash,.frQuery,.frPick,.frColumns h3,.frDetail .frDecision,.kbDifference,.kbRecord p,.rvWriter details p,.rvAssistant .rvProposal p,
+ .rvDesk [data-corrections] .rvConfirm,.rvConfirm,.rvFeedback,.rgTrace pre,.displaySettings>label,.displaySettings>div){
+  background:var(--soft);border-color:var(--control);color:var(--copy)
+}
+html[data-theme=dark] .access .displaySettings :is(label,div){background:transparent;border-color:var(--rule)}
+html[data-theme=dark] .access :is(input,textarea)::placeholder{color:#9eb5ce}
+html[data-theme=dark] .access .appFrame :is(.appBar,.appBody,dialog:not(.appDrawer)) button:not(.primary,.rvPrimary,.kbPrimary,.danger,.stat,.rgDownload,[aria-pressed=true],.homeMetrics button,.rg button,.appSide button){
+  background:var(--soft);color:var(--copy);border-color:var(--control)
+}
+html[data-theme=dark] .access .appBody table:not(.rg table) th{background:var(--soft);color:var(--muted)}
+html[data-theme=dark] .access .appBody table:not(.rg table) :is(th,td){border-color:var(--rule)}
+html[data-theme=dark] .access .appBody table:not(.rg table) tbody tr:not([aria-selected=true],[data-selected=true]):hover,
+html[data-theme=dark] .access :is(.homeMetrics button:hover,.homeCase:hover,.homeTask:hover,.caseList a:hover,.caseTabs a:hover){background:var(--hover)}
+html[data-theme=dark] .access :is(.fileLayout aside a[aria-current],.fileLayout aside a:hover,.readHistory a[aria-current],.cRow.chosen,.caseTabs a[aria-current],.caseList a[aria-current],.liveInbox article[data-unread=true],
+ .homePanel .homeRisk,.adminStats .stat[aria-pressed=true],.homeMetrics button[aria-pressed=true],.staffTabs button[aria-pressed=true],
+ .atPage button.atNode[aria-pressed=true],.cPanel .evSource,.evidence .chosen,.appBody tr[aria-selected=true]){
+  background:var(--tint);color:var(--accent);border-color:#367eaa
+}
+html[data-theme=dark] .access :is(.composer .cMode[data-mode=training],.readIssues,.hv .hvWarning,.mGap,.readReview [data-partial-notice],.cpCapacity .cpMissing,.home [data-state=waiting]){
+  background:#392f20;border-color:#906630;color:#ffda91
+}
+html[data-theme=dark] .access :is(p[role=alert],.rvDesk [role=alert],.home [data-state=failed],.fuDates>div[data-late=true]){
+  background:#432538;color:#ffb7c4;border-color:#96536b
+}
+html[data-theme=dark] .access .appBar .liveStatus{color:#ffd28b}
+html[data-theme=dark] .access .appBar .liveStatus[data-link=Live],html[data-theme=dark] .access .readApplied{color:#73e7d0}
+html[data-theme=dark] .access .appFrame .appBody button:enabled:hover{border-color:var(--accent)}
+html[data-theme=dark] .access .appBody :focus-visible{outline:2px solid #6cdecf;outline-offset:2px}
+
+/* The original findings register was always dark, including its header. */
+html[data-theme=light] .console:has(.rg,.rgLab) .appBody{background:var(--page)}
+html[data-theme=light] .console:has(.rg,.rgLab) .appBar{background:var(--card);color:var(--ink);border-color:var(--rule)}
+html[data-theme=light] .console:has(.rg,.rgLab) :is(.appPath,.accountBadge,.appToggle,.caseTabs) :is(a,b,bdi,small,svg){color:var(--copy)}
+html[data-theme=light] .console:has(.rg) .caseTabs a[aria-current]{background:var(--tint);color:var(--accent)}
+html[data-theme=light] .console :is(.rg,.rgLab){--surface:#fff;--edge:#cfdded;--fg:#172f4d;--faint:#526c87;--accent:#145ca4}
+html[data-theme=light] .console .rg :is(.frList,.rgTools,.rgTools form,.rgOptions,.frTotals,thead th,.frList td,.frList input,.frList select,.frList button,.rgStats .stat span){
+  background:var(--surface);border-color:var(--edge);color:var(--copy)
+}
+html[data-theme=light] .console .rg .frList :is(tr:hover,tr:focus-within) td{background:var(--hover)}
+html[data-theme=light] .console .rg [data-level=critical]{--hue:#ad233f}
+html[data-theme=light] .console .rg [data-level=high]{--hue:#a04409}
+html[data-theme=light] .console .rg [data-level=medium]{--hue:#826009}
+html[data-theme=light] .console .rg [data-level=low]{--hue:#255baf}
+html[data-theme=light] .console .rg :is([data-level=info],[data-level=unknown]){--hue:#436080}
+
+html[data-theme=dark] .access :is(.readReview [data-reading-guide],.readLayout .readApplied,.fileCheck[data-outcome=verified] span){
+  background:#123e40;color:#8ff0d5
+}
+html[data-theme=dark] .access .composer :is(.cWarn,.cRule select:disabled){color:#ffd192}
+html[data-theme=dark] .access .composer .cRule select:disabled{background:var(--soft)!important;color:var(--muted)}
+html[data-theme=dark] .access .composer .chosen .cIndex{background:var(--cta);color:white}
+html[data-theme=dark] .access .homeMetrics button span{color:var(--copy)}
+html[data-theme=dark] .access .homeDistribution{background:var(--rule)}
+html[data-theme=dark] .access .homeHead h2 svg{color:var(--accent)}
+html[data-theme=light] .console .rg .frList .rgTools input{color:var(--ink)}
+html[data-theme=light] .console .rg .frList .rgTools input::placeholder{color:var(--muted)}
+html[data-theme=light] .console .rg .frList .rgTools button[aria-pressed=true]{background:var(--tint)}
+
+html[data-theme=dark] .access .cBar .cBadge{background:#173f5e;color:#a3e3ff}
+html[data-theme=dark] .access .kitDownload{color:#85d9ff}
+html[data-theme=dark] .access .composer .cMode[data-mode=training] p{color:#ffe0af}
+html[data-theme=dark] .access .composer .evSource [data-copy-state=verified]{color:#80ead6}
+html[data-theme=dark] .access .appFrame .appBody .cTools button:last-child{color:#ff9fab}
+html[data-theme=dark] .access .appFrame .displaySettings button:last-child{background:var(--cta);color:white}
+html[data-theme=dark] .access .appBody .homeHead small{color:var(--muted);background:var(--soft)}
+
+html[data-theme=light] .console .rg .frPager :is(a,span){color:var(--copy)}
+html[data-theme=light] .console .rg .frPager a:is(:hover,[aria-current=page]){background:var(--tint);color:var(--accent)}

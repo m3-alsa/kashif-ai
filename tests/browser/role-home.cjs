@@ -63,6 +63,8 @@ async function run(){
       await page.select(".appBar [data-language]","en");
       emptyQueue=true;
       await page.click("[data-preferences]");
+      assert.ok(await page.$("[data-theme-choice]"));
+      await page.select("[data-theme-choice]","dark");
       await page.click("[data-density-toggle]");
       await page.click("[data-motion-toggle]");
       await page.keyboard.press("Escape");
@@ -70,8 +72,15 @@ async function run(){
       await page.waitForSelector("html[data-density=compact][data-motion=reduced] [data-preferences]",{timeout:6000});
       await page.click("[data-preferences]");
       await page.waitForSelector(".homeDistribution");
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),"dark");
+      for(const selector of [".appBar",".appBody","dialog.displaySettings",".homeOverview .homeMetrics button"]){
+        const backgrounds=await page.$$eval(selector,els=>els.map(el=>getComputedStyle(el).backgroundColor));
+        assert.ok(backgrounds.every(c=>Number(c.match(/\d+/)[0])<100),selector+" "+backgrounds);
+      }
+      if(process.env.CAPTURE_THEME)await page.screenshot({path:".local/"+role+"-theme.png"});
       assert.ok(await page.$$eval(".homeDistribution span",rows=>rows.every(row=>row.getBoundingClientRect().width===0)));
       await page.click("[data-reset-display]");
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),"default");
       assert.equal(await page.evaluate(()=>document.documentElement.dataset.density),"standard");
       await page.keyboard.press("Escape");
       if(process.env.LAPTOP_ONLY){
