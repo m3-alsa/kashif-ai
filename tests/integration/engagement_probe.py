@@ -1,4 +1,5 @@
 """Exercise D03.3 through the restricted HTTP boundary on a disposable database."""
+import sys
 from datetime import timedelta
 from uuid import uuid4
 
@@ -84,6 +85,10 @@ def main():
     api(other,path,expected=404)
     api(analyst,roster,expected=403)
     check(api(analyst,path)["period_id"]==first["id"], "wrong period")
+    if len(sys.argv) == 2:
+        import reading_probe
+        reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], fleet=sys.argv[1])
+        return
     import evidence_probe
     old_download = evidence_probe.exercise(analyst, reviewer, other, path, first["id"])
     import reading_probe

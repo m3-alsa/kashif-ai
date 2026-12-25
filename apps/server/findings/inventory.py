@@ -57,12 +57,15 @@ def listing(request, live, action, pk, search):
     request.target = case
     scope = (str(case.pk), str(period), search)
     facts = current(AssetSource, case)
-    assets = Asset.objects.filter(client_id=case.client_id, pk__in=facts.values("asset_id"))
+    # Collapse field citations before joining assets, even before PostgreSQL has
+    # collected statistics on a freshly approved batch.
+    active_ids = facts.order_by().values("asset_id").distinct()
+    assets = Asset.objects.filter(client_id=case.client_id, pk__in=active_ids)
     if action == "assets":
         if search:
             aliases = facts.filter(field__in=("address", "hostname", "matched-at"),
                                    value__icontains=search)
-            assets = assets.filter(Q(display_name__icontains=search) | Q(pk__in=aliases.values("asset_id")))
+            assets = assets.filter(Q(display_name__icontains=search) | Q(pk__in=aliases.order_by().values("asset_id").distinct()))
         return assets, asset_view, scope
     if action == "relations":
         sources = current(RelationSource, case).order_by("observation_id")

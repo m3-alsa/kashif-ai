@@ -27,7 +27,7 @@ async function run(){
             field:slot===0?"address":"field"+slot,before:i<2?"previous":null,
             after:slot===0?"fleet-"+host:slot===1?null:"sample"};
         });
-    const writes={copies:[],readings:[]};
+    const writes={copies:[],readings:[],apply:[]};
     const guided="receipts/"+firstFile.id+"/";
     page.on("request",req=>{
       const url=new URL(req.url());
@@ -40,6 +40,10 @@ async function run(){
       const reply=body=>req.respond({status:200,contentType:"application/json",body:JSON.stringify(body)});
       if(req.method()==="POST"){
         if(req.headers()["x-period-id"]!==period||!req.headers()["idempotency-key"])errors.push("scope");
+        if(path==="readings/report/apply"){
+          writes.apply.push({key:req.headers()["idempotency-key"],body:JSON.parse(req.postData())});
+          return req.abort("failed");
+        }
         if(path===guided+"copies"||path===guided+"readings"){
           const action=path.slice(guided.length),calls=writes[action];
           calls.push({key:req.headers()["idempotency-key"],body:JSON.parse(req.postData())});
@@ -70,7 +74,7 @@ async function run(){
         ["batches/"+batch.id+"/receipts"]:items(received?[firstFile]:[]),
         ["receipts/"+firstFile.id]:firstFile,
         "jobs/copies-job":{state:"done"},
-        "readings/report/comparison":{differences:differences},
+        "readings/report/comparison":{comparison_id:"preview",context_version:1,differences:differences},
         [guided+"readings"]:items(writes.readings.length>=2?[{id:"report",job_id:"readings-job",
           state:overflow?"failed":"complete",count:overflow?null:0,applied:false,profile_version_id:"v-nmap",
           issues:overflow?[{code:"row_limit",message:"Row limit",path:"file"}]:[],context_id:id,context_version:1}]:[]),
@@ -147,7 +151,7 @@ async function run(){
       &&document.querySelector("[data-copy]")?.disabled===false);
     await click("[data-start-reading]");
     await wait("[data-reading-state=complete]");
-    for(const calls of Object.values(writes)){
+    for(const calls of [writes.copies,writes.readings]){
       assert.equal(calls.length,2);
       assert.deepEqual(calls[0],calls[1]);
       assert.equal(calls[0].body.reason,"Check saved inventory");
@@ -185,6 +189,14 @@ async function run(){
     assert.ok(await inView(),"Arabic decision should remain visible");
     assert.match(await page.$eval(".readDecision",el=>el.innerText),/28,800/);
     await page.select(".appBar [data-language]","en");
+    await click("[data-apply]");
+    await wait(".readReview [role=alert]");
+    assert.ok(await page.$("[data-apply]"),"retain comparison on lost approval reply");
+    await click("[data-apply]");
+    await wait("[data-apply]:enabled");
+    assert.equal(writes.apply.length,2);
+    assert.deepEqual(writes.apply[1],writes.apply[0]);
+    assert.equal(writes.apply[0].body.comparison_id,"preview");
     await click("[data-close-comparison]");
     await click("[data-reread]");
     await wait("[data-profile-choice]");

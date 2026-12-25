@@ -4,6 +4,9 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Applying reading…":"جارٍ اعتماد القراءة…",
+  "Retry approval":"إعادة طلب الاعتماد",
+  "Approval unconfirmed. Retry the same decision or refresh the reading history.":"لم يصل تأكيد الاعتماد. أعد الطلب نفسه أو حدّث سجل القراءات.",
   "Display settings":"إعدادات العرض",
   "Compact tables":"جداول مضغوطة",
   "Reduce motion":"تقليل الحركة",

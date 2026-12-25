@@ -24,6 +24,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
   const [items,show]=useState<ObservationPage>(),[cursor,move]=useState("");
   const [comp,compare]=useState<Comparison>(),[busy,wait]=useState(false),[error,fail]=useState("");
   const [reason,note]=useState(""),[accept,consent]=useState(false);
+  const [retryKey,setRetryKey]=useState<string>();
   const base="readings/"+row.id;
   const partial=row.state==="partial";
   const heading=useRef<HTMLHeadingElement>(null);
@@ -40,16 +41,26 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
   },[base,cursor,period,row.count]);
   async function decide(){
     wait(true);fail("");
+    const key=retryKey??crypto.randomUUID();
     try{
       if(!comp){
         compare(await api<Comparison>(base+"/comparison",{period}));
         consent(false);note("");
       }else{
-        await api(base+"/apply",{period,method:"POST",key:crypto.randomUUID(),version:comp.context_version,
+        await api(base+"/apply",{period,method:"POST",key,timeoutMs:90000,version:comp.context_version,
           body:{comparison_id:comp.comparison_id,accept_partial:partial,...(partial?{reason}:{} )}});
-        compare(undefined);refresh();
+        setRetryKey(undefined);compare(undefined);refresh();
       }
-    }catch(e){compare(undefined);fail(problem(e));}
+    }catch(e){
+      // A lost response may follow a committed decision. Only replay on explicit
+      // confirmation, keeping the original body and key together.
+      if(comp&&(!(e instanceof Fault)||e.status>=500)){
+        setRetryKey(key);
+        fail("Approval unconfirmed. Retry the same decision or refresh the reading history.");
+      }else{
+        setRetryKey(undefined);compare(undefined);fail(problem(e));
+      }
+    }
     finally{wait(false);}
   }
   return <div className="readReview" data-reading-state={row.state} data-reading-id={row.id}>
@@ -78,12 +89,12 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
       {!comp.differences.length&&<p>{t("The observed fields are identical. Selecting this reading still changes the evidence reference.")}</p>}
       {!!comp.differences.length&&<Changes rows={comp.differences}/> }
       {partial&&analyst&&<>
-        <label><input type="checkbox" checked={accept} onChange={e=>consent(e.target.checked)}/> {t("I accept the documented gaps")}</label>
-        <textarea aria-label={t("Reason for accepting gaps")} maxLength={4000} value={reason} placeholder={t("Explain why this partial reading is acceptable")} onChange={e=>note(e.target.value)}/>
+        <label><input type="checkbox" disabled={busy||!!retryKey} checked={accept} onChange={e=>consent(e.target.checked)}/> {t("I accept the documented gaps")}</label>
+        <textarea disabled={busy||!!retryKey} aria-label={t("Reason for accepting gaps")} maxLength={4000} value={reason} placeholder={t("Explain why this partial reading is acceptable")} onChange={e=>note(e.target.value)}/>
       </>}
       <div className="fileBar readDecision">{analyst&&comp.differences.length>0&&<small>{t("Applies all")} {comp.differences.length.toLocaleString("en-US")} {t("field changes, including hidden rows.")}</small>}
-        <button data-close-comparison="" disabled={busy} onClick={()=>compare(undefined)}>{t("Close comparison")}</button>
-        {analyst&&<button className="primary" data-apply="" disabled={busy||(partial&&(!accept||!reason.trim()))} onClick={decide}>{t("Apply reading")}</button>}</div>
+        <button data-close-comparison="" disabled={busy} onClick={()=>{compare(undefined);setRetryKey(undefined);fail("");}}>{t("Close comparison")}</button>
+        {analyst&&<button className="primary" data-apply="" disabled={busy||(partial&&(!accept||!reason.trim()))} onClick={decide}>{busy?t("Applying reading…"):retryKey?t("Retry approval"):t("Apply reading")}</button>}</div>
     </div>}
     {!comp&&items?.items.map(item=><details key={item.id} data-observation="" className="readItem">
       <summary>#{item.ordinal} · {t(label(item.kind))} <code>{item.locator}</code></summary>

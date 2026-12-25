@@ -12,7 +12,7 @@ from evidence.contracts import PACKAGES
 from evidence.isolation import run
 
 
-def exercise(write, analyst, reviewer, other, case, period):
+def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
     csv = (Path(__file__).parents[1]/"fixtures/e08-availability.csv").read_bytes()
     check(len(run("csv", csv, {})["rows"])==2, "CSV sandbox unavailable")
     batch = api(analyst, case+"/batches", dict(reference="Readings", source="Saved reports",
@@ -65,6 +65,42 @@ def exercise(write, analyst, reviewer, other, case, period):
         raise AssertionError("reader did not settle")
 
     xml = publish("nmap","qa.xml")
+    if fleet:
+        from hashlib import sha256
+        from findings.models import AssetSource
+        sample = Path(fleet).read_bytes()
+        check(sha256(sample).hexdigest() == "43d2dffea3effffba53d33a9d376a90d9bb18f330d3ff097ed44a21d677105ab",
+              "Use the original fleet training file only")
+        start = monotonic()
+        ref = deposit("nmap-fleet-return.xml", sample, 1)
+        reading = wait(ref, submit(ref, xml), "complete")
+        check(reading["count"] == 6000, "incomplete observation set")
+        ready = monotonic()
+        url = "readings/" + reading["id"]
+        api(other, url+"/comparison", expected=404)
+        comparison = api(analyst, url+"/comparison", period=period)
+        check(len(comparison["differences"]) == 28800, "incomplete field comparison")
+        body = dict(comparison_id=comparison["comparison_id"], accept_partial=False)
+        api(reviewer, url+"/apply", body, 403, period=period, key=uuid4(), version=1)
+        inventory = case+"/assets"
+        check(api(analyst, inventory, period=period)["total"] == 0, "premature inventory")
+        before = monotonic()
+        key = uuid4()
+        result = api(analyst, url+"/apply", body, period=period, key=key, version=1)
+        applied = monotonic()
+        check(api(analyst, url+"/apply", body, period=period, key=key, version=1) == result, "replay failed")
+        sources = AssetSource.objects.filter(observation__reading_id=reading["id"])
+        check(sources.count() == 28800, "incomplete citations")
+        check(sources.values("observation_id").distinct().count() == 6000, "missing observations")
+        check(sources.exclude(service_id=None).values("service_id").distinct().count() == 2000, "wrong services")
+        list_start = monotonic()
+        check(api(analyst, inventory, period=period)["total"] == 600, "wrong asset count")
+        list_time = monotonic()-list_start
+        print(f"R3 fleet inventory={list_time:.2f}s", flush=True)
+        check(list_time < 15, "inventory exceeded the web request deadline")
+        print(f"R3 fleet PASS 600 hosts 5400 port rows 2000 services 28800 citations "
+              f"intake={ready-start:.2f}s compare+guards={before-ready:.2f}s apply={applied-before:.2f}s", flush=True)
+        return
     strict = publish("nuclei","qa.strict")
     lenient = publish("nuclei","qa.partial",True)
     original = b'{"template-id":"Q","matched-at":"example.test"}\n{}\n'

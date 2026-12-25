@@ -106,8 +106,10 @@ def differences(previous, candidate):
     def fields(reading):
         if not reading:
             return {}
-        return {(r.locator["path"], key):value for r in Observation.objects.filter(reading=reading)
-                for key,value in r.normalized.items()}
+        # Avoid hydrating raw evidence or retaining a second copy of every row.
+        rows = Observation.objects.filter(reading=reading).values_list("locator", "normalized")
+        return {(locator["path"], key): value for locator, values in rows.iterator(chunk_size=500)
+                for key, value in values.items()}
     old, new = fields(previous), fields(candidate)
     return [dict(locator=loc, field=key, before=old.get((loc,key)), after=new.get((loc,key)))
             for loc,key in sorted(old.keys() | new.keys()) if old.get((loc,key)) != new.get((loc,key))]

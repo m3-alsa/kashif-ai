@@ -23,6 +23,7 @@ export function explain(error:unknown) {
 }
 
 type Options = {
+  timeoutMs?:number;
   method?:"POST"|"PUT"; body?:object; period?:string; version?:number; key?:string;
 };
 
@@ -39,7 +40,7 @@ export async function api<T>(path:string, options:Options={}):Promise<T> {
   }
   const response = await fetch("/api/v1/"+path, {
     method:options.method, credentials:"same-origin", cache:"no-store", headers,
-    signal:AbortSignal.timeout(15000), body:options.body instanceof FormData ? options.body : JSON.stringify(options.body),
+    signal:AbortSignal.timeout(options.timeoutMs??15000), body:options.body instanceof FormData ? options.body : JSON.stringify(options.body),
   });
   const data = await response.json();
   if (!response.ok) {
