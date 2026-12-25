@@ -109,7 +109,7 @@ def authorize(request, action, period):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
         shared = {"proofs","history","risks","cycles","cycle","reports","decision","submission","submissions","snapshotItems","enrichmentHistory", "revisions", "proposals", "decisions", "matches", "findings", "summary", "occurrences", "finding", "assets", "relations", "services", "assetSources", "operations", "operation", "outputs", "readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
-                  "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope", "dashboard",
+                  "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope", "dashboard", "trainingResults",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
         if action in ("submitProof","requestRisk","saveDraft","submitDraft","draft","preview","confirmTask", "preflight", "reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:

@@ -99,6 +99,10 @@ def candidates(case, params):
         F("observation__observed_at").desc(nulls_last=True), "-created_at", "pk")
     rows = rows.alias(latest=Subquery(records.values("observation__normalized")[:1])).annotate(
         importance=F("asset__criticality"),
+        asset_label=F("asset__display_name"),
+        reader_source=Subquery(records.values("observation__reading__profile_version__profile__source")[:1]),
+        last_observed=Subquery(records.order_by(F("observation__observed_at").desc(nulls_last=True))
+                               .values("observation__observed_at")[:1]),
         display_title=Coalesce(KeyTextTransform("info.name", "latest"), KeyTextTransform("template-id", "latest")),
         reported=Lower(KeyTextTransform("info.severity", "latest")))
     for field, choices in (("severity", LEVELS), ("verdict", VERDICTS)):
@@ -121,7 +125,9 @@ def candidates(case, params):
 
 
 def finding_view(row):
-    return dict(id=row.pk, title=row.display_title, severity=row.reported if row.reported in LEVELS else "unknown",
+    return dict(id=row.pk, asset_name=row.asset_label, source=row.reader_source,
+                last_seen=row.last_observed.isoformat().replace("+00:00","Z") if row.last_observed else None,
+                title=row.display_title, severity=row.reported if row.reported in LEVELS else "unknown",
                 verdict=row.verdict, asset_importance=row.importance, created_at=row.created_at.isoformat().replace("+00:00","Z"),
                 asset_id=row.asset_id, service_id=row.service_id, version=row.version,
                 priority=row.priority, priority_reason=priority.explain(row))

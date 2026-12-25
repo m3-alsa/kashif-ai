@@ -4370,6 +4370,115 @@
         ]
       }
     },
+    "/training/results": {
+      "get": {
+        "operationId": "trainingResults",
+        "tags": [
+          "Workflow"
+        ],
+        "summary": "تمارين النتائج",
+        "description": "قراءة بيانات تدريبية ثابتة دون تعديل أدلة العملاء",
+        "parameters": [
+          {
+            "name": "exercise",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "normalize",
+                "deduplicate",
+                "partial"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "تمارين النتائج",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingResults"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager",
+          "analyst",
+          "reviewer"
+        ],
+        "x-tables": [
+          "k_account"
+        ],
+        "x-requirement": "K02",
+        "x-scenarios": [
+          "S27"
+        ],
+        "x-version-source": null,
+        "x-journeys": [
+          "J2"
+        ]
+      }
+    },
     "/dashboard": {
       "get": {
         "operationId": "dashboard",
@@ -29718,6 +29827,30 @@
             "type": "string",
             "format": "uuid"
           },
+          "asset_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "service_id": {
             "anyOf": [
               {
@@ -34995,6 +35128,105 @@
           "kind",
           "occurred_at",
           "reference_id"
+        ],
+        "additionalProperties": false
+      },
+      "TrainingRecord": {
+        "type": "object",
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "raw": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "normalized": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "finding_id",
+          "line",
+          "raw",
+          "normalized"
+        ],
+        "additionalProperties": false
+      },
+      "TrainingIssue": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "locator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "code",
+          "locator"
+        ],
+        "additionalProperties": false
+      },
+      "TrainingResults": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingRecord"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingIssue"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "partial",
+              "complete",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "records",
+          "issues",
+          "state"
         ],
         "additionalProperties": false
       },

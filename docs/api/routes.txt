@@ -29,6 +29,7 @@ G preferences preferences MAR - - Layout view_preference 13,27|تخطيط مسا
 U preferences saveLayout MAR view_preference LayoutInput Layout view_preference 13,27|حفظ الأعمدة والنوافذ|النسخة صفر للإنشاء فقط وإعادة فحص مراجع النوافذ عند الفتح
 G requests/{id} requestStatus MAR - - Outcome request_record,decision_context 2,28|استعلام حصيلة طلب|المعرف مفتاح الطلب ويشترط الفعل والفترة والفاعل نفسه
 [Workflow K02]
+G training/results trainingResults MAR - - TrainingResults account 27|تمارين النتائج|قراءة بيانات تدريبية ثابتة دون تعديل أدلة العملاء
 G dashboard dashboard MAR - - Dashboard task,engagement,assignment,client 2,14,27|لوحة عمل الموظف|تستبعد العينات وتجمع أعداد المهام المأذونة وتعيد أحدثها حسب الحالة ضمن الإسناد الحالي
 G engagements/{id}/tasks tasks MAR - - *Task task 2|مهام التكليف|قراءة ضمن التكليف
 C engagements/{id}/tasks createTask A - TaskInput DraftSaved task,operation,dependency 2,30|إنشاء مهمة مرحلية|يحفظ الصفوف الناقصة بمعرفاتها المؤقتة ويعيد مشكلاتها

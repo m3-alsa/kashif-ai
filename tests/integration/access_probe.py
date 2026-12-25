@@ -99,6 +99,9 @@ def main():
     api(b,"auth/logout",{},403,period=old["period_id"])
     spec = api(b,"schema")
     check(spec["openapi"].startswith("3.") and spec["paths"]["/accounts"]["post"]["x-mounted"], "contract")
+    training = api(b, "training/results?exercise=deduplicate")
+    check(len(training["items"]) == 48 and len(training["records"]) == 60, "exact consolidation")
+    api(b, "training/results?exercise=unknown", expected=400)
     temp = secrets.token_urlsafe()
     body = dict(login="Case",display_name="Case analyst",role="analyst",temporary_password=temp,
                 phone="+1 202 555 0101",email="case@example.test",digital_address="@case:example.test")

@@ -309,6 +309,12 @@ def handle(request, action, pk):
         return page(request,live,action,pk)
     if action in ("createDictionary","addEntry","editEntry","publishDictionary"):
         return dictionary.write(request,live,action,pk,version)
+    if action == "trainingResults":
+        from findings.training import SCENARIOS, exercise
+        name = request.GET.get("exercise")
+        if name not in SCENARIOS:
+            raise Denied("invalid", 400)
+        return exercise(name)
     if action == "contract":
         spec = Path(__file__).resolve().parents[4] / "docs/api/openapi.json"
         # A documented operation is not necessarily mounted on this server.
@@ -345,7 +351,7 @@ def endpoint(request, actions, pk=None):
     action = actions.get(request.method)
     if not action:
         return failure(ref, Denied("invalid",405))
-    query = {"reportFile":{"version_id"},"dashboard":{"limit","cursor","status"},
+    query = {"trainingResults":{"exercise"},"reportFile":{"version_id"},"dashboard":{"limit","cursor","status"},
              "tasks":{"limit","cursor"}, "audit":{"limit","cursor","account_id"},
              "listAccounts":{"limit","cursor","q","role","status"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},

@@ -72,8 +72,11 @@ export function useTotals(path:string,period:string,initial?:Summary){
 }
 
 export async function register(path:string,period:string,query:string,signal:AbortSignal){
+  // Keep sibling severity counts available when the user selects a card.
+  const listParams=new URLSearchParams(query);
+  listParams.delete("severity");
   const [rows,counts]=await Promise.all([
-    all<Finding>(path+"/findings"+query,period,signal),
+    all<Finding>(path+"/findings?"+listParams,period,signal),
     api<Summary>(path+"/summary"+query,{period})
   ]);
   // Preserve the server order for unranked reports. Importance never promotes a severity.

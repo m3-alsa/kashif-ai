@@ -134,7 +134,7 @@ Observation id:uid ordinal:pos kind:80 locator:240 normalized:*Option field_sour
 Asset id:uid kind:80 display_name:240 version:pos criticality:rank? last_seen:time? criticality_basis:text?
 Service id:uid asset_id:uid transport:24 port:port endpoint:255 name:128? product:180? release:96? version:pos
 Relation id:uid from_asset_id:uid to_asset_id:uid kind:80 state:observed|inferred|rejected sources:+uid version:pos
-Finding id:uid asset_id:uid service_id:uid? title:320 severity:unknown|info|low|medium|high|critical verdict:pending|potential|confirmed|false_positive|inconclusive version:pos priority:rank? priority_reason:text asset_importance?:rank? created_at?:time
+Finding id:uid asset_id:uid asset_name?:240 source?:80 last_seen?:time? service_id:uid? title:320 severity:unknown|info|low|medium|high|critical verdict:pending|potential|confirmed|false_positive|inconclusive version:pos priority:rank? priority_reason:text asset_importance?:rank? created_at?:time
 Source field:120 observation_id:uid reading_id:uid receipt_id:uid input_id:uid? job_id:uid attempt_id:uid? locator:240 attempt_number:pos? batch_id:uid
 Occurrence id:uid batch_id:uid observed_at:time? sources:+Source
 BatchDiff id:uid scope:full|partial|incompatible persistent:*uid added:*uid absent:*uid rationale:text
@@ -252,6 +252,9 @@ BackupInput destination_ref:uid reason:text
 Manifest manifest_ref:uid manifest_digest:digest
 RestoreInput isolated_target_ref:uid manifest_digest:digest confirmed:flag comparison_id?:uid
 CycleEvent actor_name?:180 action?:80 previous_due?:time revised_due?:time reason?:text kind:assignment|due|risk|verification|return occurred_at:time reference_id:uid
+TrainingRecord finding_id:uid line:pos raw:text normalized:text
+TrainingIssue code:80 locator:80
+TrainingResults items:*Finding records:*TrainingRecord issues:*TrainingIssue state:partial|complete|failed
 Summary rows:num? unique_findings:num? confirmed:num? partial:flag
 Diagnostics admission?:normal|limited|paused|unknown host_cpu?:pct? host_memory?:pct? free_bytes?:num? sampled_at?:time? wait_seconds?:num measured_at:time pending:num stale_leases:num unconfirmed:num committed_effects:num
 FollowupNeed finding_id:uid confirmed_at:time title:320 severity:80 version:pos occurrence_id:uid? scope_key:96 cycle_id:uid? owner_assigned:flag reviewer_assigned:flag
@@ -446,6 +449,8 @@ def assemble():
             args.append(param("version_id", "uid", required=True))
         if op == "events":
             args.append(param("after", "num", required=True))
+        if op == "trainingResults":
+            args.append(param("exercise","normalize|deduplicate|partial",required=True))
         if op == "dashboard":
             models["Dashboard"]["properties"]["items"]["maxItems"] = 100
             args += [param("status","all|draft|in_progress|completed|other"),param("cursor","token"),

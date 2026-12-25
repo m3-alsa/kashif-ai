@@ -1,5 +1,6 @@
 # Group|role|UI context|operations (alternatives are not mandatory steps)|acceptance condition
 J1|P|Sign in|csrf login|لا تُطرد الجلسة السليمة عند الفشل
+J2|A|Training|trainingResults|مطابقة المخرجات التدريبية بالأصول المصطنعة
 J2|A|Dashboard|dashboard|عدد المهام يطابق المرشح والتكليفات الحالية دون التدريب
 J1|M|Account|session changePassword logout|تغيير كلمة المرور يبطل الجلسة
 J1|M|Accounts|listAccounts createAccount updateAccount|مستخدم بدور واحد ولا مدير أخير معطّل

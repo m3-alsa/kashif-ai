@@ -11,11 +11,11 @@ export function RecordHeading({title,count,children}:{title:string;count?:number
   </div>;
 }
 
-export function Metric({icon:Icon,label,value,tone,selected,title,onClick,children}:{
-  icon:LucideIcon;label:string;value:ReactNode;tone:string;selected?:boolean;title?:string;
+export function Metric({icon:Icon,label,value,tone,selected,title,onClick,children,level}:{
+  icon:LucideIcon;label:string;value:ReactNode;tone:string;level?:string;selected?:boolean;title?:string;
   onClick:()=>void;children?:ReactNode;
 }){
-  return <button type="button" className={"stat "+tone} aria-pressed={selected} title={title} onClick={onClick}>
+  return <button type="button" data-level={level} className={"stat "+tone} aria-pressed={selected} title={title} onClick={onClick}>
     <span><Icon/>{label}</span><strong>{value}</strong>{children}
   </button>;
 }

@@ -1,0 +1,71 @@
+/** Exercise real parser results without creating or changing any customer records. */
+const assert=require("node:assert/strict");
+const puppeteer=require("puppeteer");
+const {execFileSync}=require("node:child_process");
+const results=JSON.parse(execFileSync("python",["-B","-c",
+  "import json,sys;sys.path.insert(0,'apps/server');from findings.training import exercise,SCENARIOS;print(json.dumps({k:exercise(k) for k in SCENARIOS}))"],{encoding:"utf8"}));
+async function run(){
+  const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH});
+  try{
+    const page=await browser.newPage(),errors=[];
+    page.setDefaultTimeout(8500);
+    page.on("pageerror",e=>errors.push(e.message));
+    await page.setViewport({width:1366,height:768});
+    await page.setRequestInterception(true);
+    page.on("request",r=>{
+      const url=new URL(r.url());
+      if(!url.pathname.startsWith("/api/v1/"))return r.continue();
+      const body=url.pathname.endsWith("/session")?{user:{role:"analyst",display_name:"Demo analyst"},period_id:"demo"}:
+        url.pathname.endsWith("/training/results")?results[url.searchParams.get("exercise")]:{items:[],total:0};
+      return r.respond({status:200,contentType:"application/json",body:JSON.stringify(body)});
+    });
+    const click=s=>page.locator(s).click();
+    const rows=n=>page.waitForFunction(n=>document.querySelectorAll("a[data-finding]").length===n,{},n);
+    const fits=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&
+      document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector(".frScroll").clientHeight>130);
+    await page.goto(process.env.WEB_ORIGIN+"/training");
+    await click("[data-exercise=deduplicate]");
+    await rows(20);
+    assert.ok(await fits());
+    await page.screenshot({path:".local/training-list.png"});
+    await click('button[aria-label^="Bookmark "]');
+    await click('[aria-label="Bookmarked findings"]');
+    await rows(1);
+    const csv=await page.evaluate(async()=>{
+      const original=HTMLAnchorElement.prototype.click;
+      let data;
+      HTMLAnchorElement.prototype.click=function(){data=fetch(this.href).then(response=>response.text());};
+      try{document.querySelector(".rgDownload").click();return await data;}
+      finally{HTMLAnchorElement.prototype.click=original;}
+    });
+    assert.equal(csv.split("\r\n").length,2);
+    assert.match(csv,/gateway.example/);
+    await click("a[data-finding]");
+    await page.waitForSelector(".rgTrace");
+    assert.equal((await page.$$(".rgTrace")).length,2);
+    await click('[aria-label="Close finding"]');
+    await click('[aria-label="Clear filters"]');
+    await rows(20);
+    await click('[data-col="severity"] button');
+    await page.waitForSelector('th[aria-sort="ascending"]');
+    await click('.rgTools>button:last-child');
+    await click('.rgOptions label:first-child input');
+    assert.equal(await page.$('th[data-col="severity"]'),null);
+    await click("a[data-finding]");
+    await page.waitForSelector(".rgTrace");
+    await page.goBack();
+    await rows(20);
+    assert.equal(await page.$('th[data-col="severity"]'),null);
+    assert.equal(await page.$eval('[aria-label="Bookmarked findings"]',el=>el.textContent),"1");
+    await page.setViewport({width:1280,height:720});
+    assert.ok(await fits());
+    await page.goto(process.env.WEB_ORIGIN+"/training?exercise=partial");
+    await rows(8);
+    assert.match(await page.$eval(".frTotals",el=>el.textContent),/2 rejected/);
+    await page.goto(process.env.WEB_ORIGIN+"/training?exercise=normalize");
+    await rows(12);
+    assert.deepEqual(errors,[]);
+    console.log("PASS 3 exercises, 2 source records, bookmark, sort, columns, partial rows and laptop size");
+  }finally{await browser.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

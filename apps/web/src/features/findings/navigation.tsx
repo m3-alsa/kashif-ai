@@ -4,7 +4,16 @@ import {ChevronLeft, ChevronRight} from "lucide-react";
 import {destination, reset} from "./data";
 
 export type Position={finding?:string; source?:string; listTop:number; detailTop:number};
-export type Positions=Map<string,Position>;
+/** View preferences share the lifetime of this authorized desk, not the browser profile. */
+export class Positions extends Map<string,Position>{
+  pins=new Set<string>();
+  hidden=new Set<string>();
+  clear(){
+    super.clear();
+    this.pins.clear();
+    this.hidden.clear();
+  }
+}
 
 /** Keep offsets and anchor identities only for this tab and assignment, never evidence or drafts. */
 export function usePosition(positions:Positions,ready:boolean,selected:string|null){

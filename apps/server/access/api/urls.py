@@ -95,6 +95,7 @@ urlpatterns = [
         ("accounts/<uuid:pk>", {"PUT":"updateAccount"}),
         ("requests/<uuid:pk>", {"GET":"requestStatus"}),
         ("audit", {"GET":"audit"}),
+        ("training/results", {"GET":"trainingResults"}),
         ("schema", {"GET":"contract"}),
         ("clients", {"GET":"listClients", "POST":"createClient"}),
         ("clients/<uuid:pk>", {"PUT":"updateClient"}),

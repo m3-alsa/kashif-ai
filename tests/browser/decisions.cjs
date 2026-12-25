@@ -66,6 +66,7 @@ async function run(){
       await click("[data-submit-review]");
       await wait("[data-source]");
     };
+    await click("a[data-finding]");
     await wait("[data-mode=verdict]");
     await click("[data-mode=verdict]");
     await wait("[data-verdict]");
@@ -126,6 +127,7 @@ async function run(){
     assert.equal(writes.at(-1)[0].revision_id,id(100));
     role="reviewer";
     await page.goto(start);
+    await click("a[data-finding]");
     await wait("[data-mode=history]");
     assert.equal(await page.$("[data-mode=verdict]"),null);
     assert.equal(await page.$("[data-mode=match]"),null);
