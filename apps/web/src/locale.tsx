@@ -4,6 +4,11 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Attached templates":"القوالب المرفقة",
+  "Replace files":"استبدال الملفات",
+  "Clear files":"إزالة الملفات",
+  "Up to 12 TXT files · UTF-8 · 64 KiB each. Only in this editor. Omit client details.":"حتى 12 ملف TXT بترميز UTF-8 وحجم 64 كيلوبايت لكل ملف. تبقى في هذا المحرر فقط. تجنب بيانات العميل.",
+  "Check file type, size, distinct names and permitted fields.":"تحقق من نوع الملفات وحجمها واختلاف أسمائها والحقول المسموحة.",
   "Unique findings":"النتائج الفريدة",
   "Occurrences":"الظهورات",
   "Find text":"بحث في النص",

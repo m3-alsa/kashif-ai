@@ -13,7 +13,7 @@ import {Assistance} from "./Assistance";
 import {FrozenSources,useFrozenSources,verifySubmission} from "./FrozenSources";
 import {useLeaveGuard} from "./ReviewPanel";
 import "./submissions.css";
-import {Studio} from "./Studio";
+import {Studio,type TemplateFile} from "./Studio";
 import "./reports.css";
 
 type Scope={id:string;period:string;role:string};
@@ -77,7 +77,7 @@ function Desk({id,period,role}:Scope){
       {canDeliver&&<Link data-handover className="hvButton" to={delivering?reportUrl:reportUrl+"&stage=receipt"}>{delivering?t("Word report"):t("Delivery & closure")}</Link>}
       {engagement.status!=="closed"&&<Link to={back}>{t("Submissions")}</Link>}</div>
     {delivering&&row&&edition?<Handover job={engagement} report={row} edition={edition} refresh={()=>reload(n=>n+1)}/>:
-      row&&work?<Writer {...work} row={row} period={period} refresh={()=>reload(n=>n+1)}/>:
+      row&&work?<Writer key={row.id+":"+period+":"+row.correction_id} {...work} row={row} period={period} refresh={()=>reload(n=>n+1)}/>:
       <div className={edition?"rvGrid":"rvSingle"}><article className="rvCard" data-report-status>
         <h2><BookOpen/>{row?.current_id?t("Word report issued"):row?t("In editorial review"):t("No accepted submission")}</h2>
         <div className="rvScroll">
@@ -173,6 +173,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
     saved.recommendations.some(r=>notes[r.item_id]?.trim()!==r.body);
   const blocked=busy||!!job;
   const [pending,guard]=useState(false);
+  const [libraries,setLibraries]=useState<{summary:TemplateFile[];action:TemplateFile[]}>({summary:[],action:[]});
   const [studio,openStudio]=useState<"summary"|"action">();
   useLeaveGuard(busy,changed||pending||!!studio);
   const action=useRef(false);
@@ -237,7 +238,8 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
 
   return <>
     {error&&<p role="alert">{t(error)}</p>}
-    {studio&&<Studio initial={studio==="summary"?text:notes[item.item_id]??""} count={overview.findings} occurrences={overview.occurrences}
+    {studio&&<Studio library={libraries[studio]} update={files=>setLibraries(prev=>({...prev,[studio]:files}))}
+      initial={studio==="summary"?text:notes[item.item_id]??""} count={overview.findings} occurrences={overview.occurrences}
       summary={summary} finding={studio==="action"?item.title:undefined} close={()=>openStudio(undefined)}
       apply={value=>{
         if(studio==="summary")write(value);else annotate({...notes,[item.item_id]:value});

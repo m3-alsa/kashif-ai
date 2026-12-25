@@ -77,17 +77,25 @@ async function run(){
     await wait("[data-report-text]");
     await click("[data-open-studio=summary]");
     await wait("[data-studio] textarea");
-    const attach=body=>page.$eval("[data-attach]",(input,text)=>{
+    const attach=(...files)=>page.$eval("[data-attach]",(input,files)=>{
       const data=new DataTransfer();
-      data.items.add(new File([text],"assessment.txt",{type:"text/plain"}));
+      files.forEach((text,i)=>data.items.add(new File([text],i?"brief.txt":"assessment.txt",{type:"text/plain"})));
       input.files=data.files;
       input.dispatchEvent(new Event("change",{bubbles:true}));
-    },body);
+    },files);
+    assert.ok(await page.$("[data-attach][multiple]"),"attach a set of templates");
+    await page.$("[data-attach]").then(input=>input.uploadFile(
+      "docs/report-templates/summary-management.txt","docs/report-templates/summary-coverage.txt"));
+    await page.waitForSelector('[data-library] option[value="file-1"]');
+    assert.match(await page.$eval("[data-template-preview]",el=>el.innerText),/النتائج الفريدة: 19/);
     await attach("{{invalid}}");
     await wait("[data-studio] [role=alert]");
     assert.ok(await page.$("[data-insert]:disabled"));
-    await attach("Scope {{summary}} · {{count}} / {{occurrences}}\n• مراجعة النطاق");
+    await attach("Scope {{summary}} · {{count}} / {{occurrences}}\n• مراجعة النطاق","Brief {{count}}");
     await wait("[data-insert]:enabled");
+    await page.select("[data-library]","file-1");
+    assert.equal(await page.$eval("[data-template-preview]",el=>el.innerText),"Brief 19");
+    await page.select("[data-library]","file-0");
     assert.match(await page.$eval("[data-template-preview]",el=>el.innerText),/finance department.*19 \/ 25/);
     const template=await page.$eval("[data-export-template]",el=>decodeURIComponent(el.href));
     assert.ok(template.endsWith("Scope {{summary}} · {{count}} / {{occurrences}}\n• مراجعة النطاق")&&!template.includes("finance"));
@@ -100,6 +108,14 @@ async function run(){
     assert.match(await page.$eval("[data-paper]",el=>el.value),/^Coverage/);
     await click("[data-apply-studio]");
     assert.match(await page.$eval("[data-report-text]",el=>el.value),/finance department.*19 \/ 25/);
+    await click("[data-open-studio=summary]");
+    await wait("[data-library]");
+    assert.equal(await page.$eval('[data-library] option[value="file-1"]',el=>el.textContent),"brief.txt");
+    await attach("Changed {{count}}","Wrong scope {{finding}}");
+    await wait("[data-studio] [role=alert]");
+    await page.select("[data-library]","file-1");
+    assert.equal(await page.$eval("[data-template-preview]",el=>el.innerText),"Brief 19","failed replacement preserved library");
+    await page.keyboard.press("Escape");
     await page.type("[data-report-text]","Manual assessment of office access.");
     await page.type("[data-action]","Review privileges with the account owner.");
     await page.select(".appBar [data-language]","ar");
@@ -107,6 +123,11 @@ async function run(){
     assert.match(await page.$eval(".rvEdit:has([data-action])",el=>el.innerText),/متوسطة/);
     await click("[data-open-studio=action]");
     await wait("[data-studio]");
+    assert.equal(await page.$('[data-library] option[value="file-1"]'),null);
+    await page.$("[data-attach]").then(input=>input.uploadFile(
+      "docs/report-templates/action-verification.txt","docs/report-templates/action-followup.txt"));
+    await page.waitForSelector('[data-library] option[value="file-1"]');
+    assert.match(await page.$eval("[data-template-preview]",el=>el.innerText),/دليل الإغلاق/);
     assert.match(await page.$eval("[data-template-preview]",el=>el.innerText),/Access policy 1/);
     assert.equal(await page.$eval("[data-studio]",el=>getComputedStyle(el).direction),"rtl");
     if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/studio-ar.png"});

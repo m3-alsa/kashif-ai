@@ -3,7 +3,8 @@ import {ArrowDownToLine,Check,FileUp,List,ListOrdered,Undo2,X} from "lucide-reac
 import {useText} from "../../locale";
 import "./studio.css";
 
-type Props={summary:string;count:number;occurrences:number;finding?:string;initial:string;close:()=>void;apply:(text:string)=>void};
+export type TemplateFile={name:string;text:string};
+type Props={library:TemplateFile[];update:(files:TemplateFile[])=>void;summary:string;count:number;occurrences:number;finding?:string;initial:string;close:()=>void;apply:(text:string)=>void};
 
 // Expand only named fields, once. Evidence text can itself contain token-like content.
 function render(body:string,fields:Map<string,string>){
@@ -20,7 +21,7 @@ function render(body:string,fields:Map<string,string>){
   return valid?value:null;
 }
 
-export function Studio({summary,count,occurrences,finding,initial,close,apply}:Props){
+export function Studio({library,update,summary,count,occurrences,finding,initial,close,apply}:Props){
   const t=useText(),dialog=useRef<HTMLDialogElement>(null),paper=useRef<HTMLTextAreaElement>(null);
   const action=finding!==undefined,limit=action?4000:50000;
   const fields=new Map([["count",String(count)],["occurrences",String(occurrences)],...(action?[["finding",finding] as const]:[["summary",summary] as const])]);
@@ -51,13 +52,21 @@ export function Studio({summary,count,occurrences,finding,initial,close,apply}:P
   function choose(key:string,value:string){
     select(key);setBody(value);setBase(value);fail(false);
   }
-  async function attach(file:File){
+  // Validate the entire set before replacing a usable library. Never persist
+  // files in browser storage or send them with the report payload.
+  async function attach(files:File[]){
     if(!discard())return;
     load(true);
     try{
-      if(!/\.txt$/i.test(file.name)||file.size>65536)throw Error();
-      const content=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
-      choose("file",content.replace(/\r\n?/g,"\n"));
+      if(files.length>12||files.some(f=>!/[.]txt$/i.test(f.name)||f.size>65536)||
+        new Set(files.map(f=>f.name.normalize().toLowerCase())).size!==files.length)throw Error();
+      const templates=await Promise.all(files.map(async file=>{
+        const text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer());
+        if(render(text,fields)===null)throw Error();
+        return {name:file.name,text:text.replace(/\r\n?/g,"\n")};
+      }));
+      update(templates);
+      choose("file-0",templates[0].text);
     }catch{fail(true);}
     finally{load(false);}
   }
@@ -106,30 +115,31 @@ export function Studio({summary,count,occurrences,finding,initial,close,apply}:P
       </section>
       <aside>
         <label>{t("Reusable template")}
-          <select disabled={loading} value={preset} onChange={e=>{
+          <select data-library disabled={loading} value={preset} onChange={e=>{
             const key=e.target.value;
-            if(discard())choose(key,options[Number(key)]?.[1]??"");
+            if(discard())choose(key,key.startsWith("file-")?library[Number(key.slice(5))].text:options[Number(key)]?.[1]??"");
           }}>
             {options.map(([label],i)=><option key={i} value={i}>{label}</option>)}
             <option value="empty">{t("Blank template")}</option>
-            {preset==="file"&&<option value="file">{t("Attached template")}</option>}
+            {library.length>0&&<optgroup label={t("Attached templates")}>{library.map((entry,i)=><option key={entry.name} value={"file-"+i}>{entry.name}</option>)}</optgroup>}
           </select>
         </label>
         <div className="studioRow">
-          <input hidden type="file" accept=".txt" data-attach disabled={loading} onChange={e=>{
-            const file=e.target.files?.[0];e.target.value="";if(file)void attach(file);
+          <input hidden multiple type="file" accept=".txt" data-attach disabled={loading} onChange={e=>{
+            const files=Array.from(e.target.files??[]);e.target.value="";if(files.length)void attach(files);
           }}/>
-          <button disabled={loading} onClick={()=>dialog.current?.querySelector<HTMLInputElement>("[data-attach]")?.click()}><FileUp/>{t("Attach TXT")}</button>
-          {preview!==null&&!failure&&!loading&&<a data-export-template onClick={()=>setBase(body)} download={action?"recommendation.txt":"summary.txt"}
+          <button disabled={loading} onClick={()=>dialog.current?.querySelector<HTMLInputElement>("[data-attach]")?.click()}><FileUp/>{library.length?t("Replace files"):t("Attach TXT")}</button>
+          {!!library.length&&<button disabled={loading} onClick={()=>{if(discard()){update([]);choose("0",options[0][1]);}}}>{t("Clear files")}</button>}
+          {preview!==null&&!failure&&!loading&&<a data-export-template onClick={()=>setBase(body)} download={preset.startsWith("file-")?library[Number(preset.slice(5))].name:action?"recommendation.txt":"summary.txt"}
             href={"data:text/plain;charset=utf-8,"+encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(body)))}>{t("Download template")}</a>}
         </div>
-        <small>{t("UTF-8 · 64 KiB maximum. Keep client details out of templates.")}</small>
+        <small>{t("Up to 12 TXT files · UTF-8 · 64 KiB each. Only in this editor. Omit client details.")}</small>
         <textarea rows={4} dir="auto" data-pattern disabled={loading} aria-label={t("Template text")} value={body}
           onChange={e=>{setBody(e.target.value);fail(false);}}/>
         <div className="studioRow">{[...fields.keys()].map(key=><button key={key} title={key==="count"?t("Unique findings"):key==="occurrences"?t("Occurrences"):key==="summary"?t("Accepted analyst summary"):t("Accepted finding")} disabled={loading}
           onClick={()=>{setBody(body+"{{"+key+"}}");fail(false);}}><bdi dir="ltr">{"{{"+key+"}}"}</bdi></button>)}</div>
         <strong>{t("Insertion preview")}</strong>
-        {failure||preview===null?<p role="alert">{t("Check the TXT file, its size and the allowed fields.")}</p>:
+        {failure||preview===null?<p role="alert">{t("Check file type, size, distinct names and permitted fields.")}</p>:
           <p data-template-preview dir="auto">{preview}</p>}
         <button data-insert disabled={loading||failure||!preview?.trim()} onClick={()=>insert("template")}>
           <ArrowDownToLine/>{t("Insert at cursor or replace selection")}</button>
