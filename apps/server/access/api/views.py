@@ -62,7 +62,8 @@ def csrf_failure(request, reason=""):
 
 def account(user):
     return dict(id=user.id, login=user.login, role=user.role, display_name=user.display_name,
-                version=user.version,is_active=user.is_active)
+                version=user.version,is_active=user.is_active, phone=user.phone, email=user.email,
+                digital_address=user.digital_address)
 
 
 def session(user, live):
@@ -119,7 +120,8 @@ def page(request, live, action, parent=None):
         )
         rows = Account.objects.all()
         if term:
-            rows = rows.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
+            rows = rows.filter(Q(display_name__icontains=term) | Q(login__icontains=term) |
+                               Q(phone__icontains=term) | Q(email__icontains=term) | Q(digital_address__icontains=term))
         if role:
             rows = rows.filter(role=role)
         if status:

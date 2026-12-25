@@ -23,8 +23,8 @@
 .staffName span.reviewer,.staffRole.reviewer{color:#067654;background:#def6ee}
 .adminDesk .state.allowed i{background:#079573}
 .adminDesk .state.denied i{background:#db4960}
-.console dialog.employeeEditor{width:min(490px,94vw);padding:22px}
-.employeeEditor fieldset{display:grid;gap:15px;margin:0;border:none;padding:0;min-width:0}
+.console dialog.employeeEditor{width:min(570px,94vw);padding:18px 22px;max-height:94dvh;overflow:auto}
+.employeeEditor fieldset{display:grid;gap:9px;margin:0;border:none;padding:0;min-width:0}
 .console .employeeEditor .heading{margin-bottom:16px}
 .employeeEditor .initialSecret{margin-top:7px}
 .employeeEditor .initialSecret button{min-height:44px}
@@ -37,3 +37,8 @@
 .adminDesk .actions a.icon{display:grid;place-items:center;height:34px;width:34px;border-radius:8px}
 .adminDesk .actions a.icon:hover{background:var(--tint)}
 .adminDesk .toolbar>span{overflow-wrap:anywhere;min-width:0;max-width:65%}
+
+.staffContacts{display:grid;grid-template-columns:1fr 1.35fr;gap:14px}
+.staffContacts label,.staffContacts input{min-width:0}
+.adminDesk .contactCell{max-width:220px;overflow-wrap:anywhere;white-space:normal;font-size:13px}
+.adminDesk :is(.staffName,.contactCell) small{display:block;color:#526880;font-size:12px}

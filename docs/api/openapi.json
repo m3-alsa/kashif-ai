@@ -26582,6 +26582,21 @@
             "maxLength": 180,
             "pattern": "\\S"
           },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Empty or 7–15 digits with phone punctuation"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Work email or empty"
+          },
+          "digital_address": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Professional contact handle or empty"
+          },
           "role": {
             "type": "string",
             "enum": [
@@ -26603,6 +26618,9 @@
           "id",
           "login",
           "display_name",
+          "phone",
+          "email",
+          "digital_address",
           "role",
           "is_active",
           "version"
@@ -32679,6 +32697,21 @@
             "maxLength": 180,
             "pattern": "\\S"
           },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Empty or 7–15 digits with phone punctuation"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Work email or empty"
+          },
+          "digital_address": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Professional contact handle or empty"
+          },
           "role": {
             "type": "string",
             "enum": [
@@ -32710,6 +32743,21 @@
             "minLength": 1,
             "maxLength": 180,
             "pattern": "\\S"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Empty or 7–15 digits with phone punctuation"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Work email or empty"
+          },
+          "digital_address": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Professional contact handle or empty"
           },
           "is_active": {
             "type": "boolean"

@@ -198,6 +198,7 @@ def finish(record, state, reference):
 
 
 def apply_change(action, body, target_id, version):
+    contacts = {key: body[key] for key in ("email", "phone", "digital_address") if key in body}
     if action == "createAccount":
         login = body["login"].strip().lower()
         if Account.objects.filter(login=login).exists():
@@ -207,7 +208,7 @@ def apply_change(action, body, target_id, version):
             validate_secret(candidate, body["temporary_password"])
         except ValidationError:
             raise Denied("invalid",422,field="temporary_password") from None
-        user = Account.objects.create_user(login,candidate.display_name,candidate.role,body["temporary_password"])
+        user = Account.objects.create_user(login,candidate.display_name,candidate.role,body["temporary_password"], **contacts)
     else:
         user = Account.objects.select_for_update().filter(pk=target_id).first()
         if not user:
@@ -223,5 +224,7 @@ def apply_change(action, body, target_id, version):
         user.display_name = body["display_name"].strip()
         user.is_active = body["is_active"]
         user.version += 1
-        user.save(update_fields=["display_name","is_active","version","session_epoch"])
+        for field, value in contacts.items():
+            setattr(user, field, value)
+        user.save(update_fields=["display_name","is_active","version","session_epoch", *contacts])
     return user

@@ -24,7 +24,7 @@ async function run(){
       if(r.method()!=="GET"){
         const data=JSON.parse(r.postData());
         writes.push([path,r.method(),r.headers()["x-expected-version"],data.is_active,data.reason]);
-        if(path==="accounts/"+ref(1))staff[1].is_active=data.is_active;
+        if(path==="accounts/"+ref(1))Object.assign(staff[1],data);
         return reply(staff[1]);
       }
       if(path==="accounts"){
@@ -45,15 +45,22 @@ async function run(){
     await page.screenshot({path:".local/employees.png"});
     await click("[data-create]");
     await page.waitForSelector("dialog[open] input[name=temporary_password]");
+    assert.ok(await page.$("dialog[open] [name=phone]"),"Missing employee phone");
     await page.keyboard.press("Escape");
     await click(".adminStats .stat:nth-child(3)");
     await rows(5);
     await click('[aria-label="Edit sami.ali"]');
+    await page.type('[name=phone]',"+1 202 555 0101");
+    await page.type('[name=email]',"sami@example.test");
+    await page.type('[name=digital_address]',"@sami:example.test");
     await click('input[name=is_active]');
     await page.type('[name=reason]',"End of placement");
     await click('dialog[open] button[type=submit]');
     await page.waitForFunction(()=>document.querySelector('[aria-label="Edit sami.ali"]')?.closest("tr").innerText.includes("Disabled"));
     assert.deepEqual(writes,[["accounts/"+ref(1),"PUT","1",false,"End of placement"]]);
+    assert.equal(staff[1].phone,"+1 202 555 0101");
+    assert.equal(staff[1].email,"sami@example.test");
+    assert.equal(staff[1].digital_address,"@sami:example.test");
     await click('[data-status=disabled]');
     await rows(2);
     await click('[aria-label="Activity for sami.ali"]');

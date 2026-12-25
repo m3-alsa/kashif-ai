@@ -41,8 +41,7 @@ function Editor({item,session,close,done}:{item:Account|null;session:Session;clo
     if (busy || uncertain) return;
     const data = new FormData(e.currentTarget);
     const key = crypto.randomUUID();
-    const body = item ? {display_name:data.get("display_name"),is_active:data.has("is_active"),reason:data.get("reason")} :
-      Object.fromEntries(data);
+    const body = item ? {...Object.fromEntries(data),is_active:data.has("is_active")} : Object.fromEntries(data);
     wait(true); reveal(false);
     try {
       await api<Account>(item?"accounts/"+item.id:"accounts",{
@@ -62,6 +61,14 @@ function Editor({item,session,close,done}:{item:Account|null;session:Session;clo
       {item ? <p className="fixedRole"><bdi>@{item.login}</bdi> · {item.role} · fixed role</p> :
       <label>Login<input name="login" maxLength={150} autoComplete="off" required/></label>}
       <label>Display name<input name="display_name" dir="auto" defaultValue={item?.display_name} required maxLength={180}/></label>
+      <div className="staffContacts">
+        <label>Phone<input name="phone" type="tel" autoComplete="off" maxLength={32} defaultValue={item?.phone}
+          placeholder="+1 202 555 0101"/></label>
+        <label>Work email<input name="email" type="email" autoComplete="off" maxLength={254}
+          defaultValue={item?.email} placeholder="name@example.org"/></label>
+      </div>
+      <label>Digital address<input name="digital_address" autoComplete="off" maxLength={180}
+        defaultValue={item?.digital_address} placeholder="Professional handle or address"/></label>
       {item ? <>
         <label className="activeField"><input type="checkbox" name="is_active" defaultChecked={item.is_active}/>Active account</label>
         <label>Reason for change<textarea name="reason" dir="auto" rows={3} maxLength={4000} required/></label>
@@ -188,7 +195,7 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
           {["","active","disabled"].map(value=><button key={value} type="button" data-status={value}
             aria-pressed={(filters.get("status")||"")===value} onClick={()=>change("status",value)}>{value||"All"}</button>)}
         </div>
-        <label className="search"><Search/><input aria-label="Search accounts" placeholder="Login or display name"
+        <label className="search"><Search/><input aria-label="Search accounts" placeholder="Name, login or contact"
           type="search" value={term} maxLength={120} onChange={e=>search(e.target.value)}/></label>
         <button type="submit">Search</button>
         {!!request&&<button type="button" onClick={reset}>Clear all</button>}
@@ -197,7 +204,7 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
       {error ? <div className="empty"><p role="alert">{error}</p><button onClick={()=>refresh()}>Reload</button></div> :
        !result ? <div className="empty" role="status">Loading…</div> : <>
         <div className="scroll"><table aria-label={audit?"Audit events":"Employees"}>
-          <thead><tr>{(audit?["Action","Time (UTC)","Performed by","Result","Reason"]:["Employee","Login","Role","Status","Actions"])
+          <thead><tr>{(audit?["Action","Time (UTC)","Performed by","Result","Reason"]:["Employee","Contact","Role","Status","Actions"])
             .map(label=><th key={label}>{label}</th>)}</tr></thead>
           <tbody>{result.items.map(row=>"action" in row?
             <tr key={row.id}><td><strong>{row.action}</strong>
@@ -207,8 +214,11 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
               <td><State value={row.result}/></td><td>{row.reason_code||"—"}</td></tr>:
             <tr key={row.id}><td><div className="staffName">
               <span aria-hidden="true" className={row.role}>{row.display_name.trim().split(/\s+/).slice(0,2).map(n=>Array.from(n)[0]).join("").toUpperCase()}</span>
-              <div><strong><bdi>{row.display_name}</bdi></strong>{row.id===session.user.id&&<small>Current account</small>}</div>
-            </div></td><td><bdi>{row.login}</bdi></td><td><span className={"staffRole "+row.role}>{row.role}</span></td>
+              <div><strong><bdi>{row.display_name}</bdi></strong><small>@<bdi>{row.login}</bdi></small>{row.id===session.user.id&&<small>Current account</small>}</div>
+            </div></td><td className="contactCell">
+              <bdi>{row.email||row.digital_address||row.phone||"—"}</bdi>
+              {row.phone&&(row.email||row.digital_address)&&<small>{row.phone}</small>}
+              {row.email&&row.digital_address&&<small><bdi>{row.digital_address}</bdi></small>}</td><td><span className={"staffRole "+row.role}>{row.role}</span></td>
               <td><State value={row.is_active?"Active":"Disabled"}/></td>
               <td><div className="actions">
                 <button className="icon" title="Edit employee" aria-label={"Edit "+row.login} onClick={()=>edit(row)}><Pencil/></button>

@@ -78,6 +78,13 @@ def main():
         return
 
     state = catalog()
+    # The original baseline predates 0006. Verify the additive columns separately.
+    if stage == "runtime":
+        extra = {"phone": 32, "email": 254, "digital_address": 180}
+        contacts = [col for col in state["columns"] if col[0] in extra]
+        require({name: size for name, kind, size, nullable, default in contacts
+                 if kind == "character varying" and nullable == "NO" and default} == extra, "contact schema")
+        state["columns"] = [col for col in state["columns"] if col[0] not in extra]
     require(len(state["columns"]) == 11 and state["extension"], "missing columns or btree_gist")
     checks = {name for name, _ in state["constraints"] if name.startswith("k_account_ck")}
     require(checks == {f"k_account_ck{n}" for n in range(1, 8)}, "check drift")

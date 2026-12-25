@@ -7,6 +7,9 @@ export class Fault extends Error {
 export function explain(error:unknown) {
   if (!(error instanceof Fault)) return "Could not confirm the response. Check the connection.";
   const issue = error.problem.issues?.[0]?.path;
+  if (issue === "/phone") return "Use 7–15 digits with an optional country prefix.";
+  if (issue === "/email") return "Enter a valid work email.";
+  if (issue === "/digital_address") return "Use a single line for the digital address.";
   if (issue === "/login") return "Choose a different login.";
   if (issue?.includes("password") || issue==="/replacement") return "Choose a stronger, different password of at least 15 characters.";
   switch (error.problem.code) {

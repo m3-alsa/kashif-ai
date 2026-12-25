@@ -32,7 +32,10 @@ simple = dict(uid=dict(type="string", format="uuid"),
 
 
 # API02. Distinguish missing measurements from zero and enforce DB01 ranges.
-simple.update(rank={"type":"integer","minimum":1,"maximum":5},
+simple.update(phone=dict(type="string", maxLength=32, description="Empty or 7–15 digits with phone punctuation"),
+              email=dict(type="string", maxLength=254, description="Work email or empty"),
+              digital=dict(type="string", maxLength=180, description="Professional contact handle or empty"),
+              rank={"type":"integer","minimum":1,"maximum":5},
               port={"type":"integer","minimum":1,"maximum":65535})
 
 def kind(t):
@@ -81,7 +84,7 @@ Problem code:80 message:text correlation_id:uid issues:*Issue current_version?:p
 RoleInfo id:uid display_name:180 role:manager|analyst|reviewer must_change_password:flag version:pos
 Session user:RoleInfo period_id:uid expires_at:time
 AccountCounts total:num manager:num analyst:num reviewer:num active:num disabled:num
-Account id:uid login:150 display_name:180 role:manager|analyst|reviewer is_active:flag version:pos
+Account id:uid login:150 display_name:180 phone:phone email:email digital_address:digital role:manager|analyst|reviewer is_active:flag version:pos
 Client id:uid name:240 reference:48 active:flag version:pos
 Grant id:uid contract_ref:128 revision:pos purpose:assessment|delivery|followup|risk starts_at:time ends_at:time revoked_at:time? recipient_ref:180? version:pos
 Assignment id:uid account_id:uid role:analyst|reviewer starts_at:time ends_at:time? version:pos
@@ -184,8 +187,8 @@ Csrf csrf_token:token
 Credentials login:150 password:secret
 SignedOut signed_out:flag
 PasswordChange current:secret replacement:secret
-NewAccount login:150 display_name:180 role:manager|analyst|reviewer temporary_password:secret
-AccountChange display_name:180 is_active:flag reason:text
+NewAccount login:150 display_name:180 phone?:phone email?:email digital_address?:digital role:manager|analyst|reviewer temporary_password:secret
+AccountChange display_name:180 phone?:phone email?:email digital_address?:digital is_active:flag reason:text
 NewClient name:240 reference:48
 EditClient name:240 active:flag
 Activation scope_id:uid dictionary_version_id:uid analyst_assignment_id:uid reviewer_assignment_id:uid

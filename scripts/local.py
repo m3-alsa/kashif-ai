@@ -319,6 +319,7 @@ def main():
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "workflow", "0002", "--noinput")
             manage("migrate", "workflow", "0003", "--noinput")
+            manage("migrate", "access", "0006", "--noinput")
             manage("migrate", "access", "0005", "--noinput")
             manage("migrate", "operations", "0002", "--noinput")
             manage("migrate", "evidence", "0002", "--noinput")
