@@ -174,6 +174,7 @@ def main():
     parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", "launch", "demo-check", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
+    parser.add_argument("--handoff", action="store_true", help="Run isolated assignment transfer journey")
     parser.add_argument("--ui-only", action="store_true",
                         help="Skip the reversible schema rehearsal during isolated browser iterations")
     parser.add_argument("--archive-only",action="store_true",help="Test backup and recovery on a disposable deployment")
@@ -183,6 +184,8 @@ def main():
         parser.error("The standalone console only runs in demo")
     if args.archive_only and (args.action!="verify" or args.browser):
         parser.error("--archive-only is exclusive to test verify")
+    if args.handoff and not args.ui_only:
+        parser.error("--handoff requires --ui-only")
     if args.ui_only and not args.browser:
         parser.error("--ui-only requires test verify --browser")
     if args.browser and args.action != "verify":
@@ -269,13 +272,13 @@ def main():
                 env.update(mq)
             subprocess.run([sys.executable, "-B", str(file), *args], env=env, cwd=ROOT, check=True)
 
-        def sample_probe(file):
+        def sample_probe(file, *options):
             # Start a restricted worker only in the disposable project. No web credentials are shared.
             env = dict(common, KASHIF_DB_ROLE="worker", KASHIF_DB_PASSWORD=keys["worker"], **mq)
             with subprocess.Popen([sys.executable, "-B", str(SERVER/"manage.py"), "samples"],
                                   env=env, cwd=ROOT) as process:
                 try:
-                    run("runtime", ROOT / "tests/integration" / file)
+                    run("runtime", ROOT / "tests/integration" / file, *options)
                     if process.poll() is not None:
                         raise RuntimeError("Sample worker exited")
                 finally:
@@ -503,6 +506,9 @@ def main():
                 run("runtime", probe, "runtime", str(baseline))
             if args.browser:
                 mq = broker_settings()
+                if args.handoff:
+                    sample_probe("browser_probe.py", "handoff")
+                    return
                 run("worker", ROOT / "tests/integration/recovery_probe.py", "browser-incident")
                 sample_probe("browser_probe.py")
                 return

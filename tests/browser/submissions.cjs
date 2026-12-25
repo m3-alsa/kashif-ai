@@ -12,7 +12,9 @@ async function run(){
     const of=items=>({items,total:items.length,next_cursor:null});
     const view={reviewer:"Dana Lee",scope:{limits:["Office"],exclusions:["Guest Wi-Fi"]},
       receipts:[{id:"f1",number:1,original_name:"office.jsonl",sha256:"a".repeat(64)}],
-      assets:5,services:12,relations:2,findings:1,occurrences:1,tasks:[],operations:[],attempts:[]};
+      assets:5,services:12,relations:2,findings:1,occurrences:1,tasks:[{id:"t1",number:3,name:"Review",state:"completed"}],
+      operations:[{id:"op1",task_id:"t1",position:2,source:"nuclei",state:"completed"}],
+      attempts:[{id:"a1",operation_id:"op1",number:2,outcome:"completed"}]};
     const version={id:"v1",snapshot_id:"s1",number:1,state:"submitted",sha256:"b".repeat(64),submitted_at:"2026-12-24T10:00:00Z"};
     const rows=Array.from({length:50},(_,i)=>({id:"r"+i,title:"Account policy "+(i+1),severity:"medium",verdict:"confirmed"}));
     await page.setRequestInterception(true);
@@ -28,8 +30,11 @@ async function run(){
         [path+"/submissions"]:of(versions),
         [path+"/preview"]:{version:1,preview_id:"p",issues:[],selected:[rows[0]],overview:view,expires_at:"2026-12-24T10:10:00Z"},
         "submissions/v1":{submission:version,summary:"Verified evidence",gaps:[],blockers:[],overview:view},
-        "submissions/v1/items":of([{item_id:"i",title:"Account policy 1",values:[{key:"verdict",value:"confirmed"}],
-            evidence:[{field:"title",locator:"line 1",receipt_id:"f1",reading_id:"reading-1"}]}])
+        "submissions/v1/items":of([{item_id:"i",occurrence_id:"occ-1",title:"Account policy 1",values:[{key:"verdict",value:"confirmed"}],
+            evidence:[
+              {field:"title",locator:"line 1",receipt_id:"f1",reading_id:"reading-1",observation_id:"ob1",attempt_id:"a1",attempt_number:2},
+              {field:"name",locator:"line 2",receipt_id:"f1",reading_id:"reading-2",observation_id:"ob2",attempt_id:null,attempt_number:null},
+              {field:"name",locator:"line 3",receipt_id:"f1",reading_id:"reading-3",observation_id:"ob3",attempt_id:"a1",attempt_number:9}]}])
       };
       for(const row of versions){
         const id="submissions/"+row.id;
@@ -79,6 +84,16 @@ async function run(){
     await wait("[data-frozen]");
     assert.equal(await page.$("[data-save-draft]"),null);
     await wait("[data-return]");
+    await click(".rvEdit details summary");
+    const citations=await page.$$eval(".rvEdit article",rows=>rows.map(el=>el.innerText));
+    assert.match(citations[0],/Attempt 2/);
+    assert.match(citations[0],/EV-001.*office.jsonl/);
+    assert.match(citations[0],/line 1/);
+    assert.match(citations[1],/No linked attempt/);
+    assert.match(citations[2],/Attempt link unavailable/);
+    assert.doesNotMatch(citations[2],/Attempt [29]/);
+    await click("[data-citation] summary");
+    assert.match(await page.$eval("[data-citation]",el=>el.innerText),/a{64}/);
     await click("[data-return]");
     assert.equal(await page.$eval("[data-decide]",e=>e.disabled),true);
     await page.type("[data-reason]","Explain the remaining gaps.");

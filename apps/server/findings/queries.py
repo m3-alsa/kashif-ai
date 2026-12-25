@@ -195,8 +195,13 @@ def read(request, live, action, pk):
         attempt_number=Subquery(attempts.values("number")[:1])).order_by("observation_id", "field")
     # Keep the primary appearance for each batch, even when it has multiple sources.
     members = Occurrence.objects.filter(engagement=case, pk__in=facts.values("occurrence_id"))
-    preferred = members.filter(batch_id=OuterRef("batch_id")).order_by(
-        Case(When(finding_id=pk, then=Value(0)), default=Value(1)), "pk")
-    occurrences = members.filter(pk=Subquery(preferred.values("pk")[:1])).select_related("batch").prefetch_related(
-        Prefetch("batch__fieldsource_set", queryset=sources, to_attr="current_sources"))
+    # Pick the primary once per batch. A correlated LIMIT here repeatedly evaluates
+    # the entire current-source membership query for every candidate occurrence.
+    # Keep ordering inside the subquery so the outer cursor can order by its own key.
+    preferred = members.order_by(
+        "batch_id", Case(When(finding_id=pk, then=Value(0)), default=Value(1)), "pk"
+    ).distinct("batch_id").values("pk")
+    occurrences = Occurrence.objects.filter(engagement=case, pk__in=preferred).select_related(
+        "batch"
+    ).prefetch_related(Prefetch("batch__fieldsource_set", queryset=sources, to_attr="current_sources"))
     return occurrences, occurrence_view, scope

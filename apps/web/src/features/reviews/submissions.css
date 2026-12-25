@@ -42,3 +42,12 @@
 .rvFeedback b{font-size:13px}
 .rvConfirm svg{width:28px;height:28px}
 .rvDesk :focus-visible{outline:2px solid #037a8e;outline-offset:1px}
+
+.rvEdit [data-citation] { overflow-wrap:anywhere; }
+.rvEdit [data-citation] p { margin:3px 0; }
+.rvEdit [data-citation] details { margin-top:6px; font-size:12px; }
+.rvEdit [data-citation] dl { margin:6px 0; }
+.rvEdit [data-citation] dl div { display:grid; grid-template-columns:78px minmax(0,1fr); padding:3px 0; }
+.rvEdit [data-citation] dd { margin:0; user-select:all; }
+.rvEdit .rvOccurrence { display:block; margin:4px 0 0 16px; color:var(--muted); font-weight:400; }
+.rvEdit [data-citation] summary { color:#076f7c; }

@@ -1,4 +1,5 @@
 """Serve a built client and Django on one ephemeral loopback port for a browser test."""
+import json
 import os
 from pathlib import Path
 import secrets
@@ -35,20 +36,27 @@ def main():
     urlpatterns = [*api_routes,
         re_path(r"^(?P<path>assets/.+|logo.png|mark.png|favicon.ico)$",serve,{"document_root":dist}),
         re_path(r"^.*$", lambda request: FileResponse((dist/"index.html").open("rb")))]
-    secret = secrets.token_urlsafe()
-    bootstrap("ui-owner","Test Manager",secret)
-    from access.models import Account
-    from operations.models import Alert, Notification
-    Notification.objects.create(recipient=Account.objects.get(login="ui-owner"),
-        alert=Alert.objects.get(cause_key="test.broker"),event_key="test.broker:1",kind="broker_unavailable")
-    analyst_secret = secrets.token_urlsafe()
-    reviewer_secret = secrets.token_urlsafe()
-    for role in ("analyst", "reviewer"):
-        user = Account.objects.create_user("case-"+role, "Case "+role, role,
-                                           analyst_secret if role=="analyst" else reviewer_secret)
-        user.must_change_password = False
-        user.version += 1
-        user.save(update_fields=["must_change_password", "version"])
+    if sys.argv[1:] == ["handoff"]:
+        from handoff_probe import prepare
+        payload = json.dumps(prepare())
+        script = "tests/browser/handoff.cjs"
+    else:
+        secret = secrets.token_urlsafe()
+        bootstrap("ui-owner","Test Manager",secret)
+        from access.models import Account
+        from operations.models import Alert, Notification
+        Notification.objects.create(recipient=Account.objects.get(login="ui-owner"),
+            alert=Alert.objects.get(cause_key="test.broker"),event_key="test.broker:1",kind="broker_unavailable")
+        analyst_secret = secrets.token_urlsafe()
+        reviewer_secret = secrets.token_urlsafe()
+        for role in ("analyst", "reviewer"):
+            user = Account.objects.create_user("case-"+role, "Case "+role, role,
+                                               analyst_secret if role=="analyst" else reviewer_secret)
+            user.must_change_password = False
+            user.version += 1
+            user.save(update_fields=["must_change_password", "version"])
+        payload = "\n".join([secret, analyst_secret, reviewer_secret])
+        script = "tests/browser/access.cjs"
     with override_settings(ROOT_URLCONF=__name__), socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
         sock.listen()
@@ -60,7 +68,7 @@ def main():
         try:
             env = {k:v for k,v in os.environ.items() if not k.startswith(("KASHIF_","DJANGO_"))}
             env.update(WEB_ORIGIN=f"http://127.0.0.1:{sock.getsockname()[1]}", KASHIF_TEST_UI="1")
-            subprocess.run(["node","tests/browser/access.cjs"],env=env,input=secret+"\n"+analyst_secret+"\n"+reviewer_secret,
+            subprocess.run(["node",script],env=env,input=payload,
                            text=True,check=True,cwd=ROOT,timeout=900)
         finally:
             http.should_exit=True

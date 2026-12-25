@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useMemo, useRef, useState} from "react";
 import {useBlocker} from "react-router";
 import {ArrowLeft, CheckCircle2, CornerUpLeft, MessageSquareText} from "lucide-react";
 import type {Decision, FrozenItem, Review, SnapshotView} from "../../../../../docs/api/contracts";
@@ -47,6 +47,13 @@ export function ReviewPanel({meta,items,period,reviewer,decision,refresh}:Props)
   const [busy,wait]=useState(false),[error,fail]=useState("");
   const request=useRef({body:"",key:""});
   const version=meta.submission;
+  // Resolve citations only against the submitted snapshot, even after a reassignment.
+  const {receipts,attempts,operations,tasks}=useMemo(()=>({
+    receipts:new Map(meta.overview.receipts.map(x=>[x.id,x])),
+    attempts:new Map(meta.overview.attempts.map(x=>[x.id,x])),
+    operations:new Map(meta.overview.operations.map(x=>[x.id,x])),
+    tasks:new Map(meta.overview.tasks.map(x=>[x.id,x])),
+  }),[meta.overview]);
   const pending=reviewer&&version.state==="submitted";
   const selected=Object.entries(notes).filter(([,body])=>body.trim());
   const unsaved=!!reason.trim()||!!selected.length;
@@ -83,12 +90,32 @@ export function ReviewPanel({meta,items,period,reviewer,decision,refresh}:Props)
     <div key={mode} className="rvScroll rvEdit">
       {mode==="items"?<>
         {decision&&<Feedback decision={decision} items={items}/>}
-        {items.map(item=><details key={item.item_id}>
-          <summary>{item.title} · {item.evidence.length} citations</summary>
+        {items.map(item=><details key={item.item_id} data-frozen-item={item.item_id}>
+          <summary>{item.title} · {item.evidence.length} citations
+            <small className="rvOccurrence">Occurrence {short(item.occurrence_id)}</small>
+          </summary>
           <small>Item {short(item.item_id)}</small>
           {item.values.map(v=><p key={v.key}><b>{v.key}</b> · {v.value}</p>)}
-          {item.evidence.map((s,i)=><article key={i}><strong>{s.field} · {s.locator}</strong>
-            <small>Reading {short(s.reading_id)} · Receipt {short(s.receipt_id)}</small></article>)}
+          {item.evidence.map((s,i)=>{
+            const receipt=receipts.get(s.receipt_id);
+            const attempt=s.attempt_id?attempts.get(s.attempt_id):undefined;
+            const operation=attempt&&operations.get(attempt.operation_id);
+            const task=operation&&tasks.get(operation.task_id);
+            const linked=task&&operation&&attempt&&attempt.number===s.attempt_number;
+            return <article key={i} data-citation={s.observation_id}>
+              <strong>{s.field} · {s.locator}</strong>
+              <p>{receipt?<>EV-{String(receipt.number).padStart(3,"0")} · <bdi>{receipt.original_name}</bdi></>:"Receipt link unavailable"}</p>
+              <small>{linked
+                ?<>Task #{task.number} · Operation {operation.position} · Attempt {attempt.number}</>
+                :s.attempt_id==null&&s.attempt_number==null?"No linked attempt":"Attempt link unavailable"}</small>
+              <details><summary>Source details</summary>
+                <dl>{Object.entries({"SHA-256":receipt?.sha256,Receipt:s.receipt_id,Reading:s.reading_id,
+                  Observation:s.observation_id,Batch:s.batch_id,Input:s.input_id,Job:s.job_id,
+                  Attempt:linked?attempt.id:null}).map(([label,value])=>value&&
+                  <div key={label}><dt>{label}</dt><dd><code>{value}</code></dd></div>)}</dl>
+              </details>
+            </article>;
+          })}
         </details>)}
         {pending&&unsaved&&<p>Finish the return or clear your notes before accepting.</p>}
       </>:accepting?<section className="rvConfirm">
