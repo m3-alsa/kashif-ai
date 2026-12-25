@@ -69,6 +69,12 @@ async function run(){
     await wait("[data-report-text]");
     await page.type("[data-report-text]","Manual assessment of office access.");
     await page.type("[data-action]","Review privileges with the account owner.");
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval("[data-save-report]",e=>e.textContent),/حفظ/);
+    await click("[data-next-missing]");
+    assert.equal(await page.$eval(".rvEdit select",e=>e.value),"1");
+    assert.ok(await fits());
+    await page.select(".appBar [data-language]","en");
     await click("[data-save-report]");
     await wait("[data-preview-report]:enabled");
     await page.type("[data-report-text]"," Verified.");

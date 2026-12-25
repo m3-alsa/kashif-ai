@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useState} from "react";
 import type {Decision,FrozenItem,SnapshotView,Submission} from "../../../../../docs/api/contracts";
 import {api} from "../access/api";
@@ -27,14 +28,16 @@ function changes(previous:FrozenItem[],current:FrozenItem[]){
 }
 
 export function CompareSubmission(props:Props){
+  const t=useText();
   const [opened,toggle]=useState(false);
   return <details onToggle={e=>toggle(e.currentTarget.open)}>
-    <summary data-compare-submission>Compare with version {props.previous.number}</summary>
+    <summary data-compare-submission>{t("Compare with version")} {props.previous.number}</summary>
     {opened&&<Difference {...props}/>}
   </details>;
 }
 
 function Difference({previous,period,current,items}:Props){
+  const t=useText();
   const path="submissions/"+previous.id;
   const {value,failed}=useResult(path+period,async signal=>{
     const [meta,decision,rows]=await Promise.all([
@@ -43,14 +46,14 @@ function Difference({previous,period,current,items}:Props){
     ]);
     return {meta,decision,rows,diff:changes(rows,items)};
   });
-  if(failed)return <p role="alert">Could not retrieve the preceding version.</p>;
-  if(!value)return <p role="status">Comparing versions…</p>;
+  if(failed)return <p role="alert">{t("Could not retrieve the preceding version.")}</p>;
+  if(!value)return <p role="status">{t("Comparing versions…")}</p>;
   const {meta,decision,rows,diff}=value;
   return <div data-changes>
     <Feedback items={rows} decision={decision}/>
-    {current.summary===meta.summary?<p>Summary unchanged</p>:<><b>Previous summary</b><p dir="auto">{meta.summary}</p></>}
-    {JSON.stringify(current.gaps)===JSON.stringify(meta.gaps)?<p>Coverage gaps unchanged</p>:
-      <><b>Previous gaps</b><p>{meta.gaps.join("\n")||"None recorded"}</p></>}
-    {diff.length?diff.map((text,i)=><p key={i}>{text}</p>):<p>No changes to frozen findings or citations.</p>}
+    {current.summary===meta.summary?<p>{t("Summary unchanged")}</p>:<><b>{t("Previous summary")}</b><p dir="auto">{meta.summary}</p></>}
+    {JSON.stringify(current.gaps)===JSON.stringify(meta.gaps)?<p>{t("Coverage gaps unchanged")}</p>:
+      <><b>{t("Previous gaps")}</b><p>{meta.gaps.join("\n")||"None recorded"}</p></>}
+    {diff.length?diff.map((text,i)=><p key={i}>{text}</p>):<p>{t("No changes to frozen findings or citations.")}</p>}
   </div>;
 }

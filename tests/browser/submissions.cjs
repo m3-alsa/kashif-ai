@@ -98,6 +98,12 @@ async function run(){
     assert.equal(await page.$eval("[data-decide]",e=>e.disabled),true);
     await page.type("[data-reason]","Explain the remaining gaps.");
     await page.type("[data-item-note]","Clarify the policy.");
+    await page.select(".appBar [data-language]","ar");
+    assert.equal(await page.$eval("[data-reason]",e=>e.value),"Explain the remaining gaps.");
+    assert.equal(await page.$eval("[data-item-note]",e=>e.value),"Clarify the policy.");
+    assert.match(await page.$eval("[data-decide]",e=>e.textContent),/المحلل/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await page.select(".appBar [data-language]","en");
     if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/d092-review.png"});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
     await click("[data-decide]");

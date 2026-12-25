@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useRef,useState} from "react";
 import {Link} from "react-router";
 import {History} from "lucide-react";
@@ -11,6 +12,7 @@ type Props={row:Report;period:string;editions:Edition[];manager:boolean;url:stri
 
 /** A request never withdraws the current file. Delivery receipts remain edition-specific. */
 export function Corrections({row,period,editions,manager,url,refresh}:Props){
+  const t=useText();
   const path="reports/"+row.id+"/corrections";
   const {value,failed}=useResult(row.id+":"+row.version,signal=>all<CorrectionState>(path,period,signal));
   const [reason,write]=useState(""),[busy,wait]=useState(false),[error,fail]=useState("");
@@ -36,32 +38,32 @@ export function Corrections({row,period,editions,manager,url,refresh}:Props){
   }
   const stale=(pending?.id??null)!==row.correction_id;
   return <article className="rvCard" data-corrections>
-    <h2><History/>Official corrections <small>{value?.length??0} requests</small></h2>
+    <h2><History/>{t("Official corrections")} <small>{value?.length??0} {t("requests")}</small></h2>
     <div className="rvScroll rvEdit">
-      {failed?<p role="alert">Correction history unavailable.</p>:!value?<p>Checking history…</p>:stale?
-        <p role="alert">Report changed. Refresh before continuing.</p>:<>
-        <p>The current Word file stays available until a verified replacement is issued. A replacement needs its own delivery receipt.</p>
-        {pending&&<div className="rvConfirm"><strong>Correction requested · r{edition(pending.previous_id)?.revision}</strong>
+      {failed?<p role="alert">{t("Correction history unavailable.")}</p>:!value?<p>{t("Checking history…")}</p>:stale?
+        <p role="alert">{t("Report changed. Refresh before continuing.")}</p>:<>
+        <p>{t("The current Word file stays available until a verified replacement is issued. A replacement needs its own delivery receipt.")}</p>
+        {pending&&<div className="rvConfirm"><strong>{t("Correction requested · r")}{edition(pending.previous_id)?.revision}</strong>
           <p dir="auto">{pending.reason}</p>
-          {!manager&&<Link className="hvButton" to={url+"&stage=correction"}>Edit replacement</Link>}
+          {!manager&&<Link className="hvButton" to={url+"&stage=correction"}>{t("Edit replacement")}</Link>}
         </div>}
-        {manager&&<label>{pending?"Cancellation reason":"What needs correcting?"}
+        {manager&&<label>{pending?t("Cancellation reason"):t("What needs correcting?")}
           <textarea value={reason} disabled={busy} maxLength={4000} rows={3} onChange={e=>write(e.target.value)}/>
         </label>}
-        {pending&&manager&&<small>Cancellation discards the correction draft and leaves the issued report intact.</small>}
+        {pending&&manager&&<small>{t("Cancellation discards the correction draft and leaves the issued report intact.")}</small>}
         {error&&<p role="alert">{error}</p>}
         {value.filter(r=>r.state!=="pending").map(r=><details key={r.id}>
           <summary>r{edition(r.previous_id)?.revision} {r.replacement_id&&" → r"+edition(r.replacement_id)?.revision} · {r.state}</summary>
           <p dir="auto">{r.reason}</p>
           {r.cancellation_reason&&<p dir="auto">{r.cancellation_reason}</p>}
-          <code>Original · {edition(r.previous_id)?.sha256}</code>
-          {r.replacement_id&&<code>Replacement · {edition(r.replacement_id)?.sha256}</code>}
+          <code>{t("Original ·")} {edition(r.previous_id)?.sha256}</code>
+          {r.replacement_id&&<code>{t("Replacement ·")} {edition(r.replacement_id)?.sha256}</code>}
         </details>)}
       </>}
     </div>
     {manager&&value&&!stale&&<div className="rvActions">
       <button className={pending?"":"rvPrimary"} disabled={busy||!reason.trim()} onClick={submit}>
-        {pending?"Cancel correction":"Request correction"}</button>
+        {pending?t("Cancel correction"):t("Request correction")}</button>
     </div>}
   </article>;
 }

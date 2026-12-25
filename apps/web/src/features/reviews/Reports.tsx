@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {BookOpen,CheckCircle2,Download,Eye,FileText,Save} from "lucide-react";
@@ -16,6 +17,7 @@ type Scope={id:string;period:string;role:string};
 type Work={editor:Editor;items:FrozenItem[];meta:SnapshotView};
 
 export function Reports({role}:{role:string}){
+  const t=useText();
   const [query]=useSearchParams();
   const id=query.get("case")!,period=query.get("period")!;
   const [revoked,mask]=useState(false);
@@ -24,11 +26,12 @@ export function Reports({role}:{role:string}){
     window.addEventListener("live-revoked",hide);
     return ()=>window.removeEventListener("live-revoked",hide);
   },[]);
-  if(revoked)return <p role="alert">Access changed. Refresh to verify your assignment.</p>;
+  if(revoked)return <p role="alert">{t("Access changed. Refresh to verify your assignment.")}</p>;
   return <Desk key={id+period+role} id={id} period={period} role={role}/>;
 }
 
 function Desk({id,period,role}:Scope){
+  const t=useText();
   const [cycle,reload]=useState(0);
   const [params]=useSearchParams();
   const path="engagements/"+id;
@@ -57,30 +60,30 @@ function Desk({id,period,role}:Scope){
     }
     return {engagement,row,work,edition,list};
   });
-  if(failed)return <p role="alert">Report unavailable. <Link to="/engagements">Check your assignment</Link></p>;
-  if(!value)return <p role="status">Checking report access…</p>;
+  if(failed)return <p role="alert">{t("Report unavailable.")} <Link to="/engagements">{t("Check your assignment")}</Link></p>;
+  if(!value)return <p role="status">{t("Checking report access…")}</p>;
   const {engagement,row,work,edition}=value;
   const back="/submissions?"+new URLSearchParams({case:id,period});
   const reportUrl="/reports?"+new URLSearchParams({case:id,period});
   const canDeliver=role==="manager"&&row&&edition;
   const delivering=canDeliver&&params.has("stage");
   return <section className="rvDesk">
-    <div className="rvBar"><FileText/><h1>Reports</h1><span>{engagement.client_name} / {engagement.reference} · {row?.reference??engagement.name}</span>
-      {correcting&&work&&<Link to={reportUrl}>Current Word report</Link>}
-      {canDeliver&&<Link data-handover className="hvButton" to={delivering?reportUrl:reportUrl+"&stage=receipt"}>{delivering?"Word report":"Delivery & closure"}</Link>}
-      {engagement.status!=="closed"&&<Link to={back}>Submissions</Link>}</div>
+    <div className="rvBar"><FileText/><h1>{t("Reports")}</h1><span>{engagement.client_name} / {engagement.reference} · {row?.reference??engagement.name}</span>
+      {correcting&&work&&<Link to={reportUrl}>{t("Current Word report")}</Link>}
+      {canDeliver&&<Link data-handover className="hvButton" to={delivering?reportUrl:reportUrl+"&stage=receipt"}>{delivering?t("Word report"):t("Delivery & closure")}</Link>}
+      {engagement.status!=="closed"&&<Link to={back}>{t("Submissions")}</Link>}</div>
     {delivering&&row&&edition?<Handover job={engagement} report={row} edition={edition} refresh={()=>reload(n=>n+1)}/>:
       row&&work?<Writer {...work} row={row} period={period} refresh={()=>reload(n=>n+1)}/>:
       <div className={edition?"rvGrid":"rvSingle"}><article className="rvCard" data-report-status>
-        <h2><BookOpen/>{row?.current_id?"Word report issued":row?"In editorial review":"No accepted submission"}</h2>
+        <h2><BookOpen/>{row?.current_id?t("Word report issued"):row?t("In editorial review"):t("No accepted submission")}</h2>
         <div className="rvScroll">
-          {!row?<p>The report becomes available when a reviewer accepts a submission.</p>:<>
+          {!row?<p>{t("The report becomes available when a reviewer accepts a submission.")}</p>:<>
             <p>{row.reference}</p>
             {edition?<FileLink row={row} edition={edition} period={period}/>:<p>{row.current_id?
-              "The current edition is available to the reviewer and manager.":"The assigned reviewer is preparing the report."}</p>}
+              t("The current edition is available to the reviewer and manager."):t("The assigned reviewer is preparing the report.")}</p>}
           </>}
         </div>
-        <div className="rvActions"><button onClick={()=>reload(n=>n+1)}>Refresh status</button></div>
+        <div className="rvActions"><button onClick={()=>reload(n=>n+1)}>{t("Refresh status")}</button></div>
       </article>
       {edition&&row&&<Corrections row={row} editions={value.list} url={reportUrl} manager={role==="manager"} period={period} refresh={()=>reload(n=>n+1)}/>}
       </div>}
@@ -88,6 +91,7 @@ function Desk({id,period,role}:Scope){
 }
 
 function FileLink({row,edition,period}:{row:Report;edition:Edition;period:string}){
+  const t=useText();
   const [busy,setBusy]=useState(false),[failed,fail]=useState(false);
   async function download(){
     setBusy(true);fail(false);
@@ -107,14 +111,15 @@ function FileLink({row,edition,period}:{row:Report;edition:Edition;period:string
     }catch{fail(true);}finally{setBusy(false);}
   }
   return <div className="rvConfirm">
-    <h3>Edition {edition.revision} · {stamp(edition.issued_at)}</h3>
+    <h3>{t("Edition")} {edition.revision} · {stamp(edition.issued_at)}</h3>
     <code>SHA-256 · {edition.sha256}</code>
-    <button data-download-report disabled={busy} onClick={download}><Download/>{busy?"Verifying…":"Download Word"}</button>
-    {failed&&<p role="alert">Download blocked. Refresh the edition and check access or integrity.</p>}
+    <button data-download-report disabled={busy} onClick={download}><Download/>{busy?t("Verifying…"):t("Download Word")}</button>
+    {failed&&<p role="alert">{t("Download blocked. Refresh the edition and check access or integrity.")}</p>}
   </div>;
 }
 
 function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period:string;refresh:()=>void}){
+  const t=useText();
   const {summary,overview}=meta;
   const path="reports/"+row.id;
   const [assisting,assist]=useState(false);
@@ -126,6 +131,11 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   const [job,track]=useState<string>();
   const key=useRef({signature:"",id:""});
   const item=items[index];
+  // Keep the frozen item order and wrap once without changing draft contents.
+  const missing=items.findIndex((_,offset)=>{
+    const next=(index+1+offset)%items.length;
+    return next!==index&&!notes[items[next].item_id]?.trim();
+  });
   const recommendations=items.filter(i=>notes[i.item_id]?.trim()).map(i=>({
     item_id:i.item_id,body:notes[i.item_id].trim(),provenance:"manual" as const
   }));
@@ -195,83 +205,85 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   },[job,period]);
 
   return <>
-    {error&&<p role="alert">{error}</p>}
+    {error&&<p role="alert">{t(error)}</p>}
     <div className="rvGrid rvWriter">
       <article className="rvCard">
-        <h2>{saved.correction_id?"Replacement draft":"Report editor"} <small>{busy?"Checking…":changed?"Unsaved":"Revision "+saved.version}</small></h2>
+        <h2>{saved.correction_id?t("Replacement draft"):t("Report editor")} <small>{busy?t("Checking…"):changed?t("Unsaved"):"Revision "+saved.version}</small></h2>
         <div className="rvScroll rvEdit">
-          <label>Executive summary
+          <label>{t("Executive summary")}
             <textarea data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview||assisting} value={text}
-              onChange={e=>write(e.target.value)} placeholder="Summarize the impact, coverage and limitations in English."/>
+              onChange={e=>write(e.target.value)} placeholder={t("Summarize the impact, coverage and limitations in English.")}/>
           </label>
-          <details><summary>Accepted analyst summary</summary><p dir="auto">{summary}</p>
-            <button disabled={blocked||!!preview||assisting||!!text} onClick={()=>write(summary)}>Use as starting text</button></details>
-          <small>{text.length} / 50,000 characters · Autosaves after 4.5 seconds</small>
+          <details><summary>{t("Accepted analyst summary")}</summary><p dir="auto">{summary}</p>
+            <button disabled={blocked||!!preview||assisting||!!text} onClick={()=>write(summary)}>{t("Use as starting text")}</button></details>
+          <small>{text.length} {t("/ 50,000 characters · Autosaves after 4.5 seconds")}</small>
         </div>
         <div className="rvActions">{preview?
-          <button disabled={blocked} onClick={()=>show(undefined)}>Return to editor</button>:<>
-          <button data-save-report disabled={blocked||!changed||!text.trim()} onClick={()=>perform("save")}><Save/>Save now</button>
-          <button data-preview-report className="rvPrimary" disabled={blocked||assisting||changed||!text.trim()} onClick={()=>perform("preview")}><Eye/>Preview report</button>
+          <button disabled={blocked} onClick={()=>show(undefined)}>{t("Return to editor")}</button>:<>
+          <button data-save-report disabled={blocked||!changed||!text.trim()} onClick={()=>perform("save")}><Save/>{t("Save now")}</button>
+          <button data-preview-report className="rvPrimary" disabled={blocked||assisting||changed||!text.trim()} onClick={()=>perform("preview")}><Eye/>{t("Preview report")}</button>
         </>}</div>
       </article>
       {preview?<article className="rvCard">
-        <h2>Publication preview <small>{preview.template_release}</small></h2>
+        <h2>{t("Publication preview")} <small>{preview.template_release}</small></h2>
         <div className="rvScroll">
           {preview.issues.map(issue=><p key={issue.path} role="alert">{issue.message}</p>)}
-          <p>{row.reference} · {items.length} items · {recommendations.length} recommendations</p>
+          <p>{row.reference} · {items.length} {t("items ·")} {recommendations.length} {t("recommendations")}</p>
           {preview.sections.map((section,i)=><details key={section} open={i===0}>
-            <summary>{section}</summary>
+            <summary>{t(section)}</summary>
             {i===0?<p>{text}</p>:section==="Recommendations"?recommendations.map(r=>
               <p key={r.item_id}>{items.find(v=>v.item_id===r.item_id)?.title} · {r.body}</p>):
               section==="Findings"?items.map(it=><p key={it.item_id}>{it.title}</p>):
               section==="Scope and Coverage"?<>
-                <p>Included · {overview.scope.limits.join(" · ")}</p>
-                <p>Excluded · {overview.scope.exclusions.join(" · ")||"None"}</p>
+                <p>{t("Included ·")} {overview.scope.limits.join(" · ")}</p>
+                <p>{t("Excluded ·")} {overview.scope.exclusions.join(" · ")||"None"}</p>
                 {meta.gaps.map((g,i)=><p key={i}>{g}</p>)}
                 {overview.operations.filter(op=>op.reason).map(op=><p key={op.id}>{op.source} · {op.reason}</p>)}
-                {preview.partial?.map((note,i)=><p key={i}>Partial · {note}</p>)}
+                {preview.partial?.map((note,i)=><p key={i}>{t("Partial ·")} {note}</p>)}
               </>:section==="Assets and Services"?<>
-                <p>Assets {overview.assets} · Services {overview.services} · Relationships {overview.relations}</p>
+                <p>{t("Assets")} {overview.assets} {t("· Services")} {overview.services} {t("· Relationships")} {overview.relations}</p>
                 {preview.inventory?.map((asset,i)=><p key={i}>{asset.name} · {asset.services.join(", ")||"Not established"}</p>)}
                 {preview.links?.map((edge,i)=><p key={i}>{edge.source} · {edge.kind} · {edge.target}</p>)}
               </>:section==="Evidence Index"?overview.receipts.map(file=>
                 <p key={file.id}>EV-{String(file.number).padStart(3,"0")} · {file.original_name}<code>{file.sha256}</code></p>):
-                <p>From the accepted submission · {short(row.snapshot_id)}</p>}
+                <p>{t("From the accepted submission ·")} {short(row.snapshot_id)}</p>}
           </details>)}
           <code>{preview.preview_digest}</code>
         </div>
-        <div className="rvActions">{job?<strong role="status">Preparing and verifying Word…</strong>:<>
-          <small>{saved.correction_id?"Replaces the current Word file after verification.":"Issuing locks this revision."}</small>
+        <div className="rvActions">{job?<strong role="status">{t("Preparing and verifying Word…")}</strong>:<>
+          <small>{saved.correction_id?t("Replaces the current Word file after verification."):t("Issuing locks this revision.")}</small>
           <button data-issue-report className="rvPrimary" disabled={blocked||!!preview.issues.length}
-            onClick={()=>perform("issue")}><CheckCircle2/>{saved.correction_id?"Issue replacement":"Issue Word report"}</button>
+            onClick={()=>perform("issue")}><CheckCircle2/>{saved.correction_id?t("Issue replacement"):t("Issue Word report")}</button>
         </>}</div>
       </article>:assisting?<Assistance report={row} period={period} editor={saved} items={items}
         initial={index} guard={guard} back={()=>{assist(false);guard(false);}} update={next=>{
           commit(next);write(next.working_text??"");
           annotate(Object.fromEntries(next.recommendations.map(r=>[r.item_id,r.body])));
         }}/>:<article className="rvCard">
-        <h2>Recommendations <small>{recommendations.length} written · {items.length} items</small></h2>
+        <h2>{t("Recommendations")} <small>{recommendations.length} {t("written ·")} {items.length} {t("items")}</small>
+          <button data-next-missing disabled={missing<0||blocked}
+            onClick={()=>choose((index+1+missing)%items.length)}>{t("Next unwritten")}</button></h2>
         <div className="rvScroll rvEdit">
-          <label>Accepted finding
-            <select aria-label="Accepted finding" value={index} onChange={e=>choose(Number(e.target.value))}>
+          <label>{t("Accepted finding")}
+            <select aria-label={t("Accepted finding")} value={index} onChange={e=>choose(Number(e.target.value))}>
               {items.map((r,i)=><option key={r.item_id} value={i}>{notes[r.item_id]?.trim()?"✓ ":""}F-{String(i+1).padStart(3,"0")} · {r.title}</option>)}
             </select>
           </label>
           {item&&<>
-            <p>{item.values.filter(v=>["severity","verdict","priority"].includes(v.key)).map(v=>v.value).join(" · ")} · {item.evidence.length} {item.evidence.length===1?"citation":"citations"}</p>
+            <p>{item.values.filter(v=>["severity","verdict","priority"].includes(v.key)).map(v=>v.value).join(" · ")} · {item.evidence.length} {item.evidence.length===1?t("citation"):t("citations")}</p>
             <label>{saved.recommendations.some(r=>r.item_id===item.item_id&&r.provenance==="assisted"&&r.body===notes[item.item_id])
-              ?"Reviewed suggestion":"Manual recommendation"}
+              ?t("Reviewed suggestion"):t("Manual recommendation")}
               <textarea data-action value={notes[item.item_id]??""} rows={5} maxLength={4000} disabled={blocked}
-                onChange={e=>annotate({...notes,[item.item_id]:e.target.value})} placeholder="Describe the recommended action and verification."/>
+                onChange={e=>annotate({...notes,[item.item_id]:e.target.value})} placeholder={t("Describe the recommended action and verification.")}/>
             </label>
-            <details><summary>Source locations</summary>{item.evidence.map((e,i)=><p key={i}>{e.field} · {e.locator}</p>)}</details>
+            <details><summary>{t("Source locations")}</summary>{item.evidence.map((e,i)=><p key={i}>{e.field} · {e.locator}</p>)}</details>
           </>}
         </div>
         <div className="rvActions">
-          <button disabled={index===0} onClick={()=>choose(index-1)}>Previous</button>
-          <span>{index+1} of {items.length}</span>
-          <button data-assist hidden={!!saved.correction_id} disabled={blocked||changed||!!saved.correction_id} onClick={()=>assist(true)}>Local assistant</button>
-          <button disabled={index>=items.length-1} onClick={()=>choose(index+1)}>Next item</button>
+          <button disabled={index===0} onClick={()=>choose(index-1)}>{t("Previous")}</button>
+          <span>{index+1} {t("of")} {items.length}</span>
+          <button data-assist hidden={!!saved.correction_id} disabled={blocked||changed||!!saved.correction_id} onClick={()=>assist(true)}>{t("Local assistant")}</button>
+          <button disabled={index>=items.length-1} onClick={()=>choose(index+1)}>{t("Next item")}</button>
         </div>
       </article>}
     </div>
