@@ -22,7 +22,7 @@
 .termPanel article:last-of-type { border-bottom:none }
 .termPanel article:hover { background:var(--hover) }
 .termContent { min-width:0; flex:1; overflow-wrap:anywhere }
-.termContent p { color:var(--copy); margin:6px 0; white-space:pre-wrap; unicode-bidi:plaintext }
+.termContent p { width:fit-content;max-width:100%;color:var(--copy); margin:6px 0; white-space:pre-wrap; unicode-bidi:plaintext }
 .termContent code { font:.8rem Consolas,monospace; color:var(--muted) }
 .termContent .labels { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
 .termContent .labels span { max-width:100%; overflow-wrap:anywhere }
@@ -44,7 +44,7 @@
 }
 @media(max-width:600px) {
   .glossary .heading { align-items:flex-start; gap:14px }
-  .glossary .heading .actions { margin-left:auto; gap:8px }
+  .glossary .heading .actions { margin-inline-start:auto; gap:8px }
   .termPanel .tools { flex-wrap:wrap; gap:9px }
   .editionHeading,.termPanel .tools,.termPanel article { padding:14px; gap:9px }
   .termPanel .tools select { width:100%; max-width:100% }
@@ -53,4 +53,20 @@
   .console dialog.termEditor { padding:16px }
   .termContent .labels { gap:5px }
   .termPanel .title { flex-wrap:wrap; gap:6px }
+}
+
+@media(min-width:1060px) and (min-height:660px){
+  .console #app-main:has(.glossary){height:calc(100dvh - 67px);display:flex;flex-direction:column;overflow:auto;padding:14px 20px}
+  .glossary{display:flex;flex-direction:column;min-height:0;flex:1}
+  .glossary .heading{margin-bottom:12px}
+  .glossary .heading h1{font-size:1.42rem}
+  .dictionaryGrid{align-items:stretch;min-height:0;flex:1;grid-template-rows:minmax(0,1fr);gap:14px}
+  .dictionaryGrid .editions{max-height:none;align-content:start}
+  .dictionaryGrid .termPanel{display:flex;flex-direction:column;min-height:0}
+  .termPanel .termList{min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+  .termPanel .editionHeading,.termPanel article,.termPanel .tools{padding:10px 15px;gap:12px}
+  .termPanel .termContent p{margin:3px 0}
+  .termPanel .termIcon{width:34px;height:34px;flex:none}
+  .termPanel .tools select{margin-inline-start:auto}
+  .termPanel .termList .pagination{padding:10px 14px}
 }

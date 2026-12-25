@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowUpRight, BookOpen, BookPlus, CheckCircle2, ChevronRight, FilePenLine, History,
@@ -27,11 +28,13 @@ async function readAll<T extends {id:string}>(path:string, cancelled:()=>boolean
 const icons = {draft:FilePenLine,published:CheckCircle2,retired:History};
 
 function RevisionState({value}:{value:Dictionary["state"]}) {
+  const t=useText();
   const Icon = icons[value];
-  return <span className={"revisionStatus "+value}><Icon/>{value}</span>;
+  return <span className={"revisionStatus "+value}><Icon/>{t(value)}</span>;
 }
 
 export function DictionaryView({session}:{session:Session}) {
+  const t=useText();
   const manager = session.user.role==="manager";
   const [params,navigate] = useSearchParams();
   const accessCheck = manager ? undefined : session;
@@ -84,55 +87,57 @@ export function DictionaryView({session}:{session:Session}) {
 
   return <section className="glossary">
     <div className="heading">
-      <div><h1>Dictionary</h1><p>Shared terms, definitions and aliases</p></div>
+      <div><h1>{t("Dictionary")}</h1><p>{t("Shared terms, definitions and aliases")}</p></div>
       <div className="actions">
-        <button className="icon" aria-label="Reload dictionary" onClick={()=>refresh()}><RefreshCw/></button>
+        <button className="icon" aria-label={t("Reload dictionary")} onClick={()=>refresh()}><RefreshCw/></button>
         {manager && catalog && !draft && <button data-new-revision className="primary" onClick={()=>edit({kind:"new"})}>
-          <BookPlus/>New revision</button>}
+          <BookPlus/>{t("New revision")}</button>}
         {editable && active && <button className="primary" data-publish disabled={!terms.length}
-          onClick={()=>edit({kind:"publish",edition:active})}><Send/>Publish revision</button>}
+          onClick={()=>edit({kind:"publish",edition:active})}><Send/>{t("Publish revision")}</button>}
       </div>
     </div>
-    {problem ? <div className="box"><p role="alert">{problem}</p><Link to="/dictionary">Current dictionary</Link></div> :
-     !catalog ? <div className="box" role="status">Loading dictionary…</div> :
-     !active ? <section className="box empty"><BookOpen/><h2>No published dictionary yet</h2>
-        <p>{manager?"Create the first draft to add terms.":"Your manager has not published any terms yet."}</p></section> :
+    {problem ? <div className="box"><p role="alert">{t(problem)}</p><Link to="/dictionary">{t("Current dictionary")}</Link></div> :
+     !catalog ? <div className="box" role="status">{t("Loading dictionary…")}</div> :
+     !active ? <section className="box empty"><BookOpen/><h2>{t("No published dictionary yet")}</h2>
+        <p>{manager?t("Create the first draft to add terms."):t("Your manager has not published any terms yet.")}</p></section> :
      <div className="dictionaryGrid">
-       <aside className="editions box"><h2><History/> Revisions</h2>
+       <aside className="editions box"><h2><History/> {t("Revisions")}</h2>
          {editions.map(row=><Link key={row.id} to={"?revision="+row.id}
            onClick={()=>{search("");filter("");more(20);}} aria-current={row.id===active.id?"page":undefined}>
-           <span>Revision {row.revision}<ChevronRight/></span><RevisionState value={row.state}/>
+           <span>{t("Revision")} {row.revision}<ChevronRight/></span><RevisionState value={row.state}/>
          </Link>)}
        </aside>
        <section className="termPanel tablePanel" data-state={active.state}>
          <div className="editionHeading">
-           <div><div className="title"><h2>Revision {active.revision}</h2><RevisionState value={active.state}/></div>
-             <p>{terms.length} {terms.length===1?"term":"terms"} · {categories.length} {categories.length===1?"category":"categories"} · {aliases} {aliases===1?"alias":"aliases"}</p>
+           <div><div className="title"><h2>{t("Revision")} {active.revision}</h2><RevisionState value={active.state}/></div>
+             <p>{terms.length} {terms.length===1?t("term"):t("terms")} · {categories.length} {categories.length===1?t("category"):t("categories")} · {aliases} {aliases===1?t("alias"):t("aliases")}</p>
            </div>
-           {editable ? <button data-add-term onClick={()=>edit({kind:"add",edition:active})}><Plus/>Add term</button> :
-             <span className="sealed"><LockKeyhole/> Read only</span>}
+           {editable ? <button data-add-term onClick={()=>edit({kind:"add",edition:active})}><Plus/>{t("Add term")}</button> :
+             <span className="sealed"><LockKeyhole/> {t("Read only")}</span>}
          </div>
          <div className="tools">
-           <label className="search"><Search/><input type="search" aria-label="Search terms" placeholder="Search terms or definitions"
+           <label className="search"><Search/><input type="search" aria-label={t("Search terms")} placeholder={t("Search terms or definitions")}
              value={query} onChange={e=>{search(e.target.value);more(20);}}/></label>
-           <select aria-label="Filter category" value={category} onChange={e=>{filter(e.target.value);more(20);}}>
-             <option value="">All categories</option>{categories.map(value=><option key={value}>{value}</option>)}
+           <select aria-label={t("Filter category")} value={category} onChange={e=>{filter(e.target.value);more(20);}}>
+             <option value="">{t("All categories")}</option>{categories.map(value=><option key={value}>{value}</option>)}
            </select>
          </div>
+         <div className="termList">
          {filtered.slice(0,count).map(row=><article key={row.id} data-term>
            <span className={"termIcon"+(row.alias_of_id?" alias":"")}>{row.alias_of_id?<Link2/>:<BookOpen/>}</span>
            <div className="termContent">
              <div className="labels"><strong><bdi>{row.label}</bdi></strong><span><bdi>{row.category}</bdi></span>
-               {row.alias_of_id && <span className="alias"><ArrowUpRight/> Alias of <bdi>{labels.get(row.alias_of_id)}</bdi></span>}
+               {row.alias_of_id && <span className="alias"><ArrowUpRight/> {t("Alias of")} <bdi>{labels.get(row.alias_of_id)}</bdi></span>}
              </div>
              <p dir="auto">{row.definition}</p><code><bdi>{row.normalized_key}</bdi></code>
            </div>
-           {editable && <button className="icon" aria-label={"Edit "+row.label} onClick={()=>edit({kind:"edit",item:row,edition:active})}><Pencil/></button>}
+           {editable && <button className="icon" aria-label={t("Edit ")+row.label} onClick={()=>edit({kind:"edit",item:row,edition:active})}><Pencil/></button>}
          </article>)}
-         {!filtered.length && <div className="empty"><BookOpen/><h2>{terms.length?"No matching terms":"No terms yet"}</h2>
-           {terms.length ? <button onClick={()=>{search("");filter("");}}>Clear filters</button> : <p>Add a primary term before creating aliases.</p>}</div>}
-         {filtered.length>count && <div className="pagination"><span>{count} of {filtered.length} terms</span>
-           <button onClick={()=>more(count+20)}>Show more</button></div>}
+         {!filtered.length && <div className="empty"><BookOpen/><h2>{terms.length?t("No matching terms"):t("No terms yet")}</h2>
+           {terms.length ? <button onClick={()=>{search("");filter("");}}>{t("Clear filters")}</button> : <p>{t("Add a primary term before creating aliases.")}</p>}</div>}
+         {filtered.length>count && <div className="pagination"><span>{count} {t("of")} {filtered.length} {t("terms")}</span>
+           <button onClick={()=>more(count+20)}>{t("Show more")}</button></div>}
+         </div>
        </section>
      </div>}
     {intent&&<TermEditor intent={intent} period={session.period_id} terms={terms} close={()=>edit(undefined)} refresh={refresh}/>}
