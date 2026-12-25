@@ -80,3 +80,8 @@
 .rgLab p{color:#b9cee7;line-height:1.65;max-width:670px}
 .rgLab article button{margin-top:auto}
 @media(max-height:800px){.rg{gap:9px}.frDesk .rg .rgStats .stat{min-height:68px;padding:9px 13px;gap:4px}.rg .frList .rgTools{padding:9px 12px}.rg .frList td{padding-block:6px}}
+
+.rgTools [data-risk-focus]{flex:0 1 190px;max-width:26%;min-width:106px;text-overflow:ellipsis}
+.rg .rgTools form{margin-inline-start:0;margin-inline-end:auto}
+.rg .frTotals strong{color:var(--accent)}
+[dir=rtl] .rg .frList :is(td,th){text-align:start}

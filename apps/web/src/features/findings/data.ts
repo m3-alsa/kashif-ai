@@ -6,7 +6,7 @@ import {all, type Reference} from "../assets/data";
 export type {Reference};
 export type Change = (changes: Record<string,string>, replace?:boolean)=>void;
 export const short = (id:string)=>id.slice(0,8);
-export const stamp = (date:string|null)=>date ? new Date(date).toLocaleString("en-GB") : "Time unknown";
+export const stamp = (date:string|null)=>date ? new Date(date).toLocaleString(document.documentElement.lang==="ar"?"ar":"en-GB") : "Time unknown";
 export const label = (row:Batch)=>row.reference+" · "+short(row.id)+" · v"+row.version+" · "+stamp(row.observed_at);
 export const levels = ["critical","high","medium","low","info","unknown"] as const;
 export const filters = ["q","severity","verdict","asset_id","reading_id","batch_id","operation_id","attempt_id"];

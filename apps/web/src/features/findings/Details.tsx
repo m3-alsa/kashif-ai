@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {ArrowLeft, BookOpen, Network} from "lucide-react";
 import {Link, useSearchParams} from "react-router";
 import type {Batch, Finding, Observation, Source} from "../../../../../docs/api/contracts";
@@ -7,17 +8,18 @@ import {api} from "../access/api";
 import {appearances, destination, label, short, stamp, useResult, type Change, type Reference} from "./data";
 
 function Origin({source,period,back}:{source:Source; period:string; back:()=>void}){
+  const t=useText();
   const {value,failed}=useResult(source.observation_id,()=>api<Observation>(
     "observations/"+source.observation_id,{period}));
   const field=value?.normalized.find(item=>item.key===source.field);
   const path=value?.field_sources.find(item=>item.key===source.field)?.value;
   return <section data-origin>
-    <button onClick={back}><ArrowLeft/> All citations</button>
+    <button onClick={back}><ArrowLeft/> {t("All citations")}</button>
     <h3>{source.field}</h3>
-    {failed?<p role="alert">Source unavailable.</p>:!value?<p>Verifying observation…</p>:
+    {failed?<p role="alert">{t("Source unavailable.")}</p>:!value?<p>{t("Verifying observation…")}</p>:
       value.id!==source.observation_id || !field || path!==source.locator ?
-        <p role="alert">Could not verify the original field.</p>:
-        <><div className="frValue"><small>Reported value</small><strong><bdi>{field.value}</bdi></strong>
+        <p role="alert">{t("Could not verify the original field.")}</p>:
+        <><div className="frValue"><small>{t("Reported value")}</small><strong><bdi>{field.value}</bdi></strong>
           <code>{path}</code></div>
         <dl>{[["Observed",stamp(value.observed_at)],["Receipt",source.receipt_id],
           ["Reading",source.reading_id],["Observation",source.observation_id],["Job",source.job_id],
@@ -28,11 +30,12 @@ function Origin({source,period,back}:{source:Source; period:string; back:()=>voi
 
 type Props={saved?:Position;analyst:boolean; reload:()=>void; active:Finding; id:string; batches:Batch[]; scope:Reference; change:Change};
 export function Details({saved,analyst,reload,active,id,batches,scope,change}:Props){
+  const t=useText();
   const [query]=useSearchParams();
   const {value,failed}=useResult(id,signal=>appearances(id,scope,signal));
   const citation=useCitationPosition(saved,!!value);
-  if(failed)return <p role="alert">Finding unavailable. Refresh to verify its sources.</p>;
-  if(!value)return <p role="status">Checking occurrences…</p>;
+  if(failed)return <p role="alert">{t("Finding unavailable. Refresh to verify its sources.")}</p>;
+  if(!value)return <p role="status">{t("Checking occurrences…")}</p>;
   const {row,items}=value;
   const selected=query.get("occurrence"), observation=query.get("observation");
   const occurrence=selected?items.find(item=>item.id===selected):
@@ -40,23 +43,23 @@ export function Details({saved,analyst,reload,active,id,batches,scope,change}:Pr
       item.sources.some(s=>s.reading_id===query.get("reading_id")))??items[0];
   const clear={observation:"",field:""};
   const back=()=>change(clear,true);
-  if(!occurrence)return <button onClick={()=>change({...clear,occurrence:""})}>Show current occurrences</button>;
+  if(!occurrence)return <button onClick={()=>change({...clear,occurrence:""})}>{t("Show current occurrences")}</button>;
   const originBatch=batches.find(b=>b.id===occurrence.batch_id);
   const source=occurrence.sources.find(s=>s.observation_id===observation&&s.field===query.get("field"));
   if(observation)return source?<Origin key={observation} source={source} period={scope.period} back={back}/>:
-    <><p role="alert">This citation is no longer current.</p><button onClick={back}>Show current sources</button></>;
+    <><p role="alert">{t("This citation is no longer current.")}</p><button onClick={back}>{t("Show current sources")}</button></>;
   const receipts=new Set(occurrence.sources.map(s=>s.receipt_id));
   const records=new Set(occurrence.sources.map(s=>s.observation_id));
   const asset="/assets?"+new URLSearchParams({case:scope.caseId,period:scope.period,
     asset:query.get("asset_id")||row.asset_id});
   return <>
-    <div className="frLine"><small>Finding · {short(id)}</small><Link to={asset}><Network/> View asset</Link></div>
+    <div className="frLine"><small>{t("Finding ·")} {short(id)}</small><Link to={asset}><Network/> {t("View asset")}</Link></div>
     <h2><bdi>{active.title}</bdi></h2>
-    <div className="frLine"><span>Source severity <b>{active.severity}</b></span>
-      <span>Team verdict <b>{row.verdict.replace("_"," ")}</b></span></div>
+    <div className="frLine"><span>{t("Source severity")} <b>{t(active.severity)}</b></span>
+      <span>{t("Team verdict")} <b>{t(row.verdict.replace("_"," "))}</b></span></div>
     <Review row={row} scope={scope} occurrence={occurrence} analyst={analyst} reload={reload}>
-    <label>Occurrences · {items.length}
-      <select aria-label="Occurrence" value={occurrence.id} onChange={e=>change({...clear,occurrence:e.target.value,
+    <label>{t("Occurrences ·")} {items.length}
+      <select aria-label={t("Occurrence")} value={occurrence.id} onChange={e=>change({...clear,occurrence:e.target.value,
         batch_id:items.find(item=>item.id===e.target.value)?.batch_id??"",asset_id:"",reading_id:"",
         operation_id:"",attempt_id:"",severity:"",q:"",page:"",finding:id})}>
         {items.map(item=>{
@@ -66,12 +69,12 @@ export function Details({saved,analyst,reload,active,id,batches,scope,change}:Pr
       </select>
     </label>
     {originBatch&&<small>{originBatch.source} · {originBatch.completeness} · {stamp(occurrence.observed_at)}</small>}
-    <div ref={citation} className="frLine"><h3>Field sources</h3><small>{receipts.size} {receipts.size===1?"file":"files"} · {records.size} {records.size===1?"record":"records"}</small></div>
+    <div ref={citation} className="frLine"><h3>{t("Field sources")}</h3><small>{receipts.size} {receipts.size===1?t("file"):t("files")} · {records.size} {records.size===1?t("record"):t("records")}</small></div>
     {Array.from(records,record=>{
       const fields=occurrence.sources.filter(s=>s.observation_id===record);
       const first=fields[0];
       return <section className="frRecord" key={record}>
-        <small>Receipt {short(first.receipt_id)} · Reading {short(first.reading_id)}
+        <small>{t("Receipt")} {short(first.receipt_id)} {t("· Reading")} {short(first.reading_id)}
           {first.attempt_number?" · Attempt "+first.attempt_number:""}</small>
         {fields.map(s=><Link data-source={record+":"+s.field} key={s.field} preventScrollReset
           to={destination(query,{finding:id,occurrence:occurrence.id,observation:record,field:s.field})}>

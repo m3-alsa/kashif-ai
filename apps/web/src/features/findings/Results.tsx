@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Link,useLocation,useNavigationType,useSearchParams} from "react-router";
 import {GitCompare,RefreshCw} from "lucide-react";
@@ -17,6 +18,7 @@ export function Results({analyst}:Props){
 }
 
 function Desk({scope,analyst}:Props & {scope:Reference}){
+  const t=useText();
   const [query,go]=useSearchParams();
   const {caseId,period}=scope;
   const positions=useRef<Positions>(new Positions());
@@ -77,15 +79,15 @@ function Desk({scope,analyst}:Props & {scope:Reference}){
       document.removeEventListener("visibilitychange",resume);
     };
   },[caseId,period,retry]);
-  if(failed)return <p role="alert">Unable to verify this engagement. <button onClick={reload}>Retry</button></p>;
+  if(failed)return <p role="alert">{t("Unable to verify this engagement.")} <button onClick={reload}>{t("Retry")}</button></p>;
   const job=value?.job;
   return <>
-    {interrupted?<p role="alert">Assignment check interrupted. <button onClick={()=>requestCheck(n=>n+1)}>Retry</button></p>:
-      (!value||masked)&&<p role="status">Checking assignment…</p>}
+    {interrupted?<p role="alert">{t("Assignment check interrupted.")} <button onClick={()=>requestCheck(n=>n+1)}>{t("Retry")}</button></p>:
+      (!value||masked)&&<p role="status">{t("Checking assignment…")}</p>}
     <section className="frDesk" hidden={masked||!value} inert={masked||!value}>
     {job&&compare&&<div className="frLine frTop">
-      <h1>Findings</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
-      <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label="Refresh findings"><RefreshCw/></button>
+      <h1>{t("Findings")}</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
+      <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label={t("Refresh findings")}><RefreshCw/></button>
     </div>}
     {(compare||opened)&&<Compare active={!!value&&compare} path={"engagements/"+caseId}
       period={period} change={change} batches={value?.batches??[]}/>}
@@ -97,6 +99,7 @@ function Desk({scope,analyst}:Props & {scope:Reference}){
 
 type ListProps={positions:Positions;analyst:boolean;scope:Reference;data:Awaited<ReturnType<typeof context>>;change:Change;reload:()=>void};
 function List({positions,scope,data,change,reload,analyst}:ListProps){
+  const t=useText();
   const [query,go]=useSearchParams();
   const {job,path,batches}=data;
   const params=new URLSearchParams([...query].filter(([name])=>filters.includes(name)));
@@ -107,11 +110,11 @@ function List({positions,scope,data,change,reload,analyst}:ListProps){
   return <Register rows={value?.rows??[]} counts={counts} ready={!!value} failed={failed}
     positions={positions} change={change}
     tools={<><small>{job.client_name} / {job.reference}</small>
-      <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label="Refresh findings"><RefreshCw/></button>
-      {analyst&&<button data-compare onClick={()=>change({view:"compare"})}><GitCompare/>Compare batches</button>}</>}
-    status={<>{counts&&counts!==value?.counts&&<small>Live totals · Refresh to update list</small>}
-      <Link to={evidence}>{!counts?"Checking evidence…":counts.rows===null?"Awaiting readings":
-        counts.partial?"Partial evidence":"Applied evidence"}</Link></>}
+      <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label={t("Refresh findings")}><RefreshCw/></button>
+      {analyst&&<button data-compare onClick={()=>change({view:"compare"})}><GitCompare/>{t("Compare batches")}</button>}</>}
+    status={<>{counts&&counts!==value?.counts&&<small>{t("Live totals · Refresh to update list")}</small>}
+      <Link to={evidence}>{!counts?t("Checking evidence…"):counts.rows===null?t("Awaiting readings"):
+        counts.partial?t("Partial evidence"):t("Applied evidence")}</Link></>}
     detail={(target,saved)=><Details saved={saved} analyst={analyst} reload={reload} active={target}
       key={target.id} id={target.id} batches={batches} scope={scope} change={change}/>}/>;
 }

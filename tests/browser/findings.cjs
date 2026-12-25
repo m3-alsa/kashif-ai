@@ -84,6 +84,7 @@ async function run(){
       await wait("[data-source]");
       await click("[data-level=critical]");
       await page.waitForFunction(()=>document.querySelectorAll("[data-finding]").length===10, {timeout:5000});
+      await page.select("[data-risk-focus]","needs-review");
       await click("[data-compare]");
       await wait("[data-baseline]");
       await page.select("[data-baseline]",id(201));
@@ -99,6 +100,7 @@ async function run(){
       await click(".frPair button");
       await wait("[data-source]");
       assert.equal(new URL(page.url()).searchParams.get("batch_id"),id(201));
+      assert.equal(new URL(page.url()).searchParams.get("focus"),null);
       await page.goBack();
       await wait("[data-diff]");
       await page.goBack();
@@ -106,6 +108,30 @@ async function run(){
     }
     await page.setViewport({width:1366,height:768});
     const filtered=start+"&q=review";
+    await page.goto(start);
+    await wait("[data-finding]");
+    await page.select("[data-risk-focus]","needs-priority");
+    await page.waitForFunction(()=>document.querySelectorAll("[data-finding]").length===15);
+    assert.equal(new URL(page.url()).searchParams.get("focus"),"needs-priority");
+    await page.select(".appBar [data-language]","ar");
+    await wait("html[dir=rtl]");
+    assert.match(await page.$eval(".rg h1",el=>el.textContent),/النتائج/);
+    assert.match(await page.$eval("[data-finding]",el=>el.textContent),/Office review/);
+    await click("[data-finding]");
+    await wait("[data-source]");
+    assert.match(await page.$eval(".frDetail",el=>el.innerText),/مصادر الحقول/);
+    await fits();
+    await page.select(".appBar [data-language]","en");
+    await page.goto(start+"&focus=urgent");
+    await wait(".frEmpty");
+    items[0].priority=2;
+    items[4].priority=3;
+    await page.reload();
+    await wait("[data-finding]");
+    assert.deepEqual(await page.$$eval("[data-finding]",els=>els.map(el=>el.dataset.finding)),[id(1)]);
+    items[0].priority=items[4].priority=null;
+    await click("[aria-label='Clear filters']");
+    await wait("[data-finding]");
     await page.goto(filtered);
     await wait("[data-finding]");
     assert.equal((await page.$$("[data-finding]")).length,20,"expected a bounded first page");

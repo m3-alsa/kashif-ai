@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useLayoutEffect, useMemo, useRef, type MouseEvent} from "react";
 import {Link, useLocation, useSearchParams} from "react-router";
 import {ChevronLeft, ChevronRight} from "lucide-react";
@@ -62,19 +63,20 @@ export function useCitationPosition(saved:Position|undefined,ready:boolean){
 
 export const pageSize=20;
 export function Pager({page,total}:{page:number;total:number}){
+  const t=useText();
   const [query]=useSearchParams();
   const last=Math.ceil(total/pageSize);
   if(last<2)return null;
   const first=Math.max(1,Math.min(page-2,last-4));
   const to=(n:number)=>destination(query,{...reset,page:String(n)});
-  return <nav className="frPager" aria-label="Findings pages">
-    <span>{(page-1)*pageSize+1}–{Math.min(page*pageSize,total)} of {total}</span>
-    {page>1?<Link aria-label="Previous findings page" to={to(page-1)} preventScrollReset><ChevronLeft/></Link>:
-      <button aria-label="Previous findings page" disabled><ChevronLeft/></button>}
+  return <nav className="frPager" aria-label={t("Findings pages")}>
+    <span>{(page-1)*pageSize+1}–{Math.min(page*pageSize,total)} {t("of")} {total}</span>
+    {page>1?<Link aria-label={t("Previous findings page")} to={to(page-1)} preventScrollReset><ChevronLeft/></Link>:
+      <button aria-label={t("Previous findings page")} disabled><ChevronLeft/></button>}
     {Array.from({length:Math.min(5,last)},(_,i)=>i+first).map(n=>
       <Link key={n} data-page={n} aria-current={n===page?"page":undefined}
         to={to(n)} preventScrollReset>{n}</Link>)}
-    {page<last?<Link aria-label="Next findings page" to={to(page+1)} preventScrollReset><ChevronRight/></Link>:
-      <button aria-label="Next findings page" disabled><ChevronRight/></button>}
+    {page<last?<Link aria-label={t("Next findings page")} to={to(page+1)} preventScrollReset><ChevronRight/></Link>:
+      <button aria-label={t("Next findings page")} disabled><ChevronRight/></button>}
   </nav>;
 }
