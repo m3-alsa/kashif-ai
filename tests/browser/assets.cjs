@@ -86,6 +86,12 @@ async function run(){
     await wait('[data-asset-row="'+id(551)+'"]');
     await page.goBack();
     await wait('[data-asset-row="'+id(600)+'"][aria-pressed=true]');
+    await page.select(".appBar [data-language]","ar");
+    await wait("html[dir=rtl]");
+    assert.equal(await page.$eval(".appPath b",el=>el.textContent),"الأصول");
+    assert.equal(await page.$eval("h1",el=>el.textContent),"الأصول والخدمات");
+    assert.equal(await page.$eval("[data-asset-row][aria-pressed=true] bdi",el=>el.textContent),"Office 600");
+    assert.ok(await page.evaluate(()=>document.querySelector(".appSide").getBoundingClientRect().right===innerWidth&&document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
     console.log("D07.1 map, evidence, missing name, rejected edge, zoom, history, empty selection and layouts OK");
   } finally {await browser.close();}

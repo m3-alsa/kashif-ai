@@ -1,3 +1,4 @@
+import {Language,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
 import {ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
@@ -21,6 +22,7 @@ type Child={to:string;name:string;current:boolean;icon?:LucideIcon};
 /** Preserve the period in every link. The destination must still authorize the request. */
 export function CaseTabs({id,period,active=true,canCreate=true}:{id:string;period:string;active?:boolean;canCreate?:boolean}){
   const {pathname}=useLocation();
+  const t=useText();
   const publish=useContext(CaseContext);
   useEffect(()=>{
     if(!active)return;
@@ -28,15 +30,16 @@ export function CaseTabs({id,period,active=true,canCreate=true}:{id:string;perio
     return ()=>publish();
   },[id,period,canCreate,publish,active]);
   const suffix="?"+new URLSearchParams({case:id,period});
-  return <div className="caseTabs" role="navigation" aria-label="Engagement sections">
+  return <div className="caseTabs" role="navigation" aria-label={t("Engagement sections")}>
     {destinations.slice(0,active?destinations.length:2).map(([path,label,Icon])=>
       <Link key={path} to={path+suffix} aria-current={(pathname==="/monitor"?"/workspace":pathname)===path?"page":undefined}
         data-files={pathname==="/engagements"&&path==="/files"||undefined} data-tasks={pathname==="/engagements"&&path==="/composer"||undefined} data-workspace={pathname==="/engagements"&&path==="/workspace"||undefined}>
-        <Icon/>{label}</Link>)}
+        <Icon/>{t(label)}</Link>)}
   </div>;
 }
 
 export function ConsoleFrame({session,signOut,children}:{session:Session;signOut:ReactNode;children:ReactNode}){
+  const t=useText();
   const location=useLocation();
   const {pathname,search}=location;
   const query=new URLSearchParams(search);
@@ -55,10 +58,10 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
     [...work,...resources,...admin,...destinations].find(([path])=>path===(inCase?pathname:active))?.[1]??"Account";
   useEffect(()=>{
     toggle({});
-    document.title=title+" · kashif AI";
+    document.title=t(title)+" · kashif AI";
     drawer.current?.close();
     open(false);
-  },[location.key,title]);
+  },[location.key,title,t]);
   useEffect(()=>{
     const media=matchMedia("(min-width: 761px)");
     const close=()=>{if(media.matches)drawer.current?.close();};
@@ -111,55 +114,56 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
     });
   }
   function group(label:string,links:Destination[]){
-    return <><h3>{label}</h3>{links.map(([to,name,Icon])=>{
+    return <><h3>{t(label)}</h3>{links.map(([to,name,Icon])=>{
       const items=childrenFor(to),selected=active===to;
       const visible=expanded[to]??selected;
       return <div className="railGroup" key={to} data-selected={selected}>
         <div className="railHead">
-          <Link to={to} aria-label={name} title={name} aria-current={selected?"page":undefined}><Icon/><span>{name}</span></Link>
-          {!!items.length&&<button type="button" aria-label={name+" sections"} aria-expanded={visible}
+          <Link to={to} aria-label={t(name)} title={t(name)} aria-current={selected?"page":undefined}><Icon/><span>{t(name)}</span></Link>
+          {!!items.length&&<button type="button" aria-label={t(name)+" "+t("sections")} aria-expanded={visible}
             onClick={()=>toggle({...expanded,[to]:!visible})}><ChevronDown/></button>}
         </div>
-        {!!items.length&&visible&&<div className="railChildren" role="group" aria-label={name}>
+        {!!items.length&&visible&&<div className="railChildren" role="group" aria-label={t(name)}>
           {items.map(({to:href,name:text,current,icon:Glyph})=>
-            <Link key={href} to={href} aria-current={current?"page":undefined}>{Glyph?<Glyph/>:<i/>}{text}</Link>)}
+            <Link key={href} to={href} aria-current={current?"page":undefined}>{Glyph?<Glyph/>:<i/>}{t(text)}</Link>)}
         </div>}
       </div>;
     })}</>;
   }
   const menu=(compact:boolean)=><>
     <div className="appBrand"><Link to="/" aria-label="kashif AI home"><img src="/logo.png" alt="kashif AI"/><img className="appMark" src="/mark.png" alt=""/></Link>
-      {compact&&<button className="icon" aria-label="Close navigation" onClick={()=>drawer.current?.close()}><X/></button>}</div>
-    <nav data-app-nav aria-label="Platform">
+      {compact&&<button className="icon" aria-label={t("Close navigation")} onClick={()=>drawer.current?.close()}><X/></button>}</div>
+    <nav data-app-nav aria-label={t("Platform")}>
       {group("Workspace",work)}
       {group("Resources",resources)}
       {manager&&group("Administration",admin)}
       {group("Training",[["/training","Training lab",FlaskConical]])}
-      <Link to="/sample" state={{returnTo:pathname+search}} title="Sample workspace" aria-label="Sample workspace"><FlaskConical/><span>Sample workspace</span></Link>
+      <Link to="/sample" state={{returnTo:pathname+search}} title={t("Sample workspace")} aria-label={t("Sample workspace")}><FlaskConical/><span>{t("Sample workspace")}</span></Link>
     </nav>
     <div className="appTools">
-      <Link to="/password" title="Change password"><KeyRound/><span>Change password</span></Link>
+      <Link to="/password" title={t("Change password")}><KeyRound/><span>{t("Change password")}</span></Link>
       {signOut}
     </div>
   </>;
   return <div className={"appFrame"+(narrow?" appCompact":"")}>
-    <a className="skip" href="#app-main">Skip to content</a>
+    <a className="skip" href="#app-main">{t("Skip to content")}</a>
     <aside className="appSide">{menu(false)}</aside>
-    <dialog className="appDrawer" ref={drawer} aria-label="Mobile navigation" onClose={()=>open(false)}>
+    <dialog className="appDrawer" ref={drawer} aria-label={t("Mobile navigation")} onClose={()=>open(false)}>
       {mobile&&menu(true)}
     </dialog>
     <div className="appBody">
       <header className="appBar">
-        <button className="icon appToggle" aria-label="Toggle sidebar" aria-expanded={!narrow} onClick={()=>collapse(!narrow)}>
+        <button className="icon appToggle" aria-label={t("Toggle sidebar")} aria-expanded={!narrow} onClick={()=>collapse(!narrow)}>
           {narrow?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
-        <button className="icon" data-open-nav aria-label="Open navigation" aria-expanded={mobile} onClick={()=>{open(true);drawer.current?.showModal();}}><Menu/></button>
+        <button className="icon" data-open-nav aria-label={t("Open navigation")} aria-expanded={mobile} onClick={()=>{open(true);drawer.current?.showModal();}}><Menu/></button>
         <div className="appPath">
-          {pathname!=="/"&&<><Link to="/">Home</Link><ChevronRight/></>}
-          {inCase&&id&&period&&<><Link to={"/engagements?"+new URLSearchParams({case:id,period})}>Engagement</Link><ChevronRight/></>}
-          <b>{title}</b>
+          {pathname!=="/"&&<><Link to="/">{t("Home")}</Link><ChevronRight/></>}
+          {inCase&&id&&period&&<><Link to={"/engagements?"+new URLSearchParams({case:id,period})}>{t("Engagement")}</Link><ChevronRight/></>}
+          <b>{t(title)}</b>
         </div>
+        <Language/>
         <Inbox session={session}/>
-        <div className="accountBadge"><bdi>{session.user.display_name}</bdi><small>{session.user.role}</small></div>
+        <div className="accountBadge"><bdi>{session.user.display_name}</bdi><small>{t(session.user.role)}</small></div>
       </header>
       <main id="app-main" tabIndex={-1}>
         <CaseContext.Provider value={publish}>

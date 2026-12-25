@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useLayoutEffect,useRef} from "react";
 import {Focus,Minus,Plus,Server} from "lucide-react";
 import type {Asset,Relation} from "../../../../../docs/api/contracts";
@@ -7,6 +8,7 @@ type Props={assets:Asset[];edges:Relation[];selected?:string;zoom:number;
 
 /** Layout controls placement only. Never derive a link from adjacent nodes. */
 export function Topology({assets,edges,selected,zoom,select,scale}:Props){
+  const t=useText();
   const viewport=useRef<HTMLDivElement>(null);
   const columns=Math.max(1,Math.ceil(Math.sqrt(assets.length)));
   const lines=Math.ceil(assets.length/columns);
@@ -25,13 +27,13 @@ export function Topology({assets,edges,selected,zoom,select,scale}:Props){
   },[selected,zoom]);
   return <>
     <div className="atMapTools">
-      <span className="atLegend">Observed</span><span className="atLegend dotted">Inferred</span>
-      <button aria-label="Zoom out" disabled={zoom<=50} onClick={()=>scale(zoom-25)}><Minus/></button>
+      <span className="atLegend">{t("Observed")}</span><span className="atLegend dotted">{t("Inferred")}</span>
+      <button aria-label={t("Zoom out")} disabled={zoom<=50} onClick={()=>scale(zoom-25)}><Minus/></button>
       <b data-zoom={zoom}>{zoom}%</b>
-      <button aria-label="Zoom in" data-zoom-in disabled={zoom>=200} onClick={()=>scale(zoom+25)}><Plus/></button>
-      <button data-fit onClick={()=>scale(100)}><Focus/>{dense?"Reset":"Fit"}</button>
+      <button aria-label={t("Zoom in")} data-zoom-in disabled={zoom>=200} onClick={()=>scale(zoom+25)}><Plus/></button>
+      <button data-fit onClick={()=>scale(100)}><Focus/>{dense?t("Reset"):t("Fit")}</button>
     </div>
-    <div className="atViewport" ref={viewport} tabIndex={0} aria-label="Scrollable asset map">
+    <div className="atViewport" dir="ltr" ref={viewport} tabIndex={0} aria-label={t("Scrollable asset map")}>
       <div className="atCanvas" style={{width:zoom+"%",height:zoom+"%",
         minHeight:dense?lines*90*scaleFactor:undefined,minWidth:dense?columns*145*scaleFactor:undefined}}>
         <svg className="atEdges" aria-hidden="true" viewBox={"0 0 "+width+" "+height} preserveAspectRatio="none">
@@ -57,6 +59,6 @@ export function Topology({assets,edges,selected,zoom,select,scale}:Props){
         })}
       </div>
     </div>
-    {!edges.length&&<p className="atNote">No supported links between these assets. Placement does not imply connectivity.</p>}
+    {!edges.length&&<p className="atNote">{t("No supported links between these assets. Placement does not imply connectivity.")}</p>}
   </>;
 }

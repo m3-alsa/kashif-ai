@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {ArrowLeft,ArrowRight,BookOpen,Network,RefreshCw,Search,Server,Table2} from "lucide-react";
@@ -8,11 +9,12 @@ import {Topology} from "./Topology";
 import "./assets.css";
 
 type Change=(fields:Record<string,string>,replace?:boolean)=>void;
-const date=(value:string|null)=>value?new Date(value).toLocaleString("en-GB"):"Not recorded";
+const date=(value:string|null)=>value?new Date(value).toLocaleString(document.documentElement.lang==="ar"?"ar":"en-GB"):null;
 const short=(id:string)=>id.slice(0,8);
-const countLabel=(count:number,noun:string)=>count+" "+noun+(count===1?"":"s");
+
 
 function ObservationDetail({id,period,field,close}:{id:string;period:string;field:string;close:()=>void}){
+  const t=useText();
   const [record,set]=useState<Observation>();
   const [failed,fail]=useState(false);
   const heading=useRef<HTMLHeadingElement>(null);
@@ -26,37 +28,39 @@ function ObservationDetail({id,period,field,close}:{id:string;period:string;fiel
     return ()=>{active=false;};
   },[id,period]);
   return <section className="atDetails" data-observation-detail>
-    <button onClick={close}><ArrowLeft/>Back to asset</button>
-    <h2 ref={heading} tabIndex={-1}>Source observation</h2>
-    {failed?<p role="alert">Observation unavailable. Check your assignment.</p>:!record?
-      <p role="status">Verifying source…</p>:<>
+    <button onClick={close}><ArrowLeft/>{t("Back to asset")}</button>
+    <h2 ref={heading} tabIndex={-1}>{t("Source observation")}</h2>
+    {failed?<p role="alert">{t("Observation unavailable. Check your assignment.")}</p>:!record?
+      <p role="status">{t("Verifying source…")}</p>:<>
         <strong>{record.kind} · #{record.ordinal}</strong>
         <p><code>{record.locator}</code></p>
-        <small>Observed · {date(record.observed_at)}</small>
+        <small>{t("Observed")} · {date(record.observed_at)??t("Not recorded")}</small>
         {record.normalized.map(pair=><div className="atField" data-match={field===pair.key} key={pair.key}>
           <small>{pair.key}</small><b><bdi>{pair.value}</bdi></b>
-          <code>{record.field_sources.find(f=>f.key===pair.key)?.value??"Locator unavailable"}</code>
+          <code>{record.field_sources.find(f=>f.key===pair.key)?.value??t("Locator unavailable")}</code>
         </div>)}
       </>}
   </section>;
 }
 
 function Relations({rows,names,inspect}:{rows:Relation[];names:Map<string,string>;inspect:(id:string)=>void}){
+  const t=useText();
   return <div className="atScroll" data-relation-table>
-    {rows.length?<table><caption>Documented relationships</caption>
-      <thead><tr><th>From → To</th><th>Type</th><th>Basis</th><th>Sources</th></tr></thead>
+    {rows.length?<table><caption>{t("Documented relationships")}</caption>
+      <thead><tr><th>{t("From → To")}</th><th>{t("Type")}</th><th>{t("Basis")}</th><th>{t("Sources")}</th></tr></thead>
       <tbody>{rows.map(row=><tr key={row.id}>
         <td>{names.get(row.from_asset_id)} <ArrowRight/> {names.get(row.to_asset_id)}</td>
-        <td>{row.kind}</td><td><strong>{row.state}</strong></td>
+        <td>{row.kind}</td><td><strong>{t(row.state)}</strong></td>
         <td>{row.sources.map(id=><button data-relation-source key={id} onClick={()=>inspect(id)}>
           <BookOpen/>{short(id)}</button>)}</td>
       </tr>)}</tbody>
-    </table>:<p className="atNote">No documented relationships in this selection.</p>}
+    </table>:<p className="atNote">{t("No documented relationships in this selection.")}</p>}
   </div>;
 }
 
 type PanelProps={asset:Asset;scope:Reference;service:string;change:Change;reload:()=>void};
 function AssetPanel({asset,scope,service,change,reload}:PanelProps){
+  const t=useText();
   const [query]=useSearchParams();
   const [data,set]=useState<Details>();
   const [serviceTerm,filterServices]=useState("");
@@ -69,8 +73,8 @@ function AssetPanel({asset,scope,service,change,reload}:PanelProps){
     }).catch(()=>{if(!controller.signal.aborted)fail(true);});
     return ()=>controller.abort();
   },[asset.id,period,caseId]);
-  if(error)return <p role="alert">Could not verify this asset. <button onClick={reload}>Retry</button></p>;
-  if(!data)return <p role="status">Checking service evidence…</p>;
+  if(error)return <p role="alert">{t("Could not verify this asset.")} <button onClick={reload}>{t("Retry")}</button></p>;
+  if(!data)return <p role="status">{t("Checking service evidence…")}</p>;
   const {facts,services}=data;
   const matching=services.filter(s=>[s.port+"/"+s.transport,s.name,s.product,s.release]
     .join(" ").toLowerCase().includes(serviceTerm.trim().toLowerCase()));
@@ -81,33 +85,33 @@ function AssetPanel({asset,scope,service,change,reload}:PanelProps){
   if(observation){
     const close=()=>change({observation:"",field:""},true);
     if(!citations.some(f=>f.observation_id===observation&&f.field===field)){
-      return <div data-missing-citation><p role="alert">This source is no longer linked to the selection.</p>
-        <button onClick={close}>View current evidence</button></div>;
+      return <div data-missing-citation><p role="alert">{t("This source is no longer linked to the selection.")}</p>
+        <button onClick={close}>{t("View current evidence")}</button></div>;
     }
     return <ObservationDetail key={observation} id={observation} period={period} field={field} close={close}/>;
   }
   return <section className="atDetails" data-asset-detail={asset.id}>
-    <div className="atType"><Server/>{asset.kind} · {short(asset.id)}</div>
+    <div className="atType"><Server/>{t(asset.kind)} · {short(asset.id)}</div>
     <h2><bdi>{asset.display_name}</bdi></h2>
-    <Link to={"/findings?"+new URLSearchParams({case:caseId,period,asset_id:asset.id})}>View findings <ArrowRight/></Link>
-    <small>Last observed · {date(asset.last_seen)}</small>
-    <p className="atHint">Identity is tied to this source record. Matching addresses are kept separate.</p>
-    <h3>Services <small>{matching.length} of {services.length}</small></h3>
-    {services.length>1&&<input type="search" data-service-search="" aria-label="Search services"
-      placeholder="Port, transport, product or version" value={serviceTerm}
+    <Link to={"/findings?"+new URLSearchParams({case:caseId,period,asset_id:asset.id})}>{t("View findings")} <ArrowRight/></Link>
+    <small>{t("Last observed")} · {date(asset.last_seen)??t("Not recorded")}</small>
+    <p className="atHint">{t("Identity is tied to this source record. Matching addresses are kept separate.")}</p>
+    <h3>{t("Services")} <small>{matching.length} {t("of")} {services.length}</small></h3>
+    {services.length>1&&<input type="search" data-service-search="" aria-label={t("Search services")}
+      placeholder={t("Port, transport, product or version")} value={serviceTerm}
       onChange={e=>filterServices(e.target.value)}/>}
-    {!matching.length&&services.length>0&&<button onClick={()=>filterServices("")}>No matches · Clear search</button>}
+    {!matching.length&&services.length>0&&<button onClick={()=>filterServices("")}>{t("No matches · Clear search")}</button>}
     <div className="atServices">
     {matching.map(s=><button key={s.id} className="atService" data-service={s.id} aria-pressed={service===s.id}
       onClick={()=>change({service:service===s.id?"":s.id})}>
       <b>{s.port}/{s.transport}</b>
-      <span>{s.name||"Unnamed service"}<small>{[s.product,s.release].filter(Boolean).join(" ")||"Software not reported"}</small></span>
+      <span>{s.name||t("Unnamed service")}<small>{[s.product,s.release].filter(Boolean).join(" ")||t("Software not reported")}</small></span>
     </button>)}
     </div>
-    {!services.length&&<p className="atHint">No open service with a documented transport and port in the applied readings.</p>}
-    {service&&<button onClick={()=>change({service:""})}><ArrowLeft/>All host fields</button>}
-    {service&&!selected&&<p role="alert">Service unavailable for this asset.</p>}
-    <h3>{selected?selected.port+"/"+selected.transport:"Asset"} evidence <small>{citations.length}</small></h3>
+    {!services.length&&<p className="atHint">{t("No open service with a documented transport and port in the applied readings.")}</p>}
+    {service&&<button onClick={()=>change({service:""})}><ArrowLeft/>{t("All host fields")}</button>}
+    {service&&!selected&&<p role="alert">{t("Service unavailable for this asset.")}</p>}
+    <h3>{selected?selected.port+"/"+selected.transport:t("Asset")} {t("Evidence")} <small>{citations.length}</small></h3>
     {citations.map(f=><button className="atFact" data-citation key={f.observation_id+f.field}
       onClick={()=>change({observation:f.observation_id,field:f.field})}>
       <span><small>{f.field}</small><bdi>{f.value}</bdi><code>{f.locator}</code></span><BookOpen/>
@@ -116,9 +120,10 @@ function AssetPanel({asset,scope,service,change,reload}:PanelProps){
 }
 
 function Context({job,reload}:{job:Engagement;reload:()=>void}){
+  const t=useText();
   return <div className="atHead"><div><small>{job.client_name} / {job.reference} · {job.name}</small>
-    <h1>Assets &amp; services</h1></div>
-    <button onClick={reload}><RefreshCw/>Refresh</button>
+    <h1>{t("Assets & services")}</h1></div>
+    <button onClick={reload}><RefreshCw/>{t("Refresh")}</button>
   </div>;
 }
 
@@ -129,6 +134,7 @@ export function Assets(){
 }
 
 function InventoryPage(scope:Reference){
+  const t=useText();
   const {inventory,error,reload}=useInventory(scope);
   const [query,go]=useSearchParams();
   const [term,search]=useState(query.get("q")??"");
@@ -149,9 +155,10 @@ function InventoryPage(scope:Reference){
     for(const [key,value] of Object.entries(fields))if(value)next.set(key,value);else next.delete(key);
     go(next,{replace,preventScrollReset:true});
   };
-  if(error)return <div className="box"><p role="alert">Inventory unavailable. Check your connection and assignment.</p>
-    <button onClick={reload}>Retry</button> <Link to="/engagements">Engagements</Link></div>;
-  if(!inventory)return <p role="status">Checking access to applied readings…</p>;
+  if(error)return <div className="box"><p role="alert">{t("Inventory unavailable. Check your connection and assignment.")}</p>
+    <button onClick={reload}>{t("Retry")}</button> <Link to="/engagements">{t("Engagements")}</Link></div>;
+  if(!inventory)return <p role="status">{t("Checking access to applied readings…")}</p>;
+  const countLabel=(count:number,noun:string)=>count+" "+t(noun)+(count===1||t(noun)!==noun?"":"s");
   const {assets,edges,job}=inventory;
   const target=query.get("asset");
   const view=query.get("view");
@@ -186,19 +193,19 @@ function InventoryPage(scope:Reference){
     <div className="atStats"><strong>{countLabel(assets.length,"asset")}</strong>
       <span>{countLabel(edges.filter(e=>e.state==="observed").length,"observed link")}</span>
       <span>{countLabel(edges.filter(e=>e.state==="inferred").length,"inferred link")}</span>
-      <Link to={evidence}>Applied readings <ArrowRight/></Link></div>
-    {!assets.length?<div className="atBlank"><Server/><h2>No assets yet</h2>
-      <p>Open Evidence and review a saved reading. Only applied readings contribute to this inventory.</p>
-      <Link to={evidence}>View evidence</Link></div>:<>
+      <Link to={evidence}>{t("Applied readings")} <ArrowRight/></Link></div>
+    {!assets.length?<div className="atBlank"><Server/><h2>{t("No assets yet")}</h2>
+      <p>{t("Open Evidence and review a saved reading. Only applied readings contribute to this inventory.")}</p>
+      <Link to={evidence}>{t("View evidence")}</Link></div>:<>
       <div className="atTools">
-        <label><Search/><input type="search" placeholder="Filter by address, name or ID" data-asset-search
-          aria-label="Filter assets" value={term} onChange={e=>{search(e.target.value);change({...reset,asset:"",q:e.target.value},true);}}/></label>
-        <small>{rows.length} of {assets.length} assets</small>
-        <button aria-pressed={!table} onClick={()=>change({view:"map"})}><Network/>Map</button>
-        <button data-table-mode aria-pressed={table} onClick={()=>change({view:"table"})}><Table2/>Table</button>
+        <label><Search/><input type="search" placeholder={t("Filter by address, name or ID")} data-asset-search
+          aria-label={t("Filter assets")} value={term} onChange={e=>{search(e.target.value);change({...reset,asset:"",q:e.target.value},true);}}/></label>
+        <small>{rows.length} {t("of")} {assets.length} {t("assets")}</small>
+        <button aria-pressed={!table} onClick={()=>change({view:"map"})}><Network/>{t("Map")}</button>
+        <button data-table-mode aria-pressed={table} onClick={()=>change({view:"table"})}><Table2/>{t("Table")}</button>
       </div>
-      {!rows.length?<div className="atBlank"><h2>No matching assets</h2>
-        <button data-clear-assets onClick={all}>Clear filters</button></div>:
+      {!rows.length?<div className="atBlank"><h2>{t("No matching assets")}</h2>
+        <button data-clear-assets onClick={all}>{t("Clear filters")}</button></div>:
       <div className="atGrid">
         <div className="atMain">
           <div className="atCard">
@@ -207,25 +214,25 @@ function InventoryPage(scope:Reference){
                 scale={n=>change({zoom:String(n)},true)}/>}
           </div>
           {rows.length>size&&<div className="atPager">
-            <button data-prev-assets="" disabled={!offset} onClick={()=>select(rows[offset-size].id)}>Previous</button>
-            <small>{offset+1}–{Math.min(offset+size,rows.length)} of {rows.length} assets</small>
-            <button disabled={offset+size>=rows.length} onClick={()=>select(rows[offset+size].id)}>Next</button>
+            <button data-prev-assets="" disabled={!offset} onClick={()=>select(rows[offset-size].id)}>{t("Previous")}</button>
+            <small>{offset+1}–{Math.min(offset+size,rows.length)} {t("of")} {rows.length} {t("assets")}</small>
+            <button disabled={offset+size>=rows.length} onClick={()=>select(rows[offset+size].id)}>{t("Next")}</button>
           </div>}
           <div className="atCard atScroll" ref={viewport} key={offset}>
-            <table><caption>Asset inventory</caption>
-              <thead><tr><th>Asset</th><th>Type</th><th>Relationships</th><th>Last observed</th></tr></thead>
+            <table><caption>{t("Asset inventory")}</caption>
+              <thead><tr><th>{t("Asset")}</th><th>{t("Type")}</th><th>{t("Relationships")}</th><th>{t("Last observed")}</th></tr></thead>
               <tbody>{rows.slice(offset,offset+size).map(a=><tr key={a.id} aria-selected={a===selected}>
                 <td><button onClick={()=>select(a.id)} data-asset-row={a.id} aria-pressed={a===selected}>
                   <span><bdi>{a.display_name}</bdi><small>{short(a.id)}</small></span></button></td>
-                <td>{a.kind}</td><td>{attached.has(a.id)?"Linked":"No visible link"}</td><td>{date(a.last_seen)}</td>
+                <td>{t(a.kind)}</td><td>{attached.has(a.id)?t("Linked"):t("No visible link")}</td><td>{date(a.last_seen)??t("Not recorded")}</td>
               </tr>)}</tbody>
             </table>
           </div>
           {!table&&connected.length>0&&<div className="atCard"><Relations rows={connected} names={names} inspect={inspect}/></div>}
         </div>
-        <aside className="atCard" aria-label="Selected asset">
-          {!selected?<div data-missing-asset className="atBlank"><h2>Selection unavailable</h2>
-            <button onClick={all}>Show all assets</button></div>:observation&&linkSource?
+        <aside className="atCard" aria-label={t("Selected asset")}>
+          {!selected?<div data-missing-asset className="atBlank"><h2>{t("Selection unavailable")}</h2>
+            <button onClick={all}>{t("Show all assets")}</button></div>:observation&&linkSource?
             <ObservationDetail key={observation} id={observation} period={scope.period} field={query.get("field")??""}
               close={()=>change({observation:"",field:""})}/>:
             <AssetPanel key={selected.id} asset={selected} scope={scope} change={change}
