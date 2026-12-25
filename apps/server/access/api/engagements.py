@@ -4,7 +4,7 @@ from rest_framework import serializers as s
 
 from access import mandates
 from access.models import Assignment, Authorization, Client, Engagement, ScopeVersion
-from access.services import Denied, recorded_write
+from access.services import Denied, record_authority, recorded_write
 from .inputs import identifier, payload
 
 
@@ -131,8 +131,15 @@ def write(request, live, action, pk, version):
     schema, model = WRITES[action]
     data = payload(request, action, schema)
     key = identifier(request, "Idempotency-Key")
-    result = recorded_write(request, live, action, key, version, data, model,
-                            lambda: mandates.decide(request.actor, action, pk, data, version))
+
+    def apply():
+        row = mandates.decide(request.actor, action, pk, data, version)
+        if action == "assign" and row.engagement.status == "active":
+            case = row.engagement
+            record_authority(request, action, case, case.scope_version.authorization_id, row.starts_at)
+        return row
+
+    result = recorded_write(request, live, action, key, version, data, model, apply)
     if isinstance(result, Denied):
         return result
     request.target = result

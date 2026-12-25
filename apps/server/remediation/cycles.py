@@ -159,7 +159,10 @@ def assign(actor,pk,data,version):
     row = found(Cycle.objects.select_for_update(),pk=pk)
     require_version(row,version)
     at = now()
-    require(not row.closed_at and permits(row.founding_occurrence.engagement,"followup",at).exists())
+    case = row.founding_occurrence.engagement
+    # Use one deterministic, currently valid follow-up grant, independent of assessment rights.
+    permit = permits(case, "followup", at).order_by("-starts_at", "-revision", "pk").first()
+    require(not row.closed_at and permit is not None)
     owner = data["role"]=="owner"
     require(data["permissions"]==(["submit"] if owner else ["verify"]),"permissions")
     person = found(Account.objects.select_for_update(),pk=data["account_id"],is_active=True,
@@ -170,4 +173,4 @@ def assign(actor,pk,data,version):
     member = Assignment.objects.create(cycle=row,client_id=row.client_id,assigned_by=actor,starts_at=at,
         **{**data,"permissions":{"items":data["permissions"]}})
     bump(row)
-    return member
+    return member, case, permit

@@ -174,6 +174,7 @@ def main():
     parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", "launch", "demo-check", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
+    parser.add_argument("--authority-races", action="store_true", help="Exercise S28 against a disposable database")
     parser.add_argument("--handoff", action="store_true", help="Run isolated assignment transfer journey")
     parser.add_argument("--ui-only", action="store_true",
                         help="Skip the reversible schema rehearsal during isolated browser iterations")
@@ -184,6 +185,8 @@ def main():
         parser.error("The standalone console only runs in demo")
     if args.archive_only and (args.action!="verify" or args.browser):
         parser.error("--archive-only is exclusive to test verify")
+    if args.authority_races and (args.action != "verify" or args.browser or args.archive_only):
+        parser.error("--authority-races is exclusive to test verify")
     if args.handoff and not args.ui_only:
         parser.error("--handoff requires --ui-only")
     if args.ui_only and not args.browser:
@@ -309,7 +312,7 @@ def main():
 
         manage("check")
         manage("makemigrations", "--check", "--dry-run")
-        if test and not args.ui_only and not args.archive_only:
+        if test and not args.ui_only and not args.archive_only and not args.authority_races:
             manage("sqlmigrate", "access", "0001")
             manage("migrate", "access", "0001", "--noinput")
             probe = ROOT / "tests/integration/schema_probe.py"
@@ -502,6 +505,10 @@ def main():
                         process.wait(timeout=20)
             return
         if test:
+            if args.authority_races:
+                mq = broker_settings()
+                sample_probe("authority_probe.py")
+                return
             if not args.ui_only:
                 run("runtime", probe, "runtime", str(baseline))
             if args.browser:

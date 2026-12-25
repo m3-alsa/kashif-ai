@@ -48,11 +48,11 @@ def deposit(analyst, period, batch_id, version, indices):
     raise AssertionError("copy unavailable")
 
 
-def prepare():
+def prepare(*, races=False):
     manager, session, owner = actor("manager", "office-manager")
     analyst, _, first = actor("analyst", "office-first")
     _, _, second = actor("analyst", "office-next")
-    _, _, reviewer = actor("reviewer", "office-review")
+    reviewer_client, _, reviewer = actor("reviewer", "office-review")
 
     def write(route, data, status=201, version=None):
         return api(manager, route, data, status, period=session, key=uuid4(), version=version)
@@ -75,7 +75,20 @@ def prepare():
     customer = "clients/"+write("clients", dict(name="Office", reference="QA"))["id"]
     permit = write(customer+"/authorizations", dict(contract_ref="REF", grantor="Board", purpose="assessment",
                    scope=["Office"], starts_at=stamp(-2), ends_at=stamp(3)))
-    case = write(customer+"/engagements", dict(name="Review", reference="E", starts_at=stamp(-1),
+    def engagement(reference):
+        return stage(manager, analyst, write, stamp, customer, permit, dictionary, profile, first, reviewer,
+                     reference, confirm=races)
+
+    submitted = engagement("E")
+    if races:
+        pending = engagement("P")
+        return (manager, reviewer_client, session, first, second, reviewer, customer, permit, submitted, pending)
+    return dict(manager=owner, analyst=first, replacement=second, reviewer=reviewer, **submitted)
+
+
+def stage(manager, analyst, write, stamp, customer, permit, dictionary, profile, first, reviewer, reference, *, confirm):
+    reason = {"reason": "Office rehearsal"}
+    case = write(customer+"/engagements", dict(name="Review", reference=reference, starts_at=stamp(-1),
                  ends_at=stamp(1), dictionary_version_id=dictionary["id"]))
     path = "engagements/"+case["id"]
 
@@ -131,11 +144,15 @@ def prepare():
     sources = appearances["items"][0]["sources"]
     check({s["receipt_id"] for s in sources} == {r["id"] for r in receipts}, "source lost")
     print(f"S27: same-batch sources verified in {monotonic()-started:.2f}s", flush=True)
+    if confirm and selected["verdict"] != "confirmed":
+        send("findings/"+selected["id"]+"/decisions",
+             dict(verdict="confirmed", reason="Office evidence", occurrence_id=appearances["items"][0]["id"]),
+             200, selected["version"])
     saved = send(path+"/draft", dict(summary="Office review", items=[selected["id"]],
                  gaps=["Office only"]), 200, 0, "put")
     preview = read(path+"/preview")
     check(not preview["issues"], str(preview["issues"]))
     issued = send(path+"/submissions", dict(preview_id=preview["preview_id"]), 201, saved["version"])
     print("S35: two files, 49 records, 48 findings, submitted frozen review", flush=True)
-    return dict(manager=owner, analyst=first, replacement=second, reviewer=reviewer, case=case["id"],
-                period=period, review=review, receipts=receipts, version=issued["id"])
+    return dict(case=case["id"], period=period, review=review, receipts=receipts, version=issued["id"],
+                snapshot=issued["snapshot_id"])

@@ -13,7 +13,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from operations.records import access_event
-from .models import Account, ActiveSession, RequestRecord
+from .models import Account, ActiveSession, DecisionContext, RequestRecord
 
 
 class Denied(Exception):
@@ -159,6 +159,20 @@ def sign_out(request, account, live, change=None, version=None):
 def account_write(request, live, action, key, version, body, target_id):
     return recorded_write(request, live, action, key, version, body, Account,
                           lambda: apply_change(action, body, target_id, version))
+
+
+def record_authority(request, action, case, authorization_id, at, *, assignment_id=None):
+    """Freeze the authority already checked by the caller inside the audited transaction.
+
+    The assignment, if any, belongs to the actor. A manager's newly assigned employee
+    is the event target, never the actor responsible for the transfer.
+    """
+    context = DecisionContext.objects.create(
+        actor=request.actor, actor_role=request.actor.role, action=action, decided_at=at,
+        client_id=case.client_id, engagement=case, scope_version_id=case.scope_version_id,
+        authorization_id=authorization_id, assignment_id=assignment_id,
+    )
+    request.decision_context_id = context.pk
 
 
 def recorded_write(request, live, action, key, version, body, model, apply):

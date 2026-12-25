@@ -386,7 +386,8 @@ def endpoint(request, actions, pk=None):
                 return failure(ref, data)
             if action not in ("csrf","session") and not getattr(request,"replay",False):
                 access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None),
-                             reason=getattr(request, "audit_reason", None))
+                             reason=getattr(request, "audit_reason", None),
+                             context_id=getattr(request, "decision_context_id", None))
             if action in ("receiptFile","reportFile"):
                 data["X-Correlation-ID"] = str(ref)
                 return data

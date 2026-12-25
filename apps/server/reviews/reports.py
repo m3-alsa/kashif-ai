@@ -10,7 +10,7 @@ from rest_framework import serializers
 from access.api.inputs import identifier, json_body, number, payload
 from access.mandates import bump, found, require, valid_at, visible, readable
 from access.models import Assignment, RequestRecord
-from access.services import Denied, recorded_write, require_version
+from access.services import Denied, record_authority, recorded_write, require_version
 from evidence.custody import event, vault
 from workflow.models import Job
 
@@ -129,9 +129,12 @@ def read(request,live,action,pk):
     if status!="verified":
         raise Denied("file_unavailable",409)
     # Authorize the measured bytes just before release, including manager access.
-    if not authorized(context(request,live,action,pk)[0]):
+    checked, period = context(request,live,action,pk)
+    if not authorized(checked):
         raise Denied("forbidden")
     found(ReportVersion.objects.all(),pk=edition.pk,replaced_at=None)
+    record_authority(request, action, checked, checked.scope_version.authorization_id, now(),
+                     assignment_id=period if request.actor.role == "reviewer" else None)
     request.target = edition
     response = HttpResponse(data,content_type=MIME)
     response["Content-Disposition"] = content_disposition_header(True,f"{row.reference}-r{edition.revision}.docx")

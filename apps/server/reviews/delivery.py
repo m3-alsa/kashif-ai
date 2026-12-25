@@ -9,7 +9,7 @@ from access.api.engagements import Reason, UtcTime, project
 from access.api.inputs import identifier, number, payload
 from access.mandates import bump, found, require, valid_at
 from access.models import Assignment, DecisionContext, Engagement, RequestRecord
-from access.services import Denied, recorded_write, require_version
+from access.services import Denied, record_authority, recorded_write, require_version
 from evidence.custody import vault
 from remediation import cycles
 from workflow.models import Job
@@ -161,8 +161,11 @@ def write(request,live,action,pk):
             return deliver(request,live,pk,key,version,data)
         if action=="closeEngagement":
             return close(request.actor,pk,version)
-        operation = cycles.start if action=="startCycle" else cycles.assign
-        return operation(request.actor,pk,data,version)
+        if action=="startCycle":
+            return cycles.start(request.actor,pk,data,version)
+        member, case, permit = cycles.assign(request.actor,pk,data,version)
+        record_authority(request, action, case, permit.pk, member.starts_at)
+        return member
 
     result = recorded_write(request,live,action,key,version,data,model,apply)
     if isinstance(result,Denied):
