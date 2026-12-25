@@ -1,0 +1,11 @@
+.settingsDesk{gap:14px}
+.settingsDesk .settingsGrid{display:grid;grid-template-columns:minmax(240px,1fr) minmax(360px,1.7fr);gap:18px;align-items:start}
+.settingsDesk .settingsGrid .box{display:grid;gap:10px;min-width:0;max-height:calc(100dvh - 232px);overflow:auto;overflow-wrap:anywhere;padding:18px}
+.settingsDesk a{display:flex;align-items:center;gap:10px;text-decoration:none;color:#245880;font-weight:600}
+.settingsGrid section.box>a{padding:10px 6px;border-top:1px solid #dce6ef}
+.settingsGrid section.box>a:hover{background:#eff7fd}
+.settingsDesk a svg{width:18px;height:18px;flex:none}
+.settingsDesk a svg:last-child{margin-inline-start:auto}
+.settingsDesk a .cpTag{margin-inline-start:10px}
+.settingsDesk [data-platform-saved]{color:#066758}
+.settingsDesk .cpReview{padding:10px}

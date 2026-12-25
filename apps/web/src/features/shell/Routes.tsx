@@ -16,7 +16,7 @@ function LegacySample(){
 export const router = createBrowserRouter([
   {path:"/engagements/142/*",element:<LegacySample/>},
   ...["/", "/login", "/accounts", "/training", "/api-explorer", "/audit", "/password", "/dictionary", "/knowledge", "/engagements",
-    "/components", "/storage", "/followups", "/findings", "/submissions", "/reports", "/assets", "/files", "/workspace", "/monitor", "/composer", "/integrations", "/integrations/:source"].map(path=>({path, element:<Access/>})),
+    "/settings", "/components", "/storage", "/followups", "/findings", "/submissions", "/reports", "/assets", "/files", "/workspace", "/monitor", "/composer", "/integrations", "/integrations/:source"].map(path=>({path, element:<Access/>})),
   {
   element: <Workspace/>,
   children: [

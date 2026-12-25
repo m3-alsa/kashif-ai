@@ -6,6 +6,7 @@ import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
 import {Storage} from "../storage/Storage";
+import {PlatformSettings} from "../components/PlatformSettings";
 import {Components} from "../components/Components";
 import {Dashboard} from "./Dashboard";
 import {Explorer} from "./Explorer";
@@ -219,7 +220,7 @@ export function Access() {
   return <>{gate}<div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <Live>
     <ConsoleFrame session={session} signOut={signOut}>
-      {pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : pathname==="/training" ? <Training/> : pathname==="/api-explorer" ? manager ? <Explorer/> : <p role="alert">Manager access required.</p> : pathname==="/storage" ? manager ? <Storage period={session.period_id}/> : <p role="alert">Manager access required.</p> : components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
+      {pathname==="/settings"? <PlatformSettings session={session}/> : pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : pathname==="/training" ? <Training/> : pathname==="/api-explorer" ? manager ? <Explorer/> : <p role="alert">Manager access required.</p> : pathname==="/storage" ? manager ? <Storage period={session.period_id}/> : <p role="alert">Manager access required.</p> : components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
       pathname==="/followups" ? <Followups session={session}/> : reports ? <Reports role={session.user.role}/> : submissions ? <Submissions role={session.user.role}/> : findings ? <Results analyst={session.user.role==="analyst"}/> : assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : pathname==="/knowledge" ? <Knowledge session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :

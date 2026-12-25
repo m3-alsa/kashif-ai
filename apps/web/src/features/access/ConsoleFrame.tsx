@@ -1,7 +1,7 @@
 import {DisplaySettings,Language,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
-import {ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
+import {Settings2,ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
   KeyRound,LayoutDashboard,Library,Database,Menu,Network,ShieldAlert,PanelLeftClose,PanelLeftOpen,ShieldCheck,Users,X,type LucideIcon} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
 import {Inbox} from "../live/Inbox";
@@ -53,7 +53,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const active=inCase?"/engagements":pathname.startsWith("/integrations")?"/integrations":pathname;
   const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness],["/followups","Follow-ups",ClipboardList]];
   const resources:Destination[]=[["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library],["/knowledge","Knowledge",Database]];
-  const admin:Destination[]=[["/components","Components",Activity],["/storage","Backups",Database],["/accounts","Employees",Users],["/audit","Audit log",ShieldCheck],["/api-explorer","API explorer",BookOpen]];
+  const admin:Destination[]=[["/settings","Platform settings",Settings2],["/components","Components",Activity],["/storage","Backups",Database],["/accounts","Employees",Users],["/audit","Audit log",ShieldCheck],["/api-explorer","API explorer",BookOpen]];
   const title=pathname==="/training"?"Training lab":pathname==="/engagements"?"Engagements":pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":
     [...work,...resources,...admin,...destinations].find(([path])=>path===(inCase?pathname:active))?.[1]??"Account";
   useEffect(()=>{
