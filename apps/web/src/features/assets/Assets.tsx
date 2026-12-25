@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {ArrowLeft,ArrowRight,BookOpen,Network,RefreshCw,Search,Server,Table2} from "lucide-react";
 import type {Asset,Engagement,Observation,Relation} from "../../../../../docs/api/contracts";
@@ -59,6 +59,7 @@ type PanelProps={asset:Asset;scope:Reference;service:string;change:Change;reload
 function AssetPanel({asset,scope,service,change,reload}:PanelProps){
   const [query]=useSearchParams();
   const [data,set]=useState<Details>();
+  const [serviceTerm,filterServices]=useState("");
   const [error,fail]=useState(false);
   const {period,caseId}=scope;
   useEffect(()=>{
@@ -71,6 +72,8 @@ function AssetPanel({asset,scope,service,change,reload}:PanelProps){
   if(error)return <p role="alert">Could not verify this asset. <button onClick={reload}>Retry</button></p>;
   if(!data)return <p role="status">Checking service evidence…</p>;
   const {facts,services}=data;
+  const matching=services.filter(s=>[s.port+"/"+s.transport,s.name,s.product,s.release]
+    .join(" ").toLowerCase().includes(serviceTerm.trim().toLowerCase()));
   const citations=facts.filter(f=>service?f.service_id===service:!f.service_id);
   const selected=services.find(s=>s.id===service);
   const observation=query.get("observation"),field=query.get("field")??"";
@@ -89,16 +92,22 @@ function AssetPanel({asset,scope,service,change,reload}:PanelProps){
     <Link to={"/findings?"+new URLSearchParams({case:caseId,period,asset_id:asset.id})}>View findings <ArrowRight/></Link>
     <small>Last observed · {date(asset.last_seen)}</small>
     <p className="atHint">Identity is tied to this source record. Matching addresses are kept separate.</p>
-    <h3>Services <small>{services.length}</small></h3>
-    {services.map(s=><button key={s.id} className="atService" data-service={s.id} aria-pressed={service===s.id}
+    <h3>Services <small>{matching.length} of {services.length}</small></h3>
+    {services.length>1&&<input type="search" data-service-search="" aria-label="Search services"
+      placeholder="Port, transport, product or version" value={serviceTerm}
+      onChange={e=>filterServices(e.target.value)}/>}
+    {!matching.length&&services.length>0&&<button onClick={()=>filterServices("")}>No matches · Clear search</button>}
+    <div className="atServices">
+    {matching.map(s=><button key={s.id} className="atService" data-service={s.id} aria-pressed={service===s.id}
       onClick={()=>change({service:service===s.id?"":s.id})}>
       <b>{s.port}/{s.transport}</b>
       <span>{s.name||"Unnamed service"}<small>{[s.product,s.release].filter(Boolean).join(" ")||"Software not reported"}</small></span>
     </button>)}
+    </div>
     {!services.length&&<p className="atHint">No open service with a documented transport and port in the applied readings.</p>}
     {service&&<button onClick={()=>change({service:""})}><ArrowLeft/>All host fields</button>}
     {service&&!selected&&<p role="alert">Service unavailable for this asset.</p>}
-    <h3>{selected?"Service":"Asset"} evidence <small>{citations.length}</small></h3>
+    <h3>{selected?selected.port+"/"+selected.transport:"Asset"} evidence <small>{citations.length}</small></h3>
     {citations.map(f=><button className="atFact" data-citation key={f.observation_id+f.field}
       onClick={()=>change({observation:f.observation_id,field:f.field})}>
       <span><small>{f.field}</small><bdi>{f.value}</bdi><code>{f.locator}</code></span><BookOpen/>
@@ -123,6 +132,16 @@ function InventoryPage(scope:Reference){
   const {inventory,error,reload}=useInventory(scope);
   const [query,go]=useSearchParams();
   const [term,search]=useState(query.get("q")??"");
+  const viewport=useRef<HTMLDivElement>(null);
+  // Restore the bookmarked row inside the table without moving the page or map.
+  useLayoutEffect(()=>{
+    const box=viewport.current;
+    const row=box?.querySelector("tr[aria-selected=true]");
+    if(!box||!row)return;
+    const bounds=box.getBoundingClientRect(),item=row.getBoundingClientRect();
+    if(item.top<bounds.top||item.bottom>bounds.bottom)
+      box.scrollTop+=item.top-bounds.top-(box.clientHeight-item.height)/2;
+  },[inventory,query,term]);
   const q=query.get("q")??"";
   useEffect(()=>search(q),[q]);
   const change:Change=(fields,replace=false)=>{
@@ -135,10 +154,14 @@ function InventoryPage(scope:Reference){
   if(!inventory)return <p role="status">Checking access to applied readings…</p>;
   const {assets,edges,job}=inventory;
   const target=query.get("asset");
-  const table=query.get("view")==="table";
+  const view=query.get("view");
+  const table=view==="table"||(!view&&assets.length>100);
   const zoom=Math.min(200,Math.max(50,Number(query.get("zoom"))||100));
   const rows=assets.filter(a=>[a.display_name,a.kind,a.id].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
   const selected=target?rows.find(a=>a.id===target):rows[0];
+  // Derive the window from the selection, so back/forward and bookmarks agree.
+  const size=25;
+  const offset=Math.floor(Math.max(0,selected?rows.indexOf(selected):0)/size)*size;
   const names=new Map(rows.map(a=>[a.id,a.display_name]));
   const visible=edges.filter(e=>names.has(e.from_asset_id)&&names.has(e.to_asset_id));
   const attached=new Set(visible.flatMap(e=>[e.from_asset_id,e.to_asset_id]));
@@ -171,7 +194,7 @@ function InventoryPage(scope:Reference){
         <label><Search/><input type="search" placeholder="Filter by address, name or ID" data-asset-search
           aria-label="Filter assets" value={term} onChange={e=>{search(e.target.value);change({...reset,asset:"",q:e.target.value},true);}}/></label>
         <small>{rows.length} of {assets.length} assets</small>
-        <button aria-pressed={!table} onClick={()=>change({view:""})}><Network/>Map</button>
+        <button aria-pressed={!table} onClick={()=>change({view:"map"})}><Network/>Map</button>
         <button data-table-mode aria-pressed={table} onClick={()=>change({view:"table"})}><Table2/>Table</button>
       </div>
       {!rows.length?<div className="atBlank"><h2>No matching assets</h2>
@@ -183,10 +206,15 @@ function InventoryPage(scope:Reference){
               <Topology assets={rows} edges={visible} zoom={zoom} selected={selected?.id} select={select}
                 scale={n=>change({zoom:String(n)},true)}/>}
           </div>
-          <div className="atCard atScroll">
+          {rows.length>size&&<div className="atPager">
+            <button data-prev-assets="" disabled={!offset} onClick={()=>select(rows[offset-size].id)}>Previous</button>
+            <small>{offset+1}–{Math.min(offset+size,rows.length)} of {rows.length} assets</small>
+            <button disabled={offset+size>=rows.length} onClick={()=>select(rows[offset+size].id)}>Next</button>
+          </div>}
+          <div className="atCard atScroll" ref={viewport} key={offset}>
             <table><caption>Asset inventory</caption>
               <thead><tr><th>Asset</th><th>Type</th><th>Relationships</th><th>Last observed</th></tr></thead>
-              <tbody>{rows.map(a=><tr key={a.id} aria-selected={a===selected}>
+              <tbody>{rows.slice(offset,offset+size).map(a=><tr key={a.id} aria-selected={a===selected}>
                 <td><button onClick={()=>select(a.id)} data-asset-row={a.id} aria-pressed={a===selected}>
                   <span><bdi>{a.display_name}</bdi><small>{short(a.id)}</small></span></button></td>
                 <td>{a.kind}</td><td>{attached.has(a.id)?"Linked":"No visible link"}</td><td>{date(a.last_seen)}</td>

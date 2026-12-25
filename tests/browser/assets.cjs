@@ -21,7 +21,7 @@ async function run(){
       "auth/session":{user:{role:"analyst",display_name:"Case analyst"},period_id:id(90)},
       [root]:{id:id(99),name:"Annual review",reference:"ENG-01",client_name:"Cedar Trading",period_id:id(98)},
       [root+"/assets"]:pageOf(hosts),[root+"/relations"]:pageOf(edges),
-      ["assets/"+id(1)+"/services"]:pageOf([{id:id(55),asset_id:id(1),transport:"tcp",port:53,endpoint:"Accounts",name:null,product:"Example",release:"1.2"}]),
+      ["assets/"+id(1)+"/services"]:pageOf([{id:id(55),asset_id:id(1),transport:"tcp",port:53,endpoint:"Accounts",name:null,product:"Example",release:"1.2"},{id:id(56),asset_id:id(1),transport:"udp",port:53,name:"Directory"}]),
       ["assets/"+id(1)+"/sources"]:pageOf([{asset_id:id(1),field:"release",value:"1.2",locator:"record 5",observation_id:id(40),service_id:id(55)}]),
     };
     page.on("request",r=>{
@@ -44,6 +44,8 @@ async function run(){
     await click('[data-asset-node="'+id(1)+'"]');
     await wait("[data-service]");
     assert.match(await page.$eval("[data-service]",e=>e.textContent),/Unnamed/);
+    await page.type("[data-service-search]","53/tcp");
+    assert.equal((await page.$$("[data-service]")).length,1);
     await click("[data-service]");
     await click("[data-citation]");
     await wait("[data-observation-detail]");
@@ -73,6 +75,17 @@ async function run(){
     assert.equal(await page.$("[data-observation-detail]"),null);
     await page.goto(start+"&asset="+id(1)+"&service="+id(55)+"&observation="+id(40)+"&field=release");
     await wait("[data-observation-detail]");
+    data[root+"/assets"]=pageOf(Array.from({length:600},(_,i)=>({...hosts[0],id:id(i+1),display_name:"Office "+(i+1)})));
+    await page.goto(start+"&asset="+id(600));
+    await wait("[data-asset-row][aria-pressed=true]");
+    assert.equal((await page.$$("[data-asset-row]")).length,25);
+    assert.ok(await page.$eval("[data-asset-row][aria-pressed=true]",el=>
+      el.getBoundingClientRect().bottom<=el.closest(".atScroll").getBoundingClientRect().bottom),"visible bookmarked row");
+    assert.equal(await page.$("[data-asset-node]"),null);
+    await click("[data-prev-assets]");
+    await wait('[data-asset-row="'+id(551)+'"]');
+    await page.goBack();
+    await wait('[data-asset-row="'+id(600)+'"][aria-pressed=true]');
     assert.deepEqual(errors,[]);
     console.log("D07.1 map, evidence, missing name, rejected edge, zoom, history, empty selection and layouts OK");
   } finally {await browser.close();}

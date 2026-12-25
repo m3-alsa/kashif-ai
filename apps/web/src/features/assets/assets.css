@@ -77,3 +77,8 @@
   .atViewport{height:clamp(210px,32dvh,340px)}
   .atGrid aside{max-height:100%;min-height:0}
 }
+
+.atPager{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.atDetails [data-service-search]{border:1px solid var(--line);padding:8px;border-radius:6px;min-width:0}
+.atServices{display:grid;gap:4px;max-height:clamp(140px,24vh,260px);overflow:auto}
+.atServices:empty{display:none}
