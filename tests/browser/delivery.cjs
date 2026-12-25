@@ -67,6 +67,12 @@ async function run(){
     await go();await click("[data-handover]");await wait("#hvReceipt");
     await page.type("[name=receipt]","ACK-002");
     for(const [i,n] of ["requested","available","received"].entries())await fill("[name="+n+"]","2026-06-01T10:1"+i);
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval(".hv",el=>el.innerText),/تسجيل التسليم/);
+    assert.equal(await page.$eval("[name=receipt]",el=>el.value),"ACK-002");
+    assert.equal(await page.$eval(".hv nav a[href*='stage=assign'] span",el=>getComputedStyle(el).direction),"ltr");
+    await capture("receipt-ar");
+    await page.select(".appBar [data-language]","en");
     await capture("receipt");
     await click("[data-submit-receipt]");await wait("[data-receipt]");
     await click('a[href*="stage=close"]');await wait("[data-close-engagement]:disabled");

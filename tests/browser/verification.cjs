@@ -59,15 +59,21 @@ async function run(){
       role="analyst";await go();await tab("Proof");await wait("[name=source]");
       await page.select("[name=source]",complete?"complete":"partial");
       await page.type("[name=comparison]",complete?"The signed repair record covers all approved locations.":"Partial record for review.");
-      await capture("submit");await click("[data-submit-proof]");await wait(".fu .rvRow");
+      await capture("submit");await click("[data-submit-proof]");await wait(".fu .rvEdit > .rvRow");
+      assert.equal(proofs[0].receipt_id,complete?"complete":"partial");
       role="reviewer";await go();await tab("Proof");await wait("[name=outcome]");
       assert.equal(await page.$eval("option[value=verified]",el=>el.disabled),!complete);
       const decision=complete?"verified":"insufficient";
       await page.select("[name=outcome]",decision);
       if(complete)await click(".fuCheck input");
       await page.type("[name=reason]",complete?"Repair confirmed by signed record.":"Only one location covered.");
+      await page.select(".appBar [data-language]","ar");
+      assert.match(await page.$eval(".fu",el=>el.innerText),/المراجعة الفنية/);
+      assert.equal(await page.$eval("[name=outcome]",el=>el.value),decision);
+      await capture(complete?"approve-ar":"return-ar");
       await capture(complete?"approve":"return");
       await click("[data-verify-proof]");await wait("[data-verdict="+decision+"]");
+      await page.select(".appBar [data-language]","en");
     }
     await page.setViewport({width:1536,height:864});await wait("[name=occurrence]");
     await page.select("[name=occurrence]","o2");await page.select("[name=decision]","yes");

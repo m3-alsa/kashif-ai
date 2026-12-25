@@ -56,6 +56,12 @@ async function run(){
     await go();await tab("Risk");await wait("[name=start]");
     await fill("[name=start]","2031-06-01T10:00");await fill("[name=end]","2031-07-01T12:00");
     await page.type("[name=reason]","Awaiting the next maintenance window.");
+    await page.select(".appBar [data-language]","ar");
+    await capture("request-ar");
+    assert.match(await page.$eval(".fu",el=>el.innerText),/طلب استثناء/);
+    assert.doesNotMatch(await page.$eval(".fuTabs",el=>el.innerText),/[a-z]/i);
+    assert.equal(await page.$eval("[name=reason]",el=>el.value),"Awaiting the next maintenance window.");
+    await page.select(".appBar [data-language]","en");
     await capture("request");await click("[data-request-risk]");await wait("[data-risk=pending]");
     assert.equal(await page.$("[data-decision]"),null);
     role="manager";await go();await tab("Deadline");await wait("[name=due]");
@@ -68,6 +74,9 @@ async function run(){
     await page.select("[name=state]","accepted");await wait("[name=proof_ref]");
     await page.select("[name=authorization_id]","g1");await page.select("[name=proof_ref]","p1");
     await click(".fuCheck input");await page.type("[name=reason]","Approval confirmed by client.");
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval(".fu",el=>el.innerText),/موافقة العميل/);
+    await capture("decision-ar");
     await capture("decision");await click("[data-decision]");await wait("[data-risk=scheduled]");
     assert.equal(risks[0].state,"accepted");
     await page.setViewport({width:1536,height:864});
