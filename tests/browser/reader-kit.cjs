@@ -18,8 +18,10 @@ async function run(){
     const batch={id:id.replace("111","444"),reference:"Test",version:1,completeness:"complete"};
     const firstFile={id:id.replace("111","555"),batch_id:batch.id,number:1,original_name:"office.xml",
       sha256:"cd".repeat(32),media_type:"application/xml",size_bytes:441,received_at:"2026-02-01"};
-    let firstBatch=false,received=false,sessionStatus=200,task,role="analyst",copies=0,uploads=0;
+    let multiple=false,firstBatch=false,received=false,sessionStatus=200,task,role="analyst",copies=0,uploads=0;
     const base="engagements/"+id;
+    const writes={copies:[],readings:[]};
+    const guided="receipts/"+firstFile.id+"/";
     page.on("request",req=>{
       const url=new URL(req.url());
       if(!url.pathname.startsWith("/api/v1/"))return req.continue();
@@ -31,6 +33,12 @@ async function run(){
       const reply=body=>req.respond({status:200,contentType:"application/json",body:JSON.stringify(body)});
       if(req.method()==="POST"){
         if(req.headers()["x-period-id"]!==period||!req.headers()["idempotency-key"])errors.push("scope");
+        if(path===guided+"copies"||path===guided+"readings"){
+          const action=path.slice(guided.length),calls=writes[action];
+          calls.push({key:req.headers()["idempotency-key"],body:JSON.parse(req.postData())});
+          if(calls.length===1)return req.abort("failed");
+          return reply({job_id:action+"-job",state:"queued"});
+        }
         if(path===base+"/batches"&&!firstBatch){firstBatch=true;return reply(batch);}
         if(path==="batches/"+batch.id+"/receipts"){
           if(received||req.headers()["x-expected-version"]!=="1")errors.push("unexpected evidence upload");
@@ -54,14 +62,23 @@ async function run(){
         [base+"/batches"]:items(uploads?[{...batch,id:"batch"}]:firstBatch?[{...batch,id:id.replace("111","666"),reference:"Other"},batch]:[]),
         ["batches/"+batch.id+"/receipts"]:items(received?[firstFile]:[]),
         ["receipts/"+firstFile.id]:firstFile,
-        ["receipts/"+firstFile.id+"/integrity"]:items([{copy_kind:"original",outcome:"verified"}]),
+        "jobs/copies-job":{state:"done"},
+        "readings/report/comparison":{differences:Array.from({length:12},(_,i)=>({
+          locator:"row "+(i+1),field:"name",before:null,after:"Host "+i
+        }))},
+        [guided+"readings"]:items(writes.readings.length>=2?[{id:"report",job_id:"readings-job",
+          state:"complete",count:0,applied:false,issues:[],context_id:id,context_version:1}]:[]),
+        [guided+"integrity"]:items((writes.copies.length>=2?["original","working"]:["original"]).map(copy_kind=>({copy_kind,outcome:"verified"}))),
         "receipts/file":{id:"file",batch_id:"batch",number:1,original_name:"office.xml",sha256:"ab".repeat(32),size_bytes:441,received_at:"2026-02-01"},
         "receipts/file/integrity":items((copies?["original","working"]:["original"]).map(copy_kind=>({copy_kind,outcome:"verified"}))),
         "jobs/copy1":{state:"done"}};
       for(const {source} of readers){
         const profile={...registry[source],id:"v-"+source,revision:1,profile_id:source,version:1,state:"published"};
         const draft=role==="manager"&&source==="nuclei"?{...profile,id:"next",revision:2,state:"draft"}:null;
-        routes["readers/"+source+"/versions"]=items(draft?[profile,draft]:[profile]);
+        const other={...profile,id:"second",revision:2};
+        const oversized={...profile,id:"small",input_spec:{...profile.input_spec,max_bytes:4}};
+        routes["readers/"+source+"/versions"]=items(multiple&&source==="nmap"
+          ?[profile,other,oversized]:draft?[profile,draft]:[profile]);
         routes["profiles/"+profile.id]=profile;
         if(draft)routes["profiles/next"]=draft;
       }
@@ -90,6 +107,54 @@ async function run(){
     await click("dialog[open] button[type=submit]:enabled");
     await wait("[data-selected='1']");
     assert.equal(received,true);
+    await wait("[data-readings]");
+    assert.ok(await page.$("[data-start-reading]"),"original must be readable before a manual copy");
+    await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.value==="v-nmap",{timeout:3000});
+    assert.equal(await page.$eval("[data-start-reading]",el=>el.disabled),true);
+    await page.type("[data-read-reason]","Check saved inventory");
+    await wait("[data-start-reading]:enabled");
+    assert.match(await page.$eval("[data-start-reading]",el=>el.textContent),/Prepare.*read/);
+    multiple=true;
+    await click("[data-readings] .fileBar button");
+    await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.options.length===3,{timeout:3000});
+    assert.equal(await page.$eval("[data-read-reason]",el=>el.value),"Check saved inventory");
+    await page.reload();
+    await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.options.length===3,{timeout:3000});
+    assert.equal(await page.$eval("[data-profile-choice]",el=>el.value),"");
+    assert.equal(await page.$("[data-profile-choice] option[value=small]"),null);
+    await page.select("[data-profile-choice]","v-nmap");
+    await page.type("[data-read-reason]","Check saved inventory");
+    multiple=false;
+    assert.equal(writes.copies.length,0);
+    await click("[data-start-reading]");
+    await wait(".readAction [role=alert]");
+    assert.equal(writes.readings.length,0);
+    assert.equal(await page.$eval("[data-read-reason]",el=>el.disabled),true);
+    await click("[data-start-reading]");
+    await page.waitForFunction(()=>document.querySelector("[data-start-reading]")?.textContent.includes("Resume")
+      &&document.querySelector("[data-copy]")?.disabled===false);
+    await click("[data-start-reading]");
+    await wait("[data-reading-state=complete]");
+    for(const calls of Object.values(writes)){
+      assert.equal(calls.length,2);
+      assert.deepEqual(calls[0],calls[1]);
+      assert.equal(calls[0].body.reason,"Check saved inventory");
+    }
+    assert.notEqual(writes.copies[0].key,writes.readings[0].key);
+    assert.equal(writes.readings[0].body.profile_version_id,"v-nmap");
+    assert.equal(await page.$("[data-applied]"),null);
+    await click("[data-compare]");
+    await wait("[data-apply]");
+    const inView=()=>page.$eval("[data-apply]",el=>{
+      const r=el.getBoundingClientRect();
+      return r.bottom<=innerHeight&&r.top>=0&&el.contains(document.elementFromPoint(r.x+10,r.y+10));
+    });
+    assert.ok(await inView(),"comparison actions should remain visible");
+    await page.$eval(".readReview",el=>el.scrollTop=el.scrollHeight);
+    assert.ok(await inView(),"actions after scrolling");
+    await click("[data-comparison] button:not([data-apply])");
+    await click("[data-reread]");
+    await wait("[data-profile-choice]");
     assert.equal(new URL(page.url()).searchParams.get("batch"),batch.id);
     assert.equal(uploads,0);
     await open(path);
@@ -162,7 +227,7 @@ async function run(){
     await wait("[name=login]");
     assert.equal(await page.$(".console"),null);
     assert.deepEqual(errors,[]);
-    console.log("PASS first upload pinned to new batch, incompatible files rejected, transient session recovery, confirmed sign-out, reader setup, sidebar, two training rows, verified shared copy and profile import");
+    console.log("PASS lost copy and reading replies replayed, first upload pinned to new batch, incompatible files rejected, transient session recovery, confirmed sign-out, reader setup, sidebar, two training rows, verified shared copy and profile import");
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

@@ -36,6 +36,12 @@ async function load(id:string,period:string,b:string|null,r:string|null):Promise
 }
 
 export function Files({session}:{session:Session}){
+  const [params]=useSearchParams();
+  // Assignment changes invalidate all local forms, pending identifiers and attachment selections.
+  return <EvidenceWorkspace key={params.get("case")+":"+params.get("period")} session={session}/>;
+}
+
+function EvidenceWorkspace({session}:{session:Session}){
   const [params,go]=useSearchParams();
   const id=params.get("case")??"",period=params.get("period")??"",b=params.get("batch"),r=params.get("receipt");
   const analyst=session.user.role==="analyst";
@@ -45,6 +51,7 @@ export function Files({session}:{session:Session}){
   // Pin both identity and expected version for the full lifetime of the form.
   // A background refresh must never redirect an upload to a newer batch.
   const [next,open]=useState<{batch?:string;receipt?:string}>();
+  const [reading,lockReading]=useState(false);
   const [job,track]=useState(""),[busy,wait]=useState(false);
   const refresh=()=>tick(n=>n+1);
   useEffect(()=>{
@@ -93,19 +100,23 @@ export function Files({session}:{session:Session}){
   const {engagement:e,batches,batch,rows,receipt,checks}=snapshot;
   const parent="/engagements?case="+id+(session.user.role==="manager"?"&client="+e.client_id:"&period="+period);
   const url=(batch:string,receipt?:string)=>"?case="+id+"&period="+period+"&batch="+batch+(receipt?"&receipt="+receipt:"");
+  const selected=(!b||batch?.id===b)&&(!r||receipt?.id===r);
   const original=checks.find(x=>x.copy_kind==="original");
   return <section className="evidence" data-evidence>
     <Link to={parent}><ArrowLeft/> {e.client_name} / {e.name}</Link>
     <div className="fileBar"><h1>Evidence files</h1><div>
       <button onClick={refresh}><RefreshCw/> Refresh</button>
-      {analyst&&<button data-batch-new onClick={()=>show({mode:"batch",source:snapshot})}><Plus/> New batch</button>}
-      {analyst&&<button className="primary" data-upload
+      {analyst&&<button data-batch-new disabled={reading||!selected} onClick={()=>show({mode:"batch",source:snapshot})}><Plus/> New batch</button>}
+      {analyst&&<button className="primary" data-upload disabled={reading||!selected}
         onClick={()=>show({mode:batch?"upload":"batch",source:snapshot,uploadNext:!batch})}>
         <Upload/> Upload results</button>}
     </div></div>
-    {analyst&&<p>Upload Nmap XML or Nuclei JSONL for analysis. CSV is stored as evidence only.
+    {analyst&&!receipt&&<p>Upload Nmap XML or Nuclei JSONL for analysis. CSV is stored as evidence only.
       {batch?<span> Selected batch: <strong>{batch.reference}</strong></span>:" First, give these files a batch name and source."}</p>}
     {note&&<p role="status">{note}</p>}
+    {selected&&receipt&&<Readings key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}
+      original={original?.outcome==="verified"} verified={checks.some(x=>x.copy_kind==="working"&&x.outcome==="verified")}
+      copying={!!job} lock={lockReading} refresh={refresh}/>}
     <div className="fileLayout">
       <aside className="box"><h2>Batches · {batches.length}</h2>
         {batches.map(x=><Link key={x.id} to={url(x.id)} aria-current={x.id===batch?.id?"page":undefined}>
@@ -125,7 +136,7 @@ export function Files({session}:{session:Session}){
       {receipt&&<section className="box" data-selected={receipt.number}>
         <div className="fileBar"><h2><FileCheck2/> Receipt #{receipt.number}</h2>
         <div><button data-download disabled={busy} onClick={()=>download(receipt)}><Download/> Download original</button>
-        {analyst&&<button data-copy disabled={!!job} onClick={()=>show({mode:"copy",source:snapshot})}><Copy/> Prepare copy</button>}</div></div>
+        {analyst&&<button data-copy disabled={!!job||reading||!selected} onClick={()=>show({mode:"copy",source:snapshot})}><Copy/> Prepare copy</button>}</div></div>
         <div className="fileHash"><strong><bdi>{receipt.original_name}</bdi></strong> · {receipt.media_type}
           <code>SHA-256 · {receipt.sha256}</code></div>
         <h3>Latest integrity checks</h3>
@@ -138,8 +149,6 @@ export function Files({session}:{session:Session}){
       </section>}
       </div>
     </div>
-    {receipt&&<Readings key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}
-      verified={original?.outcome==="verified"&&checks.some(x=>x.copy_kind==="working"&&x.outcome==="verified")} refresh={refresh}/>}
     {dialog&&<Deposit key={dialog.mode} uploadNext={dialog.uploadNext} mode={dialog.mode} engagement={id} period={period} batch={dialog.source.batch} receipt={dialog.source.receipt}
       close={()=>{show(undefined);say("");}} saved={(result,details)=>{
         if(dialog.uploadNext&&details?.batch){
@@ -153,7 +162,7 @@ export function Files({session}:{session:Session}){
           track(result.job);say("Copy requested. Waiting for the local worker…");
           open({batch:dialog.source.batch!.id,receipt:dialog.source.receipt!.id});
         }
-        else{say(result.receipt?"Original verified. Prepare a copy to read the results.":"Batch created.");open(result);refresh();}
+        else{say(result.receipt?"":"Batch created.");open(result);refresh();}
       }}/>}
   </section>;
 }

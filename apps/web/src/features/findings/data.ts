@@ -65,8 +65,14 @@ export function useTotals(path:string,period:string,initial?:Summary){
         }
       },400);
     };
+    // A hidden tab misses live updates. Refresh counts without remounting the verdict editor.
+    document.addEventListener("visibilitychange",schedule);
     window.addEventListener("live-operations",schedule);
-    return ()=>{closed=true;clearTimeout(timer);window.removeEventListener("live-operations",schedule);};
+    return ()=>{
+      closed=true;clearTimeout(timer);
+      document.removeEventListener("visibilitychange",schedule);
+      window.removeEventListener("live-operations",schedule);
+    };
   },[path,period,initial]);
   return update&&initial===update.initial?update.counts:initial;
 }

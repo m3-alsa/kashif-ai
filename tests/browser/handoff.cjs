@@ -62,6 +62,74 @@ async function history(page) {
   return link;
 }
 
+// An applied report changes the register while an analyst is writing a verdict in another tab.
+async function arrivals(staff) {
+  await staff.goto(base+"/findings"+scope);
+  await wait(staff,"a[data-finding]");
+  await click(staff,"a[data-finding]");
+  await click(staff,"[data-mode=verdict]");
+  await wait(staff,"[data-reason]");
+  const detail=staff.url(),text="Keep the analyst's provisional explanation";
+  await staff.select("[data-verdict]","inconclusive");
+  await staff.type("[data-reason]",text);
+  assert.match(await staff.$eval(".frTotals",el=>el.textContent),/48 unique/);
+  const intake=await staff.browserContext().newPage();
+  await intake.setViewport({width:1366,height:768});
+  await intake.bringToFront();
+  await staff.waitForFunction(()=>document.hidden,{polling:50});
+  await intake.goto(base+"/files"+scope);
+  await click(intake,"[data-upload]");
+  await wait(intake,"dialog[open] input[type=file]");
+  await intake.$eval("dialog[open] input[type=file]",input=>{
+    const transfer=new DataTransfer();
+    const row={"template-id":"new-office","matched-at":"https://office.example/new-report",
+               info:{name:"Office arrival",severity:"medium"}};
+    transfer.items.add(new File([JSON.stringify(row)+"\n"],"arrival.jsonl",{type:"application/x-ndjson"}));
+    input.files=transfer.files;
+    input.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  await click(intake,"dialog[open] button[type=submit]:enabled");
+  await wait(intake,'[data-selected="3"]');
+  await intake.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.value);
+  assert.match(await intake.$eval("[data-start-reading]",el=>el.textContent),/Prepare.*read/);
+  await intake.type("[data-read-reason]","Office update");
+  assert.ok(await intake.$eval("[data-start-reading]",button=>button.getBoundingClientRect().bottom<=innerHeight));
+  await intake.screenshot({path:".local/guided-read.png"});
+  console.log("S27: new JSONL receipt with one compatible published reader");
+  await click(intake,"[data-start-reading]:enabled");
+  await intake.waitForSelector("[data-reading-state=complete]",{timeout:60000});
+  assert.equal(await intake.$("[data-applied]"),null);
+  await click(intake,"[data-compare]");
+  await wait(intake,"[data-apply]:enabled");
+  assert.ok(await intake.$eval("[data-apply]",el=>{
+    const r=el.getBoundingClientRect();
+    return r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+10,r.y+10));
+  }),"apply action outside the laptop viewport");
+  await intake.screenshot({path:".local/guided-comparison.png"});
+  await click(intake,"[data-apply]:enabled");
+  await wait(intake,"[data-applied]");
+  await click(intake,"[data-findings-link]");
+  await wait(intake,"a[data-finding]");
+  assert.equal((await intake.$$("a[data-finding]")).length,1);
+  assert.match(await intake.$eval("a[data-finding]",el=>el.textContent),/Office arrival/);
+  console.log("S27: verified copy, read, manual comparison, apply and filtered result");
+  await staff.bringToFront();
+  await wait(staff,"[data-reason]");
+  await staff.waitForFunction(()=>document.querySelector(".frTotals")?.textContent.includes("49 unique"));
+  const cancel=new Promise(resolve=>staff.once("dialog",async d=>{await d.dismiss();resolve();}));
+  await staff.evaluate(()=>window.history.back());
+  await Promise.race([cancel,new Promise((_,reject)=>setTimeout(()=>reject(Error("Missing exit warning")),5000))]);
+  await staff.waitForFunction(url=>location.href===url,{},detail);
+  assert.equal(await staff.$eval("[data-reason]",el=>el.value),text);
+  assert.equal(await staff.$eval("[data-verdict]",el=>el.value),"inconclusive");
+  assert.match(await intake.$eval("a[data-finding]",el=>el.textContent),/Office arrival/);
+  await intake.close();
+  staff.once("dialog",d=>d.accept());
+  await click(staff,"[data-mode=evidence]");
+  await wait(staff,"a[data-source]");
+  console.log("S27: 48 to 49 unique, second tab retained, verdict and text survive cancelled back");
+}
+
 async function transfer(manager) {
   const result = await manager.evaluate(async (route,account_id)=>{
     const get = async url=>(await fetch(url)).json();
@@ -111,6 +179,7 @@ async function run() {
       historyError = error;
       await staff.screenshot({path:".local/s27-error.png"});
     }
+    await arrivals(staff);
     const workspace = base+"/workspace"+scope;
     await staff.goto(workspace);
     await panels(staff);
@@ -177,7 +246,12 @@ async function run() {
     console.log("S35: independent replacement and frozen sources for both files verified");
     if(historyError) throw historyError;
   } finally {
-    await browser.close();
+    // Release the isolated tabs and their live sockets before tearing down the HTTP server.
+    try {
+      await Promise.all(browser.browserContexts().filter(c=>c!==browser.defaultBrowserContext()).map(c=>c.close()));
+    } finally {
+      await browser.close();
+    }
   }
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});
