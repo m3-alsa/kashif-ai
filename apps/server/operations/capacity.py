@@ -36,13 +36,15 @@ class Admission:
 
     def update(self,cpu,memory,free):
         """Escalate immediately, but require three healthy samples for each recovery step."""
-        if free is None or free < 256*MIB or (memory or 0)>=98:
+        # Missing telemetry may not undo throttling. Other sensors can still raise it.
+        if free is None or free < 256*MIB or (memory is not None and memory >= 98):
             self.mode,self.healthy = "paused",0
-        elif (cpu or 0)>=90 or (memory or 0)>=90 or free<512*MIB:
+        elif (cpu is not None and cpu >= 90) or (memory is not None and memory >= 90) or free < 512*MIB:
             if self.mode!="paused":
                 self.mode="limited"
             self.healthy=0
-        elif self.mode!="normal" and (cpu or 0)<80 and (memory or 0)<85:
+        elif (self.mode != "normal" and cpu is not None and 0 <= cpu < 80
+              and memory is not None and 0 <= memory < 85 and free >= 512*MIB):
             self.healthy+=1
             if self.healthy==3:
                 self.mode="limited" if self.mode=="paused" else "normal"
@@ -74,11 +76,18 @@ class Monitor:
         cpu=memory=free=None
         try:
             idle,total,memory=counters()
-            if total is not None:
-                if self.previous and total>self.previous[1]:
-                    value=100*(1-(idle-self.previous[0])/(total-self.previous[1]))
-                    cpu=round(max(0,min(100,value)),1)
-                self.previous=idle,total
+            if memory is not None and not 0 <= memory <= 100:
+                memory = None
+            if idle is None or total is None or not 0 <= idle <= total:
+                self.previous = None
+            else:
+                if self.previous:
+                    # A reset or stale counter has no usable interval. Seed the next sample.
+                    elapsed = total - self.previous[1]
+                    rested = idle - self.previous[0]
+                    if elapsed > 0 and 0 <= rested <= elapsed:
+                        cpu = round(100 * (1 - rested / elapsed), 1)
+                self.previous = idle, total
         except (AttributeError,OSError,IndexError,ValueError,KeyError,ZeroDivisionError):
             self.previous=None
         try:

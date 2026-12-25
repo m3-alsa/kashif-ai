@@ -5,6 +5,7 @@ import json
 from secrets import token_urlsafe
 from time import monotonic, sleep
 from uuid import uuid4
+from types import SimpleNamespace
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
@@ -24,7 +25,7 @@ def actor(role, login):
     return c, session["period_id"], dict(login=login, password=password, id=str(user.pk))
 
 
-def deposit(analyst, period, batch_id, version, indices):
+def queue_copy(analyst, period, batch_id, version, indices):
     """The same title occurs on different lines in identically named files."""
     data = "".join(json.dumps({
         "template-id": f"demo-{i}", "matched-at": f"https://office.example/report/{i}",
@@ -37,18 +38,25 @@ def deposit(analyst, period, batch_id, version, indices):
     check(response.status_code == 201, f"fixture admission {response.status_code}")
     receipt = response.json()
     ref = "receipts/" + receipt["id"]
-    api(analyst, ref+"/copies", {"reason": "Inspect"}, 202, period=period, key=uuid4())
+    job = api(analyst, ref+"/copies", {"reason": "Inspect"}, 202, period=period, key=uuid4())
+    check(receipt["sha256"] == sha256(data).hexdigest(), "deposit digest")
+    return receipt, job["job_id"]
+
+
+def deposit(analyst, period, batch_id, version, indices):
+    receipt, _ = queue_copy(analyst, period, batch_id, version, indices)
+    ref = "receipts/" + receipt["id"]
     end = monotonic()+30
     while monotonic() < end:
         if any(i["copy_kind"] == "working" and i["outcome"] == "verified"
                for i in api(analyst, ref+"/integrity")["items"]):
-            return dict(id=receipt["id"], number=receipt["number"], digest=sha256(data).hexdigest(),
+            return dict(id=receipt["id"], number=receipt["number"], digest=receipt["sha256"],
                         line=indices.index(0)+1)
         sleep(.25)
     raise AssertionError("copy unavailable")
 
 
-def prepare(*, races=False):
+def office():
     manager, session, owner = actor("manager", "office-manager")
     analyst, _, first = actor("analyst", "office-first")
     _, _, second = actor("analyst", "office-next")
@@ -76,17 +84,28 @@ def prepare(*, races=False):
     permit = write(customer+"/authorizations", dict(contract_ref="REF", grantor="Board", purpose="assessment",
                    scope=["Office"], starts_at=stamp(-2), ends_at=stamp(3)))
     def engagement(reference):
-        return stage(manager, analyst, write, stamp, customer, permit, dictionary, profile, first, reviewer,
-                     reference, confirm=races)
+        return activate(manager, write, stamp, customer, permit, dictionary, first, reviewer, reference)
+
+    return SimpleNamespace(manager=manager, analyst=analyst, review=reviewer_client, session=session,
+                           owner=owner, first=first, second=second, reviewer=reviewer, customer=customer,
+                           permit=permit, profile=profile, activate=engagement)
+
+
+def prepare(*, races=False):
+    team = office()
+
+    def engagement(reference):
+        return stage(team.analyst, team.profile, *team.activate(reference), confirm=races)
 
     submitted = engagement("E")
     if races:
         pending = engagement("P")
-        return (manager, reviewer_client, session, first, second, reviewer, customer, permit, submitted, pending)
-    return dict(manager=owner, analyst=first, replacement=second, reviewer=reviewer, **submitted)
+        return (team.manager, team.review, team.session, team.first, team.second, team.reviewer,
+                team.customer, team.permit, submitted, pending)
+    return dict(manager=team.owner, analyst=team.first, replacement=team.second, reviewer=team.reviewer, **submitted)
 
 
-def stage(manager, analyst, write, stamp, customer, permit, dictionary, profile, first, reviewer, reference, *, confirm):
+def activate(manager, write, stamp, customer, permit, dictionary, first, reviewer, reference):
     reason = {"reason": "Office rehearsal"}
     case = write(customer+"/engagements", dict(name="Review", reference=reference, starts_at=stamp(-1),
                  ends_at=stamp(1), dictionary_version_id=dictionary["id"]))
@@ -100,6 +119,12 @@ def stage(manager, analyst, write, stamp, customer, permit, dictionary, profile,
     review = update("assignments", dict(reason, account_id=reviewer["id"], role="reviewer"))["id"]
     update("activate", dict(scope_id=scope["id"], dictionary_version_id=dictionary["id"],
            analyst_assignment_id=period, reviewer_assignment_id=review), 200)
+
+    return case, period, review
+
+
+def stage(analyst, profile, case, period, review, *, confirm):
+    path = "engagements/"+case["id"]
 
     def read(route):
         return api(analyst, route, period=period)

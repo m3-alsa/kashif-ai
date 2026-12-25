@@ -174,6 +174,7 @@ def main():
     parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", "launch", "demo-check", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
+    parser.add_argument("--pressure-only", action="store_true", help="Exercise S18 in the disposable project")
     parser.add_argument("--authority-races", action="store_true", help="Exercise S28 against a disposable database")
     parser.add_argument("--handoff", action="store_true", help="Run isolated assignment transfer journey")
     parser.add_argument("--ui-only", action="store_true",
@@ -185,6 +186,8 @@ def main():
         parser.error("The standalone console only runs in demo")
     if args.archive_only and (args.action!="verify" or args.browser):
         parser.error("--archive-only is exclusive to test verify")
+    if args.pressure_only and (args.action != "verify" or args.browser or args.archive_only or args.authority_races):
+        parser.error("--pressure-only is exclusive to test verify")
     if args.authority_races and (args.action != "verify" or args.browser or args.archive_only):
         parser.error("--authority-races is exclusive to test verify")
     if args.handoff and not args.ui_only:
@@ -275,11 +278,13 @@ def main():
                 env.update(mq)
             subprocess.run([sys.executable, "-B", str(file), *args], env=env, cwd=ROOT, check=True)
 
-        def sample_probe(file, *options):
+        def sample_probe(file, *options, pressure=False):
             # Start a restricted worker only in the disposable project. No web credentials are shared.
             env = dict(common, KASHIF_DB_ROLE="worker", KASHIF_DB_PASSWORD=keys["worker"], **mq)
-            with subprocess.Popen([sys.executable, "-B", str(SERVER/"manage.py"), "samples"],
-                                  env=env, cwd=ROOT) as process:
+            command = [str(SERVER/"manage.py"), "samples"]
+            if pressure:
+                command = [str(ROOT/"tests/integration/pressure_worker.py"), scratch.name]
+            with subprocess.Popen([sys.executable, "-B", *command], env=env, cwd=ROOT) as process:
                 try:
                     run("runtime", ROOT / "tests/integration" / file, *options)
                     if process.poll() is not None:
@@ -312,7 +317,7 @@ def main():
 
         manage("check")
         manage("makemigrations", "--check", "--dry-run")
-        if test and not args.ui_only and not args.archive_only and not args.authority_races:
+        if test and not args.ui_only and not args.archive_only and not args.authority_races and not args.pressure_only:
             manage("sqlmigrate", "access", "0001")
             manage("migrate", "access", "0001", "--noinput")
             probe = ROOT / "tests/integration/schema_probe.py"
@@ -505,6 +510,10 @@ def main():
                         process.wait(timeout=20)
             return
         if test:
+            if args.pressure_only:
+                mq = broker_settings()
+                sample_probe("pressure_probe.py", scratch.name, pressure=True)
+                return
             if args.authority_races:
                 mq = broker_settings()
                 sample_probe("authority_probe.py")
