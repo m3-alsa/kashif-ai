@@ -1,3 +1,4 @@
+import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -105,6 +106,8 @@ function EvidenceWorkspace({session}:{session:Session}){
   const selected=(!b||batch?.id===b)&&(!r||receipt?.id===r);
   const original=checks.find(x=>x.copy_kind==="original");
   return <section className="evidence" data-evidence>
+    <WorkspacePanel job={e} to={parent}>{batches.length>0&&batches.slice(0,3).map(x=>
+      <Link key={x.id} to={url(x.id)} aria-current={(x.id===batch?.id)||undefined}><FolderOpen/><span><bdi>{x.reference}</bdi></span></Link>)}</WorkspacePanel>
     <Link to={parent}><ArrowLeft/> {e.client_name} / {e.name}</Link>
     <div className="fileBar"><h1>{t("Evidence files")}</h1><div>
       <button onClick={refresh}><RefreshCw/> {t("Refresh")}</button>

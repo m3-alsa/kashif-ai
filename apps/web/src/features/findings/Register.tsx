@@ -1,9 +1,10 @@
+import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {Link,useSearchParams} from "react-router";
 import {ArrowDown,ArrowUp,ArrowUpDown,Bookmark,CircleAlert,CircleCheck,CircleX,Columns3,Download,
   Filter,Info,Orbit,Radar,Search,TriangleAlert,X} from "lucide-react";
-import type {Finding,Summary} from "../../../../../docs/api/contracts";
+import type {Engagement,Finding,Summary} from "../../../../../docs/api/contracts";
 import {Metric,RecordHeading} from "../shell/RecordControls";
 import {destination,filters,levels,reset,short,type Change} from "./data";
 import {Pager,pageSize,usePosition,type Positions,type Position} from "./navigation";
@@ -13,12 +14,14 @@ const icons={critical:CircleX,high:TriangleAlert,medium:CircleAlert,low:CircleCh
 const titles={title:"Finding",severity:"Severity",asset_name:"Asset",source:"Source",verdict:"Status",last_seen:"Last seen"};
 type Column=keyof typeof titles;
 const focusModes={
+  pending:"Pending",
   urgent:"P1 & P2",
   "needs-priority":"Confirmed without priority",
   "needs-review":"High or critical · awaiting verdict",
 };
 function inFocus(row:Finding,mode:string){
   switch(mode){
+    case "pending":return row.verdict==="pending";
     case "urgent":return row.priority===1||row.priority===2;
     case "needs-priority":return row.verdict==="confirmed"&&row.priority==null;
     case "needs-review":return ["high","critical"].includes(row.severity)&&row.verdict==="pending";
@@ -58,9 +61,9 @@ function Trend({days,level}:{days:number[];level:string}){
   </svg>;
 }
 
-type Props={rows:Finding[];counts?:Summary;ready:boolean;failed?:boolean;change:Change;positions:Positions;
+type Props={workspace?:Engagement;rows:Finding[];counts?:Summary;ready:boolean;failed?:boolean;change:Change;positions:Positions;
   tools:ReactNode;status:ReactNode;training?:boolean;detail:(row:Finding,saved?:Position)=>ReactNode};
-export function Register({rows,counts,ready,failed,change,positions,tools,status,training=false,detail}:Props){
+export function Register({workspace,rows,counts,ready,failed,change,positions,tools,status,training=false,detail}:Props){
   const t=useText();
   const [query]=useSearchParams();
   const date=useMemo(()=>formatter(document.documentElement.lang==="ar"?"ar":"en-GB"),[t]);
@@ -138,6 +141,14 @@ export function Register({rows,counts,ready,failed,change,positions,tools,status
     }
   }
   return <div className="rg">
+    {workspace&&!training&&<WorkspacePanel job={workspace}>
+      <Link data-quick="bookmarked" aria-current={(bookmarked)||undefined} to={destination(query,{...reset,pinned:bookmarked?"":"1",focus:""})}>
+        <Bookmark/><span>{t("Bookmarked")}</span><small>{ready?rows.filter(row=>pins.has(row.id)).length:"—"}</small>
+      </Link>
+      <Link data-quick="pending" aria-current={(focus==="pending")||undefined} to={destination(query,{...reset,pinned:"",focus:focus==="pending"?"":"pending"})}>
+        <CircleAlert/><span>{t("Pending")}</span><small>{ready?rows.filter(row=>inFocus(row,"pending")).length:"—"}</small>
+      </Link>
+    </WorkspacePanel>}
     <RecordHeading title={t(training?"Training findings":"Findings")} count={ready?filtered.length:undefined}>
       {tools}
       <button disabled={!filtered.length} className="rgDownload" onClick={()=>download(filtered,shown,training)}><Download/>{t("Export CSV")}</button>

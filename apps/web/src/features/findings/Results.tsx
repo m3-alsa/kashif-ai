@@ -1,3 +1,4 @@
+import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Link,useLocation,useNavigationType,useSearchParams} from "react-router";
@@ -85,20 +86,21 @@ function Desk({scope,analyst}:Props & {scope:Reference}){
     {interrupted?<p role="alert">{t("Assignment check interrupted.")} <button onClick={()=>requestCheck(n=>n+1)}>{t("Retry")}</button></p>:
       (!value||masked)&&<p role="status">{t("Checking assignment…")}</p>}
     <section className="frDesk" hidden={masked||!value} inert={masked||!value}>
+    {job&&compare&&!masked&&<WorkspacePanel job={job}/>}
     {job&&compare&&<div className="frLine frTop">
       <h1>{t("Findings")}</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
       <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label={t("Refresh findings")}><RefreshCw/></button>
     </div>}
     {(compare||opened)&&<Compare active={!!value&&compare} path={"engagements/"+caseId}
       period={period} change={change} batches={value?.batches??[]}/>}
-    {value&&!compare&&<List analyst={analyst} positions={positions.current} scope={scope}
+    {value&&!compare&&<List masked={masked} analyst={analyst} positions={positions.current} scope={scope}
       data={value} change={change} reload={reload}/>}
     </section>
   </>;
 }
 
-type ListProps={positions:Positions;analyst:boolean;scope:Reference;data:Awaited<ReturnType<typeof context>>;change:Change;reload:()=>void};
-function List({positions,scope,data,change,reload,analyst}:ListProps){
+type ListProps={masked:boolean;positions:Positions;analyst:boolean;scope:Reference;data:Awaited<ReturnType<typeof context>>;change:Change;reload:()=>void};
+function List({masked,positions,scope,data,change,reload,analyst}:ListProps){
   const t=useText();
   const [query,go]=useSearchParams();
   const {job,path,batches}=data;
@@ -107,7 +109,7 @@ function List({positions,scope,data,change,reload,analyst}:ListProps){
   const {value,failed}=useResult(suffix,signal=>register(path,scope.period,suffix,signal));
   const counts=useTotals(path+"/summary"+suffix,scope.period,value?.counts);
   const evidence="/files?"+new URLSearchParams({case:scope.caseId,period:scope.period});
-  return <Register rows={value?.rows??[]} counts={counts} ready={!!value} failed={failed}
+  return <Register workspace={masked?undefined:job} rows={value?.rows??[]} counts={counts} ready={!!value} failed={failed}
     positions={positions} change={change}
     tools={<><small>{job.client_name} / {job.reference}</small>
       <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label={t("Refresh findings")}><RefreshCw/></button>

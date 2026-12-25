@@ -1,3 +1,4 @@
+import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -189,6 +190,10 @@ function InventoryPage(scope:Reference){
   const all=()=>{search("");change({...reset,q:"",asset:""});};
   const evidence="/files?"+new URLSearchParams({case:scope.caseId,period:scope.period});
   return <section className="atPage">
+    <WorkspacePanel job={job}>{assets.length>0&&<>
+      <Link to={"?"+new URLSearchParams({...Object.fromEntries(query),view:"table"})} aria-current={(table)||undefined}><Table2/><span>{t("Table")}</span><small>{rows.length}</small></Link>
+      <Link to={"?"+new URLSearchParams({...Object.fromEntries(query),view:"map"})} aria-current={(!table)||undefined}><Network/><span>{t("Map")}</span></Link>
+    </>}</WorkspacePanel>
     <Context job={job} reload={reload}/>
     <div className="atStats"><strong>{countLabel(assets.length,"asset")}</strong>
       <span>{countLabel(edges.filter(e=>e.state==="observed").length,"observed link")}</span>

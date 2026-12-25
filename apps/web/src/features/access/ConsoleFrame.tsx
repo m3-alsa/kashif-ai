@@ -1,3 +1,4 @@
+import {WorkspaceSlot} from "../shell/WorkspacePanel";
 import {DisplaySettings,Language,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
@@ -47,6 +48,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const manager=session.user.role==="manager";
   const [context,publish]=useState<CaseRef>();
   const [expanded,toggle]=useState<Record<string,boolean>>({});
+  const [slot,setSlot]=useState<HTMLDivElement|null>(null);
   const [narrow,collapse]=useState(false);
   const drawer=useRef<HTMLDialogElement>(null);
   const [mobile,open]=useState(false);
@@ -134,6 +136,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
     <div className="appBrand"><Link to="/" aria-label={t("kashif AI home")}><img src="/logo.png" alt="kashif AI"/><img className="appMark" src="/mark.png" alt=""/></Link>
       {compact&&<button className="icon" aria-label={t("Close navigation")} onClick={()=>drawer.current?.close()}><X/></button>}</div>
     <nav data-app-nav aria-label={t("Platform")}>
+      {!compact&&<div className="workspaceSlot" ref={setSlot}/>}
       {group("Workspace",work)}
       {group("Resources",resources)}
       {manager&&group("Administration",admin)}
@@ -172,7 +175,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
       <main id="app-main" tabIndex={-1}>
         <CaseContext.Provider value={publish}>
         {inCase&&id&&period&&<CaseTabs id={id} period={period}/>}
-        {children}
+        <WorkspaceSlot.Provider value={slot}>{children}</WorkspaceSlot.Provider>
         </CaseContext.Provider>
       </main>
     </div>

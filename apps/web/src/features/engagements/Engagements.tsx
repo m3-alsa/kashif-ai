@@ -1,3 +1,4 @@
+import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useNavigationType,useSearchParams} from "react-router";
@@ -115,6 +116,7 @@ export function Engagements({session}:{session:Session}) {
         {!j&&!c&&<div className="box"><h2>{manager?t("Add your first client"):t("Select an engagement")}</h2>
           <p>{manager?t("Create a client record, then record an authorization and save an engagement draft."):t("Only current assignments are available.")}</p></div>}
         {j&&<section className="box" data-case-state={j.status}>
+          <WorkspacePanel job={j} to={"/engagements?"+new URLSearchParams(manager?{client:j.client_id,case:j.id}:{case:j.id,period:j.period_id})}/>
           <div className="caseRow"><div><small>{j.client_name} / {j.reference}</small>
             <h2><bdi>{j.name}</bdi> <span className={"caseTag "+j.status}>{t(j.status)}</span></h2></div>
             {manager&&draft&&button("editEngagement",suspended)}</div>

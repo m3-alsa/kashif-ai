@@ -1,3 +1,4 @@
+import {ClientCard} from "./WorkspacePanel";
 import {Language,useText} from "../../locale";
 import { useEffect, useState, useRef, useContext, createContext, type ReactNode } from "react";
 import { Link, Outlet, useLocation } from "react-router";
@@ -119,9 +120,7 @@ export function Workspace() {
         <img src={prefs.collapsed && !isMobile ? "/mark.png" : "/logo.png"} alt="kashif AI"/>
       </Link>{isMobile && <button className="icon" aria-label={t("Close navigation")} onClick={()=>setMobile(false)}><X/></button>}</div>
       <nav aria-label={t("Analyst")}>
-        <Link className="client" to={base} title={t("Cedar Trading · Engagement 142")}>
-          <Building2/><span>{t("Cedar Trading")}<small>{t("Engagement 142")}</small></span><ChevronRight/>
-        </Link>
+        <ClientCard to={base} client={t("Cedar Trading")} label={t("Engagement 142")}/>
         <h3>{t("Workspace")}</h3>
         {nav("Overview",base,LayoutDashboard,pathname===base)}
         {nav("Findings",list,ShieldAlert,section==="findings"&&!saved&&!review,findings.length)}
