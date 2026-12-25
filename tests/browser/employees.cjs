@@ -53,6 +53,12 @@ async function run(){
     await page.type('[name=phone]',"+1 202 555 0101");
     await page.type('[name=email]',"sami@example.test");
     await page.type('[name=digital_address]',"@sami:example.test");
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval("#edit-heading",e=>e.textContent),/تعديل/);
+    assert.equal(await page.$eval("[name=phone]",e=>e.value),"+1 202 555 0101");
+    assert.equal(await page.$eval("[name=digital_address]",e=>e.value),"@sami:example.test");
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.select(".appBar [data-language]","en");
     await click('input[name=is_active]');
     await page.type('[name=reason]',"End of placement");
     await click('dialog[open] button[type=submit]');

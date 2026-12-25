@@ -64,7 +64,7 @@ function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Sessio
       <label>{t("Login")}<input name="login" autoComplete="username" maxLength={150} required autoFocus/></label>
       <label>{t("Password")}<input name="password" type="password" autoComplete="current-password" maxLength={512} required/></label>
     </>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{t(error)}</p>}
     <button type="submit" className="primary" disabled={busy}>{busy?t("Please wait…"):session?t("Change password"):t("Sign in")}<ArrowRight/></button>
   </form>;
 }
@@ -173,9 +173,9 @@ export function Access() {
   const gate = offline ? <div className="light access loading">
     <section className="sessionRetry box">
       <img src="/logo.png" alt="kashif AI"/>
-      <h1 role="status">Reconnecting…</h1>
-      <p>We’ll check your session again automatically. Keep this tab open.</p>
-      <button type="button" className="primary" data-session-retry onClick={check}>Retry now</button>
+      <h1 role="status">{t("Reconnecting…")}</h1>
+      <p>{t("We’ll check your session again automatically. Keep this tab open.")}</p>
+      <button type="button" className="primary" data-session-retry onClick={check}>{t("Retry now")}</button>
     </section>
   </div> : masked || session===undefined ? <div className="light access loading" role="status">{t("Checking session…")}</div> : null;
   if (session===undefined) return gate;
@@ -189,11 +189,11 @@ export function Access() {
       <main>
         <div className="loginBox">
           <Language/>
-          {notice&&<p role="status">{notice}</p>}
+          {notice&&<p role="status">{t(notice)}</p>}
           <Credentials key={session?.period_id ?? "guest"} session={session??undefined} onSuccess={s=>transition(s,s?"":"Password changed. Sign in again.")}/>
           <div className="accessLinks">{session ? <>
             {signOut}{!session.user.must_change_password && <Link to="/">{t("Cancel")}</Link>}
-          </> : <><Link to="/sample"><FlaskConical/> Sample workspace</Link><Link to="/readiness">{t("System readiness")}</Link></>}</div>
+          </> : <><Link to="/sample"><FlaskConical/> {t("Sample workspace")}</Link><Link to="/readiness">{t("System readiness")}</Link></>}</div>
         </div>
       </main>
     </div></>;
@@ -220,12 +220,12 @@ export function Access() {
   return <>{gate}<div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <Live>
     <ConsoleFrame session={session} signOut={signOut}>
-      {pathname==="/settings"? <PlatformSettings session={session}/> : pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : pathname==="/training" ? <Training/> : pathname==="/api-explorer" ? manager ? <Explorer/> : <p role="alert">Manager access required.</p> : pathname==="/storage" ? manager ? <Storage period={session.period_id}/> : <p role="alert">Manager access required.</p> : components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
+      {pathname==="/settings"? <PlatformSettings session={session}/> : pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : pathname==="/training" ? <Training/> : pathname==="/api-explorer" ? manager ? <Explorer/> : <p role="alert">{t("Manager access required.")}</p> : pathname==="/storage" ? manager ? <Storage period={session.period_id}/> : <p role="alert">{t("Manager access required.")}</p> : components ? manager ? <Components session={session}/> : <p role="alert">{t("Manager access required.")}</p> :
       pathname==="/followups" ? <Followups session={session}/> : reports ? <Reports role={session.user.role}/> : submissions ? <Submissions role={session.user.role}/> : findings ? <Results analyst={session.user.role==="analyst"}/> : assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : pathname==="/knowledge" ? <Knowledge session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
-      <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
-        <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}
+      <section className="box"><h1>{t("My account")}</h1><p>{t("Signed in as")} <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
+        <p>{t("Session expires")} {new Date(session.expires_at).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB")}.</p></section>}
     </ConsoleFrame>
     </Live>
   </div></>;

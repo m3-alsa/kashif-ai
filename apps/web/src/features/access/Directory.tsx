@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, ClipboardCheck, Eye, EyeOff, History, Pencil, RefreshCw, Search,
   ShieldCheck, UserPlus, Users, X } from "lucide-react";
@@ -11,6 +12,7 @@ import { api, explain, Fault } from "./api";
 type Props = { session:Session; audit:boolean; recheck:()=>void };
 
 function Editor({item,session,close,done}:{item:Account|null;session:Session;close:()=>void;done:()=>void}) {
+  const t=useText();
   const dialog = useRef<HTMLDialogElement>(null);
   const [error,show] = useState("");
   const [busy,wait] = useState(false);
@@ -20,7 +22,7 @@ function Editor({item,session,close,done}:{item:Account|null;session:Session;clo
   const [role,choose] = useState<Account["role"]>("analyst");
   useLeaveGuard(busy,dirty);
   function dismiss(){
-    if(!busy&&(!dirty||window.confirm("Discard unsaved changes?")))close();
+    if(!busy&&(!dirty||window.confirm(t("Discard unsaved changes?"))))close();
   }
   const operation = item?"updateAccount":"createAccount";
   const period = session.period_id;
@@ -54,43 +56,43 @@ function Editor({item,session,close,done}:{item:Account|null;session:Session;clo
     } finally {wait(false);}
   }
   return <dialog className="employeeEditor" ref={dialog} aria-labelledby="edit-heading" onCancel={e=>{e.preventDefault(); dismiss();}}>
-    <div className="heading"><h2 id="edit-heading">{item?"Edit employee":"New employee"}</h2>
-      <button className="icon" disabled={busy} aria-label="Close editor" onClick={dismiss}><X/></button></div>
+    <div className="heading"><h2 id="edit-heading">{item?t("Edit employee"):t("New employee")}</h2>
+      <button className="icon" disabled={busy} aria-label={t("Close editor")} onClick={dismiss}><X/></button></div>
     <form onSubmit={save} onChange={()=>mark(true)}>
       <fieldset disabled={busy||!!uncertain}>
-      {item ? <p className="fixedRole"><bdi>@{item.login}</bdi> · {item.role} · fixed role</p> :
-      <label>Login<input name="login" maxLength={150} autoComplete="off" required/></label>}
-      <label>Display name<input name="display_name" dir="auto" defaultValue={item?.display_name} required maxLength={180}/></label>
+      {item ? <p className="fixedRole"><bdi>@{item.login}</bdi> · {t(item.role)} {t("· fixed role")}</p> :
+      <label>{t("Login")}<input name="login" maxLength={150} autoComplete="off" required/></label>}
+      <label>{t("Display name")}<input name="display_name" dir="auto" defaultValue={item?.display_name} required maxLength={180}/></label>
       <div className="staffContacts">
-        <label>Phone<input name="phone" type="tel" autoComplete="off" maxLength={32} defaultValue={item?.phone}
+        <label>{t("Phone")}<input dir="ltr" name="phone" type="tel" autoComplete="off" maxLength={32} defaultValue={item?.phone}
           placeholder="+1 202 555 0101"/></label>
-        <label>Work email<input name="email" type="email" autoComplete="off" maxLength={254}
+        <label>{t("Work email")}<input name="email" type="email" autoComplete="off" maxLength={254}
           defaultValue={item?.email} placeholder="name@example.org"/></label>
       </div>
-      <label>Digital address<input name="digital_address" autoComplete="off" maxLength={180}
-        defaultValue={item?.digital_address} placeholder="Professional handle or address"/></label>
+      <label>{t("Digital address")}<input dir="auto" name="digital_address" autoComplete="off" maxLength={180}
+        defaultValue={item?.digital_address} placeholder={t("Professional handle or address")}/></label>
       {item ? <>
-        <label className="activeField"><input type="checkbox" name="is_active" defaultChecked={item.is_active}/>Active account</label>
-        <label>Reason for change<textarea name="reason" dir="auto" rows={3} maxLength={4000} required/></label>
-        <p>Disabling an account ends its session.</p>
+        <label className="activeField"><input type="checkbox" name="is_active" defaultChecked={item.is_active}/>{t("Active account")}</label>
+        <label>{t("Reason for change")}<textarea name="reason" dir="auto" rows={3} maxLength={4000} required/></label>
+        <p>{t("Disabling an account ends its session.")}</p>
       </> : <>
-        <label>Role<select name="role" value={role} onChange={e=>choose(e.target.value as Account["role"])}><option value="analyst">Analyst</option><option value="reviewer">Reviewer</option>
-          <option value="manager">Manager</option></select></label>
-        <p>{role==="manager"?"Manages staff, engagements and backups.":role==="analyst"?
-          "Works on assigned tasks, evidence and findings.":"Reviews assigned submissions and requests corrections."}</p>
-        <div><label htmlFor="initial-password">Temporary password</label>
+        <label>{t("Role")}<select name="role" value={role} onChange={e=>choose(e.target.value as Account["role"])}><option value="analyst">{t("Analyst")}</option><option value="reviewer">{t("Reviewer")}</option>
+          <option value="manager">{t("Manager")}</option></select></label>
+        <p>{role==="manager"?t("Manages staff, engagements and backups."):role==="analyst"?
+          t("Works on assigned tasks, evidence and findings."):t("Reviews assigned submissions and requests corrections.")}</p>
+        <div><label htmlFor="initial-password">{t("Temporary password")}</label>
           <div className="initialSecret"><input id="initial-password" name="temporary_password" type={visible?"text":"password"}
             minLength={15} maxLength={512} required autoComplete="new-password"/>
-            <button type="button" aria-label={visible?"Hide password":"Show password"} onClick={()=>reveal(!visible)}>
+            <button type="button" aria-label={visible?t("Hide password"):t("Show password")} onClick={()=>reveal(!visible)}>
               {visible?<EyeOff/>:<Eye/>}</button></div>
         </div>
-        <p>Use at least 15 characters. The user must change it at first sign-in.</p>
+        <p>{t("Use at least 15 characters. The user must change it at first sign-in.")}</p>
       </>}
       </fieldset>
-      {error && <p role="alert">{error}</p>}
-      <div className="editorActions"><button type="button" disabled={busy} onClick={dismiss}>Cancel</button>
-      {uncertain ? <button type="button" disabled={busy} onClick={()=>status(uncertain)}>Check outcome</button> :
-        <button className="primary" type="submit" disabled={busy}>{item?"Save changes":"Create account"}</button>}</div>
+      {error && <p role="alert">{t(error)}</p>}
+      <div className="editorActions"><button type="button" disabled={busy} onClick={dismiss}>{t("Cancel")}</button>
+      {uncertain ? <button type="button" disabled={busy} onClick={()=>status(uncertain)}>{t("Check outcome")}</button> :
+        <button className="primary" type="submit" disabled={busy}>{item?t("Save changes"):t("Create account")}</button>}</div>
     </form>
   </dialog>;
 }
@@ -144,6 +146,7 @@ type ListProps=Props & {
 };
 
 function Records({session,audit,recheck,filters,change,term,search,apply,reset,notice,refresh}:ListProps) {
+  const t=useText();
   const [editor,edit] = useState<Account|null>();
   const [result,set] = useState<AccountPage|AuditPage>();
   const [history,move] = useState<string[]>([]);
@@ -167,69 +170,69 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
   },[cursor,request,audit]);
 
   return <div className="adminDesk">
-    <RecordHeading title={audit?"Audit log":"Employees"} count={result?.total}>
+    <RecordHeading title={audit?t("Audit log"):t("Employees")} count={result?.total}>
       <div className="actions">
-        {audit?<Link className="button" to="/accounts"><Users/>Employees</Link>:<>
-          <Link className="button" to="/audit"><History/>Audit log</Link>
-          <button className="primary" data-create onClick={()=>edit(null)}><UserPlus/>New employee</button>
+        {audit?<Link className="button" to="/accounts"><Users/>{t("Employees")}</Link>:<>
+          <Link className="button" to="/audit"><History/>{t("Audit log")}</Link>
+          <button className="primary" data-create onClick={()=>edit(null)}><UserPlus/>{t("New employee")}</button>
         </>}
       </div>
     </RecordHeading>
-    {!audit&&<div className="stats adminStats" aria-label="Directory totals by role">
+    {!audit&&<div className="stats adminStats" aria-label={t("Directory totals by role")}>
       {roles.map(([key,label,icon,tone])=>{
         const value=key==="total"?"":key;
-        return <Metric key={key} icon={icon} label={label} tone={tone} value={counts?.[key]??"—"}
+        return <Metric key={key} icon={icon} label={t(label)} tone={tone} value={counts?.[key]??"—"}
           selected={(filters.get("role")||"")===value} onClick={()=>change("role",value)}>
-          {key==="total"&&counts&&<small>{counts.active} active · {counts.disabled} disabled</small>}
+          {key==="total"&&counts&&<small>{counts.active} {t("active ·")} {counts.disabled} {t("disabled")}</small>}
         </Metric>;
       })}
     </div>}
-    {notice&&<div className="staffNotice" role="status">{notice}</div>}
+    {notice&&<div className="staffNotice" role="status">{t(notice)}</div>}
     <section className="tablePanel">
       {audit?<div className="toolbar">
-        {subject?<><span>Actions by or affecting <bdi title={subject??undefined}>{subjectLabel}</bdi></span>
-          <Link to="/audit">Show all events</Link></>:<strong>All events</strong>}
-        <button className="icon" aria-label="Refresh log" onClick={()=>refresh()}><RefreshCw/></button>
+        {subject?<><span>{t("Actions by or affecting")} <bdi title={subject??undefined}>{subjectLabel}</bdi></span>
+          <Link to="/audit">{t("Show all events")}</Link></>:<strong>{t("All events")}</strong>}
+        <button className="icon" aria-label={t("Refresh log")} onClick={()=>refresh()}><RefreshCw/></button>
       </div>:<form className="toolbar" onSubmit={e=>{e.preventDefault();apply();}}>
-        <div className="staffTabs" role="group" aria-label="Account status">
+        <div className="staffTabs" role="group" aria-label={t("Account status")}>
           {["","active","disabled"].map(value=><button key={value} type="button" data-status={value}
-            aria-pressed={(filters.get("status")||"")===value} onClick={()=>change("status",value)}>{value||"All"}</button>)}
+            aria-pressed={(filters.get("status")||"")===value} onClick={()=>change("status",value)}>{t(value||"All")}</button>)}
         </div>
-        <label className="search"><Search/><input aria-label="Search accounts" placeholder="Name, login or contact"
+        <label className="search"><Search/><input aria-label={t("Search accounts")} placeholder={t("Name, login or contact")}
           type="search" value={term} maxLength={120} onChange={e=>search(e.target.value)}/></label>
-        <button type="submit">Search</button>
-        {!!request&&<button type="button" onClick={reset}>Clear all</button>}
-        <button type="button" className="icon" aria-label="Refresh employees" onClick={()=>refresh()}><RefreshCw/></button>
+        <button type="submit">{t("Search")}</button>
+        {!!request&&<button type="button" onClick={reset}>{t("Clear all")}</button>}
+        <button type="button" className="icon" aria-label={t("Refresh employees")} onClick={()=>refresh()}><RefreshCw/></button>
       </form>}
-      {error ? <div className="empty"><p role="alert">{error}</p><button onClick={()=>refresh()}>Reload</button></div> :
-       !result ? <div className="empty" role="status">Loading…</div> : <>
-        <div className="scroll"><table aria-label={audit?"Audit events":"Employees"}>
+      {error ? <div className="empty"><p role="alert">{t(error)}</p><button onClick={()=>refresh()}>{t("Reload")}</button></div> :
+       !result ? <div className="empty" role="status">{t("Loading…")}</div> : <>
+        <div className="scroll"><table aria-label={audit?t("Audit events"):t("Employees")}>
           <thead><tr>{(audit?["Action","Time (UTC)","Performed by","Result","Reason"]:["Employee","Contact","Role","Status","Actions"])
-            .map(label=><th key={label}>{label}</th>)}</tr></thead>
+            .map(label=><th key={label}>{t(label)}</th>)}</tr></thead>
           <tbody>{result.items.map(row=>"action" in row?
             <tr key={row.id}><td><strong>{row.action}</strong>
-              {row.account_ref&&<small>Account · {row.account_ref}</small>}</td>
+              {row.account_ref&&<small>{t("Account ·")} {row.account_ref}</small>}</td>
               <td><time dateTime={row.occurred_at}>{row.occurred_at.slice(0,19).replace("T"," ")}</time></td>
               <td><bdi>{row.actor_name||"—"}</bdi>{row.actor_id&&<small>{row.actor_id}</small>}</td>
               <td><State value={row.result}/></td><td>{row.reason_code||"—"}</td></tr>:
             <tr key={row.id}><td><div className="staffName">
               <span aria-hidden="true" className={row.role}>{row.display_name.trim().split(/\s+/).slice(0,2).map(n=>Array.from(n)[0]).join("").toUpperCase()}</span>
-              <div><strong><bdi>{row.display_name}</bdi></strong><small>@<bdi>{row.login}</bdi></small>{row.id===session.user.id&&<small>Current account</small>}</div>
+              <div><strong><bdi>{row.display_name}</bdi></strong><small>@<bdi>{row.login}</bdi></small>{row.id===session.user.id&&<small>{t("Current account")}</small>}</div>
             </div></td><td className="contactCell">
               <bdi>{row.email||row.digital_address||row.phone||"—"}</bdi>
               {row.phone&&(row.email||row.digital_address)&&<small>{row.phone}</small>}
-              {row.email&&row.digital_address&&<small><bdi>{row.digital_address}</bdi></small>}</td><td><span className={"staffRole "+row.role}>{row.role}</span></td>
+              {row.email&&row.digital_address&&<small><bdi>{row.digital_address}</bdi></small>}</td><td><span className={"staffRole "+row.role}>{t(row.role)}</span></td>
               <td><State value={row.is_active?"Active":"Disabled"}/></td>
               <td><div className="actions">
-                <button className="icon" title="Edit employee" aria-label={"Edit "+row.login} onClick={()=>edit(row)}><Pencil/></button>
-                <Link className="icon" title="View activity" aria-label={"Activity for "+row.login}
+                <button className="icon" title={t("Edit employee")} aria-label={t("Edit")+" "+row.login} onClick={()=>edit(row)}><Pencil/></button>
+                <Link className="icon" title={t("View activity")} aria-label={t("Activity for")+" "+row.login}
                   to={"/audit?account_id="+row.id} state={{id:row.id,name:row.display_name}}><History/></Link>
               </div></td></tr>)}</tbody>
         </table>
-        {!result.items.length&&<p className="empty">No matches</p>}</div>
-        <div className="pagination"><span>{result.total} {audit?"events":"employees"} · Page {history.length+1}</span><div>
-          <button aria-label="Previous page" disabled={!cursor} onClick={()=>move(history.slice(0,-1))}><ChevronLeft/></button>
-          <button aria-label="Next page" disabled={!result.next_cursor} onClick={()=>move([...history,result.next_cursor!])}><ChevronRight/></button>
+        {!result.items.length&&<p className="empty">{t("No matches")}</p>}</div>
+        <div className="pagination"><span>{result.total} {audit?t("events"):t("employees")} {t("· Page")} {history.length+1}</span><div>
+          <button aria-label={t("Previous page")} disabled={!cursor} onClick={()=>move(history.slice(0,-1))}><ChevronLeft/></button>
+          <button aria-label={t("Next page")} disabled={!result.next_cursor} onClick={()=>move([...history,result.next_cursor!])}><ChevronRight/></button>
         </div></div>
       </>}
     </section>

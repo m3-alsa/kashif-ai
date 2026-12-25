@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useNavigationType,useSearchParams} from "react-router";
 import {Building2,CheckCircle2,Circle,ClipboardList,FileCheck2,Plus,RefreshCw,ShieldCheck,Users} from "lucide-react";
@@ -8,6 +9,7 @@ import {Editor} from "./Editor";
 import "./engagements.css";
 
 export function Engagements({session}:{session:Session}) {
+  const t=useText();
   const manager=session.user.role==="manager";
   const permits=useRef<HTMLElement>(null);
   const [params,navigate]=useSearchParams();
@@ -64,9 +66,9 @@ export function Engagements({session}:{session:Session}) {
     else if(intent?.kind==="createEngagement")open({case:key});
     else refresh(v=>v+1);
   }
-  if(error) return <section className="box"><p role="alert">This record is unavailable. Check access or reload.</p>
-    <Link to="/engagements" onClick={()=>refresh(v=>v+1)}>Return to engagements</Link></section>;
-  if(!data) return <p role="status">Loading engagements…</p>;
+  if(error) return <section className="box"><p role="alert">{t("This record is unavailable. Check access or reload.")}</p>
+    <Link to="/engagements" onClick={()=>refresh(v=>v+1)}>{t("Return to engagements")}</Link></section>;
+  if(!data) return <p role="status">{t("Loading engagements…")}</p>;
   const {client:c,job:j,scope:s}=data;
   const {checks,ready,grant,valid}=readiness(data,now);
   const draft=j?.status==="draft", active=j?.status==="active";
@@ -76,94 +78,94 @@ export function Engagements({session}:{session:Session}) {
   const selectable=data.grants.some(g=>g.purpose==="assessment"&&status(g,now)==="valid");
   function button(kind:Intent["kind"],disabled=false,style="",label=actions[kind]) {
     return <button data-case-action={kind} disabled={disabled} className={style} onClick={()=>edit({kind})}>
-      {(kind==="createClient"||kind==="createEngagement")&&<Plus/>}{label}</button>;
+      {(kind==="createClient"||kind==="createEngagement")&&<Plus/>}{t(label)}</button>;
   }
   return <section data-loaded className="cases">
     <div className="heading">
-      <div><h1>{manager?"Clients & engagements":"My engagements"}</h1>
-        <p>{manager?"Manage authorizations, scope and team access.":"Current assignments within the authorized period."}</p></div>
-      <div className="actions"><button aria-label="Reload engagements" onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
+      <div><h1>{manager?t("Clients & engagements"):t("My engagements")}</h1>
+        <p>{manager?t("Manage authorizations, scope and team access."):t("Current assignments within the authorized period.")}</p></div>
+      <div className="actions"><button aria-label={t("Reload engagements")} onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
         {manager&&button("createClient",false,"primary")}</div>
     </div>
     <div className="caseGrid">
       <aside className="box caseList" ref={directory}>
-        <h2>{manager?<><Building2/>Clients</>:<><ClipboardList/>Engagements</>}</h2>
-        <input type="search" aria-label="Search directory" placeholder={manager?"Client name or reference":"Name or reference"} maxLength={120} value={search} onChange={e=>filter(e.target.value)}/>
+        <h2>{manager?<><Building2/>{t("Clients")}</>:<><ClipboardList/>{t("Engagements")}</>}</h2>
+        <input type="search" aria-label={t("Search directory")} placeholder={manager?t("Client name or reference"):t("Name or reference")} maxLength={120} value={search} onChange={e=>filter(e.target.value)}/>
         {manager&&data.clients.filter(x=>matches(x.name+" "+x.reference)).map(x=>
           <Link key={x.id} data-record={x.id} to={"?client="+x.id+keep} aria-current={c?.id===x.id?"page":undefined}>
-            <strong><bdi>{x.name}</bdi></strong><small>{x.reference}{!x.active&&" · Inactive"}</small></Link>)}
-        {manager&&search&&!data.clients.some(x=>matches(x.name+" "+x.reference))&&<p>No matching clients.</p>}
-        {manager&&c&&<h2><ClipboardList/>Engagements</h2>}
+            <strong><bdi>{x.name}</bdi></strong><small>{x.reference}{!x.active&&" · "+t("Inactive")}</small></Link>)}
+        {manager&&search&&!data.clients.some(x=>matches(x.name+" "+x.reference))&&<p>{t("No matching clients.")}</p>}
+        {manager&&c&&<h2><ClipboardList/>{t("Engagements")}</h2>}
         {jobs.map(x=><Link key={x.id} data-record={x.id} aria-current={x.id===id?"page":undefined} to={"?case="+x.id+(manager?"":"&period="+x.period_id)+keep}>
-          <strong><bdi>{x.name}</bdi></strong><small>{!manager&&x.client_name+" · "}{x.reference} · {x.status}</small></Link>)}
-        {!jobs.length&&<p>{!manager&&search?"No matching engagements.":"No engagements to show."}</p>}
+          <strong><bdi>{x.name}</bdi></strong><small>{!manager&&x.client_name+" · "}{x.reference} · {t(x.status)}</small></Link>)}
+        {!jobs.length&&<p>{!manager&&search?t("No matching engagements."):t("No engagements to show.")}</p>}
         {manager&&c&&button("createEngagement",!c.active)}
       </aside>
-      <div className="casePanels" key={id??clientId} role="region" aria-label="Engagement details" tabIndex={0}>
-        {manager&&c&&<div className="box caseClient"><div><small>CLIENT · {c.reference}</small>
-          <h2><bdi>{c.name}</bdi>{!c.active&&" · Inactive"}</h2></div>
+      <div className="casePanels" key={id??clientId} role="region" aria-label={t("Engagement details")} tabIndex={0}>
+        {manager&&c&&<div className="box caseClient"><div><small>{t("CLIENT ·")} {c.reference}</small>
+          <h2><bdi>{c.name}</bdi>{!c.active&&" · "+t("Inactive")}</h2></div>
           <div className="actions">
             {j&&<button type="button" data-show-grants onClick={()=>{
               permits.current?.focus({preventScroll:true});
               permits.current?.scrollIntoView({block:"nearest"});
-            }}><FileCheck2/>Authorizations ({data.grants.length})</button>}
+            }}><FileCheck2/>{t("Authorizations (")}{data.grants.length})</button>}
             {button("updateClient")}
           </div>
         </div>}
-        {!j&&!c&&<div className="box"><h2>{manager?"Add your first client":"Select an engagement"}</h2>
-          <p>{manager?"Create a client record, then record an authorization and save an engagement draft.":"Only current assignments are available."}</p></div>}
+        {!j&&!c&&<div className="box"><h2>{manager?t("Add your first client"):t("Select an engagement")}</h2>
+          <p>{manager?t("Create a client record, then record an authorization and save an engagement draft."):t("Only current assignments are available.")}</p></div>}
         {j&&<section className="box" data-case-state={j.status}>
           <div className="caseRow"><div><small>{j.client_name} / {j.reference}</small>
-            <h2><bdi>{j.name}</bdi> <span className={"caseTag "+j.status}>{j.status}</span></h2></div>
+            <h2><bdi>{j.name}</bdi> <span className={"caseTag "+j.status}>{t(j.status)}</span></h2></div>
             {manager&&draft&&button("editEngagement",suspended)}</div>
           <p className="caseDates">{date(j.starts_at)} – {date(j.ends_at)}</p>
           {active&&session.user.role==="analyst"&&!suspended&&<div>
-            <Link className="button primary" data-case-new to={"/composer?case="+j.id+"&period="+j.period_id+"&task=new"}><Plus/> New task</Link>
+            <Link className="button primary" data-case-new to={"/composer?case="+j.id+"&period="+j.period_id+"&task=new"}><Plus/> {t("New task")}</Link>
           </div>}
-          {j.status==="closed"&&<Link to={"/reports?"+new URLSearchParams({case:j.id,period:j.period_id})}>Open report archive</Link>}
+          {j.status==="closed"&&<Link to={"/reports?"+new URLSearchParams({case:j.id,period:j.period_id})}>{t("Open report archive")}</Link>}
           {active&&<CaseTabs id={j.id} period={j.period_id} active={active} canCreate={!suspended}/>}
-          {active&&session.user.role==="analyst"&&suspended&&<p role="alert">This assignment is outside its authorized dates.</p>}
+          {active&&session.user.role==="analyst"&&suspended&&<p role="alert">{t("This assignment is outside its authorized dates.")}</p>}
             {j.dictionary_version_id&&<Link data-pinned to={"/dictionary?revision="+j.dictionary_version_id}>
-            {draft?"Selected dictionary":"Pinned dictionary"}{j.dictionary_version_id===data.edition?.id?" · Revision "+data.edition.revision:""}
+            {draft?t("Selected dictionary"):t("Pinned dictionary")}{j.dictionary_version_id===data.edition?.id?" "+t("· Revision")+" "+data.edition.revision:""}
           </Link>}
-          {manager&&suspended&&<p role="alert">Access blocked. Check client status, authorization and dates.</p>}
+          {manager&&suspended&&<p role="alert">{t("Access blocked. Check client status, authorization and dates.")}</p>}
           <div className="casePair">
-            <section className="caseBlock"><h2><ShieldCheck/>Scope {s&&"· "+s.revision}</h2>
-              {s?<><p>{grant&&grant.contract_ref+" · "}Effective {date(s.effective_at)}</p>
-                <strong>Included</strong><p>{s.limits.join(" · ")}</p>
-                <strong>Excluded</strong><p>{s.exclusions.join(" · ")||"None"}</p></>:<p>Choose an assessment authorization to define the scope.</p>}
+            <section className="caseBlock"><h2><ShieldCheck/>{t("Scope")} {s&&"· "+s.revision}</h2>
+              {s?<><p>{grant&&grant.contract_ref+" · "}{t("Effective")} {date(s.effective_at)}</p>
+                <strong>{t("Included")}</strong><p>{s.limits.join(" · ")}</p>
+                <strong>{t("Excluded")}</strong><p>{s.exclusions.join(" · ")||t("None")}</p></>:<p>{t("Choose an assessment authorization to define the scope.")}</p>}
               {manager&&draft&&button("addScope",!c?.active||!selectable)}
             </section>
-            {manager&&<section className="caseBlock"><h2><Users/>Team</h2>
+            {manager&&<section className="caseBlock"><h2><Users/>{t("Team")}</h2>
               {(["analyst","reviewer"] as const).map(role=>{
                 const a=data.staff.find(v=>v.role===role&&!v.ends_at);
                 const person=data.people.find(p=>p.id===a?.account_id);
                 const available=data.people.some(p=>p.role===role&&p.is_active);
-                return <div className="caseRow" key={role}><div><small>{role.toUpperCase()}</small>
-                  <p>{person?person.display_name+(person.is_active?"":" · Disabled"):"Unassigned"}</p></div>
-                  {(active||draft)&&(available?button(role,suspended,"",a?"Replace":"Assign"):<Link to="/accounts">Add account</Link>)}</div>;
+                return <div className="caseRow" key={role}><div><small>{t(role).toUpperCase()}</small>
+                  <p>{person?person.display_name+(person.is_active?"":" · "+t("Disabled")):t("Unassigned")}</p></div>
+                  {(active||draft)&&(available?button(role,suspended,"",a?"Replace":"Assign"):<Link to="/accounts">{t("Add account")}</Link>)}</div>;
               })}
-              {!!data.staff.length&&<details><summary>Assignment history ({data.staff.length})</summary>
-                {data.staff.map(a=><p key={a.id}>{a.role} · {data.people.find(p=>p.id===a.account_id)?.login}<br/>
-                  {date(a.starts_at)} – {a.ends_at?date(a.ends_at):"Current"}</p>)}</details>}
+              {!!data.staff.length&&<details><summary>{t("Assignment history (")}{data.staff.length})</summary>
+                {data.staff.map(a=><p key={a.id}>{t(a.role)} · {data.people.find(p=>p.id===a.account_id)?.login}<br/>
+                  {date(a.starts_at)} – {a.ends_at?date(a.ends_at):t("Current")}</p>)}</details>}
             </section>}
           </div>
-          {manager&&draft&&<section className="caseReadiness"><h2><FileCheck2/>Activation checklist</h2>
-            <div>{checks.map(([label,ok])=><span key={label} className={ok?"ok":"pending"}>{ok?<CheckCircle2/>:<Circle/>}{label}</span>)}</div>
-            {!data.edition&&<Link to="/dictionary">Publish a dictionary</Link>}
+          {manager&&draft&&<section className="caseReadiness"><h2><FileCheck2/>{t("Activation checklist")}</h2>
+            <div>{checks.map(([label,ok])=><span key={label} className={ok?"ok":"pending"}>{ok?<CheckCircle2/>:<Circle/>}{t(label)}</span>)}</div>
+            {!data.edition&&<Link to="/dictionary">{t("Publish a dictionary")}</Link>}
           </section>}
           {manager&&(draft||active)&&<div className="caseRow">{button("cancelEngagement",false,"danger")}
             {draft&&button("activate",!ready,"primary")}</div>}
         </section>}
-        {manager&&c&&<section className="box" data-grants ref={permits} tabIndex={-1} aria-label="Authorizations">
-          <div className="caseRow"><h2><FileCheck2/>Authorizations</h2>{button("grant",!c.active)}</div>
-          {!data.grants.length&&<p>No authorizations recorded for this client.</p>}
+        {manager&&c&&<section className="box" data-grants ref={permits} tabIndex={-1} aria-label={t("Authorizations")}>
+          <div className="caseRow"><h2><FileCheck2/>{t("Authorizations")}</h2>{button("grant",!c.active)}</div>
+          {!data.grants.length&&<p>{t("No authorizations recorded for this client.")}</p>}
           {data.grants.map(g=><article key={g.id} className="caseRow" data-permit={status(g,now)}>
-            <div><strong>{g.contract_ref} · Revision {g.revision}</strong> <span className={"caseTag "+status(g,now)}>{status(g,now)}</span>
-              <p>{g.purpose} · {g.grantor}{g.recipient_ref&&" → "+g.recipient_ref}</p>
+            <div><strong>{g.contract_ref} {t("· Revision")} {g.revision}</strong> <span className={"caseTag "+status(g,now)}>{t(status(g,now))}</span>
+              <p>{t(g.purpose)} · {g.grantor}{g.recipient_ref&&" → "+g.recipient_ref}</p>
               <p>{date(g.starts_at)} – {date(g.ends_at)}</p>
-              <details><summary>Authorized limits</summary><p>{g.scope?.join(" · ")}</p></details></div>
-            {!g.revoked_at&&<button className="danger" data-case-action="revoke" onClick={()=>edit({kind:"revoke",grant:g})}>Revoke</button>}
+              <details><summary>{t("Authorized limits")}</summary><p>{g.scope?.join(" · ")}</p></details></div>
+            {!g.revoked_at&&<button className="danger" data-case-action="revoke" onClick={()=>edit({kind:"revoke",grant:g})}>{t("Revoke")}</button>}
           </article>)}
         </section>}
       </div>

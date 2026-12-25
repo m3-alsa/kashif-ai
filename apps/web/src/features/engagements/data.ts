@@ -48,7 +48,14 @@ export function status(g:Grant, now:number) {
   return Date.parse(g.starts_at)>now ? "upcoming" : "valid";
 }
 
-export const date = (value:string|null)=>value ? new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}) : "Not set";
+// Keep the contract's Gregorian dates even when the browser defaults to another calendar.
+export function date(value:string|null){
+  const arabic=document.documentElement.lang==="ar";
+  if(!value)return arabic?"غير محدد":"Not set";
+  return new Date(value).toLocaleString(arabic?"ar-EG":"en-GB",{
+    calendar:"gregory",dateStyle:"medium",timeStyle:"short"
+  });
+}
 
 export function readiness(d:Data, now:number) {
   const j=d.job;

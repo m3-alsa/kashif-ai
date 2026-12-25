@@ -62,6 +62,18 @@ async function run(){
       assert.equal(await page.evaluate(()=>document.documentElement.dataset.density),"standard");
       await page.keyboard.press("Escape");
       if(process.env.LAPTOP_ONLY){
+        await page.waitForSelector("[data-home-case]");
+        await page.click("[data-home-case]");
+        await page.waitForSelector("[data-case-state=active]",{timeout:5000});
+        await page.select(".appBar [data-language]","ar");
+        assert.match(await page.$eval(".cases .heading",e=>e.innerText),/[ء-ي]/);
+        assert.match(await page.$eval(".caseTag",e=>e.textContent),/[ء-ي]/);
+        assert.match(await page.$eval(".caseDates",e=>e.textContent),/٢٠٣٢/);
+        assert.equal(!!await page.$("[data-case-new]"),role==="analyst");
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await page.select(".appBar [data-language]","en");
+        await page.goBack();
+        await page.waitForSelector("[data-home-case]");
         assert.deepEqual(errors,[]);
         await page.close();
         console.log(role+" bilingual dashboard, scope and role shortcuts OK");

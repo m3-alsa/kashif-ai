@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useBlocker} from "react-router";
 import {X} from "lucide-react";
@@ -24,6 +25,7 @@ function fields(data:FormData) {
 }
 
 export function Editor({data:d,intent,period,close,saved}:Props) {
+  const t=useText();
   const {kind:k,grant}=intent;
   const {client:c,job:j}=d;
   const {analyst,reviewer}=readiness(d,Date.now());
@@ -95,52 +97,52 @@ export function Editor({data:d,intent,period,close,saved}:Props) {
     }finally{wait(false);}
   }
   return <dialog className="caseEditor" ref={modal} aria-labelledby="case-title" onCancel={e=>{e.preventDefault();cancel();}}>
-    <div className="heading"><h2 id="case-title">{actions[k]}</h2><button aria-label="Close" disabled={busy} onClick={cancel}><X/></button></div>
-    {leaving&&!busy&&<section><h2>Discard unsaved changes?</h2><div className="actions">
-      <button onClick={stay}>Keep editing</button><button className="danger" onClick={()=>blocker.state==="blocked"?blocker.proceed():close()}>Discard</button>
+    <div className="heading"><h2 id="case-title">{t(actions[k])}</h2><button aria-label={t("Close")} disabled={busy} onClick={cancel}><X/></button></div>
+    {leaving&&!busy&&<section><h2>{t("Discard unsaved changes?")}</h2><div className="actions">
+      <button onClick={stay}>{t("Keep editing")}</button><button className="danger" onClick={()=>blocker.state==="blocked"?blocker.proceed():close()}>{t("Discard")}</button>
     </div></section>}
     <form hidden={leaving&&!busy} onChange={()=>mark(true)} onSubmit={submit}>
       {k!=="createClient"&&<p>{c?.reference} · {c?.name}{j&&!["grant","revoke","updateClient","createEngagement"].includes(k)?" / "+j.reference:""}</p>}
       {(draft||k==="createClient"||k==="updateClient")&&<>
-        <label>Name<input name="name" maxLength={240} required dir="auto" defaultValue={k==="updateClient"?c?.name:edit?.name}/></label>
-        {k!=="updateClient"?<label>Reference<input name="reference" required maxLength={48} defaultValue={edit?.reference}/></label>:
-        <label className="activeField"><input type="checkbox" name="active" defaultChecked={c?.active}/>Active client</label>}
+        <label>{t("Name")}<input name="name" maxLength={240} required dir="auto" defaultValue={k==="updateClient"?c?.name:edit?.name}/></label>
+        {k!=="updateClient"?<label>{t("Reference")}<input name="reference" required maxLength={48} defaultValue={edit?.reference}/></label>:
+        <label className="activeField"><input type="checkbox" name="active" defaultChecked={c?.active}/>{t("Active client")}</label>}
       </>}
       {k==="grant"&&<>
-        <label>Contract reference<input name="contract_ref" required maxLength={128}/></label>
-        <label>Granted by<input name="grantor" required maxLength={160}/></label>
-        <label>Purpose<select name="purpose" value={purpose} onChange={e=>select(e.target.value)}>
-          {["assessment","delivery","followup","risk"].map(v=><option key={v}>{v}</option>)}
+        <label>{t("Contract reference")}<input name="contract_ref" required maxLength={128}/></label>
+        <label>{t("Granted by")}<input name="grantor" required maxLength={160}/></label>
+        <label>{t("Purpose")}<select name="purpose" value={purpose} onChange={e=>select(e.target.value)}>
+          {["assessment","delivery","followup","risk"].map(v=><option key={v} value={v}>{t(v)}</option>)}
         </select></label>
-        {purpose==="delivery"&&<label>Recipient reference<input name="recipient_ref" required maxLength={180}/></label>}
-        <label>Authorized limits · one per line<textarea name="scope" required/></label>
+        {purpose==="delivery"&&<label>{t("Recipient reference")}<input name="recipient_ref" required maxLength={180}/></label>}
+        <label>{t("Authorized limits · one per line")}<textarea name="scope" required/></label>
       </>}
       {(draft||k==="grant")&&<>
-        <label>Starts · local time<input type="datetime-local" name="starts_at" required={!draft} defaultValue={local(start)}/></label>
-        <label>Ends · local time<input type="datetime-local" name="ends_at" required={!draft} defaultValue={local(end)}/></label>
+        <label>{t("Starts · local time")}<input type="datetime-local" name="starts_at" required={!draft} defaultValue={local(start)}/></label>
+        <label>{t("Ends · local time")}<input type="datetime-local" name="ends_at" required={!draft} defaultValue={local(end)}/></label>
       </>}
-      {draft&&<label>Dictionary<select name="dictionary_version_id" defaultValue={d.edition?.id??""}>
-        <option value="">Select later</option>{d.edition&&<option value={d.edition.id}>Published · Revision {d.edition.revision}</option>}
+      {draft&&<label>{t("Dictionary")}<select name="dictionary_version_id" defaultValue={d.edition?.id??""}>
+        <option value="">{t("Select later")}</option>{d.edition&&<option value={d.edition.id}>{t("Published · Revision")} {d.edition.revision}</option>}
       </select></label>}
       {k==="addScope"&&<>
-        <label>Assessment authorization<select name="authorization_id" required value={permitId??""} onChange={e=>choose(e.target.value)}>
-          {permits.map(g=><option key={g.id} value={g.id}>{g.contract_ref} · Revision {g.revision}</option>)}
+        <label>{t("Assessment authorization")}<select name="authorization_id" required value={permitId??""} onChange={e=>choose(e.target.value)}>
+          {permits.map(g=><option key={g.id} value={g.id}>{g.contract_ref} {t("· Revision")} {g.revision}</option>)}
         </select></label>
-        <fieldset key={permitId}><legend>Included limits</legend>
+        <fieldset key={permitId}><legend>{t("Included limits")}</legend>
           {selected?.scope?.map(label=><label key={label} className="activeField"><input type="checkbox" name="limits" value={label}
             defaultChecked={d.scope ? d.scope.limits.includes(label) : selected.scope?.length===1}/>{label}</label>)}
         </fieldset>
-        <label>Exclusions · one per line<textarea name="exclusions" defaultValue={d.scope?.exclusions.join("\n")}/></label>
+        <label>{t("Exclusions · one per line")}<textarea name="exclusions" defaultValue={d.scope?.exclusions.join("\n")}/></label>
       </>}
-      {assigning&&<label>New {k}<select name="account_id" required>
+      {assigning&&<label>{t("New")} {t(k)}<select name="account_id" required>
         {d.people.filter(p=>p.is_active&&p.role===k).map(p=><option key={p.id} value={p.id}>{p.display_name} · {p.login}</option>)}
-      </select>Each assignment ends the previous period for this role.</label>}
-      {k==="activate"&&<p>Activate {j?.name} with scope revision {d.scope?.revision} and dictionary revision {d.edition?.revision}? The draft will be locked.</p>}
-      {k==="revoke"&&<p>Revoke {grant?.contract_ref} · Revision {grant?.revision}? Access based on this authorization will end immediately.</p>}
-      {(assigning||k==="revoke"||k==="cancelEngagement")&&<label>Reason<textarea name="reason" required maxLength={4000}/></label>}
-      {error&&<p role="alert">{error}</p>}
-      {uncertain?<button type="button" disabled={busy} onClick={()=>check(uncertain)}>Check outcome</button>:
-        <button type="submit" className={k==="revoke"||k==="cancelEngagement"?"danger":"primary"} disabled={busy}>{busy?"Saving…":actions[k]}</button>}
+      </select>{t("Each assignment ends the previous period for this role.")}</label>}
+      {k==="activate"&&<p>{t("Activate")} {j?.name} {t("with scope revision")} {d.scope?.revision} {t("and dictionary revision")} {d.edition?.revision}{t("? The draft will be locked.")}</p>}
+      {k==="revoke"&&<p>{t("Revoke")} {grant?.contract_ref} {t("· Revision")} {grant?.revision}{t("? Access based on this authorization will end immediately.")}</p>}
+      {(assigning||k==="revoke"||k==="cancelEngagement")&&<label>{t("Reason")}<textarea name="reason" required maxLength={4000}/></label>}
+      {error&&<p role="alert">{t(error)}</p>}
+      {uncertain?<button type="button" disabled={busy} onClick={()=>check(uncertain)}>{t("Check outcome")}</button>:
+        <button type="submit" className={k==="revoke"||k==="cancelEngagement"?"danger":"primary"} disabled={busy}>{busy?t("Saving…"):t(actions[k])}</button>}
     </form>
   </dialog>;
 }
