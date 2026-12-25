@@ -173,7 +173,7 @@ Audit id:uid actor_id:uid? occurred_at:time action:120 result:allowed|denied|fai
 Notice id:uid kind:80 alert_id:uid? read_at:time? created_at:time version:pos object_ref:uid?
 Alert id:uid cycle:pos severity:info|warning|critical opened_at:time acknowledged_at:time? resolved_at:time? version:pos
 Backup id:uid state:running|failed|verified|cancelled job_id:uid version:pos bundle_id:uid?
-Bundle id:uid manifest_digest:digest verified_at:time? source:created|rediscovered version:pos manifest_ref:uid cutoff_at:time
+Bundle id:uid manifest_digest:digest verified_at:time? source:created|rediscovered format_version:pos version:pos manifest_ref:uid cutoff_at:time
 Restore id:uid state:running|reconciling|verified|blocked|failed job_id:uid version:pos bundle_id:uid target_ref:uid
 Check id:uid kind:80 outcome:verified|blocked|conflict reason:text?
 """)

@@ -83,7 +83,7 @@ function Desk({period,tab}:View){
               <small>Eligibility expires {stamp(value.preview.expires_at)}. Refresh for a new preview.</small>
               <label><input type="checkbox" required/> Permanently remove only eligible scheduled backups</label></>:
               <><p>Include the database, originals, working copies and current Word files. A copy is listed only after verification.</p>
-                <small>Local storage only. Protect this folder as sensitive data. Signatures protect integrity. Files remain unencrypted.</small></>}
+                <small>New backups are encrypted. Keep the recovery key separate. Legacy copies remain unencrypted.</small></>}
             <label>Reason<textarea name="reason" required maxLength={4000} rows={3}/></label>
             <button className="rvPrimary" disabled={!dest.available||busy||(retention&&!value.preview?.eligible_bytes)}>
               {retention?"Confirm removal":"Create backup"}</button>
@@ -101,7 +101,8 @@ function Desk({period,tab}:View){
           </>:<>
             {!value.bundles.length&&<p>No verified copies yet.</p>}
             {value.bundles.map(b=><details key={b.id}>
-              <summary>{stamp(b.cutoff_at)} · {b.source}</summary>
+              <summary>{stamp(b.cutoff_at)} · {b.format_version===2?"Encrypted":"Legacy · unencrypted"}</summary>
+              <small>Source · {b.source}</small>
               <small>Manifest reference</small><code>{b.manifest_ref}</code>
               <small>SHA-256</small><code>{b.manifest_digest}</code>
             </details>)}

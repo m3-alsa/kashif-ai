@@ -3,7 +3,6 @@ from contextlib import contextmanager
 import os
 import re
 import secrets
-import shutil
 import subprocess
 from time import monotonic, sleep
 
@@ -14,7 +13,8 @@ from django.utils.timezone import now
 from access.mandates import bump
 from access.models import RequestRecord
 from evidence.custody import event
-from .archive import direct, fingerprint, material, TARGET, verify
+from .archive import direct, fingerprint, material, read_member, TARGET, verify
+from .archive_pipe import postgres_stream
 from .backups import directory
 from .models import RestoreAttempt, RestoreCheck, BackupBundle
 
@@ -102,12 +102,12 @@ def recover(job,key):
     data = verify(source,row.bundle.manifest_digest,key)
     if data["ref"]!=str(row.bundle.manifest_ref):
         raise ValueError("Unexpected manifest")
-    check(row,"manifest",True,"Archive signature and content digests match.")
+    check(row,"manifest",True,"Archive authentication and content digests match.")
     valid=True
     with isolated(row.pk) as lab:
-        with (source/"database.dump").open("rb") as stream:
-            local(lab,"pg_restore","--exit-on-error","--no-owner","--no-acl","--single-transaction",
-                  "-U","postgres","-d","postgres",stdin=stream)
+        with postgres_stream(lab,"pg_restore","--exit-on-error","--no-owner","--no-acl",
+                             "--single-transaction","-U","postgres","-d","postgres") as stream:
+            read_member(source,data,key,stream)
         if not data["counts"] or not all(re.fullmatch(r"k_[a-z_0-9]+",t) for t in data["counts"]):
             raise ValueError("Unknown relation")
         counts=" UNION ALL ".join(f"SELECT '{name}',count(*) FROM {name}" for name in data["counts"])
@@ -117,8 +117,6 @@ def recover(job,key):
         check(row,"database",True,"Restored table counts match. PostgreSQL rebuilt the constraints.")
         # No recovery target should carry a usable browser session from the original deployment.
         query(lab,"DELETE FROM django_session")
-        staged = direct(directory()/("lab-"+row.pk.hex))
-        staged.mkdir(mode=0o700)
         # Compare the restored references before exposing even a local offline copy of the files.
         refs = query(lab,"SELECT 'original',id,storage_key,sha256 FROM k_receipt UNION ALL "
                          "SELECT 'working',id,storage_key,sha256 FROM k_working_copy WHERE state='ready' AND removed_at IS NULL UNION ALL "
@@ -130,11 +128,14 @@ def recover(job,key):
             check(row,kind,match,"Versions match the current deployment." if match else "Newer records require reconciliation.")
             valid = valid and match
         if valid:
+            # Recovered plaintext belongs only to the isolated lab, never in the backup tree.
+            staged = direct(directory().parent/"recovery-labs"/row.pk.hex)
+            staged.mkdir(mode=0o700,parents=True)
             for item in data["assets"]:
                 output = material(staged,item["kind"],item["key"])
                 output.parent.mkdir(mode=0o700,exist_ok=True)
-                with material(source,item["kind"],item["key"]).open("rb") as src,output.open("xb") as dest:
-                    shutil.copyfileobj(src,dest)
+                with output.open("xb") as dest:
+                    read_member(source,data,key,dest,item)
                 if fingerprint(output)!=item["sha256"]:
                     raise ValueError("Restored asset mismatch")
         check(row,"assets",valid,"References and restored hashes match." if valid else "Material withheld.")

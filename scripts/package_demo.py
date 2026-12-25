@@ -98,6 +98,7 @@ def stage(folder):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
     copy(ROOT / "tests/OFFLINE.md", "START-HERE.md")
+    copy(ROOT / "tests/ARCHIVES.md", "ARCHIVES.md")
     for action in ("start", "stop"):
         launcher = "@echo off\ncd /d \"%~dp0\"\npython -I -B scripts\\offline.py " + action + "\nif errorlevel 1 pause\n"
         (folder / (action + "-demo.cmd")).write_text(launcher, encoding="ascii", newline="\r\n")

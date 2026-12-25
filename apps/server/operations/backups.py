@@ -93,7 +93,7 @@ def attempt(row):
 
 def bundle(row):
     return dict(id=row.pk,manifest_digest=row.manifest_digest,verified_at=row.verified_at,
-                source=row.source,version=row.version,manifest_ref=row.manifest_ref,cutoff_at=row.cutoff_at)
+                source=row.source,format_version=row.format_version,version=row.version,manifest_ref=row.manifest_ref,cutoff_at=row.cutoff_at)
 
 
 def restoration(row):

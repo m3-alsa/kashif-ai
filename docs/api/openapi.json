@@ -32334,6 +32334,11 @@
               "rediscovered"
             ]
           },
+          "format_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -32354,6 +32359,7 @@
           "manifest_digest",
           "verified_at",
           "source",
+          "format_version",
           "version",
           "manifest_ref",
           "cutoff_at"

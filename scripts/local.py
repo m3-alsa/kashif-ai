@@ -30,6 +30,36 @@ def credentials(name):
     return values
 
 
+def archive_secret(name):
+    """Keep the independent recovery key out of database credentials and delivery files."""
+    if name=="test":
+        return secrets.token_hex(32)
+    from operations.archive import direct
+    root = direct(ROOT/".local"/"recovery-keys"/name)
+    path = direct(root/"archive-v2.key")
+    if not path.exists():
+        archives = direct(ROOT/".local"/name/"archives")
+        if root.exists() or any(archives.glob("*/manifest.enc")):
+            raise RuntimeError("Missing archive key. Restore the authorized recovery key before starting.")
+        root.mkdir(parents=True,mode=0o700)
+        if os.name=="nt":
+            import csv
+            import re
+            system = Path(os.environ["SystemRoot"])/"System32"
+            identity = subprocess.check_output([system/"whoami.exe","/user","/fo","csv","/nh"])
+            sid = next(csv.reader([identity.decode("ascii",errors="replace")]))[-1]
+            if not re.fullmatch(r"S-1-[0-9-]+",sid):
+                raise RuntimeError("Cannot determine the local key owner")
+            # Apply a private ACL only to the newly created directory before writing a key.
+            subprocess.run([system/"icacls.exe",root,"/inheritance:r","/grant:r","*"+sid+":(OI)(CI)F"],
+                           stdout=subprocess.DEVNULL,check=True)
+        with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"wb") as stream:
+            stream.write(secrets.token_bytes(32))
+    if not path.is_file() or path.stat().st_size!=32:
+        raise RuntimeError("Invalid archive key. Recover the original key before continuing.")
+    return path.read_bytes().hex()
+
+
 def provision(db, port, keys):
     """Use the transient bootstrap connection only to grant distinct local roles."""
     import psycopg
@@ -258,7 +288,8 @@ def main():
             # The web process and general worker never receive the archive authentication key.
             private = dict(common,KASHIF_DB_ROLE="migrator",KASHIF_DB_PASSWORD=keys["migrator"],
                 KASHIF_ARCHIVE_DB=docker("ps","-q","db",capture=True).strip(),
-                KASHIF_ARCHIVE_KEY=hmac.digest(keys["admin"].encode(),b"local.archive.v1","sha256").hex())
+                KASHIF_ARCHIVE_KEY=archive_secret(name),
+                KASHIF_LEGACY_ARCHIVE_KEY=hmac.digest(keys["admin"].encode(),b"local.archive.v1","sha256").hex())
         if args.action=="archives":
             subprocess.run([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],
                            env=private,cwd=ROOT,check=True)

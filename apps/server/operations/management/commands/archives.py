@@ -2,7 +2,6 @@
 from datetime import datetime
 import os
 import re
-import shutil
 import subprocess
 from time import sleep
 from uuid import UUID, uuid4
@@ -16,22 +15,18 @@ from evidence.custody import event, vault
 from evidence.models import Receipt, WorkingCopy
 from reviews.models import ReportVersion
 from workflow.models import Job
-from operations.archive import direct, fingerprint, material, next_run, seal, verify
+from operations.archive import (
+    ArchiveKeys, RELEASE, direct, fingerprint, manifest_path, material, next_run, seal, verify,
+)
+from operations.archive_pipe import postgres_stream
+from operations.protection import decrypt, encrypt
 from operations.backups import directory, enqueue, preview
 from operations.models import BackupSchedule, BackupAttempt, BackupBundle, ManifestItem
 
 
-def command(*args,**kwargs):
-    """The launcher supplies the exact local Compose database container ID."""
-    container = os.environ["KASHIF_ARCHIVE_DB"]
-    if not re.fullmatch("[0-9a-f]{64}",container):
-        raise ValueError("Missing archive database")
-    return subprocess.run(["docker","exec","-i","--user","postgres",container,*args],
-                          stderr=subprocess.PIPE,timeout=300,check=True,**kwargs)
-
-
 def key():
-    return bytes.fromhex(os.environ["KASHIF_ARCHIVE_KEY"])
+    return ArchiveKeys(bytes.fromhex(os.environ["KASHIF_ARCHIVE_KEY"]),
+                       bytes.fromhex(os.environ["KASHIF_LEGACY_ARCHIVE_KEY"]))
 
 
 def catalogue():
@@ -46,7 +41,7 @@ def catalogue():
     return result
 
 
-def collect(folder):
+def collect(folder,keys):
     assets = []
     for kind,rows in (("original",Receipt.objects.all()),
                       ("working",WorkingCopy.objects.filter(state="ready",removed_at=None)),
@@ -54,9 +49,11 @@ def collect(folder):
         for ref,storage,digest in rows.values_list("pk","storage_key","sha256").iterator():
             file = material(folder,kind,storage)
             file.parent.mkdir(exist_ok=True,mode=0o700)
-            with vault().path(kind,storage).open("rb") as src,file.open("xb") as dest:
-                shutil.copyfileobj(src,dest)
-            assets.append(dict(kind=kind,ref=str(ref),key=str(storage),sha256=digest,size=file.stat().st_size))
+            with vault().path(kind,storage).open("rb") as src:
+                info = encrypt(src,file,keys.current,kind+"/"+storage.hex)
+            if info["sha256"]!=digest:
+                raise ValueError("Vault member changed")
+            assets.append(dict(kind=kind,ref=str(ref),key=str(storage),**info))
     return assets
 
 
@@ -68,18 +65,22 @@ def export(folder,ref):
         cur.execute("SELECT pg_export_snapshot(),transaction_timestamp()")
         snapshot,cutoff = cur.fetchone()
     db = connection.settings_dict
-    with (folder/"database.dump").open("xb") as stream:
-        command("pg_dump","--format=custom","--no-owner","--no-acl","--snapshot="+snapshot,
-                "-U",db["USER"],"-d",db["NAME"],stdout=stream)
-    with (folder/"database.dump").open("rb") as stream:
-        command("pg_restore","--list",stdin=stream,stdout=subprocess.DEVNULL)
-    return seal(folder,ref,cutoff,collect(folder),catalogue(),key())
+    container = os.environ["KASHIF_ARCHIVE_DB"]
+    keys = key()
+    dump = direct(folder/"database.dump")
+    with postgres_stream(container,"pg_dump","--format=custom","--no-owner","--no-acl",
+                         "--snapshot="+snapshot,"-U",db["USER"],"-d",db["NAME"]) as stream:
+        info = encrypt(stream,dump,keys.current,"database")
+    # Read the entire archive as SQL to a null sink without executing it.
+    with postgres_stream(container,"pg_restore","--file=/dev/null") as stream:
+        decrypt(dump,keys.current,"database",stream)
+    return seal(folder,ref,cutoff,collect(folder,keys),catalogue(),info,keys)
 
 
 def register(data,digest,attempt=None,actor=None):
     ref = UUID(data["ref"])
     row = BackupBundle.objects.create(attempt=attempt,manifest_ref=ref,manifest_digest=digest,storage_key=ref,
-        source="created" if attempt else "rediscovered",format_version=1,schema_release=data["release"],
+        source="created" if attempt else "rediscovered",format_version=2 if data["release"]==RELEASE else 1,schema_release=data["release"],
         cutoff_at=datetime.fromisoformat(data["cutoff"]),verified_at=now(),verified_by=actor)
     items = [ManifestItem(bundle=row,kind="database",original_ref=ref,size_bytes=data["size"],sha256=data["database"])]
     items.extend(ManifestItem(bundle=row,kind=item["kind"],original_ref=UUID(item["ref"]),
@@ -101,7 +102,7 @@ def backup(job):
         digest = export(stage,ref)
         verify(stage,digest,key())
         stage.rename(final)
-    digest = fingerprint(final/"manifest.json")
+    digest = fingerprint(manifest_path(final))
     data = verify(final,digest,key())
     if data["ref"]!=str(ref):
         raise ValueError("Manifest mismatch")
@@ -150,7 +151,8 @@ def remove_verified(row):
         material(folder,asset["kind"],asset["key"]).unlink()
     for kind in {item["kind"] for item in data["assets"]}:
         direct(folder/kind).rmdir()
-    for name in ("database.dump","manifest.json","manifest.mac"):
+    manifests = ("manifest.enc",) if data["release"]==RELEASE else ("manifest.json","manifest.mac")
+    for name in ("database.dump",*manifests):
         direct(folder/name).unlink()
     folder.rmdir()
 

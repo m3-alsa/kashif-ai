@@ -1,4 +1,6 @@
 """Closed-format catalogue for operator-owned, local recovery data."""
+from dataclasses import dataclass
+from io import BytesIO
 from datetime import datetime, time, timedelta, timezone
 from hashlib import sha256
 import hmac
@@ -6,9 +8,19 @@ import json
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from .protection import encrypt, decrypt
+
 DESTINATION = UUID("616ccf90-38a8-420b-9454-936841a1e718")
 TARGET = UUID("02a7c823-17df-4877-898c-2af74efb3e94")
-RELEASE = "kashif-local-1"
+LEGACY = "kashif-local-1"
+RELEASE = "kashif-local-2"
+MAX_MANIFEST = 64 * 1024 * 1024
+
+
+@dataclass(frozen=True, repr=False)
+class ArchiveKeys:
+    current: bytes
+    legacy: bytes
 
 
 def next_run(after, clock, zone, weekday=None):
@@ -49,29 +61,75 @@ def material(folder,kind,key):
     return direct(folder/kind/UUID(str(key)).hex)
 
 
-def seal(folder,ref,cutoff,assets,counts,key):
-    """Sign the canonical manifest using a key retained outside the archive."""
-    dump = folder/"database.dump"
+def seal(folder,ref,cutoff,assets,counts,dump,keys):
+    """Only write encrypted bundles. The catalogue digest identifies ciphertext."""
     manifest = dict(release=RELEASE,ref=str(ref),cutoff=cutoff.isoformat(),assets=assets,
-                    counts=counts,database=fingerprint(dump),size=dump.stat().st_size)
+                    counts=counts,database=dump["sha256"],size=dump["size"])
     data = json.dumps(manifest,sort_keys=True,separators=(",",":")).encode()
-    with (folder/"manifest.json").open("xb") as stream:
-        stream.write(data)
-    with (folder/"manifest.mac").open("xb") as stream:
-        stream.write(hmac.digest(key,data,"sha256"))
-    return sha256(data).hexdigest()
+    path = direct(folder/"manifest.enc")
+    encrypt(BytesIO(data),path,keys.current,"manifest")
+    return fingerprint(path)
 
 
-def verify(folder,digest,key):
-    manifest = direct(folder/"manifest.json").read_bytes()
-    if (sha256(manifest).hexdigest()!=digest or not hmac.compare_digest(
-            direct(folder/"manifest.mac").read_bytes(),hmac.digest(key,manifest,"sha256"))):
+def manifest_path(folder):
+    """Reject mixed formats rather than falling back after a failed authentication."""
+    current = direct(folder/"manifest.enc")
+    legacy = direct(folder/"manifest.json")
+    if current.exists():
+        if legacy.exists() or direct(folder/"manifest.mac").exists():
+            raise ValueError("Ambiguous archive")
+        return current
+    return legacy
+
+
+def read_member(folder,data,keys,output=None,asset=None):
+    """Recheck the content while restoring, including after a previous verification."""
+    if asset is None:
+        path = direct(folder/"database.dump")
+        member = "database"
+        expected = dict(size=data["size"],sha256=data["database"])
+    else:
+        path = material(folder,asset["kind"],asset["key"])
+        member = asset["kind"]+"/"+UUID(asset["key"]).hex
+        expected = dict(size=asset["size"],sha256=asset["sha256"])
+    if data["release"]==RELEASE:
+        info = decrypt(path,keys.current,member,output)
+    elif data["release"]==LEGACY:
+        digest = sha256()
+        size = 0
+        with path.open("rb") as stream:
+            while block:=stream.read(1024*1024):
+                digest.update(block)
+                size += len(block)
+                if output is not None:
+                    output.write(block)
+        info = dict(size=size,sha256=digest.hexdigest())
+    else:
+        raise ValueError("Unsupported archive")
+    if info!=expected:
+        raise ValueError("Archive member mismatch")
+
+
+def verify(folder,digest,keys):
+    path = manifest_path(folder)
+    if path.stat().st_size>MAX_MANIFEST or fingerprint(path)!=digest:
         raise ValueError("Untrusted manifest")
+    if path.name=="manifest.enc":
+        payload = BytesIO()
+        decrypt(path,keys.current,"manifest",payload)
+        manifest = payload.getvalue()
+        version = RELEASE
+    else:
+        manifest = path.read_bytes()
+        mac = direct(folder/"manifest.mac")
+        if mac.stat().st_size!=32 or not hmac.compare_digest(
+                mac.read_bytes(),hmac.digest(keys.legacy,manifest,"sha256")):
+            raise ValueError("Untrusted legacy archive")
+        version = LEGACY
     data = json.loads(manifest)
-    if data["release"]!=RELEASE or fingerprint(folder/"database.dump")!=data["database"]:
-        raise ValueError("Unsupported or corrupt backup")
+    if data["release"]!=version:
+        raise ValueError("Unsupported archive")
+    read_member(folder,data,keys)
     for asset in data["assets"]:
-        file = material(folder,asset["kind"],asset["key"])
-        if file.stat().st_size!=asset["size"] or fingerprint(file)!=asset["sha256"]:
-            raise ValueError("Asset mismatch")
+        read_member(folder,data,keys,asset=asset)
     return data
