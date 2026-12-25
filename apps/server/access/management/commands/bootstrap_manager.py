@@ -10,7 +10,13 @@ from access.services import bootstrap
 class Command(BaseCommand):
     help = "Initialize the first manager without echoing credentials."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--if-empty", action="store_true", help="Skip an already initialized demo.")
+
     def handle(self, **options):
+        from access.models import Account
+        if options["if_empty"] and Account.objects.exists():
+            return
         if not sys.stdin.isatty():
             raise CommandError("Run in a local interactive terminal.")
         login = input("Login: ").strip()

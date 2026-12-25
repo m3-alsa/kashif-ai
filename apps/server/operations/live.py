@@ -35,7 +35,8 @@ def key_from(scope):
     local,_,port = host.partition(":")
     if local not in ("127.0.0.1","localhost") or one(b"origin")!=scheme+"://"+host:
         return None
-    if not port.isdecimal() or (settings.ENVIRONMENT!="test" and port not in ("4174","5174","8011")):
+    allowed = ("8012",) if settings.ENVIRONMENT == "demo" else ("4174", "5174", "8011")
+    if not port.isdecimal() or (settings.ENVIRONMENT != "test" and port not in allowed):
         return None
     return parse_cookie(one(b"cookie")).get(settings.SESSION_COOKIE_NAME)
 

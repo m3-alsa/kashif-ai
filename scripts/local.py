@@ -1,6 +1,7 @@
 """Manage dedicated local databases. Test clusters live only for one verification."""
 import argparse
 import hmac
+import time
 import json
 import os
 from pathlib import Path
@@ -54,17 +55,102 @@ def provision(db, port, keys):
         print("PostgreSQL", conn.info.server_version, "database", db, flush=True)
 
 
+def supervised_demo(frontend, worker, archive, checking):
+    """Keep the console and both restricted workers together for the life of this terminal."""
+    import socket
+    from urllib.request import ProxyHandler, build_opener
+
+    url = "http://127.0.0.1:8012"
+    opener = build_opener(ProxyHandler({}))
+    processes = []
+
+    def worker_ready():
+        # A live child can still be retrying the broker. Wait for a measurement from this run.
+        import psycopg
+        with psycopg.connect(host="127.0.0.1", port=frontend["KASHIF_DB_PORT"], dbname="kashif_demo",
+                             user="kashif_demo_runtime", password=frontend["KASHIF_DB_PASSWORD"],
+                             connect_timeout=5, sslmode="disable") as connection:
+            return connection.execute(
+                "SELECT EXISTS(SELECT 1 FROM k_health_measurement m JOIN k_component c "
+                "ON c.id = m.component_id WHERE c.code = 'foundation.samples' AND m.measured_at >= to_timestamp(%s))",
+                (started,)).fetchone()[0]
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 8012))
+    try:
+        started = time.time()
+        for env, command in (
+            (frontend, ["serve.py"]),
+            (worker, ["manage.py", "samples"]),
+            (archive, ["manage.py", "archives"]),
+        ):
+            processes.append(subprocess.Popen(
+                [sys.executable, "-B", str(SERVER / command[0]), *command[1:]], env=env, cwd=ROOT))
+        heartbeat = ROOT / ".local/demo/archives/.service"
+        until = time.monotonic() + 60
+        while time.monotonic() < until:
+            if any(p.poll() is not None for p in processes):
+                raise RuntimeError("Demo service stopped early")
+            if heartbeat.exists() and heartbeat.stat().st_mtime >= started:
+                try:
+                    with opener.open(url + "/health/ready/", timeout=2) as response:
+                        if json.load(response).get("ready") is True and worker_ready():
+                            break
+                except OSError:
+                    pass
+            time.sleep(.5)
+        else:
+            raise RuntimeError("The console, sample worker or archive service did not become ready")
+        if checking:
+            from html.parser import HTMLParser
+
+            class Assets(HTMLParser):
+                def handle_starttag(self, tag, attrs):
+                    if tag in ("link", "script"):
+                        ref = dict(attrs).get("src" if tag == "script" else "href", "")
+                        if not ref.startswith(("/assets/", "/favicon.ico")):
+                            raise RuntimeError("Non-local asset")
+                        expected = (ROOT / "apps/web/dist" / ref.lstrip("/")).read_bytes()
+                        with opener.open(url + ref, timeout=5) as asset:
+                            if not expected or asset.read(len(expected) + 1) != expected:
+                                raise RuntimeError("Missing or incomplete console asset: " + ref)
+
+            with opener.open(url + "/composer?task=new", timeout=5) as page:
+                shell = page.read().decode()
+                if "/assets/" not in shell:
+                    raise RuntimeError("Missing console")
+                Assets().feed(shell)
+            print("Standalone demo, database, deep link, assets, worker measurement and archive heartbeat OK", flush=True)
+            return
+        print("Open " + url + "/  |  Ctrl+C to end this demo session.", flush=True)
+        while all(p.poll() is None for p in processes):
+            time.sleep(1)
+        raise RuntimeError("A demo service stopped unexpectedly")
+    except KeyboardInterrupt:
+        if checking:
+            raise
+    finally:
+        for process in processes:
+            if process.poll() is None:
+                process.terminate()
+        for process in processes:
+            process.wait(timeout=15)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("environment", choices=ENVIRONMENTS)
     modes = ("archives", "submit", "worker", "publisher", "status", "samples")
-    parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", *modes])
+    parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", "launch", "demo-check", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
     parser.add_argument("--ui-only", action="store_true",
                         help="Skip the reversible schema rehearsal during isolated browser iterations")
     parser.add_argument("--archive-only",action="store_true",help="Test backup and recovery on a disposable deployment")
     args = parser.parse_args()
+    launching = args.action in ("launch", "demo-check")
+    if launching and args.environment != "demo":
+        parser.error("The standalone console only runs in demo")
     if args.archive_only and (args.action!="verify" or args.browser):
         parser.error("--archive-only is exclusive to test verify")
     if args.ui_only and not args.browser:
@@ -84,7 +170,13 @@ def main():
         parser.error("A local Docker engine is required")
     project = "kashif-" + name + ("-" + secrets.token_hex(8) if test else "")
     db = "kashif_" + name
+    if name == "demo" and args.action == "stop" and not (ROOT / ".local/demo.json").exists():
+        parser.error("No demo has been initialized in this folder")
     keys = credentials(name)
+    # A second unpacked delivery must never adopt another demo's database or evidence directory.
+    bundled = name == "demo" and (ROOT / "infrastructure/compose.offline.yaml").is_file()
+    if bundled:
+        project += "-" + hmac.digest(keys["admin"].encode(), b"demo.project", "sha256").hex()[:16]
     # Domain-separated keys keep existing D01.1 secrets and volumes compatible.
     for purpose in ("worker", "broker"):
         keys[purpose] = hmac.digest(keys["admin"].encode(), ("foundation:" + purpose).encode(),
@@ -92,6 +184,8 @@ def main():
     overlay = "test" if test else "persistent"
     compose = ["docker", "compose", "--project-name", project, "-f", "infrastructure/compose.yaml",
                "-f", f"infrastructure/compose.{overlay}.yaml"]
+    if bundled:
+        compose.extend(["-f", "infrastructure/compose.offline.yaml"])
     # Do not inherit an unrelated DSN, project override or PostgreSQL service file.
     base = {k: v for k, v in os.environ.items()
             if not k.startswith(("KASHIF_", "PG", "COMPOSE_", "DJANGO_"))}
@@ -160,7 +254,7 @@ def main():
         def manage(*args):
             run("migrator", SERVER / "manage.py", *args)
 
-        if args.action=="archives" or args.archive_only:
+        if args.action=="archives" or args.archive_only or launching:
             # The web process and general worker never receive the archive authentication key.
             private = dict(common,KASHIF_DB_ROLE="migrator",KASHIF_DB_PASSWORD=keys["migrator"],
                 KASHIF_ARCHIVE_DB=docker("ps","-q","db",capture=True).strip(),
@@ -333,6 +427,15 @@ def main():
             conn.execute(sql.SQL(
                 "GRANT SELECT, INSERT ON k_effect, k_job_event, k_audit_event, "
                 "k_health_measurement TO {}").format(worker))
+        if launching:
+            checking = args.action == "demo-check"
+            if not checking:
+                run("runtime", SERVER / "manage.py", "bootstrap_manager", "--if-empty")
+            # Only the archive process can authenticate snapshots. The web role cannot read this key.
+            frontend = dict(common, KASHIF_DB_ROLE="runtime", KASHIF_DB_PASSWORD=keys["runtime"])
+            worker = dict(common, KASHIF_DB_ROLE="worker", KASHIF_DB_PASSWORD=keys["worker"], **broker_settings())
+            supervised_demo(frontend, worker, private, checking)
+            return
         if args.archive_only:
             with subprocess.Popen([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],env=private,cwd=ROOT) as process:
                 try:

@@ -1,7 +1,8 @@
 """Local foundation probe. No user data or database identifiers are returned."""
+from django.conf import settings
 from django.db import connection
 from django.http import JsonResponse
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.views.decorators.http import require_GET
 
 
@@ -19,3 +20,7 @@ urlpatterns = [
     path("api/v1/", include("knowledge.api.urls")),
     path("api/v1/", include("evidence.urls")),
 ]
+
+if settings.ENVIRONMENT == "demo":
+    from .demo_web import console
+    urlpatterns.append(re_path(r"^(?P<resource>.*)$", console))

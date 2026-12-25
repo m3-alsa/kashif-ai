@@ -27,6 +27,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
 }
+# Browsers share cookies across loopback ports. Keep the demo independent of development.
+if ENVIRONMENT == "demo":
+    SESSION_COOKIE_NAME = "kashif_demo_session"
+    CSRF_COOKIE_NAME = "kashif_demo_csrf"
 SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SECURE = True

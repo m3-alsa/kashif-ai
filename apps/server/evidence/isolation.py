@@ -1,5 +1,6 @@
 """Start a short-lived offline reader with only the bundled program mounted."""
 import json
+import os
 from pathlib import Path
 import subprocess
 from uuid import uuid4
@@ -43,7 +44,7 @@ def run(source, data, options):
             "--security-opt=no-new-privileges", "--pids-limit=12", "--memory=192m",
             "--memory-swap=192m", "--cpus=1", "--ulimit=cpu=10:12", "--log-driver=none",
             "--mount", f"type=bind,source={Path(__file__).with_name('reader.py').resolve()},target=/reader.py,readonly",
-            IMAGE, "python", "-I", "-B", "/reader.py", source]
+            IMAGE.split("@")[1] if os.getenv("KASHIF_ENV") == "demo" else IMAGE, "python", "-I", "-B", "/reader.py", source]
     try:
         response = subprocess.run(args, input=json.dumps(options).encode()+b"\n"+data, timeout=40,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)

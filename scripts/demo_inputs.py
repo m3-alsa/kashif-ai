@@ -18,7 +18,7 @@ FILES = {
 }
 
 
-def archive():
+def archive(*, demo=False):
     """Use deliberately synthetic KEV keys so test data is easy to identify."""
     header = "cveID,product,dateAdded,dueDate,vulnerabilityName\r\n"
     rows = [f"CVE-2099-{i},Demo Office,2026-01-02,2026-03-01,Synthetic review {i}\r\n"
@@ -35,6 +35,8 @@ def archive():
            "reviewer/example.txt":b"Summary\nThis exercise covers a synthetic office inventory. "
                b"Unverified records require manual follow-up.\n\nRecommendation\n"
                b"Confirm the account owner and document the approval date.\n"}
+    if demo:
+        kit["START-HERE.md"] = kit["START-HERE.md"].replace(b"127.0.0.1:4174", b"127.0.0.1:8012")
     kit.update({path: data for path, data in reader_files().items() if path.startswith("profiles/")})
     for name,fixture in FILES.items():
         kit["analyst/"+name] = (FIXTURES/fixture).read_bytes().replace(b"\r\n",b"\n")
