@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {ArrowLeft,Copy,Download,FileCheck2,FolderOpen,Plus,RefreshCw,Upload} from "lucide-react";
@@ -42,6 +43,7 @@ export function Files({session}:{session:Session}){
 }
 
 function EvidenceWorkspace({session}:{session:Session}){
+  const t=useText();
   const [params,go]=useSearchParams();
   const id=params.get("case")??"",period=params.get("period")??"",b=params.get("batch"),r=params.get("receipt");
   const analyst=session.user.role==="analyst";
@@ -94,9 +96,9 @@ function EvidenceWorkspace({session}:{session:Session}){
     }catch{say("Download blocked. Check access and file integrity.");}
     finally{wait(false);refresh();}
   }
-  if(error)return <section className="box"><p role="alert">Evidence unavailable. Check the assignment or reopen the engagement.</p>
-    <Link to="/engagements">Return to engagements</Link></section>;
-  if(!snapshot)return <p role="status">Loading evidence…</p>;
+  if(error)return <section className="box"><p role="alert">{t("Evidence unavailable. Check the assignment or reopen the engagement.")}</p>
+    <Link to="/engagements">{t("Return to engagements")}</Link></section>;
+  if(!snapshot)return <p role="status">{t("Loading evidence…")}</p>;
   const {engagement:e,batches,batch,rows,receipt,checks}=snapshot;
   const parent="/engagements?case="+id+(session.user.role==="manager"?"&client="+e.client_id:"&period="+period);
   const url=(batch:string,receipt?:string)=>"?case="+id+"&period="+period+"&batch="+batch+(receipt?"&receipt="+receipt:"");
@@ -104,47 +106,47 @@ function EvidenceWorkspace({session}:{session:Session}){
   const original=checks.find(x=>x.copy_kind==="original");
   return <section className="evidence" data-evidence>
     <Link to={parent}><ArrowLeft/> {e.client_name} / {e.name}</Link>
-    <div className="fileBar"><h1>Evidence files</h1><div>
-      <button onClick={refresh}><RefreshCw/> Refresh</button>
-      {analyst&&<button data-batch-new disabled={reading||!selected} onClick={()=>show({mode:"batch",source:snapshot})}><Plus/> New batch</button>}
+    <div className="fileBar"><h1>{t("Evidence files")}</h1><div>
+      <button onClick={refresh}><RefreshCw/> {t("Refresh")}</button>
+      {analyst&&<button data-batch-new disabled={reading||!selected} onClick={()=>show({mode:"batch",source:snapshot})}><Plus/> {t("New batch")}</button>}
       {analyst&&<button className="primary" data-upload disabled={reading||!selected}
         onClick={()=>show({mode:batch?"upload":"batch",source:snapshot,uploadNext:!batch})}>
-        <Upload/> Upload results</button>}
+        <Upload/> {t("Upload results")}</button>}
     </div></div>
-    {analyst&&!receipt&&<p>Upload Nmap XML or Nuclei JSONL for analysis. CSV is stored as evidence only.
-      {batch?<span> Selected batch: <strong>{batch.reference}</strong></span>:" First, give these files a batch name and source."}</p>}
-    {note&&<p role="status">{note}</p>}
+    {analyst&&!receipt&&<p>{t("Upload Nmap XML or Nuclei JSONL for analysis. CSV is stored as evidence only.")}
+      {batch?<span> {t("Selected batch:")} <strong>{batch.reference}</strong></span>:t("First, give these files a batch name and source.")}</p>}
+    {note&&<p role="status">{t(note)}</p>}
     {selected&&receipt&&<Readings key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}
       original={original?.outcome==="verified"} verified={checks.some(x=>x.copy_kind==="working"&&x.outcome==="verified")}
       copying={!!job} lock={lockReading} refresh={refresh}/>}
     <div className="fileLayout">
-      <aside className="box"><h2>Batches · {batches.length}</h2>
+      <aside className="box"><h2>{t("Batches ·")} {batches.length}</h2>
         {batches.map(x=><Link key={x.id} to={url(x.id)} aria-current={x.id===batch?.id?"page":undefined}>
           <FolderOpen/><span><strong>{x.reference}</strong><small>{x.source}</small></span></Link>)}
-        {!batch&&<p>No batches yet.</p>}</aside>
+        {!batch&&<p>{t("No batches yet.")}</p>}</aside>
       <div className="fileBody">
-      {!batch?<section className="box"><h2>Collect evidence</h2><p>{analyst?"Choose Upload results to create your first batch and select a file. You can add more files to the same batch.":"No evidence has been deposited."}</p></section>:
+      {!batch?<section className="box"><h2>{t("Collect evidence")}</h2><p>{analyst?t("Choose Upload results to create your first batch and select a file. You can add more files to the same batch."):t("No evidence has been deposited.")}</p></section>:
         <section className="box">
-          <div className="fileBar"><h2>{batch.reference} · {rows.length} receipts</h2><small>Coverage · {batch.completeness}</small></div>
-          <p>Observed {batch.observed_at?date(batch.observed_at):"time unknown · "+batch.missing_reason}</p>
-          {rows.length?<div className="fileTable" tabIndex={0}><table><thead><tr><th>Receipt / original</th><th>Received</th><th>Bytes</th><th>SHA-256</th></tr></thead>
+          <div className="fileBar"><h2>{batch.reference} · {rows.length} {t("receipts")}</h2><small>{t("Coverage ·")} {batch.completeness}</small></div>
+          <p>{t("Observed")} {batch.observed_at?date(batch.observed_at):"time unknown · "+batch.missing_reason}</p>
+          {rows.length?<div className="fileTable" tabIndex={0}><table><thead><tr><th>{t("Receipt / original")}</th><th>{t("Received")}</th><th>{t("Bytes")}</th><th>SHA-256</th></tr></thead>
             <tbody>{rows.map(x=><tr key={x.id} data-receipt={x.number} className={receipt?.id===x.id?"chosen":""}>
             <td><Link to={url(batch.id,x.id)}>#{x.number} · <bdi>{x.original_name}</bdi></Link></td>
             <td>{date(x.received_at)}</td><td>{x.size_bytes.toLocaleString()}</td><td><code>{x.sha256.slice(0,12)}…</code></td>
-            </tr>)}</tbody></table></div>:<p>This batch has no originals yet.</p>}
+            </tr>)}</tbody></table></div>:<p>{t("This batch has no originals yet.")}</p>}
         </section>}
       {receipt&&<section className="box" data-selected={receipt.number}>
-        <div className="fileBar"><h2><FileCheck2/> Receipt #{receipt.number}</h2>
-        <div><button data-download disabled={busy} onClick={()=>download(receipt)}><Download/> Download original</button>
-        {analyst&&<button data-copy disabled={!!job||reading||!selected} onClick={()=>show({mode:"copy",source:snapshot})}><Copy/> Prepare copy</button>}</div></div>
+        <div className="fileBar"><h2><FileCheck2/> {t("Receipt #")}{receipt.number}</h2>
+        <div><button data-download disabled={busy} onClick={()=>download(receipt)}><Download/> {t("Download original")}</button>
+        {analyst&&<button data-copy disabled={!!job||reading||!selected} onClick={()=>show({mode:"copy",source:snapshot})}><Copy/> {t("Prepare copy")}</button>}</div></div>
         <div className="fileHash"><strong><bdi>{receipt.original_name}</bdi></strong> · {receipt.media_type}
           <code>SHA-256 · {receipt.sha256}</code></div>
-        <h3>Latest integrity checks</h3>
-        {original&&original.outcome!=="verified"&&<p role="alert">Original unavailable. Verification is required before use.</p>}
+        <h3>{t("Latest integrity checks")}</h3>
+        {original&&original.outcome!=="verified"&&<p role="alert">{t("Original unavailable. Verification is required before use.")}</p>}
         {[...checks].sort((a,b)=>(a.ordinal??0)-(b.ordinal??0)).map(x=>
-          <div className="fileCheck" key={x.ordinal??"original"} data-outcome={x.outcome}>
-            <strong>{x.ordinal?"Working copy #"+x.ordinal:"Original"}</strong>
-            <span>{x.outcome}</span><small>{x.reason?.replaceAll("_"," ")} {date(x.checked_at)}</small>
+          <div className="fileCheck" key={x.ordinal??"original"} data-outcome={t(x.outcome)}>
+            <strong>{x.ordinal?"Working copy #"+x.ordinal:t("Original")}</strong>
+            <span>{t(x.outcome)}</span><small>{x.reason?.replaceAll("_"," ")} {date(x.checked_at)}</small>
           </div>)}
       </section>}
       </div>

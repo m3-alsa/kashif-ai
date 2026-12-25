@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Play} from "lucide-react";
 import type {Accepted,Job,Profile,Reader,Reading,Receipt} from "../../../../../docs/api/contracts";
@@ -21,6 +22,7 @@ async function available(source:Source,size:number){
 /** Pin the chosen revision, receipt and both request keys across a lost response.
  * The worker verifies the copy before reading. Applying results is a separate human decision. */
 export function ReadAction({receipt,source,period,row,verified,blocked,queued,refresh,lock,revision}:Props){
+  const t=useText();
   const [profiles,offer]=useState<Choice[]>(),[choice,choose]=useState(""),[reason,note]=useState("");
   const [status,say]=useState(""),[error,fail]=useState(""),[attempt,reload]=useState(0);
   const [intent,keep]=useState<Intent>();
@@ -100,23 +102,23 @@ export function ReadAction({receipt,source,period,row,verified,blocked,queued,re
   const info=sources[source];
   return <div className="readAction">
     {profiles?.length?<div className="readForm">
-      <label>{info.name} · {info.format} reader<select data-profile-choice="" disabled={!!intent||!!status}
+      <label>{info.name} · {info.format} {t("reader")}<select data-profile-choice="" disabled={!!intent||!!status}
         value={choice} onChange={e=>choose(e.target.value)}>
-        <option value="">Choose a published reader</option>
+        <option value="">{t("Choose a published reader")}</option>
         {profiles.map(({name,profile:p})=>{
           const sections=p.defaults.find(item=>item.key==="sections")?.value;
-          return <option key={p.id} value={p.id}>{name} · r{p.revision}{sections?" · "+label(sections):""} · {p.reader_release}</option>;
+          return <option key={p.id} value={p.id}>{name} · r{p.revision}{sections?" · "+t(label(sections)):""} · {p.reader_release}</option>;
         })}
       </select></label>
-      <label>Reason<input data-read-reason="" placeholder="Why read this file?" maxLength={4000}
+      <label>{t("Reason")}<input data-read-reason="" placeholder={t("Why read this file?")} maxLength={4000}
         disabled={!!intent||!!status} value={reason} onChange={e=>note(e.target.value)}/></label>
       <button data-start-reading="" className="primary" disabled={blocked||!selected||!reason.trim()||!!status} onClick={start}>
-        <Play/> {intent?"Resume request":!verified?"Prepare & read":row?.input_id?"Read independently":row?"Read again":"Read file"}
+        <Play/> {intent?t("Resume request"):!verified?t("Prepare & read"):row?.input_id?t("Read independently"):row?t("Read again"):t("Read file")}
       </button>
-      <small role="status">{status||(verified?"Verified copy ready.":"A working copy will be verified first.")} Review and apply the results separately.</small>
-    </div>:profiles?<p>No published {info.name} reader fits this file. Ask a manager to check the reader and size limit in File readers.</p>:
-      !error&&<p role="status">Checking published readers…</p>}
-    {error&&<p role="alert">{error}</p>}
-    {!profiles?.length&&(error||profiles)&&<button onClick={()=>{fail("");offer(undefined);reload(n=>n+1);}}>Check readers again</button>}
+      <small role="status">{t(status||(verified?"Verified copy ready.":"A working copy will be verified first."))} {t("Review and apply the results separately.")}</small>
+    </div>:profiles?<p>{t("No published")} {info.name} {t("reader fits this file. Ask a manager to check the reader and size limit in File readers.")}</p>:
+      !error&&<p role="status">{t("Checking published readers…")}</p>}
+    {error&&<p role="alert">{t(error)}</p>}
+    {!profiles?.length&&(error||profiles)&&<button onClick={()=>{fail("");offer(undefined);reload(n=>n+1);}}>{t("Check readers again")}</button>}
   </div>;
 }

@@ -120,6 +120,11 @@ async function run(){
     assert.equal(await page.$eval("[data-start-reading]",el=>el.disabled),true);
     await page.type("[data-read-reason]","Check saved inventory");
     await wait("[data-start-reading]:enabled");
+    await page.select(".appBar [data-language]","ar");
+    assert.equal(await page.$eval("[data-read-reason]",el=>el.value),"Check saved inventory");
+    assert.equal(await page.$eval("[data-profile-choice]",el=>el.value),"v-nmap");
+    assert.match(await page.$eval("[data-start-reading]",el=>el.textContent),/تجهيز/);
+    await page.select(".appBar [data-language]","en");
     assert.match(await page.$eval("[data-start-reading]",el=>el.textContent),/Prepare.*read/);
     multiple=true;
     await click("[data-readings] .fileBar button");
@@ -173,6 +178,13 @@ async function run(){
     assert.match(await page.$eval(".readDecision",el=>el.innerText),/28,800/);
     assert.ok(await inView(),"decision remains available while inspecting an expanded host");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await page.select(".appBar [data-language]","ar");
+    await wait("html[dir=rtl] [data-comparison]");
+    assert.match(await page.$eval("[data-apply]",el=>el.textContent),/اعتماد القراءة/);
+    assert.equal(await page.$eval("[data-change-search]",el=>el.value),"fleet-600");
+    assert.ok(await inView(),"Arabic decision should remain visible");
+    assert.match(await page.$eval(".readDecision",el=>el.innerText),/28,800/);
+    await page.select(".appBar [data-language]","en");
     await click("[data-close-comparison]");
     await click("[data-reread]");
     await wait("[data-profile-choice]");
