@@ -7,7 +7,7 @@
 .cBar .cBadge {border-radius:7px; padding:7px 11px; background:#daeffa; color:#075c80; font-weight:600; gap:7px}
 .cScope {background:#123457; color:#daeaf9; font-size:.86rem; flex-wrap:wrap; border-radius:10px; padding:14px 18px; gap:10px 25px}
 .cScope strong {color:white; font-size:.97rem}
-.cScope span:last-child {margin-left:auto}
+.cScope span:last-child {margin-inline-start:auto}
 .cTask {padding:14px; border:1px solid var(--rule); border-radius:10px}
 .cTask:hover {background:var(--hover)}
 .cTask span {font-size:.9rem; color:var(--copy)}
@@ -26,8 +26,9 @@
 .cAdd button {min-height:44px; padding:0 8px; background:var(--hover); color:#066493; border-color:#b7d9ed}
 .cList,.cPanel {gap:15px; padding:20px}
 .cRow {border:1px solid var(--control); border-radius:10px; padding:10px; gap:6px}
-.cRow.chosen {background:#eff9ff; border-color:#197eb1; box-shadow:inset 3px 0 #197eb1}
-.cPick {flex:1; text-align:left; justify-content:flex-start; background:transparent; border:0; white-space:normal; padding:3px; color:var(--ink); gap:11px}
+.composer:dir(rtl) .cRow.chosen {box-shadow:inset -3px 0 #316997}
+.cRow.chosen {background:#edf6fc; border-color:#316997; box-shadow:inset 3px 0 #316997}
+.cPick {flex:1; text-align:start; justify-content:flex-start; background:transparent; border:0; white-space:normal; padding:3px; color:var(--ink); gap:11px}
 .cPick strong {font-size:.98rem}
 .cIndex {border-radius:8px; font-size:.86rem; padding:9px; background:#edf1f7; font-variant-numeric:tabular-nums}
 .chosen .cIndex {color:white; background:var(--accent)}
@@ -35,7 +36,7 @@
 .cPick small+small {color:var(--muted)}
 .cPick svg,.cRule svg {width:15px; height:15px}
 .composer .cWarn {color:#935514}
-.cTools {gap:3px; margin-left:auto}
+.cTools {gap:3px; margin-inline-start:auto}
 .cTools button {width:34px; min-height:34px; padding:0; border-color:transparent; background:transparent}
 .cTools button:last-child {color:#983b4b}
 .cSettings {display:grid; gap:12px; background:var(--soft); padding:15px; border-radius:10px}
@@ -69,14 +70,14 @@
   .appFrame:not(.appCompact) #app-main:has([data-composer])>.caseTabs{display:none}
   .composer:not([hidden]):has([data-composer]){min-height:0;flex:1;display:flex;flex-direction:column;gap:9px}
   .composer:has([data-composer])>.cBack{display:none}
-  .composer:has([data-composer]) h1{font-size:1.35rem;margin-right:auto}
-  .composer:has([data-composer]) .cReturn{display:flex;gap:5px;align-items:center;border-right:1px solid #cbd5e0;padding-right:12px}
+  .composer:has([data-composer]) h1{font-size:1.35rem;margin-inline-end:auto}
+  .composer:has([data-composer]) .cReturn{display:flex;gap:5px;align-items:center;border-inline-end:1px solid #cbd5e0;padding-inline-end:12px}
   .composer:has([data-composer]) .cScope{font-size:.79rem;padding:9px 14px;gap:5px 18px;border-radius:7px}
   .console .composer form[data-composer]{flex:1;min-height:0;display:flex;flex-direction:column;gap:9px}
   .console .composer form[data-composer] .box{padding:10px 14px;gap:10px}
   .console .composer form[data-composer] label{font-size:.82rem;gap:4px}
   .console .composer form[data-composer] :is(input:not([type=checkbox]),select,button){min-height:33px;padding:6px 9px;font-size:.86rem;margin-top:0}
-  .console .composer form[data-composer] .cMode{grid-template-columns:172px 1fr}
+  .console .composer form[data-composer] .cMode{grid-template-columns:minmax(222px,24%) minmax(0,1fr)}
   .console .composer .cLayout{min-height:185px;flex:1;align-items:stretch;gap:12px;grid-template-columns:minmax(360px,.84fr) minmax(0,1.16fr)}
   .composer .cLayout>.box{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;align-content:start}
   .composer .cList .cRow{padding:5px 8px}

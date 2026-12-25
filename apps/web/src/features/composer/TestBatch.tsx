@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useRef,useState} from "react";
 import type {Batch,Receipt,Engagement} from "../../../../../docs/api/contracts";
 import {api,Fault,explain} from "../access/api";
@@ -12,6 +13,7 @@ type Deposit={batch?:Batch;batchKey:string;key:string;receipts:EvidenceFile[]};
 
 /** Each explicit attempt keeps its keys until acknowledged, including after a partial upload. */
 export function TestBatch({job,sources,locked,lock,attach,denied}:Props){
+  const t=useText();
   const modal=useRef<HTMLDialogElement>(null);
   const attempt=useRef<Deposit|undefined>(undefined);
   const [busy,wait]=useState(false),[notice,say]=useState("");
@@ -45,18 +47,17 @@ export function TestBatch({job,sources,locked,lock,attach,denied}:Props){
     }finally{wait(false);lock(false);}
   }
   return <>
-    <button type="button" data-test-files disabled={locked} onClick={()=>modal.current?.showModal()}>Link test files</button>
+    <button type="button" data-test-files disabled={locked} onClick={()=>modal.current?.showModal()}>{t("Link test files")}</button>
     <dialog ref={modal} onCancel={e=>{if(busy)e.preventDefault();}}>
-      <h2>Deposit test evidence</h2>
+      <h2>{t("Deposit test evidence")}</h2>
       <p><bdi>{job.client_name} / {job.name} · {job.reference}</bdi></p>
-      <p>This saves {sources.map(s=>"office."+packages[s].format).join(" and ")} in a new batch. Each reader reuses its own file.
-        These originals remain in Evidence even if you leave the draft. Results can appear in reports.</p>
-      <p>Use only in a dedicated test engagement. For a simulation without deposits, choose Use training samples.</p>
+      <p>{t("This saves")} {sources.map(s=>"office."+packages[s].format).join(" and ")} {t("in a new batch. Each reader reuses its own file. These originals remain in Evidence even if you leave the draft. Results can appear in reports.")}</p>
+      <p>{t("Use only in a dedicated test engagement. For a simulation without deposits, choose Use training samples.")}</p>
       {notice&&<p role="status">{notice}</p>}
       <div className="cBar">
-        <button type="button" disabled={busy} onClick={()=>modal.current?.close()}>Close</button>
+        <button type="button" disabled={busy} onClick={()=>modal.current?.close()}>{t("Close")}</button>
         <button type="button" disabled={locked||busy} data-accept-files className="primary" onClick={deposit}>
-          {attempt.current?"Retry deposit":"Deposit in this test engagement"}</button>
+          {attempt.current?t("Retry deposit"):t("Deposit in this test engagement")}</button>
       </div>
     </dialog>
   </>;

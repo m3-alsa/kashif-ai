@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useState,type ComponentProps} from "react";
 import {Link} from "react-router";
 import type {Batch,Engagement,Integrity,Job,ReceiptPage} from "../../../../../docs/api/contracts";
@@ -19,32 +20,34 @@ function deniedAccess(error:unknown){
 }
 
 export function EvidenceInput(props:Props){
+  const t=useText();
   const {job,file,locked,attach,remember,source}=props;
   const [open,browse]=useState(false);
   function link(file:EvidenceFile){
     remember(file);attach(file.id);browse(false);
   }
   return <div className="evSource">
-    <div className="cBar"><strong>Primary input · {sources[source].format}</strong>
+    <div className="cBar"><strong>{t("Primary input ·")} {sources[source].format}</strong>
       {!locked&&<button type="button" data-browse-receipts aria-expanded={open} onClick={()=>browse(!open)}>
-        {open?"Close picker":file?"Change file":"Upload "+sources[source].format+" or choose existing"}</button>}</div>
+        {open?t("Close picker"):file?t("Change file"):"Upload "+sources[source].format+" or choose existing"}</button>}</div>
     {open&&<Picker {...props} link={link}/>}
     {file?<div className="evSource" data-linked-receipt={file.id}>
       <strong>{file.batch.reference} · #{file.number} · <bdi>{file.original_name}</bdi></strong>
-      <span>Coverage · {file.batch.completeness} · Observed {file.batch.observed_at?new Date(file.batch.observed_at).toLocaleString("en-GB"):"unknown"}</span>
-      <span>Received {new Date(file.received_at).toLocaleString("en-GB")} · {file.size_bytes.toLocaleString()} bytes · SHA-256 {file.sha256.slice(0,12)}…</span>
+      <span>{t("Coverage ·")} {t(file.batch.completeness||"unknown")} {t("· Observed")} {file.batch.observed_at?displayTime(file.batch.observed_at,t("unknown")):t("unknown")}</span>
+      <span>{t("Received")} {displayTime(file.received_at,t("unknown"))} · {file.size_bytes.toLocaleString()} {t("bytes · SHA-256")} {file.sha256.slice(0,12)}…</span>
       <CopyStatus key={file.id} {...props} file={file}/>
       <div className="cBar">
         <Link to={"/files?case="+job.id+"&period="+job.period_id+"&batch="+file.batch_id+"&receipt="+file.id}>
-          Inspect receipt and checks</Link>
-        {!locked&&<button type="button" onClick={()=>attach()}>Clear input</button>}
+          {t("Inspect receipt and checks")}</Link>
+        {!locked&&<button type="button" onClick={()=>attach()}>{t("Clear input")}</button>}
       </div>
-    </div>:<span>Link an original and verify its working copy to process this operation.</span>}
+    </div>:<span>{t("Link an original and verify its working copy to process this operation.")}</span>}
   </div>;
 }
 
 // Fetch only the selected batch's receipts. Changing source or row discards the transient picker.
 function Picker({job,source,file,show,denied,link,locked}:Props&{link:(file:EvidenceFile)=>void}){
+  const t=useText();
   const [batches,set]=useState<Batch[]>(),[id,pick]=useState(file?.batch_id);
   const [error,fail]=useState(false);
   const period=job.period_id;
@@ -55,20 +58,20 @@ function Picker({job,source,file,show,denied,link,locked}:Props&{link:(file:Evid
       .catch(e=>{if(!stale){if(deniedAccess(e))denied();else fail(true);}});
     return ()=>{stale=true;};
   },[job.id,period]);
-  if(error)return <p role="alert">Could not load batches. Reopen the picker to retry.</p>;
-  if(!batches)return <p role="status">Loading batches…</p>;
+  if(error)return <p role="alert">{t("Could not load batches. Reopen the picker to retry.")}</p>;
+  if(!batches)return <p role="status">{t("Loading batches…")}</p>;
   return <div className="evPicker">
-    {batch?<label>Batch<select name="batch" disabled={locked} value={batch.id} onChange={e=>pick(e.target.value)}>
+    {batch?<label>{t("Batch")}<select name="batch" disabled={locked} value={batch.id} onChange={e=>pick(e.target.value)}>
       {batches.map(b=><option key={b.id} value={b.id}>{b.reference} · {b.source}</option>)}
-    </select></label>:<p>Create a batch first to record where the results came from.</p>}
+    </select></label>:<p>{t("Create a batch first to record where the results came from.")}</p>}
     <div className="cBar">
       <button type="button" data-inline-batch disabled={locked} onClick={()=>show({mode:"batch",saved:(_,details)=>{
         const created=details!.batch!;
         set([created,...batches]);pick(created.id);
-      }})}>New batch</button>
+      }})}>{t("New batch")}</button>
       {batch&&<button type="button" data-inline-upload disabled={locked}
         onClick={()=>show({mode:"upload",batch,accept:source==="nmap"?".xml":".jsonl",
-          saved:(_,details)=>link({...details!.receipt!,batch})})}>Upload {sources[source].format} results</button>}
+          saved:(_,details)=>link({...details!.receipt!,batch})})}>{t("Upload")} {sources[source].format} {t("results")}</button>}
     </div>
     {batch&&<ReceiptList key={batch.id} {...{batch,source,period,link,denied,locked}}/>}
   </div>;
@@ -77,6 +80,7 @@ function Picker({job,source,file,show,denied,link,locked}:Props&{link:(file:Evid
 function ReceiptList({batch,source,period,link,denied,locked}:{
   batch:Batch;source:Source;period:string;link:(file:EvidenceFile)=>void;denied:()=>void;locked:boolean;
 }){
+  const t=useText();
   const [cursor,advance]=useState(""),[page,set]=useState<ReceiptPage>(),[error,fail]=useState(false);
   const [loading,wait]=useState(true);
   useEffect(()=>{
@@ -91,20 +95,21 @@ function ReceiptList({batch,source,period,link,denied,locked}:{
   },[batch.id,cursor,period]);
   const items=page?.items.filter(r=>r.batch_id===batch.id&&r.media_type===(source==="nmap"?"application/xml":"application/x-ndjson"));
   return <>
-    {items?.length?<label>Saved receipt<select name="receipt" disabled={locked} value="" onChange={e=>{
+    {items?.length?<label>{t("Saved receipt")}<select name="receipt" disabled={locked} value="" onChange={e=>{
       const row=items.find(r=>r.id===e.target.value);
       if(row)link({...row,batch});
     }}>
-      <option value="">Choose a {sources[source].format} receipt</option>
+      <option value="">{t("Choose a")} {sources[source].format} {t("receipt")}</option>
       {items.map(r=><option key={r.id} value={r.id}>#{r.number} · {r.original_name} · {r.sha256.slice(0,8)}</option>)}
-    </select></label>:!loading&&!error&&<p>No matching receipts {page?.next_cursor?"on these pages":"in this batch"}.</p>}
-    {error?<p role="alert">Receipts unavailable. Reopen the picker to retry.</p>:loading?<p role="status">Loading receipts…</p>:
-      page?.next_cursor&&<button type="button" onClick={()=>{wait(true);advance(page.next_cursor!);}}>Load more receipts</button>}
+    </select></label>:!loading&&!error&&<p>{t("No matching receipts")} {page?.next_cursor?t("on these pages"):t("in this batch")}.</p>}
+    {error?<p role="alert">{t("Receipts unavailable. Reopen the picker to retry.")}</p>:loading?<p role="status">{t("Loading receipts…")}</p>:
+      page?.next_cursor&&<button type="button" onClick={()=>{wait(true);advance(page.next_cursor!);}}>{t("Load more receipts")}</button>}
   </>;
 }
 
 // The receipt stays linked if preparation fails. Never resubmit automatically after a lost poll.
 function CopyStatus({file,job,show,locked,denied}:Props&{file:EvidenceFile}){
+  const t=useText();
   const period=job.period_id;
   const key="copy:"+period+":"+file.id;
   const [request,track]=useState(()=>sessionStorage.getItem(key));
@@ -138,17 +143,22 @@ function CopyStatus({file,job,show,locked,denied}:Props&{file:EvidenceFile}){
   const state=request?"pending":!checks?"checking":ready?"verified":original?"missing":"blocked";
   return <>
     <strong role="status" data-copy-state={state} className="cWarn">
-      {{pending:"Preparing working copy…",checking:"Checking integrity…",verified:"Working copy verified",
-        missing:"Processing blocked · Prepare a verified working copy.",blocked:"Processing blocked · Check the original's integrity."}[state]}
+      {t({pending:"Preparing working copy…",checking:"Checking integrity…",verified:"Working copy verified",
+        missing:"Processing blocked · Prepare a verified working copy.",blocked:"Processing blocked · Check the original's integrity."}[state])}
     </strong>
-    {issue&&<span role="alert">{issue}</span>}
+    {issue&&<span role="alert">{t(issue)}</span>}
     <div className="cBar">
-      {(!request||issue)&&<button type="button" onClick={()=>{fail("");set(undefined);tick(n=>n+1);}}>Check again</button>}
+      {(!request||issue)&&<button type="button" onClick={()=>{fail("");set(undefined);tick(n=>n+1);}}>{t("Check again")}</button>}
       {!locked&&!request&&original&&!ready&&<button type="button" data-inline-copy onClick={()=>show({
         mode:"copy",receipt:file,saved:result=>{
           sessionStorage.setItem(key,result.job!);track(result.job!);set(undefined);fail("");
         }
-      })}>Prepare copy</button>}
+      })}>{t("Prepare copy")}</button>}
     </div>
   </>;
+}
+
+function displayTime(value:string,unknown:string){
+  if(!value || !Number.isFinite(Date.parse(value)))return unknown;
+  return new Date(value).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB");
 }

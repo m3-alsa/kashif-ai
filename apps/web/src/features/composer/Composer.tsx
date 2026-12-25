@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useSearchParams} from "react-router";
 import {ArrowLeft,ArrowRight,Layers3,Plus} from "lucide-react";
@@ -15,6 +16,7 @@ export function Composer({session}:{session:Session}){
 }
 
 function Workspace({session,query}:{session:Session;query:URLSearchParams}){
+  const t=useText();
   const id=query.get("case")??"",period=query.get("period")??"",selected=query.get("task");
   const [data,set]=useState<CaseData>();
   const [failed,fail]=useState(false);
@@ -63,31 +65,31 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
     };
   },[id,period,data,failed]);
   if(failed||selected===""||(selected==="new"&&!analyst))return <section className="box">
-    <p role="alert">Task unavailable. Check your current assignment.</p><Link to="/engagements">My engagements</Link></section>;
-  if(!data)return <p role="status">Loading tasks…</p>;
+    <p role="alert">{t("Task unavailable. Check your current assignment.")}</p><Link to="/engagements">{t("My engagements")}</Link></section>;
+  if(!data)return <p role="status">{t("Loading tasks…")}</p>;
   const {job,scope,tasks,task}=data;
-  return <>{masked&&<p role="status">Checking access to this task…</p>}
+  return <>{masked&&<p role="status">{t("Checking access to this task…")}</p>}
   <section className="composer" hidden={masked} inert={masked}>
     <div className="cBar cBack">
-      <Link to={selected?base:"/engagements?case="+id+"&period="+period}><ArrowLeft/> {selected?"All tasks":job.name}</Link>
-      <span>{job.client_name} / {job.reference} {selected!=="new"&&<>· {tasks.length} {tasks.length===1?"task":"tasks"}</>}</span>
+      <Link to={selected?base:"/engagements?case="+id+"&period="+period}><ArrowLeft/> {selected?t("All tasks"):job.name}</Link>
+      <span>{job.client_name} / {job.reference} {selected!=="new"&&<>· {tasks.length} {tasks.length===1?t("task"):t("tasks")}</>}</span>
     </div>
     <div className="cBar">
-      {selected&&<Link className="cReturn" to={base}><ArrowLeft/>All tasks</Link>}
-      <h1>{task?"Task #"+task.number:selected?"New staged task":"Staged tasks"}</h1>
-      {!selected&&<Link className="button" data-workspace to={base.replace("/composer","/workspace")}>Operations workspace</Link>}
-      {!selected&&analyst&&<Link className="button primary" data-new-task to={base+"&task=new"}><Plus/> New task</Link>}
-      {selected&&<span className="cBadge"><Layers3/> {analyst&&(!task||task.state==="draft")?"Draft editor":"Read only"}</span>}
+      {selected&&<Link className="cReturn" to={base}><ArrowLeft/>{t("All tasks")}</Link>}
+      <h1>{task?t("Task #")+task.number:selected?t("New staged task"):t("Staged tasks")}</h1>
+      {!selected&&<Link className="button" data-workspace to={base.replace("/composer","/workspace")}>{t("Operations workspace")}</Link>}
+      {!selected&&analyst&&<Link className="button primary" data-new-task to={base+"&task=new"}><Plus/> {t("New task")}</Link>}
+      {selected&&<span className="cBadge"><Layers3/> {analyst&&(!task||task.state==="draft")?t("Draft editor"):t("Read only")}</span>}
     </div>
-    <div className="cScope"><strong>{job.name}</strong><span>Scope · {scope.limits.join(", ")}</span>
-      <span>Excluded · {scope.exclusions.join(", ")||"None"}</span><span>{date(job.starts_at)} – {date(job.ends_at)}</span></div>
+    <div className="cScope"><strong>{job.name}</strong><span>{t("Scope ·")} {scope.limits.join(", ")}</span>
+      <span>{t("Excluded ·")} {scope.exclusions.join(", ")||t("None")}</span><span>{date(job.starts_at)} – {date(job.ends_at)}</span></div>
     {selected?<Editor data={data} base={base} editable={analyst&&(!task||task.state==="draft")} denied={()=>fail(true)}/>:
     <div className="box">
-      {!tasks.length&&<p>No staged tasks yet. {analyst&&"Create a task to organize saved-file operations."}</p>}
-      {tasks.map(t=><Link className="cTask" data-task={t.state} key={t.id}
-        to={(t.state==="draft"?base:base.replace("/composer","/monitor"))+"&task="+t.id}>
-        <strong>#{t.number} · {t.name}</strong><span>{origin(t.rows)} · {t.rows.length} {t.rows.length===1?"operation":"operations"} · {policies[t.policy]}</span>
-        <span>{t.state!=="draft"&&"Monitor · "}{t.state} · v{t.version} <ArrowRight/></span>
+      {!tasks.length&&<p>{t("No staged tasks yet.")} {analyst&&t("Create a task to organize saved-file operations.")}</p>}
+      {tasks.map(item=><Link className="cTask" data-task={item.state} key={item.id}
+        to={(item.state==="draft"?base:base.replace("/composer","/monitor"))+"&task="+item.id}>
+        <strong>#{item.number} · {item.name}</strong><span>{t(origin(item.rows))} · {item.rows.length} {item.rows.length===1?t("operation"):t("operations")} · {t(policies[item.policy])}</span>
+        <span>{item.state!=="draft"&&t("Monitor · ")}{t(item.state)} {t("· v")}{item.version} <ArrowRight/></span>
       </Link>)}
     </div>}
   </section></>;

@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {useBlocker,useLocation,useNavigate} from "react-router";
 import {ArrowDown,ArrowUp,CheckCircle2,CircleAlert,Copy,FileCode2,FileJson2,Save,Trash2} from "lucide-react";
@@ -17,6 +18,7 @@ import {Launcher} from "../monitor/Launcher";
 
 type Props={data:CaseData;editable:boolean;base:string;denied:()=>void};
 export function Editor({data:initial,editable,base,denied}:Props){
+  const t=useText();
   const [pins,setPins]=useState(initial.pins),[files,setFiles]=useState(initial.files);
   const data={...initial,pins,files};
   const [value,set]=useState(()=>draft(data.task));
@@ -142,28 +144,28 @@ export function Editor({data:initial,editable,base,denied}:Props){
   }
   return <><form data-composer onSubmit={e=>{e.preventDefault();void save();}}>
     <div className="cFields box">
-      <label>Task name<input required name="task-name" disabled={locked} maxLength={240} placeholder="Name the review"
+      <label>{t("Task name")}<input required name="task-name" disabled={locked} maxLength={240} placeholder={t("Name the review")}
         value={value.name} onChange={e=>change({name:e.target.value})}/></label>
-      <label>On failure<select name="policy" disabled={locked} value={value.policy}
+      <label>{t("On failure")}<select name="policy" disabled={locked} value={value.policy}
         onChange={e=>change({policy:e.target.value as TaskInput["policy"]})}>
-        {Object.entries(policies).map(([key,title])=><option key={key} value={key}>{title}</option>)}</select></label>
+        {Object.entries(policies).map(([key,title])=><option key={key} value={key}>{t(title)}</option>)}</select></label>
       <div className="cActions">
-        <small aria-live="polite">{busy?"Saving…":dirty?"Unsaved edits":data.task?"Saved · v"+data.task.version:"New draft"}</small>
+        <small aria-live="polite">{busy?t("Saving…"):dirty?t("Unsaved edits"):data.task?t("Saved · v")+data.task.version:t("New draft")}</small>
         {editable&&<button className="primary" data-save-task type="submit" disabled={preparing||checking||busy||loading||!!conflict||(demo&&!linked)||!dirty||!value.name.trim()}>
-          <Save/>{pending?"Retry save":"Save draft"}</button>}
+          <Save/>{pending?t("Retry save"):t("Save draft")}</button>}
       </div>
     </div>
     <div className="cMode box" data-mode={mode}>
-      <label>Input mode<select name="input-mode" disabled={locked||!!linked||!!conflict} value={mode}
+      <label>{t("Input mode")}<select name="input-mode" disabled={locked||!!linked||!!conflict} value={mode}
         onChange={e=>{review(undefined);choose(e.target.value as Mode);}}>
-        <option value="evidence">Upload or use saved results</option><option value="training">Training</option>
+        <option value="evidence">{t("Upload or use saved results")}</option><option value="training">{t("Training")}</option>
       </select></label>
       <div className="kitTools">
         {editable&&!originals.length&&rows.length<=50&&(!rows.length||rows.some(r=>!r.inputs?.length))&&
-          <button type="button" data-quick-training disabled={locked} onClick={train}>Use training samples</button>}
+          <button type="button" data-quick-training disabled={locked} onClick={train}>{t("Use training samples")}</button>}
         {demo&&editable&&linked&&<button type="button" disabled={locked} onClick={()=>{
           choose("evidence");change({rows:rows.map(row=>({...row,inputs:[]}))});
-        }}>Clear training samples</button>}
+        }}>{t("Clear training samples")}</button>}
         {!demo&&editable&&testSources.length>0&&rows.every(r=>r.source&&!r.inputs?.length&&pins.some(p=>p.available&&p.profile.id===r.profile_version_id))&&
           <TestBatch key={testSources.join(",")} job={data.job} sources={testSources} locked={locked} lock={prepare} denied={denied}
             attach={receipts=>{
@@ -171,18 +173,18 @@ export function Editor({data:initial,editable,base,denied}:Props){
               change({name:value.name.trim()?value.name:"Office file review",rows:rows.map(row=>({...row,
                 inputs:[{role:"primary",receipt_id:receipts[testSources.indexOf(row.source as Source)].id}]}))});
             }}/>}
-        {!demo&&<><span>Examples</span><SampleLink source="nmap"/><SampleLink source="nuclei"/></>}
+        {!demo&&<><span>{t("Examples")}</span><SampleLink source="nmap"/><SampleLink source="nuclei"/></>}
         {!!originals.length&&editable&&<PrepareCopies key={originals.join(",")} ids={originals} period={data.job.period_id}
           locked={locked} lock={prepare} denied={denied} refresh={()=>{review(undefined);refreshCopies(n=>n+1);}}/>}
-        <small>{demo?"Save draft → Run sample. Training does not create findings.":
-          originals.length?"Link each file → Prepare linked copies → Save draft → Review task.":
-          rows.length?"Choose Upload in the operation. Link test files stores examples in this engagement.":"Add Nmap for an XML report or Nuclei for JSONL, then choose Upload. Sample downloads are optional."}
-          {editable&&linked&&!demo&&" Clear inputs to switch modes."}</small>
+        <small>{demo?t("Save draft → Run sample. Training does not create findings."):
+          originals.length?t("Link each file → Prepare linked copies → Save draft → Review task."):
+          rows.length?t("Choose Upload in the operation. Link test files stores examples in this engagement."):t("Add Nmap for an XML report or Nuclei for JSONL, then choose Upload. Sample downloads are optional.")}
+          {editable&&linked&&!demo&&" "+t("Clear inputs to switch modes.")}</small>
       </div>
     </div>
-    {conflict&&<p role="alert">Operation #{rows.indexOf(conflict)+1} mixes training and saved evidence. Remove or replace its input before saving.</p>}
-    {loading&&<small role="status">Loading published revisions…</small>}
-    {error&&<p role="alert">{error}</p>}
+    {conflict&&<p role="alert">{t("Operation #")}{rows.indexOf(conflict)+1} {t("mixes training and saved evidence. Remove or replace its input before saving.")}</p>}
+    {loading&&<small role="status">{t("Loading published revisions…")}</small>}
+    {error&&<p role="alert">{t(error)}</p>}
     {editable&&data.task&&!dirty&&!conflict&&!demo&&<Confirmation data={data} busy={preparing||checking||loading}
       lock={lock} select={select} denied={denied} plan={plan} review={review}/>}
     {editable&&data.task&&!conflict&&demo&&<Launcher task={data.task} period={data.job.period_id} caseId={data.job.id}
@@ -190,13 +192,13 @@ export function Editor({data:initial,editable,base,denied}:Props){
         rows.length>50?"Sample runs support up to 50 operations":""}/>}
     <div className="cLayout">
       <section className="box cList">
-        <div className="cBar"><h2>Operations · {rows.length}</h2><small aria-live="polite">
-          {missing?missing+(missing===1?" needs review":" need review"):rows.length?"All inputs linked":"No inputs"}</small></div>
+        <div className="cBar"><h2>{t("Operations ·")} {rows.length}</h2><small aria-live="polite">
+          {missing?missing+(missing===1?t(" needs review"):t(" need review")):rows.length?t("All inputs linked"):t("No inputs")}</small></div>
         {editable&&<div className="cAdd">{(["nmap","nuclei"] as const).map(source=>
           <button type="button" data-add={source} key={source} onClick={()=>addSource(source)} disabled={locked||rows.length>=500}>
             {source==="nmap"?<FileCode2/>:<FileJson2/>} + {sources[source].name} <small>{sources[source].format}</small>
           </button>)}</div>}
-        {!rows.length&&<p>Add an operation for each {demo?"training sample":"saved file"} you want to review.</p>}
+        {!rows.length&&<p>{t("Add an operation for each")} {demo?t("training sample"):t("saved file")} {t("you want to review.")}</p>}
         {rows.map((r,i)=>{
           const pin=data.pins.find(p=>p.profile.id===r.profile_version_id);
           const issue=inputMode(r)&&inputMode(r)!==mode?"Mixed input · replace or remove":problem(r,data.pins);
@@ -204,17 +206,17 @@ export function Editor({data:initial,editable,base,denied}:Props){
           return <div key={r.row_id} className={"cRow"+(r.row_id===active?" chosen":"")} data-row={r.row_id}>
             <button className="cPick" type="button" aria-pressed={active===r.row_id} onClick={()=>select(r.row_id)}>
               <span className="cIndex">{String(i+1).padStart(2,"0")}</span>
-              <span><strong>{r.source?sources[r.source as Source].name:"Select source"} {pin&&" · r"+pin.profile.revision}</strong>
-                <small className={issue?"cWarn":""}>{issue?<CircleAlert/>:<CheckCircle2/>} {issue||(demo?"Training sample linked":"Receipt linked")}
+              <span><strong>{r.source?sources[r.source as Source].name:t("Select source")} {pin&&t("· r")+pin.profile.revision}</strong>
+                <small className={issue?"cWarn":""}>{issue?<CircleAlert/>:<CheckCircle2/>} {t(issue||(demo?"Training sample linked":"Receipt linked"))}
                   {!!r.overrides?.length&&" · "+r.overrides.length+" changed"}</small>
-                {!!parents.length&&<small>After {parents.map(n=>"#"+n).join(", ")}</small>}</span>
+                {!!parents.length&&<small>{t("After")} {parents.map(n=>"#"+n).join(", ")}</small>}</span>
             </button>
             {editable&&<div className="cTools">
-              <button type="button" aria-label={"Move up "+(i+1)} disabled={locked||i===0} onClick={()=>move(i,-1)}><ArrowUp/></button>
-              <button type="button" aria-label={"Move down "+(i+1)} disabled={locked||i===rows.length-1} onClick={()=>move(i,1)}><ArrowDown/></button>
-              <button type="button" title="Copy reading options without the input or links" aria-label={"Duplicate "+(i+1)} disabled={locked||!r.source||pin?.available===false||rows.length>=500}
+              <button type="button" aria-label={t("Move up")+" "+(i+1)} disabled={locked||i===0} onClick={()=>move(i,-1)}><ArrowUp/></button>
+              <button type="button" aria-label={t("Move down")+" "+(i+1)} disabled={locked||i===rows.length-1} onClick={()=>move(i,1)}><ArrowDown/></button>
+              <button type="button" title={t("Copy reading options without the input or links")} aria-label={t("Duplicate")+" "+(i+1)} disabled={locked||!r.source||pin?.available===false||rows.length>=500}
                 onClick={()=>addSource(r.source as Source,r)}><Copy/></button>
-              <button type="button" title="Remove operation and its links" aria-label={"Remove "+(i+1)} disabled={locked} onClick={()=>remove(r.row_id)}><Trash2/></button>
+              <button type="button" title={t("Remove operation and its links")} aria-label={t("Remove")+" "+(i+1)} disabled={locked} onClick={()=>remove(r.row_id)}><Trash2/></button>
             </div>}
           </div>;
         })}
@@ -223,13 +225,13 @@ export function Editor({data:initial,editable,base,denied}:Props){
         blocker={plan?.issues.find(issue=>issue.row_id===current.row_id)?.message}
         mode={mode} show={show} denied={denied} switchSource={source=>addSource(source,undefined,current)}
         remember={file=>setFiles(prev=>[file,...prev.filter(f=>f.id!==file.id)])}/>:
-        <section className="box cEmpty"><FileCode2/><h2>Operation settings</h2>
-          <p>Select a row to review its reader revision, input and dependencies.</p></section>}
+        <section className="box cEmpty"><FileCode2/><h2>{t("Operation settings")}</h2>
+          <p>{t("Select a row to review its reader revision, input and dependencies.")}</p></section>}
     </div>
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();guard.reset?.();}}>
-      <h2>{pending?"Leave with save unconfirmed?":"Leave this draft?"}</h2><p>Local edits will be lost.</p>
-      <div className="cBar"><button type="button" data-keep onClick={()=>guard.reset?.()}>Keep editing</button>
-        <button type="button" disabled={busy} onClick={()=>guard.proceed?.()}>Leave</button></div>
+      <h2>{pending?t("Leave with save unconfirmed?"):t("Leave this draft?")}</h2><p>{t("Local edits will be lost.")}</p>
+      <div className="cBar"><button type="button" data-keep onClick={()=>guard.reset?.()}>{t("Keep editing")}</button>
+        <button type="button" disabled={busy} onClick={()=>guard.proceed?.()}>{t("Leave")}</button></div>
     </dialog>
   </form>
   {deposit&&<Deposit {...deposit} embedded engagement={data.job.id} period={data.job.period_id}
