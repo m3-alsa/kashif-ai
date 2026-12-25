@@ -309,7 +309,16 @@ def handle(request, action, pk):
         return dictionary.write(request,live,action,pk,version)
     if action == "contract":
         spec = Path(__file__).resolve().parents[4] / "docs/api/openapi.json"
-        return json.loads(spec.read_text(encoding="utf8"))
+        # A documented operation is not necessarily mounted on this server.
+        from .urls import urlpatterns
+        mounted = {(verb, name) for route in urlpatterns
+                   for verb, name in route.default_args.get("actions", {}).items()}
+        contract = json.loads(spec.read_text(encoding="utf8"))
+        for methods in contract["paths"].values():
+            for verb, operation in methods.items():
+                if isinstance(operation, dict) and "operationId" in operation:
+                    operation["x-mounted"] = (verb.upper(), operation["operationId"]) in mounted
+        return contract
     if action == "requestStatus":
         operation = request.GET.get("action","")
         if not operation.strip() or len(operation)>80 or "\x00" in operation:

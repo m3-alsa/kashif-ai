@@ -50,7 +50,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const active=inCase?"/engagements":pathname.startsWith("/integrations")?"/integrations":pathname;
   const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness],["/followups","Follow-ups",ClipboardList]];
   const resources:Destination[]=[["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library],["/knowledge","Knowledge",Database]];
-  const admin:Destination[]=[["/components","Components",Activity],["/storage","Backups",Database],["/accounts","Employees",Users],["/audit","Audit log",ShieldCheck]];
+  const admin:Destination[]=[["/components","Components",Activity],["/storage","Backups",Database],["/accounts","Employees",Users],["/audit","Audit log",ShieldCheck],["/api-explorer","API explorer",BookOpen]];
   const title=pathname==="/engagements"?"Engagements":pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":
     [...work,...resources,...admin,...destinations].find(([path])=>path===(inCase?pathname:active))?.[1]??"Account";
   useEffect(()=>{
@@ -134,7 +134,6 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
       {group("Workspace",work)}
       {group("Resources",resources)}
       {manager&&group("Administration",admin)}
-      {manager&&<a href="/api/v1/schema" title="API schema" aria-label="API schema"><BookOpen/><span>API schema</span></a>}
       <h3>Training</h3>
       <Link to="/sample" state={{returnTo:pathname+search}} title="Sample workspace" aria-label="Sample workspace"><FlaskConical/><span>Sample workspace</span></Link>
     </nav>

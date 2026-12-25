@@ -97,7 +97,8 @@ def main():
     check(admin.last_login and admin.version == 5, "login version mismatch")
     period = active["period_id"]
     api(b,"auth/logout",{},403,period=old["period_id"])
-    check(api(b,"schema")["openapi"].startswith("3."), "contract")
+    spec = api(b,"schema")
+    check(spec["openapi"].startswith("3.") and spec["paths"]["/accounts"]["post"]["x-mounted"], "contract")
     temp = secrets.token_urlsafe()
     body = dict(login="Case",display_name="Case analyst",role="analyst",temporary_password=temp)
     key = uuid4()
