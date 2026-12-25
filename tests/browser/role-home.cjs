@@ -10,6 +10,7 @@ async function run(){
     for(const role of ["manager","analyst","reviewer"]){
       const page=await browser.newPage();
       const errors=[];
+      let emptyQueue=false;
       page.on("pageerror",e=>errors.push(e.message));
       await page.setRequestInterception(true);
       page.on("request",r=>{
@@ -28,7 +29,10 @@ async function run(){
           engagements:{...empty,items:[job],total:1},
           ["engagements/"+id]:job,["engagements/"+id+"/scope"]:{limits:["Office"],exclusions:["Finance"]},
           clients:{...empty,items:[{id,name:job.client_name,reference:"CED",active:true}],total:1},
-          dashboard:{...empty,counts:{total:0,draft:0,in_progress:0,completed:0,other:0}},
+          dashboard:emptyQueue?{...empty,counts:{total:0,draft:0,in_progress:0,completed:0,other:0}}:{...empty,total:10,items:["Review inventory","Quarterly evidence","Validate records","Service inventory"].map((name,i)=>({
+            id:String(i),name,number:10-i,state:["draft","running","completed","partial"][i],
+            engagement_id:id,period_id:id,client_name:job.client_name,engagement_name:job.name
+          })),counts:{total:10,draft:1,in_progress:2,completed:6,other:1}},
         };
         return r.respond({status:200,contentType:"application/json",body:JSON.stringify(data[path]||empty)});
       });
@@ -39,6 +43,11 @@ async function run(){
       await page.waitForSelector("[data-home-case]",{timeout:4500});
       assert.equal(!!await page.$("[data-home-create]"),role==="analyst");
       await page.setViewport({width:1366,height:768});
+      const distribution=await page.$$eval(".homeDistribution span",nodes=>nodes.map(node=>node.getBoundingClientRect().width));
+      assert.equal(distribution.length,4);
+      assert.ok(Math.abs(distribution[2]/distribution[0]-6)<0.01);
+      assert.equal(await page.$eval(".accountInitials",el=>el.textContent),"C"+role[0].toUpperCase());
+      if(process.env.CAPTURE_ROLES==="1")await page.screenshot({path:".local/"+role+"-en.png"});
       await page.click("[data-home-summary]");
       await page.waitForSelector("[data-case-totals]",{timeout:3500});
       const totals=await page.$eval("[data-case-totals]",node=>node.textContent);
@@ -48,9 +57,11 @@ async function run(){
       assert.equal(!!await page.$("[data-home-review]"),role==="reviewer");
       await page.select(".appBar [data-language]","ar");
       await page.waitForSelector("html[lang=ar] [data-case-totals]");
+      if(process.env.CAPTURE_ROLES==="1")await page.screenshot({path:".local/"+role+"-ar.png"});
       assert.match(await page.$eval(".homeHeading h1",el=>el.textContent),/[ء-ي]/);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.select(".appBar [data-language]","en");
+      emptyQueue=true;
       await page.click("[data-preferences]");
       await page.click("[data-density-toggle]");
       await page.click("[data-motion-toggle]");
@@ -58,6 +69,8 @@ async function run(){
       await page.reload();
       await page.waitForSelector("html[data-density=compact][data-motion=reduced] [data-preferences]",{timeout:6000});
       await page.click("[data-preferences]");
+      await page.waitForSelector(".homeDistribution");
+      assert.ok(await page.$$eval(".homeDistribution span",rows=>rows.every(row=>row.getBoundingClientRect().width===0)));
       await page.click("[data-reset-display]");
       assert.equal(await page.evaluate(()=>document.documentElement.dataset.density),"standard");
       await page.keyboard.press("Escape");

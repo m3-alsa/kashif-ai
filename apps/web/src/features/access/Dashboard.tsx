@@ -74,17 +74,24 @@ export function Dashboard({session}:{session:Session}){
   return <section className="home" data-dashboard={role}>
     <div className="homeHeading">
       <div><h1>{t(title)}</h1><p>{t(caption)}</p></div>
-      <div className="homeUpdate">{at&&<small>{t("Updated")} {at.toLocaleTimeString(document.documentElement.lang==="ar"?"ar":"en-GB")}</small>}
+      <div className="homeUpdate">{at&&<small>{t("Updated")} {at.toLocaleTimeString(document.documentElement.lang==="ar"?"ar-EG":"en-GB")}</small>}
         <button aria-label={t("Refresh dashboard")} onClick={()=>retry(v=>v+1)}><RefreshCw/>{t("Refresh")}</button></div>
     </div>
     {failed?<div className="box"><p role="alert">{t("Could not refresh your work. Check the connection and current assignment.")}</p>
       <button onClick={()=>{set({});retry(v=>v+1);}}>{t("Reload first page")}</button></div>:
       !cases||!work?<p role="status">{t("Checking current assignments…")}</p>:<>
+      <div className="homeOverview">
       <div className="homeMetrics" aria-label={t("Filter saved-file tasks")}>
         {groups.map(([key,label,Icon])=><button key={key} data-filter={key} aria-pressed={status===key}
           onClick={()=>update({status:key==="total"?"":key,cursor:""})}>
           <Icon/><strong>{work.counts[key]}</strong><span>{t(label)}</span>
         </button>)}
+      </div>
+      {/* The labelled filters already expose every count to screen readers. */}
+      <div className="homeDistribution" aria-hidden="true">
+        {groups.slice(1).map(([key])=><span key={key} data-band={key}
+          style={{flexGrow:work.counts[key]}}/>)}
+      </div>
       </div>
       <div className="homeSplit">
         <div className="homePanel">
@@ -98,7 +105,7 @@ export function Dashboard({session}:{session:Session}){
             return <Fragment key={key}><div className="homeCase">
               <Link data-home-case to={"/engagements?"+params}>
                 <small><bdi>{c.client_name}</bdi> · {c.reference}</small><b><bdi>{c.name}</bdi></b>
-                <span className="homeMeta"><span data-state={c.status}>{t(c.status)}</span> {c.ends_at?t("Ends")+" "+new Date(c.ends_at).toLocaleString(document.documentElement.lang==="ar"?"ar":"en-GB",{dateStyle:"medium",timeStyle:"short"}):t("Dates pending")}</span>
+                <span className="homeMeta"><span data-state={c.status}>{t(c.status)}</span> {c.ends_at?t("Ends")+" "+new Date(c.ends_at).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"}):t("Dates pending")}</span>
               </Link>
               {c.status==="active"&&<button data-home-summary="" aria-expanded={expanded===key}
                 onClick={()=>show(expanded===key?"":key)}>{t("Risk summary")}</button>}
@@ -122,7 +129,7 @@ export function Dashboard({session}:{session:Session}){
           </div>}
           {work.items.map(task=><Link key={task.id} className="homeTask" data-home-task to={(task.state==="draft"?"/composer":"/monitor")+"?"+
             new URLSearchParams({case:task.engagement_id,period:task.period_id,task:task.id})}>
-            <div><b>#{task.number} · <bdi>{task.name}</bdi></b><small><bdi>{task.client_name}</bdi> / <bdi>{task.engagement_name}</bdi></small></div>
+            <div><b><bdi>#{task.number}</bdi> · <bdi>{task.name}</bdi></b><small><bdi>{task.client_name}</bdi> / <bdi>{task.engagement_name}</bdi></small></div>
             <span data-state={task.state}>{t(task.state)}</span><ArrowRight/></Link>)}
           {(cursor||work.next_cursor)&&<div className="homePager">
             {cursor&&<button onClick={()=>update({cursor:""})}>{t("First")}</button>}

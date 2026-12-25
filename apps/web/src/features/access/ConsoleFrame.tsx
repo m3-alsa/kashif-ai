@@ -163,7 +163,11 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
         </div>
         <Language/><DisplaySettings/>
         <Inbox session={session}/>
-        <div className="accountBadge"><bdi>{session.user.display_name}</bdi><small>{t(session.user.role)}</small></div>
+        <div className="accountBadge">
+          <span className="accountInitials" aria-hidden="true">{session.user.display_name.trim().split(/\s+/).slice(0,2)
+            .map(word=>Array.from(word)[0]).join("").toUpperCase()}</span>
+          <bdi>{session.user.display_name}</bdi><small>{t(session.user.role)}</small>
+        </div>
       </header>
       <main id="app-main" tabIndex={-1}>
         <CaseContext.Provider value={publish}>

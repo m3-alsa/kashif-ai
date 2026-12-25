@@ -169,6 +169,24 @@ async function run(){
     assert.equal(page.url(),list);
     assert.ok(Math.abs(await scroll()-top)<3,"list scroll lost");
     await fits();
+    // Back restores keyboard focus. A light focus background hides dark-mode text.
+    await page.waitForFunction(()=>{
+      const row=document.activeElement?.closest("tr");
+      if(!row)return false;
+      return !row.getAnimations().some(a=>a.playState==="running");
+    },{timeout:3500});
+    assert.ok(await page.evaluate(()=>{
+      const luminance=color=>{
+        const [r,g,b]=color.match(/\d+/g).slice(0,3).map(value=>{
+          const v=Number(value)/255;
+          return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+        });
+        return .2126*r+.7152*g+.0722*b;
+      };
+      const bg=luminance(getComputedStyle(document.activeElement.closest("tr")).backgroundColor);
+      const fg=luminance(getComputedStyle(document.activeElement).color);
+      return (fg+.05)/(bg+.05)>=4.5;
+    }),"Returning to the register must keep the focused row dark");
     await page.screenshot({path:".local/s27-list.png"});
     await page.goForward();
     await wait(source);
