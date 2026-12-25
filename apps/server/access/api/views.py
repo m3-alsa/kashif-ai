@@ -1,12 +1,12 @@
 """Same-origin D03.1 routes. Keep Django CSRF middleware active even before login."""
 import json
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
-from django.db.models import Q
+from django.db.models import Count, F, Q
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.utils import timezone
@@ -72,7 +72,9 @@ def session(user, live):
 
 
 def audit_item(event):
-    return dict(id=event.id,actor_id=event.actor_id,occurred_at=stamp(event.occurred_at),
+    return dict(id=event.id,actor_id=event.actor_id,actor_name=event.actor_name,
+                account_ref=event.object_ref if event.object_type=="account" else None,
+                occurred_at=stamp(event.occurred_at),
                 action=event.action,result=event.result,reason_code=event.reason_code)
 
 
@@ -104,7 +106,25 @@ def page(request, live, action, parent=None):
     elif action in inventory.PAGES:
         rows, project, term = inventory.listing(request, live, action, parent, term)
     elif accounts:
-        rows = Account.objects.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
+        role, status = request.GET.get("role"), request.GET.get("status")
+        if role is not None and role not in Account.Role.values:
+            raise Denied("invalid",400)
+        if status not in (None,"active","disabled"):
+            raise Denied("invalid",400)
+        # The summary covers the manager's directory. Only total and items follow filters.
+        counts = Account.objects.aggregate(
+            total=Count("pk"), active=Count("pk",filter=Q(is_active=True)),
+            disabled=Count("pk",filter=Q(is_active=False)),
+            **{key: Count("pk",filter=Q(role=key)) for key in Account.Role.values},
+        )
+        rows = Account.objects.all()
+        if term:
+            rows = rows.filter(Q(display_name__icontains=term) | Q(login__icontains=term))
+        if role:
+            rows = rows.filter(role=role)
+        if status:
+            rows = rows.filter(is_active=status=="active")
+        term = (term, role, status)
         project = account
     elif action == "alerts":
         rows, project = inbox.Alert.objects.all(), inbox.alert
@@ -127,7 +147,15 @@ def page(request, live, action, parent=None):
     elif action in engagements.PAGES:
         rows, project = engagements.listing(request.actor, live, action, parent, term)
     elif action == "audit":
-        rows, project = AuditEvent.objects.all(), audit_item
+        rows, project = AuditEvent.objects.annotate(actor_name=F("actor__display_name")), audit_item
+        if "account_id" in request.GET:
+            try:
+                employee = UUID(request.GET["account_id"])
+            except ValueError:
+                raise Denied("invalid",400) from None
+            # Include management actions on this account and actions taken by it.
+            rows = rows.filter(Q(actor_id=employee) | Q(object_type="account",object_ref=employee))
+            term = str(employee)
     else:
         rows, project = dictionary.listing(request.actor, action, parent, term)
     if action != "dashboard":
@@ -158,6 +186,8 @@ def page(request, live, action, parent=None):
         after = signing.dumps([position,str(last.id)],salt=scope)
 
     data = dict(items=[project(row) for row in window[:size]], total=total,next_cursor=after)
+    if accounts:
+        data["counts"] = counts
     if action == "dashboard":
         if dashboard.scope(request) != term:
             raise Denied("forbidden")
@@ -305,7 +335,8 @@ def endpoint(request, actions, pk=None):
     if not action:
         return failure(ref, Denied("invalid",405))
     query = {"reportFile":{"version_id"},"dashboard":{"limit","cursor","status"},
-             "tasks":{"limit","cursor"}, "audit":{"limit","cursor"}, "listAccounts":{"limit","cursor","q"},
+             "tasks":{"limit","cursor"}, "audit":{"limit","cursor","account_id"},
+             "listAccounts":{"limit","cursor","q","role","status"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
     if action in ("alerts","notifications"):

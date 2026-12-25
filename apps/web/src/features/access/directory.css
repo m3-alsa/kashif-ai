@@ -1,0 +1,39 @@
+.console .appBody:has(.adminDesk){height:100dvh;display:flex;flex-direction:column}
+.console #app-main:has(.adminDesk){display:flex;flex:1;flex-direction:column;min-height:0;padding-block:12px 16px;width:100%}
+.adminDesk,.adminDesk .tablePanel{display:flex;flex-direction:column;min-height:0;flex:1}
+.adminDesk{gap:14px}
+.adminDesk .actions,.staffName,.editorActions,.initialSecret,.staffTabs{display:flex;align-items:center;gap:8px}
+.adminDesk .toolbar{padding:12px 18px}
+.adminDesk .toolbar .icon{margin-left:auto}
+.adminDesk .toolbar .search{margin:0;width:min(39%,385px)}
+.staffTabs{gap:3px;margin-right:auto;background:var(--soft);padding:4px;border-radius:9px;border:1px solid var(--rule)}
+.staffTabs button{border:1px solid transparent;background:none;color:var(--muted);min-height:30px;text-transform:capitalize;padding:0 12px}
+.staffTabs button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #11264917;color:var(--accent);border-color:var(--rule)}
+.adminDesk .scroll{min-height:0;overflow:auto;flex:1}
+.adminDesk .scroll th{position:sticky;top:0;z-index:1;height:40px}
+.adminDesk .scroll td{height:58px;padding-block:6px}
+.adminDesk .scroll td:last-child,.adminDesk .scroll th:last-child{width:136px}
+.adminDesk .scroll td:first-child{width:32%}
+.adminDesk .pagination{padding:10px 16px}
+.adminDesk .state,.staffRole{text-transform:capitalize}
+.staffName{gap:12px;color:var(--ink)}
+.staffName span,.staffRole{font-size:12px;font-weight:650;border-radius:7px;color:#195ca1;background:#e6f1ff;padding:5px 10px}
+.staffName span{border-radius:50%;display:grid;place-items:center;width:35px;height:35px;padding:0;flex:none}
+.staffName span.manager,.staffRole.manager{color:#6842a4;background:#f1ebff}
+.staffName span.reviewer,.staffRole.reviewer{color:#067654;background:#def6ee}
+.adminDesk .state.allowed i{background:#079573}
+.adminDesk .state.denied i{background:#db4960}
+.console dialog.employeeEditor{width:min(490px,94vw);padding:22px}
+.employeeEditor fieldset{display:grid;gap:15px;margin:0;border:none;padding:0;min-width:0}
+.console .employeeEditor .heading{margin-bottom:16px}
+.employeeEditor .initialSecret{margin-top:7px}
+.employeeEditor .initialSecret button{min-height:44px}
+.employeeEditor input{min-width:0}
+.console .employeeEditor p{margin:0;font-size:13px}
+.console .employeeEditor .fixedRole{background:var(--soft);padding:10px 12px;border-radius:8px;overflow-wrap:anywhere}
+.employeeEditor .editorActions{justify-content:flex-end;border-top:1px solid var(--rule);padding-top:15px}
+.console .employeeEditor .editorActions button{margin:0;min-height:38px}
+.adminDesk .staffNotice{padding:9px 14px;background:#def6ee;color:#08654b;border-radius:9px;font-size:14px}
+.adminDesk .actions a.icon{display:grid;place-items:center;height:34px;width:34px;border-radius:8px}
+.adminDesk .actions a.icon:hover{background:var(--tint)}
+.adminDesk .toolbar>span{overflow-wrap:anywhere;min-width:0;max-width:65%}

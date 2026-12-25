@@ -192,8 +192,10 @@ function Recovery({period,target,bundles,restores,mark,send,busy,initialBundle,i
           <label>Verified bundle<select value={choice} onChange={e=>choose(e.target.value)}>
             {bundles.map(b=><option key={b.id} value={b.id}>{stamp(b.cutoff_at)} · {b.id.slice(0,8)}</option>)}
           </select></label>
-          <div className="restoreMeta"><strong>{size(current.size_bytes)}</strong> · {current.format_version===2?"Encrypted":"Unencrypted"} · {current.source}
-            <code>SHA-256 · {current.manifest_digest}</code></div>
+          <details className="restoreMeta">
+            <summary>{size(current.size_bytes)} · {current.format_version===2?"Encrypted":"Unencrypted"} · {current.source} · SHA-256</summary>
+            <code>{current.manifest_digest}</code>
+          </details>
           <label>Compare with a later archive<select name="comparison" defaultValue="">
             <option value="">Live register only</option>
             {bundles.filter(b=>b.format_version===2&&Date.parse(b.cutoff_at)>Date.parse(current.cutoff_at)).map(b=>

@@ -55,6 +55,9 @@ async function run(){
     assert.equal(sent.body.comparison_id,latest.id);
     await page.waitForFunction(()=>document.body.textContent.includes("A newer revision exists."),{timeout:4000});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1));
+    assert.ok(await page.$eval(".archiveDesk button.rvPrimary",button=>
+      button.getBoundingClientRect().bottom<=button.closest(".rvScroll").getBoundingClientRect().bottom),
+      "Restore action clipped after an attempt");
     await page.screenshot({path:".local/recovery-review.png"});
     assert.deepEqual(errors,[]);
     console.log("PASS manager restore via POST with version, correct attempt and discrepancy");

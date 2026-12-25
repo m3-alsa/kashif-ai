@@ -665,6 +665,31 @@
               "maxLength": 120,
               "pattern": "\\S"
             }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "manager",
+                "analyst",
+                "reviewer"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "disabled"
+              ]
+            }
           }
         ],
         "security": [
@@ -20790,6 +20815,15 @@
               "maximum": 100,
               "default": 30
             }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "security": [
@@ -26485,6 +26519,50 @@
         ],
         "additionalProperties": false
       },
+      "AccountCounts": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "manager": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "analyst": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reviewer": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "disabled": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "total",
+          "manager",
+          "analyst",
+          "reviewer",
+          "active",
+          "disabled"
+        ],
+        "additionalProperties": false
+      },
       "Account": {
         "type": "object",
         "properties": {
@@ -32053,6 +32131,30 @@
               }
             ]
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "occurred_at": {
             "type": "string",
             "format": "date-time",
@@ -32089,6 +32191,8 @@
         "required": [
           "id",
           "actor_id",
+          "actor_name",
+          "account_ref",
           "occurred_at",
           "action",
           "result",
@@ -36503,12 +36607,16 @@
                 "type": "null"
               }
             ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AccountCounts"
           }
         },
         "required": [
           "items",
           "total",
-          "next_cursor"
+          "next_cursor",
+          "counts"
         ],
         "additionalProperties": false
       },

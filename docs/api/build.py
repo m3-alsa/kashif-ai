@@ -80,6 +80,7 @@ Issue code:80 path:240 row_id?:uid message:text
 Problem code:80 message:text correlation_id:uid issues:*Issue current_version?:pos
 RoleInfo id:uid display_name:180 role:manager|analyst|reviewer must_change_password:flag version:pos
 Session user:RoleInfo period_id:uid expires_at:time
+AccountCounts total:num manager:num analyst:num reviewer:num active:num disabled:num
 Account id:uid login:150 display_name:180 role:manager|analyst|reviewer is_active:flag version:pos
 Client id:uid name:240 reference:48 active:flag version:pos
 Grant id:uid contract_ref:128 revision:pos purpose:assessment|delivery|followup|risk starts_at:time ends_at:time revoked_at:time? recipient_ref:180? version:pos
@@ -169,7 +170,7 @@ Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time availa
 ComponentImpact id:uid engagement_id:uid engagement:240 task_id:uid task:240 task_state:32 position:pos revision:pos release:80 state:32
 Component id:uid waiting?:num wait_seconds?:num diagnostic?:ready|credentials|not_listed|offline|invalid|unknown linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
 Measurement measured_at:time cpu_pct:pct? memory_bytes:num? free_bytes:num? readiness:ready|degraded|unavailable|unknown
-Audit id:uid actor_id:uid? occurred_at:time action:120 result:allowed|denied|failed reason_code:80?
+Audit id:uid actor_id:uid? actor_name:180? account_ref:uid? occurred_at:time action:120 result:allowed|denied|failed reason_code:80?
 Notice id:uid kind:80 alert_id:uid? read_at:time? created_at:time version:pos object_ref:uid?
 Alert id:uid cycle:pos severity:info|warning|critical opened_at:time acknowledged_at:time? resolved_at:time? version:pos
 Backup id:uid state:running|failed|verified|cancelled job_id:uid version:pos bundle_id:uid?
@@ -449,12 +450,17 @@ def assemble():
         if response.startswith("*"):
             page = response[1:] + "Page"
             if page not in models:
-                define(page, f"items:{response} total:num next_cursor:token?")
+                extra = " counts:AccountCounts" if page == "AccountPage" else ""
+                define(page, f"items:{response} total:num next_cursor:token?{extra}")
                 models[page]["properties"]["items"]["maxItems"] = 100
             response = page
             args += [param("cursor","token"), param("limit",dict(type="integer",minimum=1,maximum=100,default=30))]
         if op in ("operations","findings","summary","listClients","listEngagements","listAccounts","entries","revisions","importRows","assets"):
             args.append(param("q","120"))
+        if op == "listAccounts":
+            args += [param("role","manager|analyst|reviewer"),param("status","active|disabled")]
+        if op == "audit":
+            args.append(param("account_id","uid"))
         if op == "operations":
             args += [param("state",models["Operation"]["properties"]["state"]), param("source","80"),
                      param("task_id","uid"), param("sort","newest|oldest")]

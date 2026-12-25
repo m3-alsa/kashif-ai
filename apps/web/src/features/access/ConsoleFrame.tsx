@@ -50,7 +50,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
   const active=inCase?"/engagements":pathname.startsWith("/integrations")?"/integrations":pathname;
   const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness],["/followups","Follow-ups",ClipboardList]];
   const resources:Destination[]=[["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library],["/knowledge","Knowledge",Database]];
-  const admin:Destination[]=[["/components","Components",Activity],["/storage","Backups",Database],["/accounts","Accounts",Users],["/audit","Audit log",ShieldCheck]];
+  const admin:Destination[]=[["/components","Components",Activity],["/storage","Backups",Database],["/accounts","Employees",Users],["/audit","Audit log",ShieldCheck]];
   const title=pathname==="/engagements"?"Engagements":pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":
     [...work,...resources,...admin,...destinations].find(([path])=>path===(inCase?pathname:active))?.[1]??"Account";
   useEffect(()=>{
@@ -92,6 +92,10 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
       const to=parent+"/"+source;
       return {name:source==="nmap"?"Nmap XML":"Nuclei JSONL",to,current:pathname===to};
     });
+    if(parent==="/accounts")return ["manager","analyst","reviewer"].map(role=>({
+      name:role[0].toUpperCase()+role.slice(1)+"s",to:parent+"?role="+role,
+      current:pathname===parent&&query.get("role")===role
+    }));
     if(parent==="/components")return ["ready","degraded","unavailable","unknown","stale","disabled"].map(s=>({
       name:s[0].toUpperCase()+s.slice(1),to:parent+"?status="+s,current:pathname===parent&&query.get("status")===s
     }));
