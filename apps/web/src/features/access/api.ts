@@ -1,7 +1,7 @@
 import type { Csrf, Problem } from "../../../../../docs/api/contracts";
 
 export class Fault extends Error {
-  constructor(readonly problem:Problem) {super(problem.message);}
+  constructor(readonly problem:Problem, readonly status:number) {super(problem.message);}
 }
 
 export function explain(error:unknown) {
@@ -40,8 +40,8 @@ export async function api<T>(path:string, options:Options={}):Promise<T> {
   });
   const data = await response.json();
   if (!response.ok) {
-    if (data.code==="sign_in_required" && path!=="auth/session") window.dispatchEvent(new Event("session-ended"));
-    throw new Fault(data);
+    if (response.status===403 && data.code==="sign_in_required" && path!=="auth/session") window.dispatchEvent(new Event("session-ended"));
+    throw new Fault(data,response.status);
   }
   return data;
 }

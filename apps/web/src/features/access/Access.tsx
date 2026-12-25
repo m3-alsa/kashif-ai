@@ -73,52 +73,78 @@ export function Access() {
   const peers = useRef<BroadcastChannel|null>(null);
   const {pathname,search} = useLocation();
   const go = useNavigate();
-  const check = useCallback(async()=>{
+  const pending = useRef(false);
+  const retry = useRef<number|undefined>(undefined);
+  const failures = useRef(0);
+
+  const invalidate = useCallback(()=>{
+    ++sequence.current;
+    pending.current = false;
+    window.clearTimeout(retry.current);
+  },[]);
+
+  // Only the session endpoint can confirm that the browser is signed out.
+  // Never retry a write or let a delayed check supersede a login/logout.
+  const check = useCallback(async function verify(){
+    if (pending.current || document.hidden) return;
+    window.clearTimeout(retry.current);
+    pending.current = true;
     const id = ++sequence.current;
     try {
       const current = await api<Session>("auth/session");
-      if (id===sequence.current) { set(current); fail(false); }
+      if (id!==sequence.current) return;
+      if (!current?.period_id || !current.user?.role) throw new Error("Invalid session response");
+      set(current);
+      show("");
     } catch (e) {
       if (id!==sequence.current) return;
+      if (!(e instanceof Fault && e.status===403 && e.problem.code==="sign_in_required")) {
+        mask(true);
+        fail(true);
+        failures.current = Math.min(failures.current+1,4);
+        retry.current = window.setTimeout(verify,Math.min(15000,1000*2**failures.current));
+        return;
+      }
       set(null);
-      fail(!(e instanceof Fault && e.problem.code==="sign_in_required"));
     } finally {
-      if (id===sequence.current) mask(false);
+      if (id===sequence.current) pending.current = false;
     }
+    failures.current = 0;
+    fail(false);
+    mask(false);
   },[]);
   useEffect(()=>{
-
     const channel = new BroadcastChannel("kashif.access");
-    const hide = ()=>{ ++sequence.current; set(undefined); };
+    // Keep edits mounted but inaccessible until the same period is verified.
+    // A different period remounts the console, including its live subscriptions.
+    const hide = ()=>{ invalidate(); mask(true); };
     const reload = ()=>{hide(); void check();};
-    // Preserve unsaved edits across tab changes. Reveal them only after the
-    // same session is verified. A different period remounts the entire console.
-    const visibility = ()=>{
-      if (document.hidden) { ++sequence.current; mask(true); }
-      else void check();
-    };
+    const visibility = ()=>{ if (document.hidden) hide(); else void check(); };
     peers.current = channel;
     channel.onmessage = reload;
     window.addEventListener("session-ended",reload);
     window.addEventListener("pageshow",reload);
     window.addEventListener("pagehide",hide);
+    window.addEventListener("online",reload);
     document.addEventListener("visibilitychange",visibility);
-    const timer = setInterval(()=>{ if (!document.hidden) void check(); },15000);
+    const timer = setInterval(()=>void check(),15000);
     void check();
     return ()=>{
-      ++sequence.current;
+      invalidate();
       peers.current = null;
       channel.close();
       clearInterval(timer);
       window.removeEventListener("session-ended",reload);
       window.removeEventListener("pageshow",reload);
       window.removeEventListener("pagehide",hide);
+      window.removeEventListener("online",reload);
       document.removeEventListener("visibilitychange",visibility);
     };
-  },[check]);
+  },[check,invalidate]);
 
   function transition(next:Session|null, message="") {
-    ++sequence.current;
+    invalidate();
+    failures.current = 0;
     set(next); show(message); fail(false); mask(false);
     // Reuse the subscriber so this tab cannot receive its own notification
     // and unmount the first-password form just as the user starts typing.
@@ -138,9 +164,17 @@ export function Access() {
       document.title=(session?"Change password":"Sign in")+" · kashif AI";
     }
   },[session,pathname]);
-  if (session===undefined) return <div className="light access loading" role="status">Checking session…</div>;
+  const gate = offline ? <div className="light access loading">
+    <section className="sessionRetry box">
+      <img src="/logo.png" alt="kashif AI"/>
+      <h1 role="status">Reconnecting…</h1>
+      <p>We’ll check your session again automatically. Keep this tab open.</p>
+      <button type="button" className="primary" data-session-retry onClick={check}>Retry now</button>
+    </section>
+  </div> : masked || session===undefined ? <div className="light access loading" role="status">Checking session…</div> : null;
+  if (session===undefined) return gate;
   if (!session || session.user.must_change_password || pathname==="/password") {
-    return <div className="light access entry">
+    return <>{gate}<div className="light access entry" hidden={masked} inert={masked}>
       <section className="identity">
         <img src="/logo.png" alt="kashif AI"/>
         <div className="emblem" aria-hidden="true"><ShieldCheck/></div>
@@ -149,14 +183,13 @@ export function Access() {
       <main>
         <div className="loginBox">
           {notice&&<p role="status">{notice}</p>}
-          {offline ? <><h1>Connection unavailable</h1><button onClick={check}>Retry</button></> :
-          <Credentials key={session?.period_id ?? "guest"} session={session??undefined} onSuccess={s=>transition(s,s?"":"Password changed. Sign in again.")}/>}
+          <Credentials key={session?.period_id ?? "guest"} session={session??undefined} onSuccess={s=>transition(s,s?"":"Password changed. Sign in again.")}/>
           <div className="accessLinks">{session ? <>
             {signOut}{!session.user.must_change_password && <Link to="/">Cancel</Link>}
           </> : <><Link to="/sample"><FlaskConical/> Sample workspace</Link><Link to="/readiness">System readiness</Link></>}</div>
         </div>
       </main>
-    </div>;
+    </div></>;
   }
   const manager = session.user.role==="manager";
   const audit = pathname==="/audit";
@@ -177,7 +210,7 @@ export function Access() {
   }
   const cases = pathname==="/engagements";
   const readers = pathname==="/integrations"||pathname.startsWith("/integrations/");
-  return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
+  return <>{gate}<div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <Live>
     <ConsoleFrame session={session} signOut={signOut}>
       {pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : pathname==="/storage" ? manager ? <Storage period={session.period_id}/> : <p role="alert">Manager access required.</p> : components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
@@ -188,5 +221,5 @@ export function Access() {
         <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}
     </ConsoleFrame>
     </Live>
-  </div>;
+  </div></>;
 }

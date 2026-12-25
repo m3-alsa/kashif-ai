@@ -2,7 +2,7 @@ import {useEffect,useState} from "react";
 import {Link,useLocation,useSearchParams} from "react-router";
 import {ArrowLeft,ArrowRight,Layers3,Plus} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
-import {api} from "../access/api";
+import {api,Fault} from "../access/api";
 import {date} from "../engagements/data";
 import {load,origin,policies,type CaseData} from "./data";
 import {Editor} from "./Editor";
@@ -29,25 +29,45 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
   // Preserve unsaved work across healthy session refreshes. Fail closed on a new assignment.
   useEffect(()=>{
     if(!data||failed)return;
-    let epoch=0;
+    let epoch=0,timer:number;
     const check=async()=>{
+      clearTimeout(timer);
       const call=++epoch;
       if(document.hidden){mask(true);return;}
       try{
         await api("engagements/"+id,{period});
-        if(call===epoch)mask(false);
-      }catch{if(call===epoch)fail(true);}
+        if(call!==epoch)return;
+        mask(false);
+        timer=window.setTimeout(check,10000);
+      }catch(error){
+        if(call!==epoch)return;
+        // A confirmed assignment denial discards the draft. Keep it inaccessible
+        // during outages while the parent independently verifies the login.
+        if(error instanceof Fault && [400,403,404].includes(error.status)
+            && error.problem.code!=="sign_in_required"){
+          fail(true);
+          return;
+        }
+        mask(true);
+        timer=window.setTimeout(check,3000);
+      }
     };
-    const timer=setInterval(check,10000);
     document.addEventListener("visibilitychange",check);
+    window.addEventListener("online",check);
     void check();
-    return ()=>{++epoch;clearInterval(timer);document.removeEventListener("visibilitychange",check);};
+    return ()=>{
+      ++epoch;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange",check);
+      window.removeEventListener("online",check);
+    };
   },[id,period,data,failed]);
   if(failed||selected===""||(selected==="new"&&!analyst))return <section className="box">
     <p role="alert">Task unavailable. Check your current assignment.</p><Link to="/engagements">My engagements</Link></section>;
   if(!data)return <p role="status">Loading tasks…</p>;
   const {job,scope,tasks,task}=data;
-  return <section className="composer" hidden={masked} inert={masked}>
+  return <>{masked&&<p role="status">Checking access to this task…</p>}
+  <section className="composer" hidden={masked} inert={masked}>
     <div className="cBar cBack">
       <Link to={selected?base:"/engagements?case="+id+"&period="+period}><ArrowLeft/> {selected?"All tasks":job.name}</Link>
       <span>{job.client_name} / {job.reference} {selected!=="new"&&<>· {tasks.length} {tasks.length===1?"task":"tasks"}</>}</span>
@@ -70,5 +90,5 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
         <span>{t.state!=="draft"&&"Monitor · "}{t.state} · v{t.version} <ArrowRight/></span>
       </Link>)}
     </div>}
-  </section>;
+  </section></>;
 }

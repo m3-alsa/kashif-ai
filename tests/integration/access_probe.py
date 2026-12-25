@@ -11,6 +11,7 @@ os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 import django
 
 django.setup()
+from django.conf import settings
 from django.db import connection
 from django.test import Client
 from access.models import Account
@@ -52,6 +53,11 @@ def main():
         check(cursor.fetchone() == ("kashif_test","kashif_test_runtime"), "unsafe target")
     a, b = client(), client()
     api(a, "auth/csrf")
+    name = settings.SESSION_COOKIE_NAME
+    check(name == "kashif_test_session" and settings.CSRF_COOKIE_NAME == "kashif_test_csrf",
+          "shared cookie names")
+    a.cookies["sessionid"] = "foreign"
+    a.cookies["csrftoken"] = "foreign"
     from access.services import bootstrap
     from django.core.exceptions import ValidationError
     initial, changed = secrets.token_urlsafe(), secrets.token_urlsafe()
@@ -70,10 +76,18 @@ def main():
     api(a, "accounts", expected=403)
     period = first["period_id"]
     api(a, "auth/password", {"current":"wrong","replacement":changed},403,period=period,version=2)
+    previous = a.cookies[name].value
     api(a, "auth/password", {"current":initial,"replacement":changed},period=period,version=2)
     api(a, "auth/session", expected=403)
     credentials["password"] = changed
     old = api(a, "auth/login", credentials)
+    # A delayed polling response carrying a deleted key cannot clear a newer login.
+    late = client()
+    late.cookies[name] = previous
+    stale = late.get("/api/v1/auth/session", secure=True)
+    check(stale.status_code == 403 and name not in stale.cookies, "late check expired a newer login")
+    check("Cookie" in stale["Vary"], "session variation lost")
+    check(a.cookies["sessionid"].value == "foreign", "unrelated cookie changed")
     api(b, "auth/login", {**credentials,"password":"wrong"},403)
     check(api(a,"auth/session")==old, "failed login evicted current session")
     active = api(b,"auth/login",credentials)
@@ -124,6 +138,7 @@ def main():
     check(any(e["result"]=="denied" for e in events["items"]), "missing denied audit")
     check(AuditEvent.objects.filter(action="createAccount",result="allowed").count()==1,"replayed effect")
     api(b,"auth/logout",{},period=period)
+    check(str(b.cookies[name]["max-age"]) == "0", "explicit logout did not clear cookie")
     api(b,"auth/session",expected=403)
     print("D03.1 access probe passed", flush=True)
 

@@ -15,12 +15,16 @@ async function run(){
     const job={id,period_id:period,name:"Office systems assessment",client_name:"Example Office",reference:"LAB-07",
       starts_at:"2026-01-01",ends_at:"2028-01-01",status:"active"};
     const readers=Object.keys(registry).map(source=>({id:source,name:source==="nmap"?"Office inventory":"Policy review",source,active:true,health:{readiness:'ready',stale:false,measured_at:null}}));
-    let task,role="analyst",copies=0,uploads=0;
+    let sessionStatus=200,task,role="analyst",copies=0,uploads=0;
     const base="engagements/"+id;
     page.on("request",req=>{
       const url=new URL(req.url());
       if(!url.pathname.startsWith("/api/v1/"))return req.continue();
       const path=url.pathname.slice(8);
+      if((path==="auth/session"||path===base)&&sessionStatus!==200)return req.respond({
+        status:sessionStatus,contentType:"application/json",
+        body:JSON.stringify({code:sessionStatus===403?"sign_in_required":"unavailable"})
+      });
       const reply=body=>req.respond({status:200,contentType:"application/json",body:JSON.stringify(body)});
       if(req.method()==="POST"){
         if(req.headers()["x-period-id"]!==period||!req.headers()["idempotency-key"])errors.push("scope");
@@ -55,6 +59,18 @@ async function run(){
     const path="/composer?case="+id+"&period="+period;
     await open(path);
     await click('.railChildren a[href*="task=new"]');
+    // A late rejection or an unavailable session check must not discard an unsaved task.
+    await wait("[name=task-name]:enabled");
+    await page.type("[name=task-name]","Keep this draft");
+    const draft=await page.$eval("[name=task-name]",el=>el.value);
+    const recheck=()=>page.evaluate(()=>window.dispatchEvent(new Event("session-ended")));
+    sessionStatus=503;
+    await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+    await wait("[data-session-retry]");
+    await page.waitForSelector(".console[hidden][inert] .composer[hidden][inert] [name=task-name]",{timeout:2000});
+    sessionStatus=200;
+    await wait("[name=task-name]");
+    assert.equal(await page.$eval("[name=task-name]",el=>el.value),draft);
     await click("[data-quick-training]");
     await wait("[name=sample]:enabled");
     assert.equal(await page.$$eval("[data-row]",rows=>rows.length),2);
@@ -88,8 +104,12 @@ async function run(){
     await picker.uploadFile(".local/reader-kit/profiles/nmap.json");
     await wait(".kitImport small");
     assert.match(await page.$eval(".kitImport small",s=>s.textContent),/Settings loaded/);
+    sessionStatus=403;
+    await recheck();
+    await wait("[name=login]");
+    assert.equal(await page.$(".console"),null);
     assert.deepEqual(errors,[]);
-    console.log("PASS reader setup, sidebar, two training rows, verified shared copy and profile import");
+    console.log("PASS transient session recovery, confirmed sign-out, reader setup, sidebar, two training rows, verified shared copy and profile import");
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

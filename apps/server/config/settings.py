@@ -17,7 +17,7 @@ INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth",
 AUTH_USER_MODEL = "access.Account"
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    "access.middleware.KashifSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -27,10 +27,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
 }
-# Browsers share cookies across loopback ports. Keep the demo independent of development.
-if ENVIRONMENT == "demo":
-    SESSION_COOKIE_NAME = "kashif_demo_session"
-    CSRF_COOKIE_NAME = "kashif_demo_csrf"
+# Ports do not isolate cookies. Avoid collisions with other local Django apps.
+SESSION_COOKIE_NAME = f"kashif_{ENVIRONMENT}_session"
+CSRF_COOKIE_NAME = f"kashif_{ENVIRONMENT}_csrf"
 SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SECURE = True

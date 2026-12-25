@@ -55,10 +55,16 @@ function channel(set:(status:State)=>void){
       else if(frame.type==="event")streams.get(frame.event.job_id)?.feed?.push(frame.event);
       else if(frame.type==="invalidate")changed(frame.topic);
       else if(frame.type==="revoked"){
-        disconnect();streams.clear();set("Offline");
-        changed("revoked");
-        if(frame.code==="session_ended")window.dispatchEvent(new Event("session-ended"));
-        else timer=window.setTimeout(connect,1000);
+        disconnect();set("Offline");
+        if(frame.code==="session_ended"){
+          // A stale socket can end while HTTP still has a valid session.
+          // The console unmounts on confirmed logout and cancels the timer.
+          window.dispatchEvent(new Event("session-ended"));
+        }else{
+          streams.clear();
+          changed("revoked");
+        }
+        timer=window.setTimeout(connect,1000);
       }
     };
     ws.onclose=()=>{
