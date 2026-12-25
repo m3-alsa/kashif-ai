@@ -147,6 +147,20 @@ function EvidenceIndex({items,overview}:{items:FrozenItem[];overview:SnapshotVie
     </article>)}</>;
 }
 
+// Editorial hints only. Never change accepted evidence or the server's publication rules.
+function incompleteLine(value:string){
+  const lines=value.split("\n");
+  let start=0;
+  for(const [i,line] of lines.entries()){
+    const label=line.trim();
+    const next=lines[i+1]?.trim();
+    const empty=/[:：]$/.test(label)&&(!next||/[:：]$/.test(next));
+    if(empty||/\{\{[^{}\n]{1,80}\}\}|\[___\]/.test(label))
+      return {start,end:start+line.length};
+    start+=line.length+1;
+  }
+}
+
 function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period:string;refresh:()=>void}){
   const t=useText();
   const {summary,overview}=meta;
@@ -177,6 +191,26 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   const [studio,openStudio]=useState<"summary"|"action">();
   useLeaveGuard(busy,changed||pending||!!studio);
   const action=useRef(false);
+  const summaryBox=useRef<HTMLTextAreaElement>(null),actionBox=useRef<HTMLTextAreaElement>(null);
+  const checks=useMemo(()=>{
+    if(!preview)return [];
+    const fields=[{id:"summary",position:-1,value:text},...items.map((entry,position)=>({
+      id:entry.item_id,position,value:notes[entry.item_id]??""
+    }))];
+    return fields.flatMap(({id,position,value})=>{
+      const line=incompleteLine(value);
+      return line?[{id,position,...line}]:[];
+    });
+  },[preview,items,text,notes]);
+  function inspect(check:typeof checks[number]){
+    const box=check.position<0?summaryBox:actionBox;
+    if(check.position>=0)choose(check.position);
+    show(undefined);
+    requestAnimationFrame(()=>{
+      box.current?.focus();
+      box.current?.setSelectionRange(check.start,check.end);
+    });
+  }
   async function perform(kind:"save"|"preview"|"issue"){
     if(action.current||job)return;
     action.current=true;wait(true);fail("");
@@ -251,7 +285,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         <div className="rvScroll rvEdit">
           {!preview&&!assisting&&<button data-open-studio="summary" disabled={blocked} onClick={()=>openStudio("summary")}><FileText/>{t("Templates and expanded editor")}</button>}
           <label>{t("Executive summary")}
-            <textarea data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview||assisting} value={text}
+            <textarea ref={summaryBox} data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview||assisting} value={text}
               onChange={e=>write(e.target.value)} placeholder={t("Summarize the impact, coverage and limitations in English.")}/>
           </label>
           <details><summary>{t("Accepted analyst summary")}</summary><p dir="auto">{summary}</p>
@@ -269,6 +303,11 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
             {preview.template_release==="assessment-ar-1"?t("Word · Arabic"):t("Word · English")}
           </small></h2>
         <div className="rvScroll">
+          {checks.length>0&&<section className="reportChecks">
+            <strong>{t("Check for unfinished text")} · {checks.length}</strong>
+            <div>{checks.map(check=><button key={check.id} disabled={blocked} data-report-check={check.id}
+              onClick={()=>inspect(check)}>{check.position<0?t("Executive summary"):findingCode(check.position)}</button>)}</div>
+          </section>}
           {preview.issues.map(issue=><p key={issue.path} role="alert">{t(issue.message)}</p>)}
           <p>{row.reference} · {items.length} {t("items ·")} {recommendations.length} {t("recommendations")}</p>
           {preview.sections.map((section,i)=><details key={section} data-report-index={section==="Evidence Index"?"":undefined} open={i===0}>
@@ -315,7 +354,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
             <button data-open-studio="action" disabled={blocked} onClick={()=>openStudio("action")}><FileText/>{t("Templates and expanded editor")}</button>
             <label>{saved.recommendations.some(r=>r.item_id===item.item_id&&r.provenance==="assisted"&&r.body===notes[item.item_id])
               ?t("Reviewed suggestion"):t("Manual recommendation")}
-              <textarea data-action value={notes[item.item_id]??""} rows={5} maxLength={4000} disabled={blocked}
+              <textarea ref={actionBox} data-action value={notes[item.item_id]??""} rows={5} maxLength={4000} disabled={blocked}
                 onChange={e=>annotate({...notes,[item.item_id]:e.target.value})} placeholder={t("Describe the recommended action and verification.")}/>
             </label>
             <details key={item.item_id} data-report-sources="">

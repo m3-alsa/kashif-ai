@@ -26,3 +26,7 @@
 .rvDesk [data-corrections] .rvConfirm{margin:10px 0;background:#f1f8fb}
 .rvDesk [data-corrections] .hvButton{display:inline-flex;margin-top:8px;color:#00616d;font-weight:650}
 .rvDesk [data-assist][hidden]{display:none}
+
+.reportChecks{padding:10px;background:var(--soft,#fff6de);border-inline-start:3px solid #c3841e;margin-block-end:10px}
+.reportChecks>div{display:flex;gap:6px;flex-wrap:wrap;max-height:84px;overflow:auto;margin-top:6px}
+.rvDesk .reportChecks button{padding:5px 9px}

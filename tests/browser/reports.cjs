@@ -172,6 +172,14 @@ async function run(){
     assert.ok(await fits());
     assert.equal(editor.recommendations[0].item_id,"item-0");
     assert.equal(editor.recommendations[0].provenance,"manual");
+    const review='[data-report-check="item-0"]';
+    assert.ok(await page.$(review),"empty Arabic recommendation labels need a link to the original item");
+    assert.equal(await page.$("[data-report-check=summary]"),null,"a filled summary was flagged");
+    await click(review);
+    await wait("[data-action]");
+    assert.equal(await page.$eval(".rvEdit select",el=>el.value),"0");
+    assert.equal(await page.$eval("[data-action]",el=>el.value.slice(el.selectionStart,el.selectionEnd)),"الإجراء الموصى به:");
+    assert.ok(await fits());
     await page.goto(start());
     await click("[data-assist]");
     await click("[data-request-assist]:enabled");
