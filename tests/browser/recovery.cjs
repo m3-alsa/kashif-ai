@@ -37,10 +37,23 @@ async function run(){
       };
       return reply(routes[path]??pageOf([]));
     });
+    await page.goto(process.env.WEB_ORIGIN+"/storage?tab=Backups");
+    await page.waitForSelector(".archiveDesk textarea[name=reason]",{timeout:5000});
+    assert.equal(await page.$(".archiveDesk form input[type=checkbox]"),null,"creating a backup must not request removal consent");
+    assert.match(await page.$eval(".archiveDesk form",e=>e.innerText),/encrypted/);
+    await page.goto(process.env.WEB_ORIGIN+"/storage?tab=Retention");
+    await page.waitForSelector(".archiveDesk form input[type=checkbox]:required",{timeout:5000});
+    assert.ok(await page.$(".archiveDesk form button.rvPrimary:disabled"));
     await page.goto(process.env.WEB_ORIGIN+"/storage?tab=Recovery");
     const click=s=>page.locator(s).setTimeout(5000).click();
     await page.waitForSelector("select[name=comparison]",{timeout:5000});
     await page.select("select[name=comparison]",latest.id);
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval(".archiveDesk button.rvPrimary",e=>e.textContent),/استعادة/);
+    assert.equal(await page.$eval("select[name=comparison]",e=>e.value),latest.id);
+    assert.equal(requests.length,0);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.select(".appBar [data-language]","en");
     await click(".archiveDesk input[type=checkbox]");
     await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname.endsWith("/restores")&&r.request().method()==="GET",{timeout:5000}),
       click(".archiveDesk button.rvPrimary")]);

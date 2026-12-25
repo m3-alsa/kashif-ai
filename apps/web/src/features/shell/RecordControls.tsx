@@ -1,4 +1,5 @@
 import "./admin.css";
+import {useText} from "../../locale";
 import type {ReactNode} from "react";
 import type {LucideIcon} from "lucide-react";
 
@@ -21,5 +22,6 @@ export function Metric({icon:Icon,label,value,tone,selected,title,onClick,childr
 }
 
 export function State({value}:{value:string}){
-  return <span className={"state "+value.split(" ")[0]}><i/>{value}</span>;
+  const t=useText();
+  return <span className={"state "+value.split(" ")[0]}><i/>{t(value)}</span>;
 }
