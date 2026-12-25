@@ -1,16 +1,18 @@
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
-import {Archive,RefreshCw,ShieldCheck} from "lucide-react";
+import {Archive,RefreshCw,ShieldCheck,CalendarClock,DatabaseBackup,History,Search,HardDrive,Copy,ArrowUpRight,Clock3} from "lucide-react";
 import type {Backup,Bundle,Restore,Check,CleanupPreview,Location,Schedule,ScheduleInput} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {stamp,useResult} from "../findings/data";
 import {useLeaveGuard} from "../reviews/ReviewPanel";
 import "../reviews/submissions.css";
+import {Metric,RecordHeading,State} from "../shell/RecordControls";
 import "./storage.css";
 
 const tabs=["Backups","Schedules","Retention","Recovery"];
-const size=(n:number)=>n>=1048576?(n/1048576).toFixed(2)+" MiB":n.toLocaleString()+" B";
+const size=(n:number)=>n>=1073741824?(n/1073741824).toFixed(1)+" GiB":n>=1048576?
+  (n/1048576).toFixed(2)+" MiB":n>=1024?(n/1024).toFixed(1)+" KiB":n.toLocaleString()+" B";
 type View={period:string;tab:string};
 
 export function Storage({period}:{period:string}){
@@ -22,21 +24,30 @@ export function Storage({period}:{period:string}){
 function Desk({period,tab}:View){
   const [tick,refresh]=useState(0),[busy,wait]=useState(false),[dirty,mark]=useState(false);
   const [editing,pick]=useState<Schedule>(),[message,say]=useState("");
+  const [params,navigate]=useSearchParams();
+  const [attempt,focus]=useState<string>();
+  const [discovering,track]=useState<{ref:string;end:number}>();
   const token=useRef({signature:"",key:""});
   useLeaveGuard(busy,dirty);
   const {value,failed}=useResult(String(tick),async signal=>{
     const [locations,backups,bundles,rules,preview,restores]=await Promise.all([
       all<Location>("storage/locations",period,signal),all<Backup>("backups",period,signal),
       all<Bundle>("bundles",period,signal),all<Schedule>("backup-schedules",period,signal),
-      tab==="Retention"?api<CleanupPreview>("storage/cleanup-preview"):undefined,
-      tab==="Recovery"?all<Restore>("restores",period,signal):[]]);
+      api<CleanupPreview>("storage/cleanup-preview"),all<Restore>("restores",period,signal)]);
     return {locations,backups,bundles,rules,preview,restores};
   });
   useEffect(()=>{
-    if(busy||dirty||!value||![...value.backups,...value.restores].some(b=>b.state==="running"||b.state==="reconciling"))return;
+    if(busy||dirty||!value)return;
+    if(discovering&&value.bundles.some(b=>b.manifest_ref===discovering.ref)){
+      track(undefined);say("Archive verified and added to this catalogue.");return;
+    }
+    if(discovering&&Date.now()>discovering.end){
+      track(undefined);say("No verified entry yet. Check the reference, digest and archive files before retrying.");return;
+    }
+    if(!discovering&&![...value.backups,...value.restores].some(b=>b.state==="running"||b.state==="reconciling"))return;
     const timer=window.setTimeout(()=>refresh(n=>n+1),4000);
     return ()=>window.clearTimeout(timer);
-  },[busy,dirty,value]);
+  },[busy,dirty,value,discovering]);
   const dest=value?.locations.find(l=>l.purpose==="backup");
   async function send(path:string,body:object,version?:number){
     if(busy)return;
@@ -44,9 +55,13 @@ function Desk({period,tab}:View){
     if(signature!==token.current.signature)token.current={signature,key:crypto.randomUUID()};
     wait(true);say("");
     try{
-      await api(path,{period,method:version?"PUT":"POST",key:token.current.key,version,body});
+      // A restore creates a new attempt, even though the chosen bundle is versioned.
+      const update=path.startsWith("backup-schedules/");
+      const reply=await api<{restore_id?:string}>(path,{period,method:update?"PUT":"POST",key:token.current.key,version,body});
+      if(reply.restore_id)focus(reply.restore_id);
+      if(path==="bundles/rediscover")track({ref:String((body as {manifest_ref:string}).manifest_ref).toLowerCase(),end:Date.now()+60000});
       mark(false);pick(undefined);token.current.signature="";
-      say(path.startsWith("backup-schedules")?"Schedule saved.":"Request queued. Refresh to check the result.");
+      say(path.startsWith("backup-schedules")?"Schedule saved.":path==="bundles/rediscover"?"Verifying archive…":"Request queued.");
       refresh(n=>n+1);
     }catch(error){
       if(error instanceof Fault)token.current.signature="";
@@ -60,13 +75,25 @@ function Desk({period,tab}:View){
   const initial=editing?.settings;
   const retention=tab==="Retention";
   return <section className="rvDesk archiveDesk">
-    <div className="rvBar"><Archive/><h1>Backup & recovery</h1>
-      {tabs.map(t=><Link key={t} aria-current={tab===t?"page":undefined} to={"?tab="+t}>{t}</Link>)}
-      <button disabled={busy||dirty} onClick={()=>{pick(undefined);refresh(n=>n+1);}}><RefreshCw/>Refresh</button>
-    </div>
-    {message&&<p role="status">{message}</p>}
+    <RecordHeading title="Backup & recovery" count={value?.bundles.length}>
+      <div className="storageTools"><State value={dest?.available?"Online":dest?"Offline":"Checking"}/>
+        <button disabled={busy||dirty} onClick={()=>{pick(undefined);refresh(n=>n+1);}}><RefreshCw/>Refresh</button>
+      </div>
+    </RecordHeading>
+    {value&&<div className="stats adminStats" aria-label="Storage sections">
+      {([
+        ["Backups",DatabaseBackup,"Low",value.bundles.length,"verified copies"],
+        ["Schedules",CalendarClock,"Green",value.rules.filter(r=>r.settings.enabled).length,"enabled"],
+        ["Retention",HardDrive,"Medium",size(value.preview.protected_bytes),"protected"],
+        ["Recovery",History,"Violet",value.restores.length,"attempts"]
+      ] as const).map(([name,icon,tone,amount,detail])=>
+        <Metric key={name} icon={icon} label={name} value={amount} tone={tone} selected={tab===name}
+          onClick={()=>{if(tab!==name)navigate({tab:name});}}><small>{detail}</small></Metric>)}
+    </div>}
+    {message&&<p role="status">{message==="Request queued."&&attempt&&value?.restores.find(r=>r.id===attempt)?
+      "Recovery attempt · "+value.restores.find(r=>r.id===attempt)?.state:message}</p>}
     {failed?<p role="alert">Storage unavailable. Refresh to retry.</p>:!value||!dest?<p>Checking registered storage…</p>:
-    tab==="Recovery"?<Recovery {...{period,mark,send,busy}} target={value.locations.find(l=>l.purpose==="isolated_restore")}
+    tab==="Recovery"?<Recovery {...{period,mark,send,busy}} initialBundle={params.get("bundle")} initialAttempt={attempt} target={value.locations.find(l=>l.purpose==="isolated_restore")}
       bundles={value.bundles} restores={value.restores}/>:<div className="rvGrid">
       <article className="rvCard">
         <h2><ShieldCheck/>{dest.label}<small>{dest.available?"Online":"Service offline"}</small></h2>
@@ -90,7 +117,7 @@ function Desk({period,tab}:View){
             </form>}
         </div>
       </article>
-      <article className="rvCard">
+      <article className="rvCard archiveInventory">
         <h2>{tab==="Schedules"?"Schedules":"Verified archives"}<small>{tab==="Schedules"?value.rules.length:value.bundles.length}</small></h2>
         <div className="rvScroll">
           {tab==="Schedules"?<>
@@ -98,19 +125,7 @@ function Desk({period,tab}:View){
             {value.rules.map(r=><button className="archiveRow" key={r.id} disabled={busy} onClick={()=>select(r)}>
               {r.settings.cadence} · {r.settings.local_time} {r.settings.zone} · keep {r.settings.keep_count}
               <small>{r.next_run_at?"Next run "+stamp(r.next_run_at):"Disabled"}</small></button>)}
-          </>:<>
-            {!value.bundles.length&&<p>No verified copies yet.</p>}
-            {value.bundles.map(b=><details key={b.id}>
-              <summary>{stamp(b.cutoff_at)} · {b.format_version===2?"Encrypted":"Legacy · unencrypted"}</summary>
-              <small>Source · {b.source}</small>
-              <small>Manifest reference</small><code>{b.manifest_ref}</code>
-              <small>SHA-256</small><code>{b.manifest_digest}</code>
-            </details>)}
-            <h3>Attempts</h3>
-            {value.backups.map(row=><div className="archiveRow" key={row.id}>
-              <code>{row.id.slice(0,10)}</code><strong>{row.state}</strong>
-              <small>{row.bundle_id?"Bundle "+row.bundle_id.slice(0,10):"No available bundle"}</small></div>)}
-          </>}
+          </>:<Catalogue bundles={value.bundles} backups={value.backups}/>}
         </div>
       </article>
     </div>}
@@ -143,12 +158,12 @@ function Rule({send,busy,mark,editing,initial,dest}:{send:(path:string,body:obje
   </form>;
 }
 
-type RecoveryProps={period:string;target?:Location;bundles:Bundle[];restores:Restore[];busy:boolean;
+type RecoveryProps={initialBundle:string|null;initialAttempt?:string;period:string;target?:Location;bundles:Bundle[];restores:Restore[];busy:boolean;
   mark:(v:boolean)=>void;send:(path:string,body:object,version?:number)=>Promise<void>};
 
-function Recovery({period,target,bundles,restores,mark,send,busy}:RecoveryProps){
-  const [choice,choose]=useState(bundles[0]?.id??"");
-  const [selected,show]=useState(restores[0]?.id);
+function Recovery({period,target,bundles,restores,mark,send,busy,initialBundle,initialAttempt}:RecoveryProps){
+  const [choice,choose]=useState(bundles.find(b=>b.id===initialBundle)?.id??bundles[0]?.id??"");
+  const [selected,show]=useState(initialAttempt??restores[0]?.id);
   const current=bundles.find(b=>b.id===choice);
   const {value:checks,failed}=useResult(selected??"",signal=>selected?
     all<Check>("restores/"+selected+"/checks",period,signal):Promise.resolve([]));
@@ -156,20 +171,7 @@ function Recovery({period,target,bundles,restores,mark,send,busy}:RecoveryProps)
     <article className="rvCard">
       <h2>{target?.label??"Recovery"}<small>{target?.available?"Isolated · offline after restore":"Service offline"}</small></h2>
       <div className="rvScroll">
-        <p>Each request creates a new database without network access. The running application stays on its current database.</p>
-        {current&&target?<form key={current.id} onChange={()=>mark(true)} onSubmit={e=>{
-          e.preventDefault();
-          void send("bundles/"+current.id+"/restores",{manifest_digest:current.manifest_digest,
-            confirmed:true,isolated_target_ref:target.id},current.version);
-        }}>
-          <label>Verified bundle<select value={choice} onChange={e=>choose(e.target.value)}>
-            {bundles.map(b=><option key={b.id} value={b.id}>{stamp(b.cutoff_at)} · {b.id.slice(0,8)}</option>)}
-          </select></label>
-          <small>Expected SHA-256</small><code>{current.manifest_digest}</code>
-          <label><input required type="checkbox"/> Restore only in the isolated lab</label>
-          <button className="rvPrimary" disabled={busy||!target.available}>Start isolated restore</button>
-        </form>:<p>No verified archive available.</p>}
-        <details><summary>Rediscover an existing local archive</summary>
+        <details open={!bundles.length}><summary>Recover a missing catalogue entry</summary>
           <form onChange={()=>mark(true)} onSubmit={e=>{
             e.preventDefault();
             void send("bundles/rediscover",Object.fromEntries(new FormData(e.currentTarget)));
@@ -179,6 +181,27 @@ function Recovery({period,target,bundles,restores,mark,send,busy}:RecoveryProps)
             <button disabled={busy||!target?.available}>Verify manifest</button>
           </form>
         </details>
+        <p>The lab runs without network access. The current database stays in use.</p>
+        {current&&target?<form key={current.id} onChange={()=>mark(true)} onSubmit={e=>{
+          e.preventDefault();
+          const comparison=new FormData(e.currentTarget).get("comparison");
+          void send("bundles/"+current.id+"/restores",{manifest_digest:current.manifest_digest,
+            ...(comparison?{comparison_id:comparison}:{}),
+            confirmed:true,isolated_target_ref:target.id},current.version);
+        }}>
+          <label>Verified bundle<select value={choice} onChange={e=>choose(e.target.value)}>
+            {bundles.map(b=><option key={b.id} value={b.id}>{stamp(b.cutoff_at)} · {b.id.slice(0,8)}</option>)}
+          </select></label>
+          <div className="restoreMeta"><strong>{size(current.size_bytes)}</strong> · {current.format_version===2?"Encrypted":"Unencrypted"} · {current.source}
+            <code>SHA-256 · {current.manifest_digest}</code></div>
+          <label>Compare with a later archive<select name="comparison" defaultValue="">
+            <option value="">Live register only</option>
+            {bundles.filter(b=>b.format_version===2&&Date.parse(b.cutoff_at)>Date.parse(current.cutoff_at)).map(b=>
+              <option key={b.id} value={b.id}>{stamp(b.cutoff_at)} · {b.id.slice(0,8)}</option>)}
+          </select></label>
+          <label><input required type="checkbox"/> Restore only in the isolated lab</label>
+          <button className="rvPrimary" disabled={busy||!target.available}>Start isolated restore</button>
+        </form>:<p>No verified archive available.</p>}
       </div>
     </article>
     <article className="rvCard">
@@ -190,8 +213,45 @@ function Recovery({period,target,bundles,restores,mark,send,busy}:RecoveryProps)
         {selected&&<><code>kashif-recovery-{selected.replace(/-/g,"")}</code>
           <p>Verification does not authorize reopening. Review conflicts before any handover.</p></>}
         {failed?<p role="alert">Checks unavailable.</p>:checks?.map(c=><div className="archiveRow" key={c.id}>
-          <strong>{c.kind}</strong><span>{c.outcome}</span><small>{c.reason}</small></div>)}
+          <strong>{c.kind.replaceAll("_"," ")}</strong><State value={c.outcome}/><small>{c.reason}</small>
+          {c.covered_until&&<small>As of {stamp(c.covered_until)}</small>}
+          {c.source_ref&&<details><summary>Source & reviewer</summary>
+            <code>{c.source_ref}</code><code>{c.reviewer_id}</code></details>}</div>)}
       </div>
     </article>
   </div>;
+}
+
+function Catalogue({bundles,backups}:{bundles:Bundle[];backups:Backup[]}){
+  const [query,search]=useState("");
+  const [copied,announce]=useState("");
+  const rows=bundles.filter(b=>[b.id,b.manifest_ref,b.manifest_digest,b.source,stamp(b.cutoff_at)]
+    .some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
+  async function copy(b:Bundle){
+    try{
+      await navigator.clipboard.writeText(b.manifest_ref+"\n"+b.manifest_digest);
+      announce("Reference and SHA-256 copied.");
+    }catch{announce("Select the reference and SHA-256 below to copy manually.");}
+  }
+  return <>
+    <div className="search"><Search/><input type="search" aria-label="Search archives"
+      placeholder="Reference, date or SHA-256" value={query} onChange={e=>search(e.target.value)}/></div>
+    {copied&&<p role="status">{copied}</p>}
+    {!rows.length&&<div className="archiveBlank"><Archive/><strong>{query?"No matching archives":"No verified copies yet"}</strong>
+      <small>{query?"Check the reference or date.":"Create a backup to record the first recovery point."}</small></div>}
+    {rows.map(b=><details className="archiveItem" key={b.id}>
+      <summary>{stamp(b.cutoff_at)}<span>{size(b.size_bytes)}</span>
+        <State value={b.format_version===2?"Encrypted":"Unencrypted"}/></summary>
+      <small>{b.source} · Manifest reference</small><code>{b.manifest_ref}</code>
+      <small>SHA-256</small><code>{b.manifest_digest}</code>
+      <div className="rvActions"><button onClick={()=>copy(b)}><Copy/>Copy details</button>
+        <Link to={"?tab=Recovery&bundle="+b.id}>Review restore <ArrowUpRight/></Link></div>
+    </details>)}
+    <h3><Clock3/> Backup attempts · {backups.length}</h3>
+    {!backups.length&&<small>No backup requests yet.</small>}
+    {backups.map(row=><div className="archiveRow" key={row.id}>
+      <code title={row.id}>{row.id.slice(0,10)}</code><State value={row.state}/>
+      <small>{row.bundle_id?"Bundle "+row.bundle_id.slice(0,10):row.state==="running"?"Verification pending":"No available bundle"}</small>
+    </div>)}
+  </>;
 }

@@ -7,7 +7,7 @@ import subprocess
 from time import monotonic, sleep
 
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import transaction
 from django.utils.timezone import now
 
 from access.mandates import bump
@@ -16,6 +16,7 @@ from evidence.custody import event
 from .archive import direct, fingerprint, material, read_member, TARGET, verify
 from .archive_pipe import postgres_stream
 from .backups import directory
+from .checkpoints import GROUPS, snapshot, statement
 from .models import RestoreAttempt, RestoreCheck, BackupBundle
 
 
@@ -69,29 +70,52 @@ def query(lab,statement):
                  "-c",statement).decode().strip()
 
 
-def check(row,kind,valid,reason):
-    RestoreCheck.objects.create(restore=row,kind=kind,source_ref=row.bundle.manifest_ref,
-        checked_at=now(),covered_until=now(),reviewer=row.manager,
+def check(row,kind,valid,reason,*,source=None,until=None):
+    source = source or row.bundle
+    RestoreCheck.objects.create(restore=row,kind=kind,source_ref=source.manifest_ref,
+        covered_until=until or source.cutoff_at,checked_at=now(),reviewer=row.manager,
         outcome="verified" if valid else "blocked",reason=reason)
 
 
-def reconcile(lab):
-    """A snapshot never confers eligibility to reopen. Compare mutable authorities and work on the live side."""
-    groups = {
-        "authorization":["account","authorization","assignment","engagement","client"],
-        "publications":["report","report_version","report_correction"],
-        "deadlines":["followup_cycle","risk_acceptance","followup_assignment"],
-        "work":["task","operation","job"],
-    }
-    with connection.cursor() as cursor:
-        for kind,names in groups.items():
-            sql = []
-            for name in names:
-                where = " WHERE queue <> 'archives'" if name=="job" else ""
-                sql.append(f"SELECT '{name}' AS kind,id,version FROM k_{name}"+where)
-            statement="SELECT coalesce(string_agg(kind||id::text||':'||version::text,',' ORDER BY kind,id),'') FROM ("+" UNION ALL ".join(sql)+") s"
-            cursor.execute(statement)
-            yield kind,cursor.fetchone()[0]==query(lab,statement)
+def comparison(job,bundle,key):
+    """A later encrypted record can reveal conflicts. It cannot independently grant access."""
+    ref = job.jobevent_set.get(sequence=1).data.get("comparison_id")
+    if not ref:
+        return None, None
+    source = BackupBundle.objects.filter(pk=ref,removed_at=None,format_version=2,
+        cutoff_at__gt=bundle.cutoff_at).first()
+    if not source:
+        raise ValueError("Later snapshot unavailable")
+    data = verify(direct(directory()/source.storage_key.hex),source.manifest_digest,key)
+    record = data.get("checkpoint")
+    if (data["ref"]!=str(source.manifest_ref) or not isinstance(record,dict)
+            or record.keys()!=GROUPS.keys() or not all(isinstance(v,str) and re.fullmatch(
+                r"[a-f0-9]{64}",v) for v in record.values())):
+        raise ValueError("Missing comparison record")
+    return source,record
+
+
+def reconcile(row,lab,source,record):
+    """An empty replacement database is not evidence of a current authorization."""
+    restored = dict(line.split("|") for line in query(lab,statement()).splitlines())
+    at = now()
+    live = snapshot()
+    valid = True
+    for kind in GROUPS:
+        match = restored[kind]==live[kind]
+        # The live check is identified by this request and the time of its own read.
+        RestoreCheck.objects.create(restore=row,kind=kind,source_ref=row.job_id,
+            checked_at=now(),covered_until=at,reviewer=row.manager,
+            outcome="verified" if match else "blocked",
+            reason="Matches the live register." if match else "The live register does not confirm this snapshot.")
+        valid = valid and match
+        if source:
+            agrees = restored[kind]==record[kind]
+            check(row,"comparison_"+kind,agrees,
+                  "Matches the later archive at its cutoff." if agrees else
+                  "A later archive records different revisions. Keep access blocked.",source=source)
+            valid = valid and agrees
+    return valid
 
 
 def recover(job,key):
@@ -103,7 +127,7 @@ def recover(job,key):
     if data["ref"]!=str(row.bundle.manifest_ref):
         raise ValueError("Unexpected manifest")
     check(row,"manifest",True,"Archive authentication and content digests match.")
-    valid=True
+    newer,record = comparison(job,row.bundle,key)
     with isolated(row.pk) as lab:
         with postgres_stream(lab,"pg_restore","--exit-on-error","--no-owner","--no-acl",
                              "--single-transaction","-U","postgres","-d","postgres") as stream:
@@ -116,7 +140,8 @@ def recover(job,key):
             raise ValueError("Table count mismatch")
         check(row,"database",True,"Restored table counts match. PostgreSQL rebuilt the constraints.")
         # No recovery target should carry a usable browser session from the original deployment.
-        query(lab,"DELETE FROM django_session")
+        query(lab,"DELETE FROM django_session; DELETE FROM k_active_session; "
+                  "UPDATE k_backup_schedule SET enabled=false,next_run_at=NULL WHERE enabled")
         # Compare the restored references before exposing even a local offline copy of the files.
         refs = query(lab,"SELECT 'original',id,storage_key,sha256 FROM k_receipt UNION ALL "
                          "SELECT 'working',id,storage_key,sha256 FROM k_working_copy WHERE state='ready' AND removed_at IS NULL UNION ALL "
@@ -124,9 +149,7 @@ def recover(job,key):
         expected = {"|".join([a["kind"],a["ref"],a["key"],a["sha256"]]) for a in data["assets"]}
         if set(refs.splitlines())!=expected:
             raise ValueError("Reference mismatch")
-        for kind,match in reconcile(lab):
-            check(row,kind,match,"Versions match the current deployment." if match else "Newer records require reconciliation.")
-            valid = valid and match
+        valid = reconcile(row,lab,newer,record)
         if valid:
             # Recovered plaintext belongs only to the isolated lab, never in the backup tree.
             staged = direct(directory().parent/"recovery-labs"/row.pk.hex)

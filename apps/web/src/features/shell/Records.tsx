@@ -7,9 +7,8 @@ export function Badge({ item }: {item: Finding}) {
   return <span className={"severity " + item.severity}><i className="bars" aria-hidden="true"><i/><i/><i/><i/></i>{item.severity}</span>;
 }
 
-export function State({ value }: {value: string}) {
-  return <span className={"state " + value.split(" ")[0]}><i/>{value}</span>;
-}
+import {State} from "./RecordControls";
+export {State};
 
 export function Missing(){
   return <main><div className="box"><h1 tabIndex={-1}>Record unavailable</h1>

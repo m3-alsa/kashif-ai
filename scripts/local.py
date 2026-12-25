@@ -468,13 +468,34 @@ def main():
             supervised_demo(frontend, worker, private, checking)
             return
         if args.archive_only:
-            with subprocess.Popen([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],env=private,cwd=ROOT) as process:
-                try:
-                    mq = broker_settings()
-                    sample_probe("archive_probe.py")
-                finally:
-                    process.terminate()
-                    process.wait(timeout=20)
+            # Two databases on the uniquely named tmpfs test cluster. Never clone,
+            # rename or reconnect a persistent project, even if arguments change.
+            if not test or not scratch or db!="kashif_test" or not project.startswith("kashif-test-"):
+                raise RuntimeError("Disposable archive rehearsal required")
+            def isolated_catalogue(empty):
+                with psycopg.connect(host=host,port=port,dbname="postgres",user="postgres",autocommit=True,
+                                     password=keys["admin"],connect_timeout=5,sslmode="disable") as admin:
+                    if empty:
+                        admin.execute("CREATE DATABASE kashif_empty TEMPLATE kashif_test OWNER kashif_test_migrator")
+                    else:
+                        # No application connections remain. Make the original unavailable.
+                        admin.execute("ALTER DATABASE kashif_test RENAME TO kashif_lost")
+                        admin.execute("ALTER DATABASE kashif_lost ALLOW_CONNECTIONS false")
+                        admin.execute("ALTER DATABASE kashif_empty RENAME TO kashif_test")
+            isolated_catalogue(True)
+            for initial in (True,False):
+                if not initial:
+                    isolated_catalogue(False)
+                with subprocess.Popen([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],env=private,cwd=ROOT) as process:
+                    try:
+                        if initial:
+                            mq = broker_settings()
+                            sample_probe("archive_probe.py")
+                        else:
+                            run("runtime",ROOT/"tests/integration/lost_catalogue.py")
+                    finally:
+                        process.terminate()
+                        process.wait(timeout=20)
             return
         if test:
             if not args.ui_only:

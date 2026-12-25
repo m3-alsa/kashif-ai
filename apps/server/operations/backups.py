@@ -7,6 +7,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfoNotFoundError
 
 from django.conf import settings
+from django.db.models import Sum
 from django.utils.timezone import now
 from rest_framework import serializers as s
 
@@ -55,6 +56,7 @@ class Recovery(s.Serializer):
     manifest_digest = s.RegexField(r"^[0-9a-f]{64}$")
     isolated_target_ref = s.UUIDField()
     confirmed = s.BooleanField()
+    comparison_id = s.UUIDField(required=False)
 
 
 class Manifest(s.Serializer):
@@ -92,7 +94,7 @@ def attempt(row):
 
 
 def bundle(row):
-    return dict(id=row.pk,manifest_digest=row.manifest_digest,verified_at=row.verified_at,
+    return dict(id=row.pk,size_bytes=row.size or 0,manifest_digest=row.manifest_digest,verified_at=row.verified_at,
                 source=row.source,format_version=row.format_version,version=row.version,manifest_ref=row.manifest_ref,cutoff_at=row.cutoff_at)
 
 
@@ -102,7 +104,8 @@ def restoration(row):
 
 
 def check_view(row):
-    return dict(id=row.pk,kind=row.kind,outcome=row.outcome,reason=row.reason)
+    return dict(id=row.pk,kind=row.kind,outcome=row.outcome,reason=row.reason,
+                source_ref=row.source_ref,covered_until=row.covered_until,reviewer_id=row.reviewer_id)
 
 
 def listing(action,parent):
@@ -112,12 +115,11 @@ def listing(action,parent):
         return RestoreAttempt.objects.all(),restoration
     return {"schedules":(BackupSchedule.objects.all(),schedule),
             "backups":(BackupAttempt.objects.all(),attempt),
-            "bundles":(BackupBundle.objects.filter(removed_at=None),bundle)}[action]
+            "bundles":(BackupBundle.objects.filter(removed_at=None).annotate(size=Sum("manifestitem__size_bytes")),bundle)}[action]
 
 
 def preview():
     """Manual copies and the newest verified bundle per schedule are always protected."""
-    from django.db.models import Sum
     seen,eligible,rows = {},[],[]
     protected = removable = 0
     bundles = BackupBundle.objects.filter(removed_at=None).select_related("attempt__schedule").annotate(
@@ -191,13 +193,18 @@ def write(request,live,action,pk):
             bundle = found(BackupBundle.objects.all(),pk=pk,removed_at=None)
             require_version(bundle,version)
             require(bundle.manifest_digest==data["manifest_digest"])
+            context = {}
+            if "comparison_id" in data:
+                newer = found(BackupBundle.objects.all(),pk=data["comparison_id"],removed_at=None)
+                require(newer.format_version==2 and newer.cutoff_at>bundle.cutoff_at,"comparison_id")
+                context["comparison_id"] = str(newer.pk)
             ref = uuid4()
             job = Job.objects.create(owner_type="storage.restore",owner_ref=ref,request_id=record.pk,
                                      queue="archives",effect_key=uuid4())
             stamp = now()
             row = RestoreAttempt.objects.create(id=ref,job=job,manager=request.actor,bundle=bundle,target_ref=TARGET,
                                                  confirmed_at=stamp,started_at=stamp)
-            event(job,"queued","restore_requested")
+            event(job,"queued","restore_requested",**context)
             return row
         check,eligible = preview()
         require(data["confirmed"] and eligible and check["digest"]==data["digest"])

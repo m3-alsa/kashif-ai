@@ -82,8 +82,11 @@ def exercise(manager,period,analyst):
             break
         check(monotonic()-accepted<90 and state not in ("waiting","failed","partial"),"Task "+state)
         sleep(.5)
+    readings=[]
     for pin in plan["pins"]:
         op=api(reviewer,"operations/"+pin["operation_id"])
+        readings.append(op["reading_id"])
         check(op["reading_id"] and op["receipt_ids"]==pin["receipt_ids"],"Lost reader evidence")
     print("D12.3: manager profiles, two deposits, copies, confirmed task, reviewer readings OK",
           f"save {saved-started:.2f}s, confirmed to observed {monotonic()-accepted:.2f}s",flush=True)
+    return reviewer,path,active,readings

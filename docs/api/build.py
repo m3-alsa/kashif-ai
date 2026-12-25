@@ -173,9 +173,9 @@ Audit id:uid actor_id:uid? occurred_at:time action:120 result:allowed|denied|fai
 Notice id:uid kind:80 alert_id:uid? read_at:time? created_at:time version:pos object_ref:uid?
 Alert id:uid cycle:pos severity:info|warning|critical opened_at:time acknowledged_at:time? resolved_at:time? version:pos
 Backup id:uid state:running|failed|verified|cancelled job_id:uid version:pos bundle_id:uid?
-Bundle id:uid manifest_digest:digest verified_at:time? source:created|rediscovered format_version:pos version:pos manifest_ref:uid cutoff_at:time
+Bundle id:uid manifest_digest:digest verified_at:time? source:created|rediscovered format_version:pos version:pos manifest_ref:uid cutoff_at:time size_bytes:num
 Restore id:uid state:running|reconciling|verified|blocked|failed job_id:uid version:pos bundle_id:uid target_ref:uid
-Check id:uid kind:80 outcome:verified|blocked|conflict reason:text?
+Check id:uid kind:80 outcome:verified|blocked|conflict reason:text? source_ref:uid? covered_until:time? reviewer_id:uid
 """)
 
 shapes("""
@@ -246,7 +246,7 @@ ScheduleInput destination_ref:uid cadence:daily|weekly weekday?:pos local_time:5
 Schedule id:uid version:pos settings:ScheduleInput next_run_at:time?
 BackupInput destination_ref:uid reason:text
 Manifest manifest_ref:uid manifest_digest:digest
-RestoreInput isolated_target_ref:uid manifest_digest:digest confirmed:flag
+RestoreInput isolated_target_ref:uid manifest_digest:digest confirmed:flag comparison_id?:uid
 CycleEvent actor_name?:180 action?:80 previous_due?:time revised_due?:time reason?:text kind:assignment|due|risk|verification|return occurred_at:time reference_id:uid
 Summary rows:num? unique_findings:num? confirmed:num? partial:flag
 Diagnostics admission?:normal|limited|paused|unknown host_cpu?:pct? host_memory?:pct? free_bytes?:num? sampled_at?:time? wait_seconds?:num measured_at:time pending:num stale_leases:num unconfirmed:num committed_effects:num

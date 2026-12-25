@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { ArrowDown, ArrowUp, ArrowUpDown, Bookmark, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX,
   Columns3, Download, Filter, Info, Orbit, Radar, Search, SearchX, TriangleAlert, X } from "lucide-react";
 import { assets, findings, history, levels, list, states, type Finding, type Level } from "./sample";
+import { Metric, RecordHeading } from "./RecordControls";
 import { Badge, State } from "./Records";
 import { Popover, useWorkspace } from "./Workspace";
 
@@ -104,21 +105,19 @@ export function Findings(){
     </select></label>;
   }
   return <main>
-    <div className="heading">
-      <div className="title"><h1 tabIndex={-1}>{view==="saved"?"Bookmarked":view==="review"?"In review":"Findings"}</h1>
-        <span className="total">{filtered.length}</span></div>
+    <RecordHeading title={view==="saved"?"Bookmarked":view==="review"?"In review":"Findings"} count={filtered.length}>
       <button className="primary" disabled={!filtered.length} onClick={()=>exportSample(filtered)}>
         <Download/>Export<span className="optional"> CSV</span></button>
-    </div>
+    </RecordHeading>
     {!scoped && <div className="stats" aria-label="Severity in the full sample engagement">
       {levels.map(level=>{
         const count = findings.filter(f=>f.severity===level).length;
         const Icon = icons[level];
-        return <button key={level} className={"stat "+level} aria-pressed={level===severity}
+        return <Metric key={level} icon={Icon} label={level} value={count} tone={level} selected={level===severity}
           title={level+" · "+count+" findings in the engagement · 12-day sample trend"}
           onClick={()=>update({severity:level===severity?"":level})}>
-          <span><Icon/>{level}</span><strong>{count}</strong><Trend level={level} count={count}/>
-        </button>;
+          <Trend level={level} count={count}/>
+        </Metric>;
       })}
     </div>}
     <section className="tablePanel" aria-label="Finding results">

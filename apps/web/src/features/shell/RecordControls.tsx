@@ -1,0 +1,25 @@
+import "./admin.css";
+import type {ReactNode} from "react";
+import type {LucideIcon} from "lucide-react";
+
+/** Shared record-list chrome. The caller supplies counts and actions from its own data source. */
+export function RecordHeading({title,count,children}:{title:string;count?:number;children:ReactNode}){
+  return <div className="heading">
+    <div className="title"><h1 tabIndex={-1}>{title}</h1>
+      {count!==undefined&&<span className="total">{count}</span>}</div>
+    {children}
+  </div>;
+}
+
+export function Metric({icon:Icon,label,value,tone,selected,title,onClick,children}:{
+  icon:LucideIcon;label:string;value:ReactNode;tone:string;selected?:boolean;title?:string;
+  onClick:()=>void;children?:ReactNode;
+}){
+  return <button type="button" className={"stat "+tone} aria-pressed={selected} title={title} onClick={onClick}>
+    <span><Icon/>{label}</span><strong>{value}</strong>{children}
+  </button>;
+}
+
+export function State({value}:{value:string}){
+  return <span className={"state "+value.split(" ")[0]}><i/>{value}</span>;
+}

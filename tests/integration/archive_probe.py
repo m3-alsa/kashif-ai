@@ -3,6 +3,7 @@ from time import monotonic,sleep
 from uuid import UUID,uuid4
 from pathlib import Path
 import os
+import json
 from django.conf import settings
 from dictionary_probe import identity,api,check,connection
 
@@ -25,7 +26,8 @@ def exercise():
     def send(path,body,status=202,version=None,method="post"):
         return api(manager,path,body,status,period=period,version=version,key=uuid4(),method=method)
     from kit_journey import exercise as run_kit
-    run_kit(manager,period,analyst)
+    from archive_publication import publication
+    replace=publication(manager,analyst,*run_kit(manager,period,analyst))
     locations=api(manager,"storage/locations")["items"]
     dest=locations[0]["id"]
     check(locations[0]["available"],"Missing archive service")
@@ -73,6 +75,7 @@ def exercise():
     plain=(lab/"original"/member.name).read_bytes()
     check(plain and plain not in sealed,"Plaintext asset in archive")
     # Revoke an account after the snapshot. A valid old archive cannot reopen it.
+    replace()
     actor=api(analyst,"auth/session")["user"]
     send("accounts/"+actor["id"],dict(display_name=actor["display_name"],is_active=False,reason="Test revoked account"),
          200,actor["version"],"put")
@@ -83,6 +86,15 @@ def exercise():
     check(any(c["kind"]=="authorization" and c["outcome"]=="blocked" for c in api(manager,read+"/checks")["items"]),
           "Missing authorization discrepancy")
     check(not (root/"recovery-labs"/UUID(newer["restore_id"]).hex).exists(),"Blocked files exposed")
+    check(any(c["kind"]=="publications" and c["outcome"]=="blocked" for c in api(manager,read+"/checks")["items"]),
+          "Correction missed")
+    fresh=send("backups",dict(destination_ref=dest,reason="Post-correction checkpoint"))
+    latest=complete(manager,"backups/"+fresh["backup_id"])
+    check(latest["state"]=="verified","Newer archive failed")
+    item=next(b for b in api(manager,"bundles")["items"] if b["id"]==latest["bundle_id"])
+    (root/"custody.json").write_text(json.dumps([
+        {k:b[k] for k in ("manifest_ref","manifest_digest")} for b in (bundle,item)
+    ]),encoding="ascii")
     print("S19 subset: encrypted files, truncation rejected, post-backup account revocation blocked OK",flush=True)
     print("D12.2: invalid target, stale digest, isolated PostgreSQL recovery and checks OK",flush=True)
 

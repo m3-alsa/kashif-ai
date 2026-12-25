@@ -19,6 +19,7 @@ from operations.archive import (
     ArchiveKeys, RELEASE, direct, fingerprint, manifest_path, material, next_run, seal, verify,
 )
 from operations.archive_pipe import postgres_stream
+from operations.checkpoints import snapshot as checkpoint
 from operations.protection import decrypt, encrypt
 from operations.backups import directory, enqueue, preview
 from operations.models import BackupSchedule, BackupAttempt, BackupBundle, ManifestItem
@@ -74,7 +75,7 @@ def export(folder,ref):
     # Read the entire archive as SQL to a null sink without executing it.
     with postgres_stream(container,"pg_restore","--file=/dev/null") as stream:
         decrypt(dump,keys.current,"database",stream)
-    return seal(folder,ref,cutoff,collect(folder,keys),catalogue(),info,keys)
+    return seal(folder,ref,cutoff,collect(folder,keys),catalogue(),info,keys,checkpoint())
 
 
 def register(data,digest,attempt=None,actor=None):
