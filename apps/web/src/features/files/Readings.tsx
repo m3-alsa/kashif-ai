@@ -4,6 +4,7 @@ import {BookOpenCheck,CheckCircle2,GitCompare,History,RefreshCw} from "lucide-re
 import type {Comparison,ObservationPage,Reading,Receipt} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {label,time,type Source} from "../readers/library";
+import {Changes} from "./Changes";
 import {ReadAction} from "./ReadAction";
 import {selectReading} from "../workspace/navigation";
 import "./readings.css";
@@ -20,7 +21,7 @@ function problem(e:unknown){
 function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;period:string;analyst:boolean;refresh:()=>void}){
   const [items,show]=useState<ObservationPage>(),[cursor,move]=useState("");
   const [comp,compare]=useState<Comparison>(),[busy,wait]=useState(false),[error,fail]=useState("");
-  const [reason,note]=useState(""),[accept,consent]=useState(false),[start,skip]=useState(0);
+  const [reason,note]=useState(""),[accept,consent]=useState(false);
   const base="readings/"+row.id;
   const partial=row.state==="partial";
   const heading=useRef<HTMLHeadingElement>(null);
@@ -40,7 +41,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
     try{
       if(!comp){
         compare(await api<Comparison>(base+"/comparison",{period}));
-        skip(0);consent(false);note("");
+        consent(false);note("");
       }else{
         await api(base+"/apply",{period,method:"POST",key:crypto.randomUUID(),version:comp.context_version,
           body:{comparison_id:comp.comparison_id,accept_partial:partial,...(partial?{reason}:{} )}});
@@ -73,20 +74,13 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
     {comp&&<div className="readCompare" data-comparison="">
       <div className="fileBar"><strong>{comp.differences.length} {comp.differences.length===1?"field change":"field changes"}</strong><small>Expires {time(comp.expires_at)}</small></div>
       {!comp.differences.length&&<p>The observed fields are identical. Selecting this reading still changes the evidence reference.</p>}
-      {comp.differences.slice(start,start+12).map((d,i)=><div key={i} className="readDiff">
-        <span><strong>{d.field}</strong><small>{d.locator}</small></span>
-        <span><small>Current</small><bdi>{d.before??"—"}</bdi></span>
-        <span><small>Candidate</small><bdi>{d.after??"—"}</bdi></span>
-      </div>)}
-      {comp.differences.length>12&&<div className="fileBar">
-        <button disabled={!start} onClick={()=>skip(start-12)}>Previous</button>
-        <small>{start+1} – {Math.min(start+12,comp.differences.length)}</small>
-        <button disabled={start+12>=comp.differences.length} onClick={()=>skip(start+12)}>Next</button></div>}
+      {!!comp.differences.length&&<Changes rows={comp.differences}/> }
       {partial&&analyst&&<>
         <label><input type="checkbox" checked={accept} onChange={e=>consent(e.target.checked)}/> I accept the documented gaps</label>
         <textarea aria-label="Reason for accepting gaps" maxLength={4000} value={reason} placeholder="Explain why this partial reading is acceptable" onChange={e=>note(e.target.value)}/>
       </>}
-      <div className="fileBar readDecision"><button disabled={busy} onClick={()=>compare(undefined)}>Close comparison</button>
+      <div className="fileBar readDecision">{analyst&&comp.differences.length>0&&<small>Applies all {comp.differences.length.toLocaleString("en-US")} field changes, including hidden rows.</small>}
+        <button data-close-comparison="" disabled={busy} onClick={()=>compare(undefined)}>Close comparison</button>
         {analyst&&<button className="primary" data-apply="" disabled={busy||(partial&&(!accept||!reason.trim()))} onClick={decide}>Apply reading</button>}</div>
     </div>}
     {!comp&&items?.items.map(item=><details key={item.id} data-observation="" className="readItem">

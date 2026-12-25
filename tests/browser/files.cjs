@@ -58,14 +58,14 @@ module.exports=async function files(page){
   await click("[data-compare]");
   await wait("[data-apply]");
   assert.ok(await page.$eval("[data-apply]",el=>el.disabled));
-  await click("[data-comparison] input");
+  await click("[data-comparison] input[type=checkbox]");
   await page.type("[data-comparison] textarea","One host incomplete. Preserve the gap.");
-  await click("[data-comparison] button:not([data-apply])");
+  await click("[data-close-comparison]");
   await click("[data-compare]");
   await wait("[data-apply]");
   assert.ok(await page.$eval("[data-apply]",el=>el.disabled),"new comparison needs fresh consent");
   assert.equal(await page.$eval("[data-comparison] textarea",el=>el.value),"");
-  await click("[data-comparison] input");
+  await click("[data-comparison] input[type=checkbox]");
   await page.type("[data-comparison] textarea","One host incomplete. Preserve the gap.");
   for(const width of [1440,1366]){
     await page.setViewport({width,height:950});

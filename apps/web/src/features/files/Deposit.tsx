@@ -39,6 +39,8 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
     "The request may have succeeded. Close and check existing records before trying again?":"Discard unsaved changes?")))close();}
   const invalid=file&&(!file.size||file.size>16777216||
     !(accept?[accept]:[".xml",".jsonl",".csv"]).some(ext=>file.name.toLowerCase().endsWith(ext)));
+  const hint=file?.name.toLowerCase().endsWith(".xml")?"Nmap XML":
+    file?.name.toLowerCase().endsWith(".jsonl")?"Nuclei JSONL":"CSV · storage only";
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     if(busy||invalid)return;
@@ -100,7 +102,7 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
         <label>Choose one file<input required type="file" accept={accept??".xml,.jsonl,.csv"} name="file"
           onChange={e=>choose(e.target.files?.[0])}/></label>
         {file&&<p role={invalid?"alert":"status"}>{file.name} · {file.size.toLocaleString()} bytes
-          {invalid?" · Check the extension and choose a non-empty file within the size limit.":" · Not yet deposited"}</p>}
+          {invalid?" · Check the extension and choose a non-empty file within the size limit.":` · Expected ${hint}. Contents will be checked on upload.`}</p>}
       </>:<>
         <p>Receipt #{receipt?.number} · {receipt?.original_name}. A new copy will be verified against the original.</p>
         <label>Reason<input required name="reason" maxLength={4000}/></label>

@@ -16,7 +16,15 @@
 .readIssues p {margin-top:5px}
 .readReview h3 {scroll-margin-top:7rem}
 .readReview [data-partial-notice] {padding:10px 14px;border-left:3px solid #b26a0f;background:#fff8e8;color:#714211}
-.readCompare {padding:18px;background:#eff7ff;border:1px solid #c3dcef;border-radius:10px}
+.changeTools {display:flex;gap:8px;margin-bottom:8px}
+.changeTools input,.changeTools select {border:1px solid #b2c3d7;border-radius:7px;background:white;padding:7px 10px;min-width:0}
+.changeTools input {flex:1}
+.changeList details {background:white;border:1px solid #d2dfed;border-radius:6px;margin-top:5px;padding:0 10px}
+.changeList summary {cursor:pointer;padding:8px 0;overflow-wrap:anywhere}
+.changeList summary small {float:right}
+.changeList .fileBar {margin-top:5px}
+.readCompare .readDecision small {flex:1 1 145px}
+.readCompare {padding:12px;background:#eff7ff;border:1px solid #c3dcef;border-radius:10px}
 .readCompare textarea {min-height:80px}
 .readField,.readDiff {display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:12px;border-top:1px solid var(--rule);font-size:.86rem;padding:10px 0;overflow-wrap:anywhere}
 .readItem {padding:12px 15px;border-radius:9px;border:1px solid var(--rule)}

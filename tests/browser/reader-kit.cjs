@@ -20,6 +20,13 @@ async function run(){
       sha256:"cd".repeat(32),media_type:"application/xml",size_bytes:441,received_at:"2026-02-01"};
     let overflow=false,multiple=false,firstBatch=false,received=false,sessionStatus=200,task,role="analyst",copies=0,uploads=0;
     const base="engagements/"+id;
+    const differences=Array.from({length:28800},(_,i)=>{
+          const host=Math.floor(i/48)+1;
+          const slot=i%48;
+          return {locator:"/nmaprun/host["+host+"]"+(slot<2?"":"/ports/port["+Math.ceil((slot-1)/6)+"]"),
+            field:slot===0?"address":"field"+slot,before:i<2?"previous":null,
+            after:slot===0?"fleet-"+host:slot===1?null:"sample"};
+        });
     const writes={copies:[],readings:[]};
     const guided="receipts/"+firstFile.id+"/";
     page.on("request",req=>{
@@ -63,9 +70,7 @@ async function run(){
         ["batches/"+batch.id+"/receipts"]:items(received?[firstFile]:[]),
         ["receipts/"+firstFile.id]:firstFile,
         "jobs/copies-job":{state:"done"},
-        "readings/report/comparison":{differences:Array.from({length:12},(_,i)=>({
-          locator:"row "+(i+1),field:"name",before:null,after:"Host "+i
-        }))},
+        "readings/report/comparison":{differences:differences},
         [guided+"readings"]:items(writes.readings.length>=2?[{id:"report",job_id:"readings-job",
           state:overflow?"failed":"complete",count:overflow?null:0,applied:false,profile_version_id:"v-nmap",
           issues:overflow?[{code:"row_limit",message:"Row limit",path:"file"}]:[],context_id:id,context_version:1}]:[]),
@@ -105,6 +110,7 @@ async function run(){
     await resultPicker.uploadFile(".local/reader-kit/profiles/nmap.json");
     await wait("dialog[open] button[type=submit]:disabled");
     await resultPicker.uploadFile(".local/reader-kit/inputs/office.xml");
+    assert.match(await page.$eval("dialog[open] [role=status]",el=>el.textContent),/Nmap XML/);
     await click("dialog[open] button[type=submit]:enabled");
     await wait("[data-selected='1']");
     assert.equal(received,true);
@@ -153,7 +159,21 @@ async function run(){
     assert.ok(await inView(),"comparison actions should remain visible");
     await page.$eval(".readReview",el=>el.scrollTop=el.scrollHeight);
     assert.ok(await inView(),"actions after scrolling");
-    await click("[data-comparison] button:not([data-apply])");
+    assert.equal(await page.$$eval("[data-change-group]",rows=>rows.length),20);
+    assert.equal(await page.$(".readDiff"),null);
+    assert.match(await page.$eval(".changeList",el=>el.innerText),/600 of 600 records/);
+    await page.select("[data-change-kind]","removed");
+    await page.waitForFunction(()=>document.querySelectorAll("[data-change-group]").length===1);
+    await page.select("[data-change-kind]","all");
+    await page.type("[data-change-search]","fleet-600");
+    await page.waitForFunction(()=>document.querySelectorAll("[data-change-group]").length===1);
+    await click("[data-change-group] summary");
+    await wait("[data-change-group] .readDiff");
+    assert.match(await page.$eval("[data-change-group]",el=>el.innerText),/host\[600\]/);
+    assert.match(await page.$eval(".readDecision",el=>el.innerText),/28,800/);
+    assert.ok(await inView(),"decision remains available while inspecting an expanded host");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    await click("[data-close-comparison]");
     await click("[data-reread]");
     await wait("[data-profile-choice]");
     assert.equal(new URL(page.url()).searchParams.get("batch"),batch.id);
@@ -238,7 +258,7 @@ async function run(){
     await wait("[name=login]");
     assert.equal(await page.$(".console"),null);
     assert.deepEqual(errors,[]);
-    console.log("PASS lost copy and reading replies replayed, first upload pinned to new batch, incompatible files rejected, transient session recovery, confirmed sign-out, reader setup, sidebar, two training rows, verified shared copy and profile import");
+    console.log("PASS 28,800 fields grouped, filtered and searched, lost copy and reading replies replayed, first upload pinned to new batch, incompatible files rejected, transient session recovery, confirmed sign-out, reader setup, sidebar, two training rows, verified shared copy and profile import");
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
