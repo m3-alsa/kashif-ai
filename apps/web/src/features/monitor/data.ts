@@ -22,7 +22,7 @@ export function group(r:Row){
   if(r.state==="completed")return "ok";
   return ["running","pausing","cancelling"].includes(r.state)?"active":"queued";
 }
-export const stamp=(date:string)=>new Date(date).toLocaleTimeString("en-GB");
+export const stamp=(date:string)=>new Date(date).toLocaleTimeString(document.documentElement.lang==="ar"?"ar-EG":"en-GB");
 export const title=(s:string)=>s.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 export const name=(r:Row)=>r.source==="nmap"?"Nmap XML":"Nuclei JSONL";
 const reasons:Record<string,string>={
@@ -32,10 +32,10 @@ const reasons:Record<string,string>={
   sample_failure:"Simulated failure",backoff:"Retry after 5 seconds",manual_skip:"Skipped by analyst",
   unknown:"Receipt check required",safe_point:"Waiting for a safe point"
 };
-export function reason(r:Row,run:Run){
-  if(r.reason==="dependency")return "Waiting for "+r.parents.map(id=>run.rows.find(row=>row.id===id))
-    .filter(p=>p?.state!=="completed").map(p=>"#"+p?.position).join(", ");
-  return r.reason?reasons[r.reason]??title(r.reason):"";
+export function reason(r:Row,byId:ReadonlyMap<string,Row>,t:(s:string)=>string=s=>s){
+  if(r.reason==="dependency")return t("Waiting for ")+r.parents.map(id=>byId.get(id))
+    .filter(p=>p?.state!=="completed").map(p=>p?"#"+p.position:"—").join(", ");
+  return r.reason?t(reasons[r.reason]??title(r.reason)):"";
 }
 
 export function available(run:Run,row?:Row):Verb[]{

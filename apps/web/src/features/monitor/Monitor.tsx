@@ -1,3 +1,4 @@
+import {translate,useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {Activity,ArrowLeft,ArrowUpDown,CheckCircle2,ChevronRight,ClipboardList,FileCode2,FileJson2,
@@ -21,6 +22,7 @@ export function Monitor({session}:{session:Session}){
 
 type Route={id:string;caseId:string;period:string;analyst:boolean};
 function Board({id,period,caseId,analyst}:Route){
+  const t=useText();
   const [run,set]=useState<Run>();
   const [hidden,mask]=useState(false);
   const [error,fail]=useState("");
@@ -76,11 +78,15 @@ function Board({id,period,caseId,analyst}:Route){
       window.removeEventListener("online",guard);
       document.removeEventListener("visibilitychange",refresh);};
   },[id,caseId,period,generation]);
-  if(error)return <div className="box"><p role="alert">{error}</p>
-    <button onClick={()=>{fail("");reload(g=>g+1);}}>Retry</button><Link to="/engagements">Engagements</Link></div>;
-  if(!run||hidden)return <p role="status">Checking task access…</p>;
+  if(error)return <div className="box"><p role="alert">{t(error)}</p>
+    <button onClick={()=>{fail("");reload(g=>g+1);}}>{t("Retry")}</button><Link to="/engagements">{t("Engagements")}</Link></div>;
+  if(!run||hidden)return <p role="status">{t("Checking task access…")}</p>;
+  // Index the snapshot once for dependencies, decisions and bilingual search.
+  const byId=new Map(run.rows.map(item=>[item.id,item]));
+  const query=search.trim().toLowerCase();
   const rows=run.rows.filter(r=>(filter==="all"||group(r)===filter)&&
-    [name(r),r.state,reason(r,run),"#"+r.position].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+    (!query||[name(r),r.state,translate(title(r.state)),reason(r,byId),reason(r,byId,translate),"#"+r.position]
+      .join(" ").toLowerCase().includes(query)));
   if(reverse)rows.reverse();
   const row=rows.find(r=>r.id===selected)??rows[0];
   const finished=terminal.includes(run.state);
@@ -88,59 +94,59 @@ function Board({id,period,caseId,analyst}:Route){
     <button key={action} data-action={action} className={action==="cancel"?"danger":action==="resume"?"primary":""}
       onClick={()=>ask(intent(run,action,target))}>
       {action==="pause"?<Pause/>:action==="resume"?<Play/>:action==="cancel"?<Square/>:<RefreshCw/>}
-      {captions[action]}{action==="cancel"?(target?" row":" task"):""}</button>);
+      {t(action==="cancel"?(target?"Cancel row":"Cancel task"):captions[action])}</button>);
   return <section className="monitor" data-monitor={run.state}>
-    <div className="mLine"><Link to={"/composer?case="+caseId+"&period="+period}><ArrowLeft/> Staged tasks</Link>
-      <Link className="button" data-workspace to={"/workspace?case="+caseId+"&period="+period+"&task="+id}>Operations workspace</Link>
-      <span className="mSample">{run.scenario==="evidence"?"Saved evidence":<><FlaskConical/> Training run · {title(run.scenario)}</>}</span></div>
-    <div className="mLine mTitle"><div><h1><small>#{run.number}</small> {run.name}</h1>
-      <div className="mMeta"><strong data-state={run.state}>{title(run.state)}</strong>
-        <span>{policies[run.policy]}</span><span>{finished?"Final state":"Auto refresh"} · Event {run.last_seq}</span></div></div>
-      <div className="mActions"><button aria-label="Refresh task" onClick={()=>reload(g=>g+1)}><RefreshCw/></button>{actions()}</div>
+    <div className="mLine"><Link to={"/composer?case="+caseId+"&period="+period}><ArrowLeft/> {t("Staged tasks")}</Link>
+      <Link className="button" data-workspace to={"/workspace?case="+caseId+"&period="+period+"&task="+id}>{t("Operations workspace")}</Link>
+      <span className="mSample">{run.scenario==="evidence"?t("Saved evidence"):<><FlaskConical/> {t("Training run ·")} {t(title(run.scenario))}</>}</span></div>
+    <div className="mLine mTitle"><div><h1><small dir="ltr">#{run.number}</small> <bdi>{run.name}</bdi></h1>
+      <div className="mMeta"><strong data-state={run.state}>{t(title(run.state))}</strong>
+        <span>{t(policies[run.policy])}</span><span>{finished?t("Final state"):t("Auto refresh")} {t("· Event")} {run.last_seq}</span></div></div>
+      <div className="mActions"><button aria-label={t("Refresh task")} onClick={()=>reload(g=>g+1)}><RefreshCw/></button>{actions()}</div>
     </div>
-    {gap&&<p role="status">History gap · Recovered from a current job snapshot.</p>}
-    {notice&&<p role="status">{notice} <button onClick={()=>notify("")}>Dismiss</button></p>}
-    {run.last_reason==="authority_or_reader"&&<div className="mGap"><TriangleAlert/>Check assignment and reader availability before resuming.</div>}
-    {(run.state==="pausing"||run.state==="cancelling")&&<p role="status">Waiting for a safe checkpoint. Completed blocks will be retained.</p>}
-    {run.rows.some(r=>group(r)==="gaps")&&<div className="mGap"><TriangleAlert/> Coverage is incomplete. Review partial, cancelled and skipped rows.</div>}
+    {gap&&<p role="status">{t("History gap · Recovered from a current job snapshot.")}</p>}
+    {notice&&<p role="status">{t(notice)}{t(" request accepted.")} <button onClick={()=>notify("")}>{t("Dismiss")}</button></p>}
+    {run.last_reason==="authority_or_reader"&&<div className="mGap"><TriangleAlert/>{t("Check assignment and reader availability before resuming.")}</div>}
+    {(run.state==="pausing"||run.state==="cancelling")&&<p role="status">{t("Waiting for a safe checkpoint. Completed blocks will be retained.")}</p>}
+    {run.rows.some(r=>group(r)==="gaps")&&<div className="mGap"><TriangleAlert/> {t("Coverage is incomplete. Review partial, cancelled and skipped rows.")}</div>}
     <div className="mMetrics">{groups.map(([key,label])=><button key={key} className={key}
       aria-pressed={tab==="Operations"&&filter===key} onClick={()=>{change({status:key,q:""});open("Operations");}}>
-      <b>{run.rows.filter(r=>key==="all"||group(r)===key).length}</b>{label}</button>)}</div>
+      <b>{run.rows.filter(r=>key==="all"||group(r)===key).length}</b>{t(label)}</button>)}</div>
     <div className="mTabs">{[["Operations",Layers3],["Decisions",History],["Events",Activity]].map(([text,Icon])=>
       <button key={String(text)} aria-pressed={tab===text} onClick={()=>open(String(text))}>
-        <Icon/> {String(text)}</button>)}</div>
+        <Icon/> {t(String(text))}</button>)}</div>
     {tab==="Operations"?<div className="mLayout">
       <div className="mCard">
-        <div className="mHeading"><h2><Workflow/> Operations <small>{rows.length} of {run.rows.length}</small></h2>
-          <label className="mFind"><Search/><input type="search" placeholder="Search operations" aria-label="Search operations"
+        <div className="mHeading"><h2><Workflow/> {t("Operations")} <small>{rows.length} {t("of")} {run.rows.length}</small></h2>
+          <label className="mFind"><Search/><input type="search" placeholder={t("Search operations")} aria-label={t("Search operations")}
             value={search} onChange={e=>change({q:e.target.value})}/></label></div>
-        {!rows.length?<div className="mEmpty">No matching operations.
-          <button onClick={()=>change({status:"",q:""})}>Clear filters</button></div>:
-        <div className="mScroll"><table><thead><tr><th><button onClick={()=>change({dir:reverse?"":"down"})}>Operation <ArrowUpDown/></button></th>
-          <th>Status</th><th>{run.scenario==="evidence"?"Files":"Sample blocks"}</th><th>Depends on</th><th/></tr></thead>
+        {!rows.length?<div className="mEmpty">{t("No matching operations.")}
+          <button onClick={()=>change({status:"",q:""})}>{t("Clear filters")}</button></div>:
+        <div className="mScroll"><table><thead><tr><th><button onClick={()=>change({dir:reverse?"":"down"})}>{t("Operation")} <ArrowUpDown/></button></th>
+          <th>{t("Status")}</th><th>{run.scenario==="evidence"?t("Files"):t("Sample blocks")}</th><th>{t("Depends on")}</th><th/></tr></thead>
           <tbody>{rows.map(r=><tr key={r.id} data-position={r.position} aria-selected={r===row} onClick={()=>change({operation:r.id})}>
             <td><button className="mSelect" aria-pressed={r===row}>{r.source==="nmap"?<FileCode2/>:<FileJson2/>}
-              <span>#{r.position} · {name(r)}</span></button></td>
-            <td><span className={"mPill "+group(r)}>{r.reason==="unknown"?"Unknown":title(r.state)}</span>
-              {r.reason&&<small>{reason(r,run)}</small>}</td>
-            <td>{r.total?<><progress max={r.total} value={r.done}/><small>{r.done} / {r.total}</small></>:"—"}</td>
-            <td>{r.parents.map(p=>"#"+run.rows.find(o=>o.id===p)?.position).join(", ")||"Independent"}</td>
+              <span dir="ltr">#{r.position} · {name(r)}</span></button></td>
+            <td><span className={"mPill "+group(r)}>{r.reason==="unknown"?t("Unknown"):t(title(r.state))}</span>
+              {r.reason&&<small>{reason(r,byId,t)}</small>}</td>
+            <td>{r.total?<><progress max={r.total} value={r.done}/><small dir="ltr">{r.done} / {r.total}</small></>:"—"}</td>
+            <td>{r.parents.length?<bdi dir="ltr">{r.parents.map(p=>"#"+byId.get(p)?.position).join(", ")}</bdi>:t("Independent")}</td>
             <td><ChevronRight/></td></tr>)}</tbody></table></div>}
       </div>
       {row&&<aside className="mCard" data-details={row.position}>
-        <div className="mHeading"><h2><ClipboardList/> Operation #{row.position}</h2>
-          <span className={"mPill "+group(row)}>{title(row.state)}</span></div>
+        <div className="mHeading"><h2><ClipboardList/> <span>{t("Operation #")}{row.position}</span></h2>
+          <span className={"mPill "+group(row)}>{t(title(row.state))}</span></div>
         <div className="mBody"><strong>{name(row)}</strong>
-          <p>{reason(row,run)||(run.scenario==="evidence"?"Saved file":"Sample blocks committed")}{row.total?" · "+row.done+" / "+row.total:""}</p>
+          <p>{reason(row,byId,t)||t(run.scenario==="evidence"?"Saved file":"Sample blocks committed")}{row.total>0&&<> · <bdi dir="ltr">{row.done} / {row.total}</bdi></>}</p>
           <div className="mActions">{actions(row)}</div>
-          <h3>Attempts</h3>
+          <h3>{t("Attempts")}</h3>
           <Attempts key={row.id+":"+generation} row={row} period={period} run={run}/>
         </div>
       </aside>}
-    </div>:tab==="Decisions"?<div className="mCard"><div className="mHeading"><h2>Last 30 decisions</h2></div>
-      {!run.decisions.length&&<p className="mEmpty">No interventions recorded.</p>}
+    </div>:tab==="Decisions"?<div className="mCard"><div className="mHeading"><h2>{t("Last 30 decisions")}</h2></div>
+      {!run.decisions.length&&<p className="mEmpty">{t("No interventions recorded.")}</p>}
       {run.decisions.map(d=><div className="mLog" key={d.id}><time>{stamp(d.at)}</time>
-        <strong>{title(d.action)} · {d.operation_id?"#"+run.rows.find(r=>r.id===d.operation_id)?.position:"Task"}</strong>
+        <strong>{t(title(d.action))} · {d.operation_id?"#"+byId.get(d.operation_id)?.position:t("Task")}</strong>
         <span><bdi>{d.actor}</bdi> · <bdi>{d.reason}</bdi></span></div>)}</div>:
       <Events run={run} period={period}/>}
     {request&&<Control request={request} run={run} period={period} close={msg=>{
@@ -150,6 +156,7 @@ function Board({id,period,caseId,analyst}:Route){
 }
 
 function Attempts({row,period,run}:{row:Row;period:string;run:Run}){
+  const t=useText();
   const [history,set]=useState<{items:Omit<Attempt,"previous_id">[];operation?:Item}>();
   const [failed,fail]=useState(false);
   const {engagement_id:id,scenario,id:task}=run;
@@ -167,8 +174,8 @@ function Attempts({row,period,run}:{row:Row;period:string;run:Run}){
     load().then(d=>{if(!stale){set(d);fail(false);}}).catch(()=>{if(!stale){set(undefined);fail(true);}});
     return ()=>{stale=true;};
   },[row.id,row.state,row.reason,period,scenario,id,task]);
-  if(failed)return <p role="alert">Attempt history unavailable. Refresh the task to check access.</p>;
-  if(!history)return <p>Checking attempt history…</p>;
+  if(failed)return <p role="alert">{t("Attempt history unavailable. Refresh the task to check access.")}</p>;
+  if(!history)return <p>{t("Checking attempt history…")}</p>;
   const {items,operation}=history;
   return items.length?<>{items.map(a=>{
     const reading=operation&&readingLink({id,period_id:period},operation,a.id);
@@ -176,17 +183,18 @@ function Attempts({row,period,run}:{row:Row;period:string;run:Run}){
     return <div key={a.id} className="mAttempt">
     {a.outcome==="completed"?<CheckCircle2/>:a.outcome!=="running"?<TriangleAlert/>:
       row.state==="paused"?<Pause/>:<Activity/>}
-    <div><strong>#{a.number} · {a.outcome==="running"?title(row.state):title(a.outcome)}</strong>
-      <small>{a.ended_at?stamp(a.started_at)+" – "+stamp(a.ended_at):"Started "+stamp(a.started_at)}</small>
-      {a.reason&&<p>{a.reason}</p>}
+    <div><strong>#{a.number} · {a.outcome==="running"?t(title(row.state)):t(title(a.outcome))}</strong>
+      <small>{a.ended_at?stamp(a.started_at)+" – "+stamp(a.ended_at):t("Started ")+stamp(a.started_at)}</small>
+      {a.reason&&<p>{t(a.reason)}</p>}
       <div className="mActions">
-        <FollowLink id={"monitor-attempt-"+a.id} data-attempt-link to={link}>Attempt details</FollowLink>
-        {reading&&<FollowLink id={"monitor-reading-"+a.id} data-monitor-reading to={reading}>Inspect reading</FollowLink>}
+        <FollowLink id={"monitor-attempt-"+a.id} data-attempt-link to={link}>{t("Attempt details")}</FollowLink>
+        {reading&&<FollowLink id={"monitor-reading-"+a.id} data-monitor-reading to={reading}>{t("Inspect reading")}</FollowLink>}
       </div></div></div>;
-  })}</>:<p>No attempts yet.</p>;
+  })}</>:<p>{t("No attempts yet.")}</p>;
 }
 
 function Events({run,period}:{run:Run;period:string}){
+  const t=useText();
   const [delta,set]=useState<Delta>();
   useEffect(()=>{
     let stale=false;
@@ -194,9 +202,9 @@ function Events({run,period}:{run:Run;period:string}){
       .then(d=>{if(!stale)set(d);}).catch(()=>{if(!stale)set(undefined);});
     return ()=>{stale=true;};
   },[run.job_id,run.last_seq,period]);
-  return <div className="mCard"><div className="mHeading"><h2>Latest 50 job events</h2></div>
-    {!delta?<p className="mEmpty">Checking job events…</p>:delta.mode==="snapshot"?<p className="mEmpty">History unavailable. Current state · {delta.snapshot?.state}</p>:
+  return <div className="mCard"><div className="mHeading"><h2>{t("Latest 50 job events")}</h2></div>
+    {!delta?<p className="mEmpty">{t("Checking job events…")}</p>:delta.mode==="snapshot"?<p className="mEmpty">{t("History unavailable. Current state ·")} {delta.snapshot?.state&&t(title(delta.snapshot.state))}</p>:
       delta?.events.slice().reverse().map(e=><div key={e.event_id} className="mLog"><time>{stamp(e.occurred_at)}</time>
-        <strong>#{e.sequence} · {title(e.data.reason_code??e.category)}</strong><span>{title(e.data.state)}</span></div>)}
+        <strong>#{e.sequence} · {t(title(e.data.reason_code??e.category))}</strong><span>{t(title(e.data.state))}</span></div>)}
   </div>;
 }

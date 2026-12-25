@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {AlertTriangle,CheckCircle2} from "lucide-react";
 import {api,Fault,explain} from "../access/api";
@@ -5,6 +6,7 @@ import {captions,type Intent,type Run} from "./data";
 
 type Props={request:Intent;run:Run;period:string;close:(message?:string)=>void};
 export function Control({request,run,period,close}:Props){
+  const t=useText();
   const dialog=useRef<HTMLDialogElement>(null);
   const [reason,set]=useState("");
   const [busy,wait]=useState(false);
@@ -24,7 +26,7 @@ export function Control({request,run,period,close}:Props){
     try{
       await api((row?"operations/"+row.id:"tasks/"+run.id)+"/actions",{
         method:"POST",body:{action,reason},version,period,key});
-      close(captions[action]+" request accepted.");
+      close(captions[action]);
     }catch(e){
       if(e instanceof Fault&&!["unavailable","pending"].includes(e.problem.code)){
         hold(undefined);fail(e.problem.code==="invalid_transition"?"Action unavailable. Review the current state and receipt.":explain(e));
@@ -33,18 +35,18 @@ export function Control({request,run,period,close}:Props){
   }
   return <dialog className="mDialog" ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
     <form onSubmit={e=>{e.preventDefault();if(!busy&&reason.trim())void send();}}>
-      <h2>{risky?<AlertTriangle/>:<CheckCircle2/>}{captions[action]} {row?"operation #"+row.position:"task #"+run.number}</h2>
-      <p>{affected} operation{affected===1?"":"s"} in scope. {risky&&downstream>0?
-        downstream+(downstream===1?" dependent operation will":" dependent operations will")+" be skipped. This creates a coverage gap.":
-        action==="pause"?"Running blocks finish before the task pauses.":action==="reconcile"?
-        "Check for an existing result before allowing further work.":"Previously completed work is kept."}</p>
-      <label>Reason<textarea name="reason" required maxLength={4000} rows={3} value={reason} autoFocus
+      <h2>{risky?<AlertTriangle/>:<CheckCircle2/>}{t(captions[action])} {row?t("operation #")+row.position:t("task #")+run.number}</h2>
+      <p>{affected} {t(affected===1?"operation":"operations")} {t("in scope.")} {risky&&downstream>0?
+        downstream+(downstream===1?t(" dependent operation will"):t(" dependent operations will"))+t(" be skipped. This creates a coverage gap."):
+        action==="pause"?t("Running blocks finish before the task pauses."):action==="reconcile"?
+        t("Check for an existing result before allowing further work."):t("Previously completed work is kept.")}</p>
+      <label>{t("Reason")}<textarea name="reason" required maxLength={4000} rows={3} value={reason} autoFocus
         disabled={busy||!!retry} onChange={e=>set(e.target.value)}/></label>
-      {changed&&!retry&&<p role="alert">State changed. Close and review this decision.</p>}
-      {error&&<p role="alert">{error}</p>}
-      <div><button type="button" disabled={busy} onClick={()=>close()}>Close</button>
+      {changed&&!retry&&<p role="alert">{t("State changed. Close and review this decision.")}</p>}
+      {error&&<p role="alert">{t(error)}</p>}
+      <div><button type="button" disabled={busy} onClick={()=>close()}>{t("Close")}</button>
         <button className={risky?"mDanger":"primary"} type="submit" disabled={busy||!reason.trim()||(changed&&!retry)}>
-          {retry?"Retry request":"Confirm "+captions[action].toLowerCase()}</button></div>
+          {retry?t("Retry request"):t("Confirm ")+t(captions[action]).toLowerCase()}</button></div>
     </form>
   </dialog>;
 }

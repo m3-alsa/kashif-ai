@@ -7,7 +7,7 @@
 .mSample {background:#e8eff6;padding:6px 10px;border-radius:6px}
 .mTitle h1 small {font-size:.87em;color:#627991}
 .mMeta {margin-top:9px;gap:8px 16px}
-.mMeta strong:before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:6px}
+.mMeta strong:before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-inline-end:6px}
 .mMeta strong {color:var(--accent)}
 .mMeta strong[data-state=completed] {color:#007555}
 .mMeta strong:is([data-state=failed],[data-state=cancelled],[data-state=partial]) {color:#ad3c21}
@@ -15,12 +15,12 @@
 .mActions button {padding:0 11px;min-height:36px}
 .mActions svg {width:15px}
 .mLaunch,.mGap {border-radius:9px;padding:12px 16px;font-size:.9rem;background:#e8f4fb;color:#125376}
-.mLaunch button {margin-left:auto;color:var(--accent)}
+.mLaunch button {margin-inline-start:auto;color:var(--accent)}
 .mGap {background:#fff2dc;color:#864214}
 .mMetrics {display:grid;grid-template-columns:repeat(6,1fr);box-shadow:var(--drop);border:1px solid var(--control);border-radius:10px;overflow:hidden}
 .monitor .all {--tone:#344b69;--light:#eef2f7}
 .monitor .active {--tone:#006c9e;--light:#e5f4ff}
-.monitor .queued {--tone:#674799;--light:#f1eafd}
+.monitor .queued {--tone:#485d82;--light:#eef2fa}
 .monitor .ok {--tone:#006d52;--light:#dff7ed}
 .monitor .attention {--tone:#925000;--light:#fff2ce}
 .monitor .gaps {--tone:#ad333d;--light:#fde9e8}
@@ -43,7 +43,7 @@
 .monitor th,.monitor td {padding:10px 12px;font-size:.84rem}
 .monitor th {height:41px;padding-block:0}
 .monitor td {cursor:pointer;height:74px}
-.monitor :is(td,th):first-child {min-width:166px;width:23%;padding-left:15px}
+.monitor :is(td,th):first-child {min-width:166px;width:23%;padding-inline-start:15px}
 .monitor tr[aria-selected=true] {background:#eef8fe;box-shadow:inset 4px 0 var(--accent)}
 .monitor tbody tr:hover {background:#f4faff}
 .monitor .mSelect {border:0;background:none;padding:0;color:#075c89;font-size:.86rem}
@@ -64,7 +64,7 @@
 .mDialog .mDanger {background:#ac2b38;color:white}
 .mDialog .mDanger:hover:not(:disabled) {background:#8d1926}
 .mDialog::backdrop {background:#0b223f69}
-.monitor [role=status] button {margin-left:10px;min-height:28px}
+.monitor [role=status] button {margin-inline-start:10px;min-height:28px}
 @media(max-width:1060px){.mLayout {grid-template-columns:1fr}}
 @media(max-width:760px){
  .mMetrics {grid-template-columns:repeat(3,1fr)}
@@ -79,7 +79,29 @@
  .monitor tr {display:grid;grid-template-columns:1.1fr 1fr;align-items:center;border-top:1px solid var(--rule);padding:8px 13px}
  .console .monitor td,.console .monitor td:first-child {height:auto;min-width:0;width:auto;padding:4px 2px;border:0;font-size:.79rem}
  .monitor td:last-child {display:none}
- .monitor .mSelect {font-size:.8rem;white-space:normal;text-align:left}
+ .monitor .mSelect {font-size:.8rem;white-space:normal;text-align:start}
  .mHeading {padding:14px}
  .mTitle h1 {font-size:1.52rem}
+}
+
+.monitor:dir(rtl) tr[aria-selected=true] {box-shadow:inset -4px 0 var(--accent)}
+.monitor .mScroll th {position:sticky;top:0;background:#edf3f9;z-index:1}
+@media (min-width:1061px) and (min-height:660px) {
+  .console #app-main:has(.monitor) {height:calc(100dvh - 67px);padding:12px 20px;display:flex;flex-direction:column;overflow:auto}
+  .monitor {flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+  .monitor .mTitle h1 {font-size:1.35rem}
+  .monitor .mMeta {margin-top:4px}
+  .monitor .mMetrics {flex:none}
+  .monitor .mMetrics button {padding:9px 6px;flex-direction:row;gap:9px;font-size:.83rem}
+  .monitor .mMetrics b {font-size:1.22rem}
+  .monitor .mTabs button {min-height:34px}
+  .monitor>.mLayout,.monitor>.mCard {flex:1;min-height:195px}
+  .monitor>.mCard,.monitor aside.mCard {overflow:auto;scrollbar-width:thin}
+  .monitor .mLayout {align-items:stretch;grid-template-rows:minmax(0,1fr);gap:12px}
+  .monitor .mLayout>div.mCard {display:flex;flex-direction:column}
+  .monitor .mScroll {scrollbar-width:thin;overscroll-behavior:contain}
+  .monitor .mHeading {min-height:49px;padding:6px 12px;flex:none}
+  .monitor .mBody {padding:12px}
+  .monitor td {height:52px;padding-block:6px}
+  .monitor th {height:34px}
 }

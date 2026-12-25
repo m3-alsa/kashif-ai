@@ -68,6 +68,10 @@ async function run(){
         errors.push(path);
       }
       const routes={"auth/session":{user:{role,display_name:"Dana Lee"},period_id:period},"auth/csrf":{csrf_token:"test"},
+        ["tasks/"+taskId+"/monitor"]:{id:taskId,engagement_id:id,name:"Office review",number:5,
+          scenario:"normal",policy:"wait",state:"running",version:3,last_seq:9,job_id:id,decisions:[],
+          rows:Array.from({length:40},(_,i)=>({id:"row"+i,source:i%2?"nuclei":"nmap",
+            position:i+1,state:i?"queued":"running",done:i?0:2,total:4,parents:i?["row0"]:[],reason:i?"dependency":null,version:1}))},
         [base]:job,[base+"/scope"]:{limits:["Training office"],exclusions:["Production"]},
         [base+"/tasks"]:items(task?[task]:[]),["tasks/"+taskId]:task,readers:items(readers),
         [base+"/batches"]:items(uploads?[{...batch,id:"batch"}]:firstBatch?[{...batch,id:id.replace("111","666"),reference:"Other"},batch]:[]),
@@ -98,6 +102,30 @@ async function run(){
     const wait=s=>page.waitForSelector(s,{visible:true,timeout:5000});
     const open=path=>page.goto(process.env.WEB_ORIGIN+path);
     const path="/composer?case="+id+"&period="+period;
+    await open("/monitor?case="+id+"&period="+period+"&task="+taskId);
+    await wait("[data-monitor=running]");
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval(".mMetrics",e=>e.innerText),/جميع العمليات/);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1&&document.documentElement.scrollWidth<=innerWidth+1),"monitor overflow");
+    assert.equal(await page.$eval(".mScroll progress + small",el=>getComputedStyle(el).direction),"ltr");
+    assert.ok(await page.$eval(".mScroll",el=>{
+      const head=el.querySelector("th");
+      const top=head.getBoundingClientRect().top;
+      el.scrollTop=el.scrollHeight;
+      const fixed=el.scrollTop>0&&Math.abs(head.getBoundingClientRect().top-top)<2;
+      el.scrollTop=0;
+      return fixed;
+    }),"the operation headings must stay visible while scrolling");
+    if(process.env.CAPTURE_ENTRY)await page.screenshot({path:".local/monitor-ar.png"});
+    await page.type(".mFind input","قيد التنفيذ");
+    await page.waitForFunction(()=>document.querySelectorAll("[data-position]").length===1,{timeout:3000});
+    await click(".mTitle [data-action=pause]");
+    await wait(".mDialog[open]");
+    assert.match(await page.$eval(".mDialog",e=>e.innerText),/إيقاف مؤقت/);
+    await page.keyboard.press("Escape");
+    await page.select(".appBar [data-language]","en");
+    assert.equal(await page.$$eval("[data-position]",rows=>rows.length),1);
+    assert.deepEqual(errors,[]);
     await open("/files?case="+id+"&period="+period);
     await wait("[data-evidence]");
     if(process.env.CAPTURE_ENTRY)await page.screenshot({path:".local/results-entry.png"});
