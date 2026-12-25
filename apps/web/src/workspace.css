@@ -53,8 +53,8 @@
 }
 .access :is(.appBody,.loginBox,dialog) :is(button.primary,a.primary,button.rvPrimary,button.kbPrimary):not(.danger,:disabled):hover {background:#104a90}
 .console :is(.box,.rvCard,.homePanel,.homeAdmin,.adminDesk .tableCard) {border-color:var(--rule);border-radius:13px}
-.console .appBody table:not(.rg table,.rgLab table) th {color:#405a76;background:#edf2f9;font-weight:650;text-align:start}
-.console .appBody table:not(.rg table,.rgLab table) td {border-color:#e3eaf2}
+.console .appBody table:not(.rg table,.rgLab table,.wDesk.dark table) th {color:#405a76;background:#edf2f9;font-weight:650;text-align:start}
+.console .appBody table:not(.rg table,.rgLab table,.wDesk.dark table) td {border-color:#e3eaf2}
 .console .appBody tbody tr:not(.rg tr,.rgLab tr,[aria-selected=true],[data-selected=true]):hover {background:#f0f7ff}
 .console .appBody .adminStats .stat {text-align:start}
 .console .adminStats .stat {border-radius:11px;box-shadow:none}

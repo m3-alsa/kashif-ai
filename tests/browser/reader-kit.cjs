@@ -72,6 +72,14 @@ async function run(){
           scenario:"normal",policy:"wait",state:"running",version:3,last_seq:9,job_id:id,decisions:[],
           rows:Array.from({length:40},(_,i)=>({id:"row"+i,source:i%2?"nuclei":"nmap",
             position:i+1,state:i?"queued":"running",done:i?0:2,total:4,parents:i?["row0"]:[],reason:i?"dependency":null,version:1}))},
+        preferences:{theme:"light",density:"comfortable",version:1,pinned:[],
+          columns:["operation","state","progress","attempt","updated","next","activity"],widths:[226,140,140,140,172,140,140]},
+        [base+"/workspace"]:{id,period_id:period,name:job.name,rows:Array.from({length:25},(_,i)=>({
+          id:"op"+i,task_id:taskId,task_name:"Office review",task_number:5,position:i+1,
+          source:i%2?"nuclei":"nmap",sample:true,state:i?"completed":"running",done:i?4:2,total:4,
+          health:{active:true,readiness:"ready",stale:false,measured_at:i?"2026-02-01T12:00:00Z":"2026-01-31T12:00:00Z"},profile:1,release:"catalog-1.0",attempts:[{id:"attempt"+i,number:1,outcome:i?"completed":"running",
+          started:"2026-02-01T12:00:00Z",updated:"2026-02-01T12:01:00Z",ended:i?"2026-02-01T12:01:00Z":null,
+          output_id:"preview"+i,outputs:[]}]}))},
         [base]:job,[base+"/scope"]:{limits:["Training office"],exclusions:["Production"]},
         [base+"/tasks"]:items(task?[task]:[]),["tasks/"+taskId]:task,readers:items(readers),
         [base+"/batches"]:items(uploads?[{...batch,id:"batch"}]:firstBatch?[{...batch,id:id.replace("111","666"),reference:"Other"},batch]:[]),
@@ -102,6 +110,59 @@ async function run(){
     const wait=s=>page.waitForSelector(s,{visible:true,timeout:5000});
     const open=path=>page.goto(process.env.WEB_ORIGIN+path);
     const path="/composer?case="+id+"&period="+period;
+    await open("/workspace?case="+id+"&period="+period+"&task="+taskId);
+    await click('[data-pin="1"]');
+    await wait('[data-slot="0"]');
+    await click('[data-pin="2"]');
+    await wait('[data-slot="1"]');
+    await click('[data-slot="1"] [data-tab="timeline"]');
+    await wait('[data-slot="1"] [data-tab="timeline"][aria-pressed=true]');
+    await click("[data-configure]");
+    await click("[data-column=reason]");
+    await click("[data-column=checked]");
+    await click("[data-close-config]");
+    const panes=new URL(page.url()).searchParams.get("panes");
+    await page.select(".appBar [data-language]","ar");
+    await wait("[data-sort=reason]");
+    assert.match(await page.$eval(".wDesk h1",e=>e.innerText),/مساحة العمليات/);
+    assert.equal(new URL(page.url()).searchParams.get("panes"),panes);
+    assert.match(await page.$eval('[data-slot="1"] .wBody',e=>e.innerText),/بدء المحاولة/);
+    if(process.env.CAPTURE_ENTRY)await page.screenshot({path:".local/workspace-ar.png"});
+    assert.ok(await page.evaluate(()=>[...document.querySelectorAll(".wPanel")].every(el=>{
+      const rect=el.getBoundingClientRect();
+      return rect.width>300&&rect.bottom<=innerHeight+1;
+    })&&document.documentElement.scrollWidth<=innerWidth+1),"both pinned panels fit");
+    await page.setViewport({width:1200,height:800});
+    await click('[data-pane="1"]');
+    await click('[data-expand]');
+    await wait('[data-slot="1"] [data-tab="timeline"][aria-pressed=true]');
+    await click(".wCrumb button");
+    await wait("[data-sort=reason]");
+    await page.setViewport({width:1366,height:768});
+    await click(".wTitle button:first-of-type");
+    await wait(".wDesk.dark");
+    assert.ok(await page.$eval(".wScroll th",th=>{
+      const luminance=color=>{
+        const rgb=color.match(/\d+/g).slice(0,3).map(n=>Number(n)/255)
+          .map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
+        return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
+      };
+      const bg=luminance(getComputedStyle(th).backgroundColor);
+      const fg=luminance(getComputedStyle(th.querySelector("button")).color);
+      return bg<0.15&&(fg+0.05)/(bg+0.05)>=4.5;
+    }),"dark table heading and contrast");
+    if(process.env.CAPTURE_ENTRY)await page.screenshot({path:".local/workspace-dark-ar.png"});
+    await page.type(".wSearch input","قيد التنفيذ");
+    await page.waitForFunction(()=>document.querySelectorAll("[data-operation]").length===1,{timeout:3000});
+    await page.select(".appBar [data-language]","en");
+    assert.equal(await page.$$eval("[data-operation]",rows=>rows.length),1);
+    await wait('[data-slot="1"] [data-tab="timeline"][aria-pressed=true]');
+    await wait("[data-sort=reason]");
+    await click("[data-clear]");
+    await wait('[data-pin="2"]');
+    await click("[data-sort=checked]");
+    await wait('[aria-sort="ascending"] [data-sort=checked]');
+    assert.equal(await page.$eval("[data-operation]",el=>el.dataset.operation),"op0","sort timestamps across month boundaries");
     await open("/monitor?case="+id+"&period="+period+"&task="+taskId);
     await wait("[data-monitor=running]");
     await page.select(".appBar [data-language]","ar");

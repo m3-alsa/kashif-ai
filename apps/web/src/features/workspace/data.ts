@@ -1,5 +1,6 @@
 import type {Attempt,Layout,Operation,Window as Pin,Output} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
+import {translate} from "../../locale";
 import {title} from "../monitor/data";
 
 export type {Layout,Pin};
@@ -33,7 +34,7 @@ export async function preferences(){
   catch(error){if(error instanceof Fault&&error.problem.code==="not_found")return defaults;throw error;}
 }
 export const source=(r:Item)=>r.source==="nmap"?"Nmap XML":r.source==="nuclei"?"Nuclei JSONL":"Unassigned";
-export const when=(s?:string|null)=>s?new Date(s).toLocaleString("en-GB",{
+export const when=(s?:string|null)=>s&&Number.isFinite(Date.parse(s))?new Date(s).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB",{
   month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}):"Unknown";
 export const tag=(r:Item)=>"#"+r.task_number+"."+r.position;
 export const group=(r:Item)=>r.state==="draft"?"draft":r.state==="completed"?"done":
@@ -59,13 +60,28 @@ export function values(r:Item){
     reason:r.reason?title(r.reason):null,release:r.release,profile:r.profile,host,service,
     outputs:a?r.sample?title(fixture(a).state):a.outputs.length:null,
     health:r.health?r.health.active?(r.health.stale?"Stale":title(r.health.readiness)):"Disabled":null,
-    checked:r.health?.measured_at?when(r.health.measured_at):null,
+    checked:r.health?.measured_at??null,
     receipt:r.file?"#"+r.file.number+" · "+r.file.name:null,integrity:r.file?title(r.integrity):null,
     missing:r.file&&a?.ended?a.outputs.filter(o=>o.required&&!o.receipt_id).length:null,
-    stored:r.file?when(r.file.received):null,reading:a?.reading_id?.slice(0,8)??null
+    stored:r.file?.received??null,reading:a?.reading_id?.slice(0,8)??null
   };
   return cells;
 }
+// Only translate controlled labels. Task names, identifiers and evidence are verbatim.
+const terms=new Set(["state","reason","activity","stage","service","outputs","health","integrity","next"]);
+export function display(key:string,value:string|number|null,t:(s:string)=>string){
+  if(typeof value!=="string")return value;
+  if(["updated","checked","stored"].includes(key))return t(when(value));
+  return terms.has(key)?t(value):value;
+}
+
+export function matchesQuery(row:Item,query:string){
+  if(!query)return true;
+  const cells=values(row);
+  return [row.id,tag(row),...Object.values(cells),...Object.entries(cells).map(([k,v])=>display(k,v,translate))]
+    .join(" ").toLowerCase().includes(query);
+}
+
 export const tabs=["status","timeline","outputs","findings"] as const;
 
 export function makePin(b:Board,r:Item,tab:Pin["tab"],a:HistoryItem|undefined):Pin{
