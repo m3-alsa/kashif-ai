@@ -81,6 +81,19 @@ async function run(){
       await wait("[data-quick=bookmarked]");
       assert.equal(await page.$("[data-quick][aria-current]"),null);
       assert.equal(await page.$eval("[data-quick=pending] small",el=>Number(el.textContent)),items.filter(x=>x.verdict==="pending").length);
+      if(width===1366){
+        await click('.rgStats [data-level="critical"]');
+        await wait('.rgStats [data-level="critical"][aria-pressed=true]');
+        await wait("[data-finding]");
+        const pending=items.filter(x=>x.severity==="critical"&&x.verdict==="pending").length;
+        assert.equal(await page.$eval("[data-quick=pending] small",el=>Number(el.textContent)),pending);
+        await click("[data-quick=pending]");
+        await page.waitForFunction(n=>document.querySelectorAll("[data-finding]").length===n,{},pending);
+        await click("[data-quick=pending]");
+        await click('.rgStats [data-level="critical"]');
+        await wait('.rgStats [data-level="critical"][aria-pressed=false]');
+        await wait("[data-finding]");
+      }
       const pin=".rg tbody button[aria-pressed]";
       await click(pin);
       await click("[data-quick=bookmarked]");

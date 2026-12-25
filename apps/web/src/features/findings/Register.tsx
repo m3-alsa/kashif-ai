@@ -93,6 +93,16 @@ export function Register({workspace,rows,counts,ready,failed,change,positions,to
   },[]);
   // Focus is a client-side view. Never send unsupported scope parameters to the API.
   const focus=query.get("focus")??"";
+  // Quick links replace one another but keep the server filters and selected severity.
+  const quick=useMemo(()=>{
+    let saved=0,pending=0;
+    for(const row of rows){
+      if(level&&row.severity!==level)continue;
+      if(pins.has(row.id))saved++;
+      if(inFocus(row,"pending"))pending++;
+    }
+    return {saved,pending};
+  },[rows,level,pins]);
   const scoped=useMemo(()=>rows.filter(row=>inFocus(row,focus)&&(!bookmarked||pins.has(row.id))),[rows,focus,bookmarked,pins]);
   const filtered=useMemo(()=>{
     const list=scoped.filter(r=>!level||r.severity===level);
@@ -143,10 +153,10 @@ export function Register({workspace,rows,counts,ready,failed,change,positions,to
   return <div className="rg">
     {workspace&&!training&&<WorkspacePanel job={workspace}>
       <Link data-quick="bookmarked" aria-current={(bookmarked)||undefined} to={destination(query,{...reset,pinned:bookmarked?"":"1",focus:""})}>
-        <Bookmark/><span>{t("Bookmarked")}</span><small>{ready?rows.filter(row=>pins.has(row.id)).length:"—"}</small>
+        <Bookmark/><span>{t("Bookmarked")}</span><small>{ready?quick.saved:"—"}</small>
       </Link>
       <Link data-quick="pending" aria-current={(focus==="pending")||undefined} to={destination(query,{...reset,pinned:"",focus:focus==="pending"?"":"pending"})}>
-        <CircleAlert/><span>{t("Pending")}</span><small>{ready?rows.filter(row=>inFocus(row,"pending")).length:"—"}</small>
+        <CircleAlert/><span>{t("Pending")}</span><small>{ready?quick.pending:"—"}</small>
       </Link>
     </WorkspacePanel>}
     <RecordHeading title={t(training?"Training findings":"Findings")} count={ready?filtered.length:undefined}>
@@ -172,7 +182,7 @@ export function Register({workspace,rows,counts,ready,failed,change,positions,to
             {Object.entries(focusModes).map(([value,name])=><option key={value} value={value}>{t(name)}</option>)}
           </select>}
           <button aria-label={t("Bookmarked findings")} title={t("Bookmarks in this view")} aria-pressed={bookmarked}
-            onClick={()=>apply({pinned:bookmarked?"":"1"})}><Bookmark/>{pins.size}</button>
+            onClick={()=>apply({pinned:bookmarked?"":"1"})}><Bookmark/>{ready?focus?filtered.filter(row=>pins.has(row.id)).length:quick.saved:"—"}</button>
           {(active.length>0||bookmarked||focus)&&<button aria-label={t("Clear filters")} onClick={()=>apply({pinned:"",focus:"",...Object.fromEntries(filters.map(k=>[k,""]))})}><X/></button>}
           <button aria-expanded={menu==="filters"} onClick={()=>open(menu==="filters"?"":"filters")}><Filter/>{t("Filters")}{active.length?" · "+active.length:""}</button>
           <button aria-expanded={menu==="columns"} onClick={()=>open(menu==="columns"?"":"columns")}><Columns3/>{t("Columns")}</button>

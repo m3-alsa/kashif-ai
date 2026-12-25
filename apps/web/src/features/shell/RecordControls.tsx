@@ -1,5 +1,5 @@
 import "./admin.css";
-import {useText} from "../../locale";
+import {translate,useText} from "../../locale";
 import type {ReactNode} from "react";
 import type {LucideIcon} from "lucide-react";
 
@@ -21,7 +21,16 @@ export function Metric({icon:Icon,label,value,tone,selected,title,onClick,childr
   </button>;
 }
 
-export function State({value}:{value:string}){
+// These are finding states, distinct from the Open action and the inbox timestamp.
+export function findingState(value:string,t:(key:string)=>string){
+  if(t===translate){
+    if(value==="Open")return t("open");
+    if(value==="Resolved")return t("Finding resolved");
+  }
+  return t(value);
+}
+
+export function State({value,label}:{value:string;label?:string}){
   const t=useText();
-  return <span className={"state "+value.split(" ")[0]}><i/>{t(value)}</span>;
+  return <span className={"state "+value.split(" ")[0]}><i/>{label??t(value)}</span>;
 }

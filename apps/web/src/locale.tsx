@@ -1093,6 +1093,7 @@ const ar:Record<string,string>={
   "Message broker · Cycle":"وسيط الرسائل · الدورة",
   "Opened":"فُتحت في",
   "Acknowledged":"تم الإقرار في",
+  "Finding resolved":"تم الحل",
   "Resolved":"تم الحل في",
   "Open · Waiting for recovery":"مفتوحة · بانتظار التعافي",
   "Acknowledge":"إقرار",

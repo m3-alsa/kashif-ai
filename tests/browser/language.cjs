@@ -21,6 +21,22 @@ const puppeteer=require("puppeteer");
   await page.select("[data-language]","en");
   await wait("html[dir=ltr]");
   assert.equal(await page.$eval("h1",el=>el.textContent),"Sign in");
+  await page.goto(process.env.WEB_ORIGIN+"/sample");
+  await wait(".workspace tbody .state");
+  const statuses=()=>page.$$eval(".workspace tbody .state",nodes=>nodes.map(el=>el.textContent));
+  const original=await statuses();
+  assert.deepEqual(original.slice(0,2),["Open","In review"]);
+  await page.select(".workspace [data-language]","ar");
+  await wait("html[dir=rtl] .workspace");
+  assert.deepEqual((await statuses()).slice(0,5),["مفتوحة","قيد المراجعة","مفتوحة","مفتوحة","تم الحل"]);
+  await page.type(".workspace input[type=search]","تم الحل");
+  await page.waitForFunction(()=>document.querySelectorAll(".workspace tbody .state").length>0&&
+    [...document.querySelectorAll(".workspace tbody .state")].every(el=>el.textContent==="تم الحل"),{timeout:3000});
+  await page.select(".workspace [data-language]","en");
+  await wait("html[dir=ltr] .workspace");
+  assert.ok((await statuses()).length>0);
+  assert.ok((await statuses()).every(label=>label==="Resolved"));
+  console.log("PASS sample bilingual statuses, search and direction");
   console.log("PASS login locale, persistence, direction and draft preservation");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

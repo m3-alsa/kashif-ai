@@ -9,7 +9,7 @@ export function Badge({ item }: {item: Finding}) {
   return <span className={"severity " + item.severity}><i className="bars" aria-hidden="true"><i/><i/><i/><i/></i>{t(item.severity)}</span>;
 }
 
-import {State} from "./RecordControls";
+import {findingState,State} from "./RecordControls";
 export {State};
 
 export function Missing(){
@@ -39,7 +39,7 @@ export function Detail(){
     <div className="record-grid">
       <section className="box">
         <h2>{evidence ? <><FileText/> {item.file}</> : <><ShieldCheck/> {t("Finding details")}</>}</h2>
-        <div className="actions"><Badge item={item}/><State value={item.status}/></div>
+        <div className="actions"><Badge item={item}/><State value={item.status} label={findingState(item.status,t)}/></div>
         <dl>
           <dt>{t("Asset")}</dt><dd><bdi>{item.asset.host}</bdi></dd>
           <dt>{t("Address")}</dt><dd><bdi>{item.asset.ip}</bdi></dd>

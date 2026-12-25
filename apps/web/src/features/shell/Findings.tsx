@@ -1,4 +1,5 @@
-import {useText} from "../../locale";
+import {findingState} from "./RecordControls";
+import {translate,useText} from "../../locale";
 import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ArrowDown, ArrowUp, ArrowUpDown, Bookmark, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX,
@@ -61,7 +62,8 @@ export function Findings(){
     (!source || source===f.source) &&
     (!status || status===f.status) &&
     (!asset || f.asset===assets[Number(asset)]) &&
-    [f.title,t(f.title),f.id,f.asset.host,f.asset.ip,f.source].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+    [f.title,translate(f.title),f.id,f.asset.host,f.asset.ip,f.source,
+      f.status,findingState(f.status,translate),f.severity,translate(f.severity)].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   function value(f:Finding) {
     return ({"Finding":f.title,Severity:String(levels.indexOf(f.severity)),Asset:f.asset.host,
       Source:f.source,Status:f.status} as Record<string,string>)[sort] ?? f.recorded;
@@ -103,7 +105,7 @@ export function Findings(){
   function filter(label:string,key:string,options:readonly string[]) {
     return <label>{t(label)}<select aria-label={t(label)} value={params.get(key) || ""}
       onChange={e=>update({[key]:e.target.value})}>
-      <option value="">{t("All")}</option>{options.map(o=><option key={o} value={o}>{t(o)}</option>)}
+      <option value="">{t("All")}</option>{options.map(o=><option key={o} value={o}>{key==="status"?findingState(o,t):t(o)}</option>)}
     </select></label>;
   }
   return <main>
@@ -143,7 +145,7 @@ export function Findings(){
         </Popover>
       </div>
       {!!filters && <div className="chips">{["severity","status","source","asset"].filter(k=>params.get(k)).map(k=>
-        <button key={k} onClick={()=>update({[k]:""})}>{k==="asset"?assets[Number(asset)]?.host || t("Unknown asset"):t(params.get(k)??"")}<X/></button>
+        <button key={k} onClick={()=>update({[k]:""})}>{k==="asset"?assets[Number(asset)]?.host || t("Unknown asset"):k==="status"?findingState(params.get(k)??"",t):t(params.get(k)??"")}<X/></button>
       )}</div>}
       <div className="scroll" role="region" aria-label={t("Findings table")} tabIndex={0}>
         <table><thead><tr>{heading("Finding")}{columns.filter(c=>!hidden.includes(c)).map(heading)}
@@ -157,7 +159,7 @@ export function Findings(){
               {!hidden.includes("Asset")&&<td><bdi>{f.asset.host}</bdi><small>{f.asset.ip}</small></td>}
               {!hidden.includes("Source")&&<td><span className="source">
                 {f.source==="Nmap"?<Radar/>:<Orbit/>}{f.source}</span></td>}
-              {!hidden.includes("Status")&&<td><State value={f.status}/></td>}
+              {!hidden.includes("Status")&&<td><State value={f.status} label={findingState(f.status,t)}/></td>}
               {!hidden.includes("Last seen")&&<td><time dateTime={f.recorded} title={f.recorded}>{f.seen.replace("Dec ",t("Dec")+" ")}</time></td>}
               <td><button className="icon mark" aria-label={t("Bookmark")+" "+f.id} aria-pressed={saved}
                 onClick={()=>bookmark(f.id)}><Bookmark fill={saved?"currentColor":"none"}/></button></td>
