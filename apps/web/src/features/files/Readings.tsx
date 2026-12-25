@@ -17,7 +17,7 @@ function problem(e:unknown){
   return explain(e);
 }
 
-function Review({row,period,analyst,refresh}:{row:Reading;period:string;analyst:boolean;refresh:()=>void}){
+function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;period:string;analyst:boolean;refresh:()=>void}){
   const [items,show]=useState<ObservationPage>(),[cursor,move]=useState("");
   const [comp,compare]=useState<Comparison>(),[busy,wait]=useState(false),[error,fail]=useState("");
   const [reason,note]=useState(""),[accept,consent]=useState(false),[start,skip]=useState(0);
@@ -62,7 +62,13 @@ function Review({row,period,analyst,refresh}:{row:Reading;period:string;analyst:
     {row.state==="running"&&<p role="status">Waiting for the isolated reader…</p>}
     {row.issues.length>0&&<div className="readIssues">
       <strong>{row.state==="failed"?"Reading blocked":"Partial reading"} · {row.issues.length} {row.issues.length===1?"issue":"issues"}</strong>
-      {row.issues.map((issue,i)=><p key={i}><code>{issue.path}</code> · {issue.message}</p>)}
+      {row.issues.map((issue,i)=>issue.code==="row_limit"?<div key={i}>
+        <p>{issue.path==="file"?"This reading exceeded its observation limit.":<><code>{issue.path}</code> · {issue.message}</>} No observations were saved.</p>
+        <p>{source==="nmap"?"Each host and each port count separately when services are included. ":""}
+          {analyst&&(issue.path==="file"&&source==="nmap"
+            ?"Choose Read again above to retry this file with the updated reader. No new upload is needed."
+            :"Use smaller reports that preserve all records, then upload them separately.")}</p>
+      </div>:<p key={i}><code>{issue.path}</code> · {issue.message}</p>)}
     </div>}
     {comp&&<div className="readCompare" data-comparison="">
       <div className="fileBar"><strong>{comp.differences.length} {comp.differences.length===1?"field change":"field changes"}</strong><small>Expires {time(comp.expires_at)}</small></div>
@@ -159,7 +165,7 @@ export function Readings({receipt,period,analyst,original,verified,copying,lock,
           <small>{time(item.started_at)}</small>{item.applied&&<small className="readApplied">Current</small>}
         </Link>)}
       </div>
-      {row&&<Review key={row.id+row.context_version+row.state} row={row} analyst={analyst} period={period} refresh={update}/>}
+      {row&&<Review source={source} key={row.id+row.context_version+row.state} row={row} analyst={analyst} period={period} refresh={update}/>}
     </div>}
   </section>;
 }

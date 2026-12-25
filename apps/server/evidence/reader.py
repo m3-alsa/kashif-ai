@@ -5,7 +5,9 @@ import json
 import sys
 from xml.etree import ElementTree as ET
 
-MAX_ROWS = 5000
+# Each XML host and each selected port produce separate observations.
+# Both the isolated parser and its caller must enforce the same family limit.
+MAX_ROWS = {"nmap": 10_000, "nuclei": 5_000, "csv": 5_000}
 MAX_ISSUES = 200
 LIMIT = 16 * 1024 * 1024
 TYPES = {"nmap": "application/xml", "nuclei": "application/x-ndjson", "csv": "text/csv"}
@@ -117,8 +119,8 @@ def parse(source, data, options):
                     return failure("issue_limit")
                 issues.append(dict(code="invalid_record", locator=loc))
             else:
-                if len(rows) >= MAX_ROWS:
-                    return failure("row_limit")
+                if len(rows) >= MAX_ROWS[source]:
+                    return failure("row_limit", loc)
                 kind, fields, paths = item
                 rows.append(dict(kind=kind, locator=loc, fields=fields, paths=paths))
     except (ET.ParseError, ValueError, KeyError, csv.Error, RecursionError):

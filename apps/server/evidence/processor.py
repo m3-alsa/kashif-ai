@@ -13,7 +13,7 @@ from workflow.models import Job, Operation
 from . import custody, isolation
 from .contracts import PACKAGES
 from .models import Observation, ProfileVersion, Reading, ReadingIssue, WorkingCopy
-from .reader import failure
+from .reader import MAX_ROWS, failure
 from .readings import eligible
 
 
@@ -75,7 +75,8 @@ def consume(source):
     ReadingIssue.objects.bulk_create([
         ReadingIssue(reading=row, code=issue["code"], locator={"path":issue["locator"]},
                      impact="partial" if state=="partial" else "blocking",
-                     detail=issue["code"].replace("_"," ").capitalize())
+                     detail=(f"Exceeded {MAX_ROWS[source]:,} observations per file."
+                             if issue["code"] == "row_limit" else issue["code"].replace("_"," ").capitalize()))
         for issue in result["issues"]])
     bump(row, ended_at=now(), state=state, counts={"observations":len(observations) if state!="failed" else None})
     custody.event(job, "failed" if state=="failed" else "done", "reading_"+state)

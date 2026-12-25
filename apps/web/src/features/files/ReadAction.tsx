@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {Play} from "lucide-react";
 import type {Accepted,Job,Profile,Reader,Reading,Receipt} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
-import {compatible,pages,sources,type Source} from "../readers/library";
+import {compatible,label,pages,sources,type Source} from "../readers/library";
 
 type Choice={profile:Profile;name:string};
 type Props={receipt:Receipt;period:string;row?:Reading;source:Source;verified:boolean;
@@ -26,6 +26,8 @@ export function ReadAction({receipt,source,period,row,verified,blocked,queued,re
   const [intent,keep]=useState<Intent>();
   const active=useRef(false);
   const live=useRef(true);
+  // Only suggest the exact published revision that produced the previous failure.
+  const retryId=row?.state==="failed"&&row.issues.some(i=>i.code==="row_limit")?row.profile_version_id:undefined;
   useEffect(()=>{
     live.current=true;
     return ()=>{live.current=false;if(active.current)lock(false);};
@@ -40,10 +42,10 @@ export function ReadAction({receipt,source,period,row,verified,blocked,queued,re
       offer(items);
       choose(current=>current
         ?items.some(p=>p.profile.id===current)?current:""
-        :items.length===1?items[0].profile.id:"");
+        :items.find(p=>p.profile.id===retryId)?.profile.id??(items.length===1?items[0].profile.id:""));
     }).catch(e=>{if(!stale)fail(explain(e));});
     return ()=>{stale=true;};
-  },[source,receipt.size_bytes,attempt,revision]);
+  },[source,receipt.size_bytes,attempt,revision,retryId]);
   const selected=profiles?.find(p=>p.profile.id===choice);
   const path="receipts/"+receipt.id;
   async function start(){
@@ -101,7 +103,10 @@ export function ReadAction({receipt,source,period,row,verified,blocked,queued,re
       <label>{info.name} · {info.format} reader<select data-profile-choice="" disabled={!!intent||!!status}
         value={choice} onChange={e=>choose(e.target.value)}>
         <option value="">Choose a published reader</option>
-        {profiles.map(({name,profile:p})=><option key={p.id} value={p.id}>{name} · r{p.revision} · {p.reader_release}</option>)}
+        {profiles.map(({name,profile:p})=>{
+          const sections=p.defaults.find(item=>item.key==="sections")?.value;
+          return <option key={p.id} value={p.id}>{name} · r{p.revision}{sections?" · "+label(sections):""} · {p.reader_release}</option>;
+        })}
       </select></label>
       <label>Reason<input data-read-reason="" placeholder="Why read this file?" maxLength={4000}
         disabled={!!intent||!!status} value={reason} onChange={e=>note(e.target.value)}/></label>

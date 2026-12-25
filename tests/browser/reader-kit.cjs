@@ -18,7 +18,7 @@ async function run(){
     const batch={id:id.replace("111","444"),reference:"Test",version:1,completeness:"complete"};
     const firstFile={id:id.replace("111","555"),batch_id:batch.id,number:1,original_name:"office.xml",
       sha256:"cd".repeat(32),media_type:"application/xml",size_bytes:441,received_at:"2026-02-01"};
-    let multiple=false,firstBatch=false,received=false,sessionStatus=200,task,role="analyst",copies=0,uploads=0;
+    let overflow=false,multiple=false,firstBatch=false,received=false,sessionStatus=200,task,role="analyst",copies=0,uploads=0;
     const base="engagements/"+id;
     const writes={copies:[],readings:[]};
     const guided="receipts/"+firstFile.id+"/";
@@ -67,7 +67,8 @@ async function run(){
           locator:"row "+(i+1),field:"name",before:null,after:"Host "+i
         }))},
         [guided+"readings"]:items(writes.readings.length>=2?[{id:"report",job_id:"readings-job",
-          state:"complete",count:0,applied:false,issues:[],context_id:id,context_version:1}]:[]),
+          state:overflow?"failed":"complete",count:overflow?null:0,applied:false,profile_version_id:"v-nmap",
+          issues:overflow?[{code:"row_limit",message:"Row limit",path:"file"}]:[],context_id:id,context_version:1}]:[]),
         [guided+"integrity"]:items((writes.copies.length>=2?["original","working"]:["original"]).map(copy_kind=>({copy_kind,outcome:"verified"}))),
         "receipts/file":{id:"file",batch_id:"batch",number:1,original_name:"office.xml",sha256:"ab".repeat(32),size_bytes:441,received_at:"2026-02-01"},
         "receipts/file/integrity":items((copies?["original","working"]:["original"]).map(copy_kind=>({copy_kind,outcome:"verified"}))),
@@ -157,6 +158,16 @@ async function run(){
     await wait("[data-profile-choice]");
     assert.equal(new URL(page.url()).searchParams.get("batch"),batch.id);
     assert.equal(uploads,0);
+    overflow=true;
+    await page.reload();
+    await wait("[data-reading-state=failed]");
+    assert.match(await page.$eval(".readIssues",el=>el.innerText),/each host and each port/i);
+    assert.equal(await page.$("[data-compare]"),null);
+    await click("[data-reread]");
+    await wait("[data-profile-choice]");
+    await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.value==="v-nmap",{timeout:3000});
+    assert.match(await page.$eval("[data-profile-choice] option:checked",el=>el.textContent),/Hosts and services/);
+    assert.equal(writes.readings.length,2);
     await open(path);
     await click('.railChildren a[href*="task=new"]');
     // A late rejection or an unavailable session check must not discard an unsaved task.
