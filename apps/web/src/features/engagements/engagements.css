@@ -43,3 +43,39 @@
   .caseRow,.cases h2 { overflow-wrap:anywhere }
   .console dialog.caseEditor { padding:17px }
 }
+
+/* Keep the directory and case details independently reachable on a laptop.
+   Dense records scroll inside their panel instead of shifting the page header. */
+@media (min-width:1101px) and (min-height:620px) {
+  .console #app-main:has(>.cases) {height:calc(100dvh - 67px); padding:15px 20px 14px}
+  .console .cases {height:100%; display:grid; grid-template-rows:auto minmax(0,1fr); gap:13px}
+  .cases .heading {margin:0}
+  .cases .heading h1 {font-size:1.42rem; line-height:1.25}
+  .cases .heading p {font-size:.86rem; margin:3px 0 0}
+  .cases .caseGrid {grid-template-columns:clamp(230px,22%,286px) minmax(0,1fr); min-height:0; align-items:stretch; gap:15px}
+  .cases .caseList.box,.casePanels {overflow:auto; overscroll-behavior:contain; max-height:none; min-height:0}
+  .casePanels {align-content:start; gap:11px; padding:3px 6px 4px 3px; margin:-3px 0 0 -3px}
+  .cases .box {padding:14px 17px; gap:11px}
+  .cases .caseList {padding:12px; gap:6px}
+  .caseList input {padding:9px 10px}
+  .caseList a {padding:10px; gap:3px}
+  .caseList h2:not(:first-child) {padding-top:13px}
+  .cases .caseClient {padding-block:10px; background:linear-gradient(105deg,#f3fbff,#fff 68%)}
+  .cases .caseClient>div:first-child {display:flex;flex-direction:column-reverse;gap:2px}
+  .cases .caseClient h2 {font-size:1.03rem; margin-top:0}
+  .cases .caseClient small {font-size:.73rem}
+  .caseClient .actions {flex-wrap:wrap; gap:7px}
+  .cases button,.cases .button {font-size:.84rem; min-height:34px; padding:7px 11px}
+  .cases .caseRow {gap:8px}
+  .cases .casePair {gap:11px}
+  .cases .caseBlock,.cases .caseReadiness {padding:13px; gap:9px}
+  .cases .caseBlock strong+p {margin-top:-6px}
+  .cases .caseBlock .caseRow {padding-top:7px}
+  .cases .caseBlock h2 {font-size:.95rem}
+  .cases .caseBlock p,.cases .caseDates {font-size:.85rem; line-height:1.4}
+  .cases .caseDates {margin-top:-6px}
+  .cases [data-pinned] {font-size:.84rem;align-self:start}
+  .cases .caseTabs {flex-wrap:nowrap; overflow:auto; margin-bottom:0; gap:1px}
+  .cases .caseTabs a {white-space:nowrap; gap:5px; padding:7px; font-size:.79rem}
+  .cases [data-grants]:focus {outline:2px solid #05779b; outline-offset:1px}
+}

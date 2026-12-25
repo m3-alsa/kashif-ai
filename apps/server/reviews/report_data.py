@@ -1,6 +1,7 @@
 """Build the report solely from the accepted copy and the current editorial revision."""
 from .freeze import digest, issue, originals
 from .models import Recommendation, SnapshotItem
+from .inventory_labels import asset_names
 from .word import RELEASE, SECTIONS
 
 
@@ -39,8 +40,9 @@ def preview(row, body):
     issues = originals(row.engagement,{r["id"] for r in body["overview"]["receipts"]})
     if not body["text"].strip():
         issues.append(issue("missing_text","/working_text","Write and save the executive summary."))
+    names = asset_names(body["overview"]["inventory"])
     return dict(preview_digest=digest([RELEASE,row.decision.snapshot.sha256,row.version,body]),
                 template_release=RELEASE,version=row.version,sections=list(SECTIONS),issues=issues,
-                inventory=[dict(name=r["name"],services=r["services"]) for r in body["overview"]["inventory"]],
+                inventory=[dict(name=names[r["id"]],services=r["services"]) for r in body["overview"]["inventory"]],
                 links=[dict(source=a,kind=k,target=b) for a,k,b in body["overview"]["links"]],
                 partial=body["overview"]["partial"])

@@ -16,6 +16,8 @@ from findings.queries import candidates, source_view
 from knowledge.models import Enrichment
 from workflow.models import Attempt, Operation, Task
 
+from .inventory_labels import asset_names
+
 
 def canonical(value):
     return json.dumps(value, cls=DjangoJSONEncoder, ensure_ascii=False, sort_keys=True, separators=(",",":"))
@@ -44,6 +46,7 @@ def capture_context(case, receipts):
     facts = current(AssetSource,case)
     rows = Asset.objects.filter(client_id=case.client_id,pk__in=facts.values("asset_id")).order_by("pk")
     inventory = {r.pk:dict(id=r.pk,name=r.display_name,services=[]) for r in rows}
+    asset_labels = asset_names(inventory.values())
     names = {}
     services = reported_services(facts).filter(asset_id__in=inventory).order_by("pk")
     for service in services:
@@ -58,7 +61,7 @@ def capture_context(case, receipts):
         context__current_reading_id=F("pk")).order_by("pk")
     return dict(client=case.client.name,case=case.reference,
         period=f"{case.starts_at.date()} – {case.ends_at.date()}",inventory=list(inventory.values()),
-        service_names=names,links=[[inventory[a]["name"],kind,inventory[b]["name"]] for a,kind,b in links],
+        service_names=names,links=[[asset_labels[a],kind,asset_labels[b]] for a,kind,b in links],
         partial=[f"{r.source} · {r.independent_reason or 'Partial coverage'}" for r in partial],
         observed={str(key):value for key,value in receipts.values_list("pk","batch__observed_at")})
 

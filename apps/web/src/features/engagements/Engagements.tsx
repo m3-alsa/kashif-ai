@@ -9,6 +9,7 @@ import "./engagements.css";
 
 export function Engagements({session}:{session:Session}) {
   const manager=session.user.role==="manager";
+  const permits=useRef<HTMLElement>(null);
   const [params,navigate]=useSearchParams();
   const clientId=params.get("client"), id=params.get("case"), period=params.get("period");
   const [data,set]=useState<Data>();
@@ -98,16 +99,24 @@ export function Engagements({session}:{session:Session}) {
         {!jobs.length&&<p>{!manager&&search?"No matching engagements.":"No engagements to show."}</p>}
         {manager&&c&&button("createEngagement",!c.active)}
       </aside>
-      <div className="casePanels">
+      <div className="casePanels" key={id??clientId} role="region" aria-label="Engagement details" tabIndex={0}>
         {manager&&c&&<div className="box caseClient"><div><small>CLIENT · {c.reference}</small>
-          <h2><bdi>{c.name}</bdi>{!c.active&&" · Inactive"}</h2></div>{button("updateClient")}</div>}
+          <h2><bdi>{c.name}</bdi>{!c.active&&" · Inactive"}</h2></div>
+          <div className="actions">
+            {j&&<button type="button" data-show-grants onClick={()=>{
+              permits.current?.focus({preventScroll:true});
+              permits.current?.scrollIntoView({block:"nearest"});
+            }}><FileCheck2/>Authorizations ({data.grants.length})</button>}
+            {button("updateClient")}
+          </div>
+        </div>}
         {!j&&!c&&<div className="box"><h2>{manager?"Add your first client":"Select an engagement"}</h2>
           <p>{manager?"Create a client record, then record an authorization and save an engagement draft.":"Only current assignments are available."}</p></div>}
         {j&&<section className="box" data-case-state={j.status}>
           <div className="caseRow"><div><small>{j.client_name} / {j.reference}</small>
             <h2><bdi>{j.name}</bdi> <span className={"caseTag "+j.status}>{j.status}</span></h2></div>
             {manager&&draft&&button("editEngagement",suspended)}</div>
-          <p>{date(j.starts_at)} – {date(j.ends_at)}</p>
+          <p className="caseDates">{date(j.starts_at)} – {date(j.ends_at)}</p>
           {active&&session.user.role==="analyst"&&!suspended&&<div>
             <Link className="button primary" data-case-new to={"/composer?case="+j.id+"&period="+j.period_id+"&task=new"}><Plus/> New task</Link>
           </div>}
@@ -146,7 +155,7 @@ export function Engagements({session}:{session:Session}) {
           {manager&&(draft||active)&&<div className="caseRow">{button("cancelEngagement",false,"danger")}
             {draft&&button("activate",!ready,"primary")}</div>}
         </section>}
-        {manager&&c&&<section className="box">
+        {manager&&c&&<section className="box" data-grants ref={permits} tabIndex={-1} aria-label="Authorizations">
           <div className="caseRow"><h2><FileCheck2/>Authorizations</h2>{button("grant",!c.active)}</div>
           {!data.grants.length&&<p>No authorizations recorded for this client.</p>}
           {data.grants.map(g=><article key={g.id} className="caseRow" data-permit={status(g,now)}>

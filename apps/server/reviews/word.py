@@ -4,9 +4,11 @@ import re
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_DEFLATED
 
+from .inventory_labels import asset_names
+
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ET.register_namespace("w", W[1:-1])
-RELEASE = "assessment-en-1"
+RELEASE = "assessment-en-2"
 SECTIONS = ("Executive Summary", "Scope and Coverage", "Assets and Services",
             "Findings", "Recommendations", "Evidence Index")
 LIMIT = 16 * 1024 * 1024
@@ -108,6 +110,10 @@ def references(data):
     return labels,files
 
 
+def count_label(count, noun):
+    return f"{count} {noun}" + ("" if count == 1 else "s")
+
+
 def document(data):
     labels,files = references(data)
     root = ET.Element(W+"document")
@@ -117,14 +123,16 @@ def document(data):
     paragraph(body,data["client"],size=40,bold=True)
     paragraph(body,f'{data["reference"]}   ·   {data["case"]}   ·   {data["period"]}',color="435D79")
     heading(body,SECTIONS[0])
-    paragraph(body,f'{scope["findings"]} unique findings   /   {len(labels)} occurrences   /   {len(files)} evidence files',bold=True)
+    paragraph(body, "   /   ".join((count_label(scope["findings"], "unique finding"),
+                                    count_label(len(labels), "occurrence"),
+                                    count_label(len(files), "evidence file"))), bold=True)
     for line in data["text"].splitlines():
         paragraph(body,line)
     heading(body,SECTIONS[1])
     rows = [("Included"," · ".join(scope["scope"]["limits"])),("Excluded"," · ".join(scope["scope"]["exclusions"]) or "None"),
             ("Coverage gaps","\n".join(scope["gaps"]) or "None recorded")]
     for op in scope["operations"]:
-        if op.get("reason") or op["state"] not in {"done","complete","succeeded"}:
+        if op.get("reason") or op["state"] not in {"done","complete","completed","succeeded"}:
             rows.append((op["source"],op["state"]+" · "+(op.get("reason") or "No reason recorded")))
     for reading in scope.get("partial",[]):
         rows.append(("Partial reading",reading))
@@ -132,9 +140,11 @@ def document(data):
     heading(body,SECTIONS[2])
     paragraph(body,f'Assets {scope["assets"]}   /   Services {scope["services"]}   /   Relationships {scope["relations"]}')
     inventory = scope.get("inventory",[])
-    names = {r["id"]:r["name"] for r in inventory}
+    names = asset_names(inventory)
+    if any(names[r["id"]] != r["name"] for r in inventory):
+        paragraph(body, "Several records share a name. A-codes distinguish records within this assessment.", keep=True)
     table(body,("Asset","Reported services"),(3550,6150),
-          [(r["name"],"\n".join(r["services"]) or "Not established") for r in inventory])
+          [(names[r["id"]],"\n".join(r["services"]) or "Not established") for r in inventory])
     if scope.get("links"):
         table(body,("From","Relationship","To"),(3500,2700,3500),scope["links"])
     heading(body,SECTIONS[3])

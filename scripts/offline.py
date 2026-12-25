@@ -98,5 +98,11 @@ if __name__ == "__main__":
     if action == "install" or (action == "start" and not (ROOT / ".venv/installed").is_file()):
         install()
     if action in ("start", "stop"):
-        subprocess.run([str(ROOT / ".venv/Scripts/python.exe"), "-I", "-B", "scripts/local.py", "demo",
-                        "launch" if action == "start" else "stop"], cwd=ROOT, check=True)
+        try:
+            subprocess.run([str(ROOT / ".venv/Scripts/python.exe"), "-I", "-B", "scripts/local.py", "demo",
+                            "launch" if action == "start" else "stop"], cwd=ROOT, check=True)
+        except KeyboardInterrupt:
+            # The foreground console and its child supervisor both receive Ctrl+C on Windows.
+            if action != "start":
+                raise
+            print("Demo console interrupted. Run stop-demo.cmd to stop the database and broker.")
