@@ -30,6 +30,8 @@ async function run(){
             after:slot===0?"fleet-"+host:slot===1?null:"sample"};
         });
     const writes={copies:[],readings:[],apply:[]};
+    let approved=false,failNextPage=true,withdrawn=false;
+    const observedPages=[];
     const guided="receipts/"+firstFile.id+"/";
     page.on("request",req=>{
       const url=new URL(req.url());
@@ -40,11 +42,29 @@ async function run(){
         body:JSON.stringify({code:sessionStatus===403?"sign_in_required":"unavailable"})
       });
       const reply=body=>req.respond({status:200,contentType:"application/json",body:JSON.stringify(body)});
+      if(path==="readings/report/observations"){
+        const offset=Number(url.searchParams.get("cursor")||0);
+        const limit=Number(url.searchParams.get("limit"));
+        observedPages.push(offset);
+        if(withdrawn)return req.respond({status:403,contentType:"application/json",
+          body:JSON.stringify({code:"forbidden",message:"Forbidden.",issues:[]})});
+        if(offset===50&&failNextPage){
+          failNextPage=false;
+          return req.abort("failed");
+        }
+        return reply({items:Array.from({length:limit},(_,i)=>({id:"obs-"+(offset+i),ordinal:offset+i+1,
+          kind:"host",locator:"entry/"+(offset+i),normalized:[],field_sources:[]})),
+          total:6000,next_cursor:offset+limit<6000?String(offset+limit):null});
+      }
       if(req.method()==="POST"){
         if(req.headers()["x-period-id"]!==period||!req.headers()["idempotency-key"])errors.push("scope");
         if(path==="readings/report/apply"){
           writes.apply.push({key:req.headers()["idempotency-key"],body:JSON.parse(req.postData())});
-          return req.abort("failed");
+          if(writes.apply.length===1)return req.abort("failed");
+          if(writes.apply.length===2)return req.respond({status:409,contentType:"application/json",
+            body:JSON.stringify({code:"pending",message:"Pending.",issues:[]})});
+          approved=true;
+          return reply({id:"approval"});
         }
         if(path===guided+"copies"||path===guided+"readings"){
           const action=path.slice(guided.length),calls=writes[action];
@@ -94,7 +114,7 @@ async function run(){
         "jobs/copies-job":{state:"done"},
         "readings/report/comparison":{comparison_id:"preview",context_version:1,differences:differences},
         [guided+"readings"]:items(writes.readings.length>=2?[{id:"report",job_id:"readings-job",
-          state:overflow?"failed":"complete",count:overflow?null:0,applied:false,profile_version_id:"v-nmap",
+          state:overflow?"failed":"complete",count:overflow?null:6000,applied:approved&&!overflow,profile_version_id:"v-nmap",
           issues:overflow?[{code:"row_limit",message:"Row limit",path:"file"}]:[],context_id:id,context_version:1}]:[]),
         [guided+"integrity"]:items((writes.copies.length>=2?["original","working"]:["original"]).map(copy_kind=>({copy_kind,outcome:"verified"}))),
         "receipts/file":{id:"file",batch_id:"batch",number:1,original_name:"office.xml",sha256:"ab".repeat(32),size_bytes:441,received_at:"2026-02-01"},
@@ -256,6 +276,25 @@ async function run(){
     assert.notEqual(writes.copies[0].key,writes.readings[0].key);
     assert.equal(writes.readings[0].body.profile_version_id,"v-nmap");
     assert.equal(await page.$("[data-applied]"),null);
+    await wait("[data-observation]");
+    const first=()=>page.$eval("[data-observation] summary",e=>e.textContent);
+    assert.equal(await page.$$eval("[data-observation]",nodes=>nodes.length),50);
+    assert.match(await first(),/^#1 /);
+    await click("[data-obs-next]");
+    await wait("[data-obs-error]");
+    assert.match(await first(),/^#1 /);
+    await click("[data-obs-next]");
+    await page.waitForFunction(()=>document.querySelector("[data-observation] summary")?.textContent.startsWith("#51 "));
+    await click("[data-obs-next]");
+    await page.waitForFunction(()=>document.querySelector("[data-observation] summary")?.textContent.startsWith("#101 "));
+    await page.select(".appBar [data-language]","ar");
+    await click("[data-obs-previous]");
+    await page.waitForFunction(()=>document.querySelector("[data-observation] summary")?.textContent.startsWith("#51 "));
+    await click("[data-obs-first]");
+    await page.waitForFunction(()=>document.querySelector("[data-observation] summary")?.textContent.startsWith("#1 "));
+    assert.deepEqual(observedPages.slice(-6),[0,50,50,100,50,0]);
+    assert.equal(writes.apply.length,0);
+    await page.select(".appBar [data-language]","en");
     await click("[data-compare]");
     await wait("[data-apply]");
     const inView=()=>page.$eval("[data-apply]",el=>{
@@ -294,11 +333,34 @@ async function run(){
     assert.equal(writes.apply.length,2);
     assert.deepEqual(writes.apply[1],writes.apply[0]);
     assert.equal(writes.apply[0].body.comparison_id,"preview");
-    await click("[data-close-comparison]");
+    await click("[data-apply]");
+    await wait("[data-applied]");
+    assert.deepEqual(writes.apply[2],writes.apply[0]);
+    assert.match(await page.$eval("[data-reading-guide]",e=>e.innerText),/inventory/i);
+    assert.match(await page.$eval("[data-assets-link]",e=>e.href),/period=/);
+    assert.equal(await page.$("[data-findings-link]"),null);
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval("[data-reading-guide]",e=>e.innerText),/الأصول/);
+    await page.select(".appBar [data-language]","en");
     await click("[data-reread]");
     await wait("[data-profile-choice]");
     assert.equal(new URL(page.url()).searchParams.get("batch"),batch.id);
     assert.equal(uploads,0);
+    // A different source must keep its reading-scoped findings link after reload.
+    firstFile.media_type="application/x-ndjson";
+    await page.reload();
+    await wait("[data-findings-link]");
+    const destination=new URL(await page.$eval("[data-findings-link]",e=>e.href));
+    assert.equal(destination.searchParams.get("reading_id"),"report");
+    assert.equal(destination.searchParams.get("case"),id);
+    assert.equal(destination.searchParams.get("period"),period);
+    await wait("[data-observation]");
+    withdrawn=true;
+    await click("[data-obs-next]");
+    await wait("[data-obs-error]");
+    assert.equal(await page.$("[data-observation]"),null);
+    withdrawn=false;
+    firstFile.media_type="application/xml";
     overflow=true;
     await page.reload();
     await wait("[data-reading-state=failed]");

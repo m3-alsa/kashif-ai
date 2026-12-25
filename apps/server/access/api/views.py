@@ -163,10 +163,13 @@ def page(request, live, action, parent=None):
     if action != "dashboard":
         total = rows.count()
     # A backfilled sample belongs at its measurement time, regardless of insertion order.
-    # One bulk import may share a timestamp. Use the unique file order within a batch.
-    by_line = action in ("importRows","snapshotItems")
+    # File records may share one timestamp. Observations have a unique ordinal
+    # per reading, so pagination can follow source order even across bulk writes.
+    by_line = action in ("importRows","snapshotItems","observations")
     order = "measured_at" if action == "measurements" else "created_at"
-    scope = services.digest("cursor", json.dumps([str(live.pk),action,str(parent),term,size]))
+    # Reject old timestamp cursors after changing the observation sort key.
+    cursor_action = "observations:ordinal" if action == "observations" else action
+    scope = services.digest("cursor", json.dumps([str(live.pk),cursor_action,str(parent),term,size]))
     if "cursor" in request.GET:
         cursor = request.GET["cursor"]
         try:

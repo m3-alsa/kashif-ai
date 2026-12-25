@@ -4,6 +4,11 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Loading observations…":"جارٍ تحميل المشاهدات…",
+  "First page":"الصفحة الأولى",
+  "Port":"منفذ",
+  "This reading updates the asset and service inventory. An open port alone is not a vulnerability.":"تحدّث هذه القراءة جرد الأصول والخدمات. وجود منفذ مفتوح وحده لا يثبت وجود ثغرة.",
+  "View the findings linked to this reading and review their supporting evidence.":"اعرض النتائج المرتبطة بهذه القراءة وراجع الأدلة التي تستند إليها.",
   "Review the entered values and try again.":"راجع القيم المدخلة ثم أعد المحاولة.",
   "Sign in again to continue.":"سجّل الدخول مجددًا للمتابعة.",
   "You do not have permission for this action. Check your assignment.":"لا تملك صلاحية تنفيذ هذا الإجراء. تحقّق من إسناد التكليف.",

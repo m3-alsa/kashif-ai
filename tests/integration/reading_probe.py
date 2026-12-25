@@ -78,6 +78,31 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
         ready = monotonic()
         url = "readings/" + reading["id"]
         api(other, url+"/comparison", expected=404)
+        # Exercise the same cursor size as the analyst UI against the whole file.
+        from collections import Counter
+        from urllib.parse import urlencode
+        kinds = Counter()
+        page_start = monotonic()
+        cursor = None
+        seen = 0
+        while True:
+            query = {"limit": 50}
+            if cursor:
+                query["cursor"] = cursor
+            page = api(analyst, url+"/observations?"+urlencode(query), period=period)
+            check(page["total"] == 6000 and len(page["items"]) == 50, "unexpected fleet page size")
+            check([item["ordinal"] for item in page["items"]] == list(range(seen+1,seen+51)),
+                  "fleet observations out of file order")
+            kinds.update(item["kind"] for item in page["items"])
+            seen += len(page["items"])
+            cursor = page["next_cursor"]
+            if not cursor:
+                break
+            check(seen < 6000, "cursor overflow")
+        check(seen == 6000, "missing fleet observations")
+        page_time = monotonic()-page_start
+        check(kinds == {"host":600,"service":5400}, "unexpected host or port count")
+        print(f"R3 fleet pages PASS 120 pages in source order, paging={page_time:.2f}s", flush=True)
         comparison = api(analyst, url+"/comparison", period=period)
         check(len(comparison["differences"]) == 28800, "incomplete field comparison")
         body = dict(comparison_id=comparison["comparison_id"], accept_partial=False)
@@ -93,13 +118,15 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
         check(sources.count() == 28800, "incomplete citations")
         check(sources.values("observation_id").distinct().count() == 6000, "missing observations")
         check(sources.exclude(service_id=None).values("service_id").distinct().count() == 2000, "wrong services")
+        findings = case+"/findings?reading_id="+reading["id"]
+        check(api(analyst, findings, period=period)["total"] == 0, "inventory fabricated findings")
         list_start = monotonic()
         check(api(analyst, inventory, period=period)["total"] == 600, "wrong asset count")
         list_time = monotonic()-list_start
         print(f"R3 fleet inventory={list_time:.2f}s", flush=True)
         check(list_time < 15, "inventory exceeded the web request deadline")
         print(f"R3 fleet PASS 600 hosts 5400 port rows 2000 services 28800 citations "
-              f"intake={ready-start:.2f}s compare+guards={before-ready:.2f}s apply={applied-before:.2f}s", flush=True)
+              f"intake={ready-start:.2f}s compare+guards={before-ready-page_time:.2f}s apply={applied-before:.2f}s", flush=True)
         return
     strict = publish("nuclei","qa.strict")
     lenient = publish("nuclei","qa.partial",True)

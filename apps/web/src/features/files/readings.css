@@ -50,3 +50,9 @@
 .readCompare .readDecision{position:sticky;bottom:0;z-index:1;background:#eff7ff;padding:9px 0;border-top:1px solid #c3dcef}
 .readReview:has(.readCompare){scroll-padding-bottom:68px}
 .readLayout .readReview:has(.readCompare){max-height:clamp(255px,calc(100vh - 362px),620px)}
+
+.readObservations {display:grid;gap:6px;min-width:0}
+.readObservations .readPager {position:sticky;top:-3px;z-index:1;background:var(--card);padding:6px 0;border-bottom:1px solid var(--rule);font-size:.85rem}
+.readObservations .readPager button {min-height:30px;padding:4px 9px;font-size:.82rem}
+.readObservations .readItem {padding:8px 12px;overflow-wrap:anywhere}
+.readReview [data-reading-guide] {background:#edf8f6;color:#11544c;padding:8px 12px;margin:0;border-inline-start:3px solid #078170;font-size:.88rem}

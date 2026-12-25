@@ -19,9 +19,62 @@ function problem(e:unknown){
   return explain(e);
 }
 
+const PAGE_SIZE=50;
+type Page={trail:string[];data:ObservationPage};
+
+/** Keep only one page of evidence. Advance the cursor trail after a successful reply. */
+function Observations({base,period}:{base:string;period:string}){
+  const t=useText();
+  const [page,setPage]=useState<Page>();
+  const [target,request]=useState<string[]>([""]);
+  const [error,fail]=useState("");
+  const [loading,wait]=useState(true);
+  const panel=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    let stale=false;
+    const cursor=target.at(-1);
+    const query=new URLSearchParams({limit:String(PAGE_SIZE)});
+    if(cursor)query.set("cursor",cursor);
+    wait(true);fail("");
+    api<ObservationPage>(base+"/observations?"+query,{period}).then(data=>{
+      if(stale)return;
+      setPage({trail:target,data});
+      const scroller=panel.current?.closest(".readReview");
+      if(scroller)scroller.scrollTop=0;
+    }).catch(e=>{
+      if(stale)return;
+      // Temporary failures may retain the last page. Lost authority must clear it.
+      if(e instanceof Fault&&[401,403,404].includes(e.status))setPage(undefined);
+      fail(problem(e));
+    }).finally(()=>{if(!stale)wait(false);});
+    return ()=>{stale=true;};
+  },[base,period,target]);
+  const trail=page?.trail??[""];
+  const next=page?.data.next_cursor;
+  const start=(trail.length-1)*PAGE_SIZE;
+  return <div className="readObservations" ref={panel} aria-busy={loading}>
+    <div className="fileBar readPager">
+      <span role="status">{loading?t("Loading observations…"):page&&<>
+        <bdi>{start+1}–{start+page.data.items.length}</bdi> {t("of")} {page.data.total}
+      </>}</span>
+      {page&&page.data.total>PAGE_SIZE&&<div>
+        <button data-obs-first disabled={loading||trail.length===1} onClick={()=>request([""])}>{t("First page")}</button>
+        <button data-obs-previous disabled={loading||trail.length===1} onClick={()=>request(trail.slice(0,-1))}>{t("Previous page")}</button>
+        <button data-obs-next disabled={loading||!next} onClick={()=>next&&request([...trail,next])}>{t("Next page")}</button>
+      </div>}
+    </div>
+    {error&&<p data-obs-error role="alert">{t(error)} <button onClick={()=>request([...target])}>{t("Retry")}</button></p>}
+    {page?.data.items.map(item=><details key={item.id} data-observation="" className="readItem">
+      <summary>#{item.ordinal} · {t(label(item.kind))} <code>{item.locator}</code></summary>
+      {item.normalized.map(v=><div key={v.key} className="readField">
+        <strong>{v.key}</strong><bdi>{v.value}</bdi><code>{item.field_sources.find(s=>s.key===v.key)?.value}</code>
+      </div>)}
+    </details>)}
+  </div>;
+}
+
 function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;period:string;analyst:boolean;refresh:()=>void}){
   const t=useText();
-  const [items,show]=useState<ObservationPage>(),[cursor,move]=useState("");
   const [comp,compare]=useState<Comparison>(),[busy,wait]=useState(false),[error,fail]=useState("");
   const [reason,note]=useState(""),[accept,consent]=useState(false);
   const [retryKey,setRetryKey]=useState<string>();
@@ -31,14 +84,6 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
   const [params]=useSearchParams();
   const direct=params.get("reading")===row.id;
   useEffect(()=>{if(direct)heading.current?.focus();},[direct,row.id]);
-  useEffect(()=>{
-    let closed=false;
-    if(row.count){
-      api<ObservationPage>(base+"/observations?limit=15"+(cursor?"&cursor="+encodeURIComponent(cursor):""),{period})
-        .then(page=>{if(!closed)show(page);}).catch(e=>{if(!closed)fail(problem(e));});
-    }
-    return ()=>{closed=true;};
-  },[base,cursor,period,row.count]);
   async function decide(){
     wait(true);fail("");
     const key=retryKey??crypto.randomUUID();
@@ -54,7 +99,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
     }catch(e){
       // A lost response may follow a committed decision. Only replay on explicit
       // confirmation, keeping the original body and key together.
-      if(comp&&(!(e instanceof Fault)||e.status>=500)){
+      if(comp&&(!(e instanceof Fault)||e.status>=500||e.problem.code==="pending")){
         setRetryKey(key);
         fail("Approval unconfirmed. Retry the same decision or refresh the reading history.");
       }else{
@@ -67,10 +112,13 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
     <div className="fileBar"><h3 ref={heading} tabIndex={-1}>{t(label(row.state))} · {row.count??"—"} {row.count===1?t("observation"):t("observations")}</h3>
       {row.applied?<><strong className="readApplied" data-applied=""><CheckCircle2/> {t("Current reading")}</strong>
           <Link data-assets-link to={"/assets?"+new URLSearchParams({case:params.get("case")??"",period})}>{t("View assets")}</Link>
-          <Link data-findings-link to={"/findings?"+new URLSearchParams({case:params.get("case")??"",period,reading_id:row.id})}>{t("View findings")}</Link></>:
+          {source==="nuclei"&&<Link data-findings-link to={"/findings?"+new URLSearchParams({case:params.get("case")??"",period,reading_id:row.id})}>{t("View findings")}</Link>}</>:
         !comp&&(partial||row.state==="complete")&&<button data-compare="" disabled={busy} onClick={decide}><GitCompare/> {t("Compare with current")}</button>}
     </div>
     <small>{t("Reading")} {row.id.slice(0,8)} · {row.attempt_id?t("Attempt")+" "+row.attempt_id.slice(0,8):t("Independent reading")} {t("· Context")} {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {time(row.started_at)}</small>
+    {row.applied&&source&&<p data-reading-guide>{source==="nmap"
+      ?t("This reading updates the asset and service inventory. An open port alone is not a vulnerability.")
+      :t("View the findings linked to this reading and review their supporting evidence.")}</p>}
     {partial&&!row.applied&&<p data-partial-notice="">{t("This reading has gaps and has not been applied. An analyst must compare it with the current reading, accept the gaps and record a reason.")}</p>}
     {error&&<p role="alert">{t(error)}</p>}
     {row.state==="running"&&<p role="status">{t("Waiting for the isolated reader…")}</p>}
@@ -96,14 +144,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
         <button data-close-comparison="" disabled={busy} onClick={()=>{compare(undefined);setRetryKey(undefined);fail("");}}>{t("Close comparison")}</button>
         {analyst&&<button className="primary" data-apply="" disabled={busy||(partial&&(!accept||!reason.trim()))} onClick={decide}>{busy?t("Applying reading…"):retryKey?t("Retry approval"):t("Apply reading")}</button>}</div>
     </div>}
-    {!comp&&items?.items.map(item=><details key={item.id} data-observation="" className="readItem">
-      <summary>#{item.ordinal} · {t(label(item.kind))} <code>{item.locator}</code></summary>
-      {item.normalized.map(v=><div key={v.key} className="readField">
-        <strong>{v.key}</strong><bdi>{v.value}</bdi><code>{item.field_sources.find(s=>s.key===v.key)?.value}</code>
-      </div>)}
-    </details>)}
-    {!comp&&items&&<div className="fileBar">{cursor&&<button onClick={()=>move("")}>{t("First observations")}</button>}
-      {items.next_cursor&&<button onClick={()=>move(items.next_cursor!)}>{t("Next observations")}</button>}</div>}
+    {!!row.count&&<div hidden={!!comp}><Observations key={period+row.id} base={base} period={period}/></div>}
   </div>;
 }
 
