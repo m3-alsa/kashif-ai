@@ -42,6 +42,23 @@ if __name__ == "__main__":
         text="".join(xml.itertext())
         assert "Access policy 85" in text and "الإدارة" in text and "E09-EV-003" in text
         assert xml.find(".//"+W+"rtl") is not None
+    arabic = dict(data, template_release="assessment-ar-1")
+    localized = render(arabic)
+    verify(localized, arabic)
+    assert localized == render(arabic) and localized != body
+    with ZipFile(BytesIO(localized)) as archive:
+        doc = ET.fromstring(archive.read("word/document.xml"))
+        words = "".join(doc.itertext())
+        assert all(term in words for term in ("الملخص التنفيذي", "فهرس الأدلة", "متوسطة", "Access policy 85", "E09-EV-003", "P2"))
+        assert "Executive Summary" not in words
+        assert all(e.get(W+"val")=="1" for e in doc.iter(W+"bidiVisual"))
+        assert doc.find(".//"+W+"sectPr/"+W+"bidi").get(W+"val")=="1"
+    try:
+        verify(localized, data)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("wrong language accepted")
     for bad in [body[:30],b"",b"not a file"]:
         try:
             verify(bad, data)
@@ -57,4 +74,5 @@ if __name__ == "__main__":
         raise AssertionError("unknown item")
     if "--preview" in sys.argv:
         (ROOT/".local/d101-sample.docx").write_bytes(body)
+        (ROOT/".local/r3-arabic-sample.docx").write_bytes(localized)
     print(f"D10.1 Word: bilingual, {len(tables)} repeated table headers, 85 findings, references and file integrity OK")

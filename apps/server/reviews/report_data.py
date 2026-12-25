@@ -2,7 +2,7 @@
 from .freeze import digest, issue, originals
 from .models import Recommendation, SnapshotItem
 from .inventory_labels import asset_names
-from .word import RELEASE, SECTIONS
+from .word import AR_RELEASE, RELEASE, SECTIONS
 
 
 def editor(row):
@@ -17,7 +17,10 @@ def editor(row):
                                  if key in working.get("sources",{}) else {})) for key in ids])
 
 
-def content(row):
+def content(row, release=RELEASE):
+    # Keep the English snapshot byte-compatible with already queued publications.
+    if release not in (RELEASE, AR_RELEASE):
+        raise ValueError("Unknown report template")
     snapshot = row.decision.snapshot
     header = snapshot.frozen
     context = header.get("report_context",{})
@@ -29,7 +32,8 @@ def content(row):
     overview = {**header, "receipts":files, "inventory":context.get("inventory",[]),
                 "links":context.get("links",[]), "partial":context.get("partial",[]),
                 "service_names":context.get("service_names",{})}
-    return dict(reference=row.reference,client=context.get("client","Client not recorded"),
+    return dict(**({"template_release": release} if release != RELEASE else {}),
+        reference=row.reference,client=context.get("client","Client not recorded"),
         case=context.get("case","Assessment"),period=context.get("period","Period not recorded"),
         text=work["working_text"] or "",overview=overview,
         items=items,recommendations=work["recommendations"])
@@ -41,8 +45,9 @@ def preview(row, body):
     if not body["text"].strip():
         issues.append(issue("missing_text","/working_text","Write and save the executive summary."))
     names = asset_names(body["overview"]["inventory"])
-    return dict(preview_digest=digest([RELEASE,row.decision.snapshot.sha256,row.version,body]),
-                template_release=RELEASE,version=row.version,sections=list(SECTIONS),issues=issues,
+    release = body.get("template_release", RELEASE)
+    return dict(preview_digest=digest([release,row.decision.snapshot.sha256,row.version,body]),
+                template_release=release,version=row.version,sections=list(SECTIONS),issues=issues,
                 inventory=[dict(name=names[r["id"]],services=r["services"]) for r in body["overview"]["inventory"]],
                 links=[dict(source=a,kind=k,target=b) for a,k,b in body["overview"]["links"]],
                 partial=body["overview"]["partial"])

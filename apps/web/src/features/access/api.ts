@@ -23,13 +23,14 @@ export function explain(error:unknown) {
 }
 
 type Options = {
-  timeoutMs?:number;
+  timeoutMs?:number; language?:"ar"|"en";
   method?:"POST"|"PUT"; body?:object; period?:string; version?:number; key?:string;
 };
 
 /** Fetch a fresh masked token for each write. Never automatically repeat a mutation. */
 export async function api<T>(path:string, options:Options={}):Promise<T> {
   const headers = new Headers();
+  if (options.language) headers.set("Accept-Language",options.language);
   if (options.period) headers.set("X-Period-ID",options.period);
   if (options.key) headers.set("Idempotency-Key",options.key);
   if (options.version!==undefined) headers.set("X-Expected-Version",String(options.version));

@@ -150,7 +150,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
     action.current=true;wait(true);fail("");
     try{
       if(kind==="preview"){
-        const result=await api<ReportPreview>(path+"/preview",{period});
+        const result=await api<ReportPreview>(path+"/preview",{period,language:document.documentElement.lang==="ar"?"ar":"en"});
         if(result.version!==saved.version)throw Error("stale");
         show(result);return;
       }
@@ -225,9 +225,11 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         </>}</div>
       </article>
       {preview?<article className="rvCard">
-        <h2>{t("Publication preview")} <small>{preview.template_release}</small></h2>
+        <h2>{t("Publication preview")} <small data-report-language title={preview.template_release}>
+            {preview.template_release==="assessment-ar-1"?t("Word · Arabic"):t("Word · English")}
+          </small></h2>
         <div className="rvScroll">
-          {preview.issues.map(issue=><p key={issue.path} role="alert">{issue.message}</p>)}
+          {preview.issues.map(issue=><p key={issue.path} role="alert">{t(issue.message)}</p>)}
           <p>{row.reference} · {items.length} {t("items ·")} {recommendations.length} {t("recommendations")}</p>
           {preview.sections.map((section,i)=><details key={section} open={i===0}>
             <summary>{t(section)}</summary>
@@ -236,7 +238,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
               section==="Findings"?items.map(it=><p key={it.item_id}>{it.title}</p>):
               section==="Scope and Coverage"?<>
                 <p>{t("Included ·")} {overview.scope.limits.join(" · ")}</p>
-                <p>{t("Excluded ·")} {overview.scope.exclusions.join(" · ")||"None"}</p>
+                <p>{t("Excluded ·")} {overview.scope.exclusions.join(" · ")||t("None")}</p>
                 {meta.gaps.map((g,i)=><p key={i}>{g}</p>)}
                 {overview.operations.filter(op=>op.reason).map(op=><p key={op.id}>{op.source} · {op.reason}</p>)}
                 {preview.partial?.map((note,i)=><p key={i}>{t("Partial ·")} {note}</p>)}

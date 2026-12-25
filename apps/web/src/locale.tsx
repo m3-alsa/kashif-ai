@@ -4,6 +4,9 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Word · Arabic":"Word · العربية",
+  "Word · English":"Word · الإنجليزية",
+  "Write and save the executive summary.":"اكتب الملخص التنفيذي واحفظه.",
   "Former member":"عضو سابق",
   "in progress":"قيد التنفيذ",
   "pending review":"بانتظار المراجعة",

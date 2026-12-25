@@ -45,6 +45,13 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
         return api(reviewer,root+"/issue",payload,status,period=period,key=key or uuid4(),version=saved["version"])
 
     issue(old,409)
+    arabic = reviewer.get("/api/v1/"+preview, secure=True,
+                          headers={"X-Period-ID":period, "Accept-Language":"ar"}).json()
+    check(arabic["template_release"]=="assessment-ar-1" and
+          arabic["preview_digest"]!=current["preview_digest"], "preview did not bind language")
+    issue(dict(current,template_release=arabic["template_release"]),409)
+    issue(dict(current,template_release="other"),409)
+    current = arabic
     key = uuid4()
     job = issue(current,key=key)
     check(job==issue(current,key=key),"issue replay")
@@ -72,6 +79,7 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     from zipfile import ZipFile
     with ZipFile(BytesIO(response.content)) as archive:
         xml = archive.read("word/document.xml")
+    check("الملخص التنفيذي".encode() in xml and b"Executive Summary" not in xml,"worker ignored language")
     check(b"Reviewed guidance" in xml and b"Document the owner." not in xml,
           "unreviewed model content in Word")
     print("D10.1: manual edit, stale preview, one issued revision and scoped download OK",flush=True)

@@ -24,7 +24,10 @@ async function run(){
         return r.respond({status:200,contentType:"application/octet-stream",body:"tampered bytes"});
       }
       if(path==="reports/r1/editor"&&r.method()==="PUT")editor={version:editor.version+1,...JSON.parse(r.postData())};
-      if(path==="reports/r1/issue")issued=true;
+      if(path==="reports/r1/issue"){
+        if(JSON.parse(r.postData()).template_release!=="assessment-ar-1")errors.push("changed report language");
+        issued=true;
+      }
       if(role!=="reviewer"&&path==="reports/r1/editor")errors.push("editor leak");
       if(path==="decisions/d1/suggestions"&&r.method()==="POST"){
         const selection=JSON.parse(r.postData());
@@ -54,7 +57,7 @@ async function run(){
         "submissions/v1":{submission:version,summary:"The assessment covers the finance department.",gaps:[],overview:{findings:25,assets:1,services:4,relations:0,receipts:[],operations:[],scope:{limits:["Office"],exclusions:[]}}},
         "submissions/v1/items":of(Array.from({length:25},(_,i)=>({item_id:"item-"+i,title:"Access policy "+(i+1),
           values:[{key:"severity",value:"medium"}],evidence:[{locator:"line "+(i+1),field:"title"}]}))),
-        "reports/r1/editor":{...editor,assistant},"reports/r1/preview":{version:editor.version,template_release:"assessment-en-1",
+        "reports/r1/editor":{...editor,assistant},"reports/r1/preview":{version:editor.version,template_release:r.headers()["accept-language"]==="ar"?"assessment-ar-1":"assessment-en-2",
           preview_digest:"c".repeat(64),issues:[],sections:["Executive Summary","Scope and Coverage","Assets and Services","Findings","Recommendations","Evidence Index"]},
         "reports/r1/issue":{job_id:"j1",state:"queued"},"jobs/j1":{state:"done"},
         "reports/r1/versions":of(issued?[{id:"edition",revision:1,sha256:"d".repeat(64),issued_at:"2026-12-24T10:00:00Z",replaced_at:null}]:[])
@@ -114,7 +117,13 @@ async function run(){
     assert.equal(editor.recommendations[0].provenance,"manual");
     assert.equal(editor.recommendations[1].provenance,"assisted");
     await click("[data-manual]");
+    await page.select(".appBar [data-language]","ar");
     await click("[data-preview-report]:enabled");
+    await wait("[data-report-language]");
+    assert.match(await page.$eval("[data-report-language]",e=>e.innerText),/العربية/);
+    await page.select(".appBar [data-language]","en");
+    assert.match(await page.$eval("[data-report-language]",e=>e.innerText),/Arabic/);
+    assert.ok(await fits());
     await click("[data-issue-report]");
     await wait("[data-download-report]");
     await click("[data-download-report]");

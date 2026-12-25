@@ -36,7 +36,8 @@ def publish(job):
         report.working_text = pending.draft
     else:
         require(not current)
-    data = content(report)
+    release = intent.get("template_release", RELEASE)
+    data = content(report, release)
     check = preview(report,data)
     require(not check["issues"] and check["preview_digest"]==intent["preview_digest"])
     file = render(data)
@@ -61,7 +62,7 @@ def publish(job):
         old_key = current.storage_key
         bump(current,replaced_at=stamp,storage_key=None,body=None)
     edition = ReportVersion.objects.create(report=report,engagement=case,decision_id=report.decision_id,
-        revision=current.revision+1 if current else 1,template_release=RELEASE,body=data,storage_key=job.effect_key,sha256=fingerprint,
+        revision=current.revision+1 if current else 1,template_release=release,body=data,storage_key=job.effect_key,sha256=fingerprint,
         issued_by=actor,authority=context,issued_at=stamp)
     if pending:
         bump(pending,state="applied",replacement=edition,completed_at=stamp,draft=None)

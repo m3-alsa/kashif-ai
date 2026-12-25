@@ -16,6 +16,7 @@ from workflow.models import Job
 
 from .models import Recommendation, Report, ReportVersion, ReportCorrection, SnapshotItem
 from .report_data import content, editor, preview
+from .word import AR_RELEASE, RELEASE
 
 MANAGER = {"requestCorrection","cancelCorrection"}
 WRITES = {"editReport","issueReport","applyCorrection"}
@@ -117,7 +118,9 @@ def read(request,live,action,pk):
         if action=="editor":
             return response_editor(row,pending)
     if action=="reportPreview":
-        return preview(row,content(row))
+        # Explicit preview preference only. Issue and retry are bound to the signed-off release.
+        release = AR_RELEASE if request.headers.get("Accept-Language") == "ar" else RELEASE
+        return preview(row,content(row,release))
     try:
         version_id = UUID(request.GET.get("version_id",""))
     except ValueError:
@@ -240,13 +243,15 @@ def write(request,live,action,pk):
             require(not pending and not by_request and "correction_id" not in data)
         if editing:
             return save(request.actor,row,data,pending)
-        check = preview(row,content(row))
+        require(data["template_release"] in (RELEASE, AR_RELEASE))
+        check = preview(row,content(row,data["template_release"]))
         require(not check["issues"] and all(check[k]==data[k] for k in ("template_release","preview_digest")))
         record = RequestRecord.objects.get(actor=request.actor,period_key=period,action=action,request_key=key)
         job = Job.objects.create(owner_type=OWNER,owner_ref=report_id,engagement_id=case.pk,queue="reports",
                                  effect_key=uuid4(),request_id=record.pk)
         metadata = {"correction_id":str(pending.pk)} if pending else {}
-        event(job,"queued","report_requested",preview_digest=check["preview_digest"],**metadata)
+        event(job,"queued","report_requested",preview_digest=check["preview_digest"],
+              template_release=check["template_release"],**metadata)
         return job
 
     model = ReportCorrection if action in MANAGER else Report if editing else Job
