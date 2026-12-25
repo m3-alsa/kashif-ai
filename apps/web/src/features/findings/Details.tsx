@@ -75,7 +75,7 @@ export function Details({saved,analyst,reload,active,id,batches,scope,change}:Pr
       const first=fields[0];
       return <section className="frRecord" key={record}>
         <small>{t("Receipt")} {short(first.receipt_id)} {t("· Reading")} {short(first.reading_id)}
-          {first.attempt_number?" · Attempt "+first.attempt_number:""}</small>
+          {first.attempt_number?" "+t("· Attempt")+" "+first.attempt_number:""}</small>
         {fields.map(s=><Link data-source={record+":"+s.field} key={s.field} preventScrollReset
           to={destination(query,{finding:id,occurrence:occurrence.id,observation:record,field:s.field})}>
           <BookOpen/><b>{s.field}</b><code>{s.locator}</code></Link>)}

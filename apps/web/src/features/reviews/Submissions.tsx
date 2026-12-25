@@ -174,7 +174,7 @@ function Work({correction,draft,rows,path,period,sent}:Props){
     {error&&<div role="alert">{t(error)}</div>}
     <div className="rvGrid">
       <article className="rvCard">
-        <h2>{t("Working draft")} <small>{dirty?t("Unsaved"):saved.version?"Saved · v"+saved.version:t("New")}</small></h2>
+        <h2>{t("Working draft")} <small>{dirty?t("Unsaved"):saved.version?t("Saved · v")+saved.version:t("New")}</small></h2>
         <div className="rvScroll rvEdit">
           {correction&&<Feedback {...correction}/>}
           <label>{t("Executive summary")}<textarea data-summary value={summary} disabled={busy||!!preview} rows={6}

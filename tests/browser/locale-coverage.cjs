@@ -15,6 +15,7 @@ const exceptions=new Set([
   "English","kashif AI","name@example.org","OpenAPI","OpenAPI JSON","API","CSV",
   "Nmap","Nuclei","SHA-256","SHA-256 ·","· SHA-256","MiB","Asia/Riyadh",
   "host.status","host.address","template-id","matched-at","kashif-recovery-",
+  "GiB","· REST",".json","→ r","API ·",
   "F-","EV-","v","· v","r","· r","P","SA","A","B",
 ]);
 let failures=0;
@@ -22,16 +23,29 @@ for(const name of fs.readdirSync(root,{recursive:true}).filter(f=>f.endsWith(".t
   const file=parse(name);
   function check(node){
     let kind;
+    // CSS selectors and machine state must keep the same codes in both languages.
+    if(ts.isJsxAttribute(node)&&node.name.text.startsWith("data-")&&
+      node.initializer&&ts.isJsxExpression(node.initializer)&&node.initializer.expression&&
+      ts.isCallExpression(node.initializer.expression)&&node.initializer.expression.expression.getText(file)==="t"){
+      console.error(name,node.name.text,"translated data attribute");
+      failures++;
+    }
     if(ts.isJsxText(node))kind="literal";
     if(ts.isStringLiteral(node)){
       let branch=node;
-      // Follow rendered alternatives, excluding conditions and comparison operands.
+      // Follow visible fragments such as "Upload "+format, but never treat a
+      // fragment inside t(prefix+format) as a complete dictionary key.
+      let fragment=false;
+      while(ts.isBinaryExpression(branch.parent)&&branch.parent.operatorToken.kind===ts.SyntaxKind.PlusToken){
+        fragment=true;
+        branch=branch.parent;
+      }
       while((ts.isConditionalExpression(branch.parent)&&branch!==branch.parent.condition)||
         (ts.isBinaryExpression(branch.parent)&&branch===branch.parent.right&&
           [ts.SyntaxKind.BarBarToken,ts.SyntaxKind.QuestionQuestionToken,ts.SyntaxKind.AmpersandAmpersandToken]
             .includes(branch.parent.operatorToken.kind)))branch=branch.parent;
       const parent=branch.parent;
-      if(ts.isCallExpression(parent)&&parent.expression.getText(file)==="t"&&!keys.has(node.text))kind="missing";
+      if(!fragment&&ts.isCallExpression(parent)&&parent.expression.getText(file)==="t"&&!keys.has(node.text))kind="missing";
       if(ts.isCallExpression(parent)&&parent.expression.getText(file)==="window.confirm")kind="dialog";
       if(ts.isJsxAttribute(parent)&&attributes.has(parent.name.text))kind="attribute";
       if(ts.isJsxExpression(parent)&&(!ts.isJsxAttribute(parent.parent)||attributes.has(parent.parent.name.text)))kind="expression";

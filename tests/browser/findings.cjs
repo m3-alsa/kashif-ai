@@ -95,6 +95,12 @@ async function run(){
       assert.equal((await page.$$(".frPair button:disabled")).length,2);
       assert.deepEqual(await page.$$eval(".frPair .frBadge",nodes=>nodes.map(n=>n.textContent)),
         ["high","medium","critical","medium"]);
+      const badgeStyles=()=>page.$$eval(".frPair .frBadge",nodes=>nodes.map(n=>[n.dataset.level,getComputedStyle(n).backgroundColor]));
+      const before=await badgeStyles();
+      await page.select(".appBar [data-language]","ar");
+      assert.deepEqual(await badgeStyles(),before);
+      assert.match(await page.$eval(".frPair .frBadge",n=>n.textContent),/[ء-ي]/);
+      await page.select(".appBar [data-language]","en");
       await fits();
       if(process.env.CAPTURE_FINDINGS&&width===1366)await page.screenshot({path:".local/d072-compare.png"});
       await click(".frPair button");

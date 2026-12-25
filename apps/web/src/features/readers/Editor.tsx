@@ -14,7 +14,7 @@ type Write={action:string;path:string;method:"PUT"|"POST";version?:number;body:o
 /** An uncertain write is resolved by its original receipt, never retried as a second mutation. */
 function useSave({period,saved}:WriteProps) {
   const t=useText();
-  const [busy,wait]=useState(false),[error,fail]=useState("");
+  const [busy,wait]=useState(false),[error,fail]=useState<string|{field:string}>("");
   const [pending,remember]=useState<{key:string;action:string}>();
   async function check(receipt:{key:string;action:string}) {
     wait(true);
@@ -40,11 +40,11 @@ function useSave({period,saved}:WriteProps) {
         const field=e.problem.issues[0]?.path;
         fail(e.problem.code==="invalid_transition"?"This action is no longer available. Reload the revision.":
           field==="/code"?"Choose a unique code using letters, numbers, dots, underscores or hyphens.":
-          field?"Check "+label(field.slice(1))+" against the local contract.":explain(e));
+          field?{field:label(field.slice(1))}:explain(e));
       }
     }finally{wait(false);}
   }
-  const notice=<>{error&&<p role="alert">{t(error)}</p>}{pending&&
+  const notice=<>{error&&<p role="alert">{typeof error==="string"?t(error):<>{t("Check")} <bdi>{t(error.field)}</bdi> {t("against the local contract.")}</>}</p>}{pending&&
     <button type="button" disabled={busy} onClick={()=>check(pending)}>{t("Check outcome")}</button>}</>;
   return {submit,busy,disabled:busy||!!pending,notice};
 }

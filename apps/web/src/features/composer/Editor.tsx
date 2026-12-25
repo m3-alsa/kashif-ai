@@ -33,7 +33,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
   const [active,select]=useState(rows.find(r=>r.row_id===location.state?.active)?.row_id??rows[0]?.row_id);
   const [dirty,mark]=useState(false);
   const [busy,wait]=useState(false);
-  const [error,fail]=useState("");
+  const [error,fail]=useState<string|{path?:string}>("");
   const [pending,preserve]=useState("");
   const [saved,complete]=useState<DraftSaved>();
   const go=useNavigate();
@@ -104,7 +104,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
           inputs:[{role:"primary" as const,receipt_id:samples[source].id}]};
       });
       choose("training");
-      change({name:value.name.trim()?value.name:"Office training",rows:next});
+      change({name:value.name.trim()?value.name:t("Office training"),rows:next});
       select((next.find(r=>problem(r,choices))??next[0]).row_id);
     }catch{fail("Could not load the sample readers. Check File readers and retry.");}
     finally{fetching(false);}
@@ -135,7 +135,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
         if(code!=="unavailable"&&code!=="pending"){
           preserve("");
           fail(error.problem.issues[0]?.path==="/dependencies"?"Remove the circular dependency.":code==="invalid"?
-            "Check "+(error.problem.issues[0]?.path??"the task")+". A pinned revision may have changed.":explain(error));
+            {path:error.problem.issues[0]?.path}:explain(error));
           return;
         }
       }
@@ -170,7 +170,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
           <TestBatch key={testSources.join(",")} job={data.job} sources={testSources} locked={locked} lock={prepare} denied={denied}
             attach={receipts=>{
               setFiles(prev=>[...receipts,...prev]);
-              change({name:value.name.trim()?value.name:"Office file review",rows:rows.map(row=>({...row,
+              change({name:value.name.trim()?value.name:t("Office file review"),rows:rows.map(row=>({...row,
                 inputs:[{role:"primary",receipt_id:receipts[testSources.indexOf(row.source as Source)].id}]}))});
             }}/>}
         {!demo&&<><span>{t("Examples")}</span><SampleLink source="nmap"/><SampleLink source="nuclei"/></>}
@@ -184,7 +184,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
     </div>
     {conflict&&<p role="alert">{t("Operation #")}{rows.indexOf(conflict)+1} {t("mixes training and saved evidence. Remove or replace its input before saving.")}</p>}
     {loading&&<small role="status">{t("Loading published revisions…")}</small>}
-    {error&&<p role="alert">{t(error)}</p>}
+    {error&&<p role="alert">{typeof error==="string"?t(error):<>{t("Check")} <bdi>{error.path??t("the task")}</bdi>. {t("A pinned revision may have changed.")}</>}</p>}
     {editable&&data.task&&!dirty&&!conflict&&!demo&&<Confirmation data={data} busy={preparing||checking||loading}
       lock={lock} select={select} denied={denied} plan={plan} review={review}/>}
     {editable&&data.task&&!conflict&&demo&&<Launcher task={data.task} period={data.job.period_id} caseId={data.job.id}
@@ -208,7 +208,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
               <span className="cIndex">{String(i+1).padStart(2,"0")}</span>
               <span><strong>{r.source?sources[r.source as Source].name:t("Select source")} {pin&&t("· r")+pin.profile.revision}</strong>
                 <small className={issue?"cWarn":""}>{issue?<CircleAlert/>:<CheckCircle2/>} {t(issue||(demo?"Training sample linked":"Receipt linked"))}
-                  {!!r.overrides?.length&&" · "+r.overrides.length+" changed"}</small>
+                  {!!r.overrides?.length&&" · "+r.overrides.length+" "+t("changed")}</small>
                 {!!parents.length&&<small>{t("After")} {parents.map(n=>"#"+n).join(", ")}</small>}</span>
             </button>
             {editable&&<div className="cTools">

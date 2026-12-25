@@ -117,7 +117,7 @@ export function Review({row,scope,occurrence,analyst,reload,children}:Props){
             const attached=primary&&event.after.linked&&
               value.events.find(e=>e.right_finding_id===event.right_finding_id)?.id===event.id;
             return <article key={event.id} className="frDecision">
-              <strong>{event.action} · {short(event.left_finding_id)} / {short(event.right_finding_id)}</strong>
+              <strong>{t(event.action)} · {short(event.left_finding_id)} / {short(event.right_finding_id)}</strong>
               <small>{stamp(event.decided_at)} · {event.before.linked?t("Joined"):t("Separate")} → {event.after.linked?t("Joined"):t("Separate")}</small>
               <p><bdi>{event.reason}</bdi></p>
               <small>{t("Versions")} {event.before.left_version} / {event.before.right_version} → {event.after.left_version} / {event.after.right_version}</small>
@@ -159,7 +159,7 @@ export function Review({row,scope,occurrence,analyst,reload,children}:Props){
             <option value="">{t("Choose a verdict")}</option>
             {options.map(v=><option key={v} disabled={v===row.verdict} value={v}>{t(v.replace("_"," "))}</option>)}
           </select></label></>:previous?
-          <div className="frValue"><strong>{action==="undo"?"Undo "+previous.action:t("Separate findings")}</strong>
+          <div className="frValue"><strong>{action==="undo"?t("Undo")+" "+t(previous.action):t("Separate findings")}</strong>
             <small>{short(row.id)} / {short(previous.right_finding_id)} · {previous.reason}</small></div>:
           failed?<p role="alert">{t("Cannot load match candidates.")}</p>:!value?<p>{t("Checking candidates…")}</p>:<>
             <label>{t("Same asset and service")}<select data-partner disabled={busy} value={partner} onChange={e=>select(e.target.value)}>

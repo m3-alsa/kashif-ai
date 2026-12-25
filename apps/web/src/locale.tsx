@@ -4,6 +4,23 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "time unknown ·":"وقت غير معروف ·",
+  "Working copy #":"نسخة العمل رقم ",
+  "merge":"دمج",
+  "separate":"فصل",
+  "undo":"تراجع",
+  "or choose existing":"أو اختيار ملف محفوظ",
+  "Creating test batch…":"جارٍ إنشاء دفعة تدريبية…",
+  "Depositing":"جارٍ رفع ملف",
+  "Confirmed files":"الملفات المؤكدة",
+  "Retry here or check Evidence before starting again.":"أعد المحاولة هنا أو تحقّق من صفحة الأدلة قبل البدء من جديد.",
+  "Remove the circular dependency.":"أزل الاعتماد الدائري بين العمليات.",
+  "Check":"تحقّق من",
+  "the task":"المهمة",
+  "A pinned revision may have changed.":"ربما تغيّر أحد الإصدارات المثبّتة.",
+  "against the local contract.":"وفقًا لشروط القارئ المحلي.",
+  "Office file review":"مراجعة ملفات المكتب",
+  "Office training":"تدريب المكتب",
   "submitted":"بانتظار المراجعة",
   "returned":"معادة للتصحيح",
   "services":"خدمات",

@@ -208,7 +208,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
     {error&&<p role="alert">{t(error)}</p>}
     <div className="rvGrid rvWriter">
       <article className="rvCard">
-        <h2>{saved.correction_id?t("Replacement draft"):t("Report editor")} <small>{busy?t("Checking…"):changed?t("Unsaved"):"Revision "+saved.version}</small></h2>
+        <h2>{saved.correction_id?t("Replacement draft"):t("Report editor")} <small>{busy?t("Checking…"):changed?t("Unsaved"):t("Revision")+" "+saved.version}</small></h2>
         <div className="rvScroll rvEdit">
           <label>{t("Executive summary")}
             <textarea data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview||assisting} value={text}

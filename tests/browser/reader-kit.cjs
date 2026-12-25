@@ -19,6 +19,8 @@ async function run(){
     const firstFile={id:id.replace("111","555"),batch_id:batch.id,number:1,original_name:"office.xml",
       sha256:"cd".repeat(32),media_type:"application/xml",size_bytes:441,received_at:"2026-02-01"};
     let overflow=false,multiple=false,firstBatch=false,received=false,sessionStatus=200,task,role="analyst",copies=0,uploads=0;
+    const uploadKeys=[];
+    let sampleBatches=0;
     const base="engagements/"+id;
     const differences=Array.from({length:28800},(_,i)=>{
           const host=Math.floor(i/48)+1;
@@ -55,8 +57,10 @@ async function run(){
           if(received||req.headers()["x-expected-version"]!=="1")errors.push("unexpected evidence upload");
           received=true;return reply(firstFile);
         }
-        if(path===base+"/batches")return reply({id:"batch",reference:"Test",version:1});
+        if(path===base+"/batches"){sampleBatches++;return reply({id:"batch",reference:"Test",version:1});}
         if(path==="batches/batch/receipts"){
+          uploadKeys.push(req.headers()["idempotency-key"]);
+          if(uploadKeys.length===1)return req.abort("failed");
           if(req.headers()["x-expected-version"]!==String(1+uploads))errors.push("batch version");
           return reply({id:"file",batch_id:"batch",original_name:"office.xml",size_bytes:55,number:++uploads,sha256:"ab".repeat(32)});
         }
@@ -219,6 +223,8 @@ async function run(){
     assert.equal(await page.$eval("[data-read-reason]",el=>el.value),"Check saved inventory");
     assert.equal(await page.$eval("[data-profile-choice]",el=>el.value),"v-nmap");
     assert.match(await page.$eval("[data-start-reading]",el=>el.textContent),/تجهيز/);
+    await wait(".fileCheck[data-outcome=verified]");
+    assert.match(await page.$eval(".fileCheck span",n=>n.textContent),/تم التحقق/);
     await page.select(".appBar [data-language]","en");
     assert.match(await page.$eval("[data-start-reading]",el=>el.textContent),/Prepare.*read/);
     multiple=true;
@@ -339,10 +345,24 @@ async function run(){
     await wait("[data-browse-receipts]");
     assert.match(await page.$eval("[data-browse-receipts]",el=>el.textContent),/Upload.*XML/);
     await click('[aria-label="Duplicate 1"]:enabled');
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval("[data-browse-receipts]",el=>el.textContent),/رفع.*XML.*اختيار/);
     await click("[data-test-files]");
     assert.equal(uploads,0);
     await click("[data-accept-files]");
+    await wait("dialog[open] [role=status]");
+    await page.waitForFunction(()=>!document.querySelector("[data-accept-files]").disabled);
+    const failure=()=>page.$eval("dialog[open] [role=status]",e=>e.innerText);
+    assert.match(await failure(),/الملفات المؤكدة.*0/);
+    assert.doesNotMatch(await failure(),/confirmed|Retry|connection|response/);
+    await page.keyboard.press("Escape");
+    await page.select(".appBar [data-language]","en");
+    await click("[data-test-files]");
+    assert.match(await failure(),/Confirmed files 0/);
+    await click("[data-accept-files]");
     await wait("[data-linked-receipt]");
+    assert.equal(sampleBatches,1);
+    assert.ok(uploadKeys[0]&&uploadKeys.length===2&&uploadKeys[0]===uploadKeys[1]);
     assert.equal(uploads,1);
     await click("[data-prepare-all]");
     await wait("[data-copy-state=verified]");

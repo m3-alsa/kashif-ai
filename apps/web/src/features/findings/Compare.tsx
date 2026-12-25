@@ -83,7 +83,7 @@ export function Compare({path,period,batches,change,active}:Props){
                   <div>{[before,after].map((row,index)=>
                     <button key={index} disabled={!row} onClick={()=>inspect(id,index?right:left)}>
                       <small>{index?t("Later"):t("Baseline")}</small>
-                      {row?<span className="frBadge" data-level={t(row.severity)}>{t(row.severity)}</span>:"—"}
+                      {row?<span className="frBadge" data-level={row.severity}>{t(row.severity)}</span>:"—"}
                     </button>)}</div>
                 </article>;
               })}

@@ -70,7 +70,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
           <Link data-findings-link to={"/findings?"+new URLSearchParams({case:params.get("case")??"",period,reading_id:row.id})}>{t("View findings")}</Link></>:
         !comp&&(partial||row.state==="complete")&&<button data-compare="" disabled={busy} onClick={decide}><GitCompare/> {t("Compare with current")}</button>}
     </div>
-    <small>{t("Reading")} {row.id.slice(0,8)} · {row.attempt_id?"Attempt "+row.attempt_id.slice(0,8):t("Independent reading")} {t("· Context")} {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {time(row.started_at)}</small>
+    <small>{t("Reading")} {row.id.slice(0,8)} · {row.attempt_id?t("Attempt")+" "+row.attempt_id.slice(0,8):t("Independent reading")} {t("· Context")} {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {time(row.started_at)}</small>
     {partial&&!row.applied&&<p data-partial-notice="">{t("This reading has gaps and has not been applied. An analyst must compare it with the current reading, accept the gaps and record a reason.")}</p>}
     {error&&<p role="alert">{t(error)}</p>}
     {row.state==="running"&&<p role="status">{t("Waiting for the isolated reader…")}</p>}
@@ -169,7 +169,7 @@ export function Readings({receipt,period,analyst,original,verified,copying,lock,
       <div className="readHistory"><h3><History/> {t("History ·")} {history.length}</h3>
         {history.map((item,i)=><Link key={item.id} to={"?"+target(item.id)} aria-current={item.id===row?.id?"page":undefined}>
           <strong>#{history.length-i} · {t(label(item.state))}</strong>
-          <small>{item.attempt_id?"Attempt "+item.attempt_id.slice(0,8):t("Independent")}</small>
+          <small>{item.attempt_id?t("Attempt")+" "+item.attempt_id.slice(0,8):t("Independent")}</small>
           <small>{time(item.started_at)}</small>{item.applied&&<small className="readApplied">{t("Current")}</small>}
         </Link>)}
       </div>

@@ -68,7 +68,7 @@ export function Explorer(){
     <div className="axGrid"><aside>
       <label><Search size={16}/><input type="search" data-api-search aria-label={t("Search API")} placeholder={t("Path, action or model")} value={term} onChange={e=>search(e.target.value)}/></label>
       <div className="axSelect">{[[verb,filter,all.map(r=>r.method),"All methods"],[tag,group,all.flatMap(r=>r.o.tags),"All groups"]].map(([value,change,options,title])=>
-        <select key={t(String(title))} aria-label={t(String(title))} value={String(value)} onChange={e=>(change as (v:string)=>void)(e.target.value)}>
+        <select key={String(title)} aria-label={t(String(title))} value={String(value)} onChange={e=>(change as (v:string)=>void)(e.target.value)}>
           <option value="">{t(String(title))}</option>{[...new Set(options as string[])].sort().map(t=><option key={t}>{t}</option>)}</select>)}</div>
       <nav><b>{t("Operations ·")} {rows.length} / {all.length}</b>
         {rows.map(({path,method,o})=><Link key={o.operationId} data-operation={o.operationId}

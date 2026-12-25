@@ -29,7 +29,7 @@ export function EvidenceInput(props:Props){
   return <div className="evSource">
     <div className="cBar"><strong>{t("Primary input ·")} {sources[source].format}</strong>
       {!locked&&<button type="button" data-browse-receipts aria-expanded={open} onClick={()=>browse(!open)}>
-        {open?t("Close picker"):file?t("Change file"):"Upload "+sources[source].format+" or choose existing"}</button>}</div>
+        {open?t("Close picker"):file?t("Change file"):<>{t("Upload")} <bdi>{sources[source].format}</bdi> {t("or choose existing")}</>}</button>}</div>
     {open&&<Picker {...props} link={link}/>}
     {file?<div className="evSource" data-linked-receipt={file.id}>
       <strong>{file.batch.reference} · #{file.number} · <bdi>{file.original_name}</bdi></strong>

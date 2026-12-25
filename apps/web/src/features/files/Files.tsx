@@ -128,7 +128,7 @@ function EvidenceWorkspace({session}:{session:Session}){
       {!batch?<section className="box"><h2>{t("Collect evidence")}</h2><p>{analyst?t("Choose Upload results to create your first batch and select a file. You can add more files to the same batch."):t("No evidence has been deposited.")}</p></section>:
         <section className="box">
           <div className="fileBar"><h2>{batch.reference} · {rows.length} {t("receipts")}</h2><small>{t("Coverage ·")} {batch.completeness}</small></div>
-          <p>{t("Observed")} {batch.observed_at?date(batch.observed_at):"time unknown · "+batch.missing_reason}</p>
+          <p>{t("Observed")} {batch.observed_at?date(batch.observed_at):t("time unknown ·")+" "+batch.missing_reason}</p>
           {rows.length?<div className="fileTable" tabIndex={0}><table><thead><tr><th>{t("Receipt / original")}</th><th>{t("Received")}</th><th>{t("Bytes")}</th><th>SHA-256</th></tr></thead>
             <tbody>{rows.map(x=><tr key={x.id} data-receipt={x.number} className={receipt?.id===x.id?"chosen":""}>
             <td><Link to={url(batch.id,x.id)}>#{x.number} · <bdi>{x.original_name}</bdi></Link></td>
@@ -144,8 +144,8 @@ function EvidenceWorkspace({session}:{session:Session}){
         <h3>{t("Latest integrity checks")}</h3>
         {original&&original.outcome!=="verified"&&<p role="alert">{t("Original unavailable. Verification is required before use.")}</p>}
         {[...checks].sort((a,b)=>(a.ordinal??0)-(b.ordinal??0)).map(x=>
-          <div className="fileCheck" key={x.ordinal??"original"} data-outcome={t(x.outcome)}>
-            <strong>{x.ordinal?"Working copy #"+x.ordinal:t("Original")}</strong>
+          <div className="fileCheck" key={x.ordinal??"original"} data-outcome={x.outcome}>
+            <strong>{x.ordinal?t("Working copy #")+x.ordinal:t("Original")}</strong>
             <span>{t(x.outcome)}</span><small>{x.reason?.replaceAll("_"," ")} {date(x.checked_at)}</small>
           </div>)}
       </section>}
