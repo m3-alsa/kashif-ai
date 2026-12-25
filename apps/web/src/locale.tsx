@@ -1,9 +1,15 @@
-import {useSyncExternalStore} from "react";
-import {Languages} from "lucide-react";
+import {useRef,useState,useSyncExternalStore} from "react";
+import {Languages,Settings2} from "lucide-react";
 import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Display settings":"إعدادات العرض",
+  "Compact tables":"جداول مضغوطة",
+  "Reduce motion":"تقليل الحركة",
+  "Applies to everyone using this browser. Changes take effect immediately.":"تنطبق على كل من يستخدم هذا المتصفح وتسري فورًا.",
+  "Reset display":"استعادة العرض الافتراضي",
+  "Settings will last only until reload.":"ستبقى الإعدادات حتى إعادة تحميل الصفحة فقط.",
   "Official corrections":"التصحيحات الرسمية",
   "requests":"طلبات",
   "Correction history unavailable.":"سجل التصحيحات غير متاح.",
@@ -675,6 +681,7 @@ const key="kashif.language";
 function saved(){
   try{return localStorage.getItem(key)==="ar"?"ar":"en";}catch{return "en";}
 }
+let volatile=false;
 let lang=saved();
 function sync(){
   document.documentElement.lang=lang;
@@ -689,7 +696,7 @@ function subscribe(update:()=>void){
 function setLanguage(next:string){
   lang=next==="ar"?"ar":"en";
   sync();
-  try{localStorage.setItem(key,lang);}catch{/* Session-only in restricted browsers. */}
+  try{localStorage.setItem(key,lang);}catch{volatile=true;}
   subscribers.forEach(update=>update());
 }
 const translate=(text:string)=>Object.hasOwn(ar,text)?ar[text]:text;
@@ -704,4 +711,47 @@ export function Language(){
       <option value="en" lang="en">English</option><option value="ar" lang="ar">العربية</option>
     </select>
   </label>;
+}
+
+const displayKey="kashif.display.v1";
+const defaults={compact:false,reduced:false};
+function readDisplay(){
+  try{
+    const value=JSON.parse(localStorage.getItem(displayKey)??"{}");
+    return {compact:value?.compact===true,reduced:value?.reduced===true};
+  }catch{return defaults;}
+}
+function applyDisplay(value:typeof defaults){
+  const {dataset}=document.documentElement;
+  dataset.density=value.compact?"compact":"standard";
+  dataset.motion=value.reduced?"reduced":"system";
+}
+applyDisplay(readDisplay());
+
+/** Browser preferences contain no identity, authorization or case state. */
+export function DisplaySettings(){
+  const t=useText();
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [value,setValue]=useState(readDisplay);
+  function update(next:typeof defaults){
+    applyDisplay(next);
+    setValue({...next});
+    try{localStorage.setItem(displayKey,JSON.stringify(next));}catch{volatile=true;}
+  }
+  return <>
+    <button className="icon" data-preferences aria-label={t("Display settings")} title={t("Display settings")}
+      onClick={()=>dialog.current?.showModal()}><Settings2/></button>
+    <dialog className="displaySettings" ref={dialog} aria-labelledby="display-title">
+      <h2 id="display-title">{t("Display settings")}</h2>
+      <p>{t("Applies to everyone using this browser. Changes take effect immediately.")}</p>
+      <div><span>{t("Language")}</span><Language/></div>
+      <label><input type="checkbox" data-density-toggle checked={value.compact}
+        onChange={e=>update({...value,compact:e.target.checked})}/>{t("Compact tables")}</label>
+      <label><input type="checkbox" data-motion-toggle checked={value.reduced}
+        onChange={e=>update({...value,reduced:e.target.checked})}/>{t("Reduce motion")}</label>
+      {volatile&&<p role="status">{t("Settings will last only until reload.")}</p>}
+      <div><button data-reset-display onClick={()=>{update(defaults);setLanguage("en");}}>{t("Reset display")}</button>
+        <button onClick={()=>dialog.current?.close()}>{t("Close")}</button></div>
+    </dialog>
+  </>;
 }

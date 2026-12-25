@@ -1,4 +1,4 @@
-import {Language,useText} from "../../locale";
+import {DisplaySettings,Language,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
 import {ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
@@ -161,7 +161,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
           {inCase&&id&&period&&<><Link to={"/engagements?"+new URLSearchParams({case:id,period})}>{t("Engagement")}</Link><ChevronRight/></>}
           <b>{t(title)}</b>
         </div>
-        <Language/>
+        <Language/><DisplaySettings/>
         <Inbox session={session}/>
         <div className="accountBadge"><bdi>{session.user.display_name}</bdi><small>{t(session.user.role)}</small></div>
       </header>

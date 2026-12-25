@@ -12,3 +12,14 @@ html[dir=rtl] :is(.lucide-arrow-right,.lucide-arrow-left,.lucide-chevron-right,.
 html[dir=rtl] :is(code,pre,input[type=email],input[type=url],input[type=tel],input[name=login],input[type=password]){direction:ltr;unicode-bidi:isolate}
 html[dir=rtl] :is(th,td,caption,.atService,.readDiff,.appTools){text-align:start}
 @media(max-width:760px){html[dir=rtl] :is(.body,.appBody){margin:0}}
+
+.console dialog.displaySettings{padding:22px;color:#182943;text-align:start;white-space:normal}
+.console .displaySettings h2{margin:0;font-size:20px}
+.console .displaySettings p{font-size:14px;line-height:1.55;color:#536680}
+.console .displaySettings>div,.console .displaySettings>label{display:flex;align-items:center;gap:10px;padding-block:10px;border-top:1px solid #dae3ed}
+.console .displaySettings>div{justify-content:space-between}
+.console .displaySettings input[type=checkbox]{width:18px;height:18px;accent-color:#28658a}
+.console .displaySettings button{padding:8px 12px;border-radius:7px;border:1px solid #aec1d6;background:white;color:#284b70}
+.console .displaySettings button:last-child{background:#305e88;color:white}
+html[data-density=compact] .console table :is(td,th){padding-block:5px}
+html[data-motion=reduced] *,html[data-motion=reduced] *::before,html[data-motion=reduced] *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}

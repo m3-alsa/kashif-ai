@@ -51,6 +51,16 @@ async function run(){
       assert.match(await page.$eval(".homeHeading h1",el=>el.textContent),/[ء-ي]/);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.select(".appBar [data-language]","en");
+      await page.click("[data-preferences]");
+      await page.click("[data-density-toggle]");
+      await page.click("[data-motion-toggle]");
+      await page.keyboard.press("Escape");
+      await page.reload();
+      await page.waitForSelector("html[data-density=compact][data-motion=reduced] [data-preferences]",{timeout:6000});
+      await page.click("[data-preferences]");
+      await page.click("[data-reset-display]");
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.density),"standard");
+      await page.keyboard.press("Escape");
       if(process.env.LAPTOP_ONLY){
         assert.deepEqual(errors,[]);
         await page.close();
