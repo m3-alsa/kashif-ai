@@ -17,6 +17,12 @@ async function run(){
         if(!url.pathname.startsWith("/api/"))return r.continue();
         const path=url.pathname.slice("/api/v1/".length);
         const empty={items:[],total:0,next_cursor:null};
+        if(path==="engagements/"+id+"/summary"){
+          assert.equal(r.headers()["x-period-id"],id);
+          return r.respond({status:200,contentType:"application/json",body:JSON.stringify(
+            role==="reviewer"?{rows:null,unique_findings:null,confirmed:null,partial:true}:
+            {rows:31,unique_findings:7,confirmed:4,partial:true})});
+        }
         const data={
           "auth/session":{user:{role,display_name:"Case "+role},period_id:id},
           engagements:{...empty,items:[job],total:1},
@@ -32,6 +38,25 @@ async function run(){
       assert.equal(!!await page.$('[data-app-nav] a[href="/accounts"]'),role==="manager");
       await page.waitForSelector("[data-home-case]",{timeout:4500});
       assert.equal(!!await page.$("[data-home-create]"),role==="analyst");
+      await page.setViewport({width:1366,height:768});
+      await page.click("[data-home-summary]");
+      await page.waitForSelector("[data-case-totals]",{timeout:3500});
+      const totals=await page.$eval("[data-case-totals]",node=>node.textContent);
+      if(role==="reviewer")assert.match(totals,/Awaiting readings/);
+      else assert.match(totals,/31.*7.*4.*Partial evidence/);
+      assert.equal(!!await page.$("[data-home-upload]"),role==="analyst");
+      assert.equal(!!await page.$("[data-home-review]"),role==="reviewer");
+      await page.select(".appBar [data-language]","ar");
+      await page.waitForSelector("html[lang=ar] [data-case-totals]");
+      assert.match(await page.$eval(".homeHeading h1",el=>el.textContent),/[ء-ي]/);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.select(".appBar [data-language]","en");
+      if(process.env.LAPTOP_ONLY){
+        assert.deepEqual(errors,[]);
+        await page.close();
+        console.log(role+" bilingual dashboard, scope and role shortcuts OK");
+        continue;
+      }
       for(const width of [1440,1024,390]){
         await page.setViewport({width,height:900});
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),role+" overflow "+width);

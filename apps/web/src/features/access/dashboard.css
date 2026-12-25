@@ -49,3 +49,18 @@
   .homeCase>a:first-child {flex-basis:155px}
   .homeAdmin {gap:16px}
 }
+
+.homeRisk,.homeActions{display:flex;gap:8px 16px;flex-wrap:wrap;align-items:center}
+.homeRisk{padding:12px 18px;background:#edf6fd;color:#24435e;font-size:.85rem;border-block:1px solid #cbddeb}
+.homeRisk strong{color:#81500d}
+.homeRisk a{color:#155587;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.homeActions{flex-basis:100%}
+.homeCase [data-home-summary]{font-size:.82rem;min-height:34px;padding:5px 9px}
+.homeCase [data-home-summary][aria-expanded=true]{background:#174c72;color:white}
+@media(min-width:1191px){
+  .home{gap:14px}
+  .homeSplit{align-items:start}
+  .homePanel{max-height:clamp(260px,calc(100dvh - 375px),650px);overflow:auto}
+  .homePanel .homeHead{position:sticky;top:0;z-index:1;background:white}
+  .homePanel :is(.homeCase,.homeTask){padding:10px 14px;gap:8px}
+}

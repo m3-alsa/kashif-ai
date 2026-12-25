@@ -1,10 +1,10 @@
-import {useEffect,useState} from "react";
+import {Fragment,useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {Activity,ArrowRight,ArrowUpRight,BriefcaseBusiness,CheckCircle2,CircleDashed,ClipboardList,
   FilePenLine,Layers3,Plus,RefreshCw,ShieldCheck} from "lucide-react";
-import type {Dashboard as Summary,EngagementPage,Session} from "../../../../../docs/api/contracts";
+import type {Dashboard as Summary,EngagementPage,Session,Summary as Totals} from "../../../../../docs/api/contracts";
 import {api} from "./api";
-import {date} from "../engagements/data";
+import {useText} from "../../locale";
 import "./dashboard.css";
 
 const groups=[
@@ -21,7 +21,9 @@ type Snapshot={cases:EngagementPage;work:Summary;at:Date};
 
 /** Discard a stale page on assignment changes. Never fall back to sample numbers. */
 export function Dashboard({session}:{session:Session}){
+  const t=useText();
   const role=session.user.role;
+  const [expanded,show]=useState("");
   const [query,set]=useSearchParams();
   const status=groups.find(([key])=>key===query.get("status"))?.[0]??"total";
   const cursor=query.get("cursor")??"";
@@ -71,62 +73,98 @@ export function Dashboard({session}:{session:Session}){
   const [title,caption]=roles[role];
   return <section className="home" data-dashboard={role}>
     <div className="homeHeading">
-      <div><h1>{title}</h1><p>{caption}</p></div>
-      <div className="homeUpdate">{at&&<small>Updated {at.toLocaleTimeString("en-GB")}</small>}
-        <button aria-label="Refresh dashboard" onClick={()=>retry(v=>v+1)}><RefreshCw/>Refresh</button></div>
+      <div><h1>{t(title)}</h1><p>{t(caption)}</p></div>
+      <div className="homeUpdate">{at&&<small>{t("Updated")} {at.toLocaleTimeString(document.documentElement.lang==="ar"?"ar":"en-GB")}</small>}
+        <button aria-label={t("Refresh dashboard")} onClick={()=>retry(v=>v+1)}><RefreshCw/>{t("Refresh")}</button></div>
     </div>
-    {failed?<div className="box"><p role="alert">Could not refresh your work. Check the connection and current assignment.</p>
-      <button onClick={()=>{set({});retry(v=>v+1);}}>Reload first page</button></div>:
-      !cases||!work?<p role="status">Checking current assignments…</p>:<>
-      <div className="homeMetrics" aria-label="Filter saved-file tasks">
+    {failed?<div className="box"><p role="alert">{t("Could not refresh your work. Check the connection and current assignment.")}</p>
+      <button onClick={()=>{set({});retry(v=>v+1);}}>{t("Reload first page")}</button></div>:
+      !cases||!work?<p role="status">{t("Checking current assignments…")}</p>:<>
+      <div className="homeMetrics" aria-label={t("Filter saved-file tasks")}>
         {groups.map(([key,label,Icon])=><button key={key} data-filter={key} aria-pressed={status===key}
           onClick={()=>update({status:key==="total"?"":key,cursor:""})}>
-          <Icon/><strong>{work.counts[key]}</strong><span>{label}</span>
+          <Icon/><strong>{work.counts[key]}</strong><span>{t(label)}</span>
         </button>)}
       </div>
       <div className="homeSplit">
         <div className="homePanel">
-          <div className="homeHead"><h2><BriefcaseBusiness/>{manager?"Engagements":"My engagements"} <small>{cases.total}</small></h2>
-            <Link to="/engagements">{manager?"Manage clients":"Directory"} <ArrowUpRight/></Link></div>
-          {cases.items.length===0&&<div className="homeEmpty"><BriefcaseBusiness/><strong>No engagements available</strong>
-            <p>{manager?"Open the directory to add a client and assign a team.":"Your manager can assign you to an active engagement."}</p></div>}
+          <div className="homeHead"><h2><BriefcaseBusiness/>{manager?t("Engagements"):t("My engagements")} <small>{cases.total}</small></h2>
+            <Link to="/engagements">{manager?t("Manage clients"):t("Directory")} <ArrowUpRight/></Link></div>
+          {cases.items.length===0&&<div className="homeEmpty"><BriefcaseBusiness/><strong>{t("No engagements available")}</strong>
+            <p>{manager?t("Open the directory to add a client and assign a team."):t("Your manager can assign you to an active engagement.")}</p></div>}
           {cases.items.map(c=>{
             const params=new URLSearchParams({case:c.id,period:c.period_id});
-            return <div className="homeCase" key={c.id}>
+            const key=c.id+":"+c.period_id;
+            return <Fragment key={key}><div className="homeCase">
               <Link data-home-case to={"/engagements?"+params}>
                 <small><bdi>{c.client_name}</bdi> · {c.reference}</small><b><bdi>{c.name}</bdi></b>
-                <span className="homeMeta"><span data-state={c.status}>{c.status}</span> {c.ends_at?"Ends "+date(c.ends_at):"Dates pending"}</span>
+                <span className="homeMeta"><span data-state={c.status}>{t(c.status)}</span> {c.ends_at?t("Ends")+" "+new Date(c.ends_at).toLocaleString(document.documentElement.lang==="ar"?"ar":"en-GB",{dateStyle:"medium",timeStyle:"short"}):t("Dates pending")}</span>
               </Link>
+              {c.status==="active"&&<button data-home-summary="" aria-expanded={expanded===key}
+                onClick={()=>show(expanded===key?"":key)}>{t("Risk summary")}</button>}
               {role==="analyst"&&c.status==="active"?
-                <Link data-home-create className="button primary" to={"/composer?"+params+"&task=new"}><Plus/>New task</Link>:
-                <Link className="button" to={"/engagements?"+params}>Open <ArrowRight/></Link>}
-            </div>;
+                <Link data-home-create className="button primary" to={"/composer?"+params+"&task=new"}><Plus/>{t("New task")}</Link>:
+                <Link className="button" to={"/engagements?"+params}>{t("Open")} <ArrowRight/></Link>}
+            </div>
+            {expanded===key&&c.status==="active"&&<CaseSummary id={c.id} period={c.period_id} role={role} at={at!}/>}
+            </Fragment>;
           })}
           {(caseCursor||cases.next_cursor)&&<div className="homePager">
-            {caseCursor&&<button onClick={()=>update({engagements:""})}>First</button>}
-            {cases.next_cursor&&<button onClick={()=>update({engagements:cases.next_cursor!})}>Next engagements</button>}</div>}
+            {caseCursor&&<button onClick={()=>update({engagements:""})}>{t("First")}</button>}
+            {cases.next_cursor&&<button onClick={()=>update({engagements:cases.next_cursor!})}>{t("Next engagements")}</button>}</div>}
         </div>
         <div className="homePanel">
-          <div className="homeHead"><h2><ClipboardList/>Recent tasks <small>{work.total}</small></h2>
-            <span className="homeSource">Training excluded</span></div>
+          <div className="homeHead"><h2><ClipboardList/>{t("Recent tasks")} <small>{work.total}</small></h2>
+            <span className="homeSource">{t("Training excluded")}</span></div>
           {!work.items.length&&<div className="homeEmpty"><ClipboardList/>
-            <strong>{status==="total"?"No saved-file tasks yet":"No matching tasks"}</strong>
-            <p>{status!=="total"?"Choose All tasks to clear the filter.":role==="analyst"?"Select New task in an active engagement.":"Tasks appear here after the analyst saves work."}</p>
+            <strong>{status==="total"?t("No saved-file tasks yet"):t("No matching tasks")}</strong>
+            <p>{status!=="total"?t("Choose All tasks to clear the filter."):role==="analyst"?t("Select New task in an active engagement."):t("Tasks appear here after the analyst saves work.")}</p>
           </div>}
-          {work.items.map(t=><Link key={t.id} className="homeTask" data-home-task to={(t.state==="draft"?"/composer":"/monitor")+"?"+
-            new URLSearchParams({case:t.engagement_id,period:t.period_id,task:t.id})}>
-            <div><b>#{t.number} · <bdi>{t.name}</bdi></b><small><bdi>{t.client_name}</bdi> / <bdi>{t.engagement_name}</bdi></small></div>
-            <span data-state={t.state}>{t.state}</span><ArrowRight/></Link>)}
+          {work.items.map(task=><Link key={task.id} className="homeTask" data-home-task to={(task.state==="draft"?"/composer":"/monitor")+"?"+
+            new URLSearchParams({case:task.engagement_id,period:task.period_id,task:task.id})}>
+            <div><b>#{task.number} · <bdi>{task.name}</bdi></b><small><bdi>{task.client_name}</bdi> / <bdi>{task.engagement_name}</bdi></small></div>
+            <span data-state={task.state}>{t(task.state)}</span><ArrowRight/></Link>)}
           {(cursor||work.next_cursor)&&<div className="homePager">
-            {cursor&&<button onClick={()=>update({cursor:""})}>First</button>}
-            {work.next_cursor&&<button onClick={()=>update({cursor:work.next_cursor!})}>Next tasks</button>}</div>}
+            {cursor&&<button onClick={()=>update({cursor:""})}>{t("First")}</button>}
+            {work.next_cursor&&<button onClick={()=>update({cursor:work.next_cursor!})}>{t("Next tasks")}</button>}</div>}
         </div>
       </div>
-      {manager&&<div className="homeAdmin"><ShieldCheck/>Administration
-        <Link to="/components">Component health <ArrowUpRight/></Link>
-        <Link to="/audit">Audit log <ArrowUpRight/></Link>
-        <Link to="/accounts">Team accounts <ArrowUpRight/></Link>
+      {manager&&<div className="homeAdmin"><ShieldCheck/>{t("Administration")}
+        <Link to="/components">{t("Component health")} <ArrowUpRight/></Link>
+        <Link to="/audit">{t("Audit log")} <ArrowUpRight/></Link>
+        <Link to="/accounts">{t("Team accounts")} <ArrowUpRight/></Link>
       </div>}
     </>}
   </section>;
+}
+
+/** Request one expanded assignment only. Its period is part of the owning fragment key.
+ * A late response cannot fill the next assignment or replace a missing count with zero. */
+function CaseSummary({id,period,role,at}:{id:string;period:string;role:Session["user"]["role"];at:Date}){
+  const t=useText();
+  const [summary,set]=useState<Totals|null>();
+  const params=new URLSearchParams({case:id,period});
+  useEffect(()=>{
+    let current=true;
+    api<Totals>("engagements/"+id+"/summary",{period})
+      .then(value=>{if(current)set(value);})
+      .catch(()=>{if(current)set(null);});
+    return ()=>{current=false;};
+  },[id,period,at]);
+  if(summary===undefined)return <p className="homeRisk" role="status">{t("Checking evidence…")}</p>;
+  if(summary===null)return <p className="homeRisk" role="alert">{t("Unable to verify this engagement.")}</p>;
+  return <div className="homeRisk" data-case-totals="">
+    {summary.rows===null?<strong>{t("Awaiting readings")}</strong>:<>
+      <span><b>{summary.rows}</b> {t("records")}</span>
+      <Link to={"/findings?"+params}><b>{summary.unique_findings??"—"}</b> {t("unique")}</Link>
+      <Link to={"/findings?"+params+"&verdict=confirmed"}><b>{summary.confirmed??"—"}</b> {t("confirmed")}</Link>
+      {summary.partial&&<strong>{t("Partial evidence")}</strong>}
+    </>}
+    <div className="homeActions">
+      <Link to={"/files?"+params} data-home-upload={role==="analyst"?"":undefined}>{role==="analyst"?t("Upload results"):t("Evidence")}</Link>
+      <Link to={"/findings?"+params+"&focus=urgent"}>{t("P1 & P2")}</Link>
+      {role==="reviewer"&&<Link data-home-review="" to={"/submissions?"+params}>{t("Submissions")}</Link>}
+      {role==="manager"&&<Link to={"/reports?"+params}>{t("Reports")}</Link>}
+    </div>
+  </div>;
 }
