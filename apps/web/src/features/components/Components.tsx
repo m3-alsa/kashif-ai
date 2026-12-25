@@ -1,4 +1,4 @@
-import {useText} from "../../locale";
+import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useNavigationType,useSearchParams} from "react-router";
 import {Activity,ArrowLeft,ChevronRight,Cpu,FileCode2,FileJson2,Layers3,RefreshCw,Search,Server} from "lucide-react";
@@ -36,7 +36,7 @@ function Summary({stats:s}:{stats:Diagnostics}){
     <div><span><Activity/> {t("Workflow snapshot")}</span><small>{time(s.measured_at)}</small></div>
     {([["Queued jobs",s.pending],["Expired leases",s.stale_leases],["Unconfirmed events",s.unconfirmed],
       ["Committed effects",s.committed_effects]] as const).map(([title,n])=>
-      <div key={title}><small>{t(title)}</small><strong>{n.toLocaleString()}</strong></div>)}
+      <div key={title}><small>{t(title)}</small><strong>{formatCount(n)}</strong></div>)}
   </div>;
 }
 

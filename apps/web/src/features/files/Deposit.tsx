@@ -1,4 +1,4 @@
-import {useText} from "../../locale";
+import {useText,formatCount} from "../../locale";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useBlocker} from "react-router";
 import type {Accepted,Batch,Receipt} from "../../../../../docs/api/contracts";
@@ -104,7 +104,7 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
         <p>{t("Batch")} <strong>{batch?.reference}</strong> · {accept??t("XML, JSONL or CSV")} {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
         <label>{t("Choose one file")}<input required type="file" accept={accept??".xml,.jsonl,.csv"} name="file"
           onChange={e=>choose(e.target.files?.[0])}/></label>
-        {file&&<p role={invalid?"alert":"status"}>{file.name} · {file.size.toLocaleString()} {t("bytes")}
+        {file&&<p role={invalid?"alert":"status"}>{file.name} · {formatCount(file.size)} {t("bytes")}
           {invalid?t("· Check the extension and choose a non-empty file within the size limit."):` · ${t("Expected")} ${t(hint)}. ${t("Contents will be checked on upload.")}`}</p>}
       </>:<>
         <p>{t("Receipt #")}{receipt?.number} · {receipt?.original_name}{t(". A new copy will be verified against the original.")}</p>

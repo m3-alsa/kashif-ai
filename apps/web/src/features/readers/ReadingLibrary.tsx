@@ -1,4 +1,4 @@
-import {useText} from "../../locale";
+import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useNavigate,useParams,useSearchParams} from "react-router";
 import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck,Upload} from "lucide-react";
@@ -43,7 +43,7 @@ function Compare({row,other}:{row:Profile;other?:Profile}){
   const access=(p:Profile,key:string)=>p.allowed_changes.includes(key)?"editable":"locked";
   const items:[string,(p:Profile)=>string][]=[
     ["Format",p=>p.format.toUpperCase()],["Contract",p=>String(p.contract_version)],["Release",p=>p.reader_release],
-    ["Max bytes",p=>p.input_spec.max_bytes.toLocaleString("en-GB")],
+    ["Max bytes",p=>formatCount(p.input_spec.max_bytes)],
     ["Required",p=>p.input_spec.required_fields.join(", ")],["Attachments",p=>p.input_spec.roles.map(role=>t(role)).join(", ")],
   ];
   const keys=new Set([...row.defaults,...(other?.defaults??[])].map(x=>x.key));

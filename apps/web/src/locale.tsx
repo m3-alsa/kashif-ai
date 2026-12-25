@@ -4,6 +4,16 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Time unknown":"الوقت غير معروف",
+  "Finding ID":"معرّف النتيجة",
+  "Priority":"الأولوية",
+  "Asset importance":"أهمية الأصل",
+  "Asset ID":"معرّف الأصل",
+  "Service ID":"معرّف الخدمة",
+  "Reference version":"إصدار المرجع",
+  "Revision ID":"معرّف المراجعة",
+  "Enrichment ID":"معرّف الإثراء",
+  "Rule":"القاعدة",
   "Loading observations…":"جارٍ تحميل المشاهدات…",
   "First page":"الصفحة الأولى",
   "Port":"منفذ",
@@ -2163,7 +2173,7 @@ const ar:Record<string,string>={
   "Engagement sections":"أقسام التكليف","Platform":"المنصة","Mobile navigation":"التنقل"
 };
 const key="kashif.language";
-function saved(){
+function saved():"ar"|"en"{
   try{return localStorage.getItem(key)==="ar"?"ar":"en";}catch{return "en";}
 }
 let volatile=false;
@@ -2185,6 +2195,13 @@ function setLanguage(next:string){
   subscribers.forEach(update=>update());
 }
 export const translate=(text:string)=>Object.hasOwn(ar,text)?ar[text]:text;
+// Format presentation values only. Keep source locators, hashes and IDs verbatim.
+const numbers={en:new Intl.NumberFormat("en-GB"),ar:new Intl.NumberFormat("ar-EG")};
+export const formatCount=(n:number)=>numbers[lang].format(n);
+export const formatTimestamp=(date:string|null)=>date
+  ? new Date(date).toLocaleString(lang==="ar"?"ar-EG":"en-GB")
+  : lang==="ar"?translate("Time unknown"):"Time unknown";
+
 const english=(text:string)=>text;
 export function useText(){
   return useSyncExternalStore(subscribe,()=>lang)==="ar"?translate:english;

@@ -1,3 +1,4 @@
+import {findingLabel} from "./findingLabels";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -195,7 +196,7 @@ function Work({correction,draft,rows,path,period,sent}:Props){
           {preview.issues.map((issue,i)=><p role="alert" key={i}>{t(issue.message)}</p>)}
           <Overview data={preview.overview}/>
           <details><summary>{t("Selected findings")}</summary>{preview.selected.map(r=>
-            <p key={r.id}>{r.title} · {r.severity} · {r.verdict}</p>)}</details>
+            <p key={r.id}><bdi>{r.title}</bdi> · {findingLabel(r,t)}</p>)}</details>
         </div>
         <div className="rvActions"><span>{t("Reviewer ·")} {preview.overview.reviewer||t("No reviewer assigned")}</span>
           <button data-submit-draft className="rvPrimary" disabled={busy||!!preview.issues.length}
@@ -206,7 +207,7 @@ function Work({correction,draft,rows,path,period,sent}:Props){
         <div className="rvScroll">{filtered.map(r=>
           <label className="rvRow" key={r.id}><input type="checkbox" data-include checked={items.includes(r.id)}
             disabled={busy||items.length>=500&&!items.includes(r.id)} onChange={e=>select(e.target.checked?[...items,r.id]:items.filter(k=>k!==r.id))}/>
-            <span>{r.title}<small>{r.severity} · {r.verdict.replace("_"," ")} · {short(r.id)}</small></span></label>)}
+            <span><bdi>{r.title}</bdi><small>{findingLabel(r,t)} · <bdi>{short(r.id)}</bdi></small></span></label>)}
           {!filtered.length&&<p>{t("No matching findings.")}</p>}</div>
         <div className="rvActions">
           <button disabled={busy} onClick={()=>select([])}>{t("Clear")}</button>

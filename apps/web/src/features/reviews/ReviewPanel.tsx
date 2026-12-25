@@ -1,3 +1,4 @@
+import {fieldLabel,valueLabel} from "./findingLabels";
 import {useText} from "../../locale";
 import {useEffect, useMemo, useRef, useState} from "react";
 import {useBlocker} from "react-router";
@@ -99,7 +100,7 @@ export function ReviewPanel({meta,items,period,reviewer,decision,refresh}:Props)
             <small className="rvOccurrence">{t("Occurrence")} {short(item.occurrence_id)}</small>
           </summary>
           <small>{t("Item")} {short(item.item_id)}</small>
-          {item.values.map(v=><p key={v.key}><b>{v.key}</b> · {v.value}</p>)}
+          {item.values.map(v=><p key={v.key}><b>{fieldLabel(v.key,t)}</b> · <bdi>{valueLabel(v,t)}</bdi></p>)}
           {item.evidence.map((s,i)=>{
             const receipt=receipts.get(s.receipt_id);
             const attempt=s.attempt_id?attempts.get(s.attempt_id):undefined;

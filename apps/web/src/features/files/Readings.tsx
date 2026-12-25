@@ -1,4 +1,4 @@
-import {useText} from "../../locale";
+import {useText,formatCount} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {BookOpenCheck,CheckCircle2,GitCompare,History,RefreshCw} from "lucide-react";
@@ -140,7 +140,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
         <label><input type="checkbox" disabled={busy||!!retryKey} checked={accept} onChange={e=>consent(e.target.checked)}/> {t("I accept the documented gaps")}</label>
         <textarea disabled={busy||!!retryKey} aria-label={t("Reason for accepting gaps")} maxLength={4000} value={reason} placeholder={t("Explain why this partial reading is acceptable")} onChange={e=>note(e.target.value)}/>
       </>}
-      <div className="fileBar readDecision">{analyst&&comp.differences.length>0&&<small>{t("Applies all")} {comp.differences.length.toLocaleString("en-US")} {t("field changes, including hidden rows.")}</small>}
+      <div className="fileBar readDecision">{analyst&&comp.differences.length>0&&<small>{t("Applies all")} {formatCount(comp.differences.length)} {t("field changes, including hidden rows.")}</small>}
         <button data-close-comparison="" disabled={busy} onClick={()=>{compare(undefined);setRetryKey(undefined);fail("");}}>{t("Close comparison")}</button>
         {analyst&&<button className="primary" data-apply="" disabled={busy||(partial&&(!accept||!reason.trim()))} onClick={decide}>{busy?t("Applying reading…"):retryKey?t("Retry approval"):t("Apply reading")}</button>}</div>
     </div>}

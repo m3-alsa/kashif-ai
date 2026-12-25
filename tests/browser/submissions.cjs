@@ -31,7 +31,7 @@ async function run(){
         [path+"/submissions"]:of(versions),
         [path+"/preview"]:{version:1,preview_id:"p",issues:blocked?[issue]:[],selected:[rows[0]],overview:view,expires_at:"2026-12-24T10:10:00Z"},
         "submissions/v1":{submission:version,summary:"Verified evidence",gaps:[],blockers:[],overview:view},
-        "submissions/v1/items":of([{item_id:"i",occurrence_id:"occ-1",title:"Account policy 1",values:[{key:"verdict",value:"confirmed"}],
+        "submissions/v1/items":of([{item_id:"i",occurrence_id:"occ-1",title:"Account policy 1",values:[{key:"verdict",value:"false_positive"},{key:"reference",value:"confirmed"}],
             evidence:[
               {field:"title",locator:"line 1",receipt_id:"f1",reading_id:"reading-1",observation_id:"ob1",attempt_id:"a1",attempt_number:2},
               {field:"name",locator:"line 2",receipt_id:"f1",reading_id:"reading-2",observation_id:"ob2",attempt_id:null,attempt_number:null},
@@ -66,6 +66,9 @@ async function run(){
     await page.setViewport({width:1280,height:720});
     await page.goto(start);
     await wait("[data-summary]");
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval(".rvRow",e=>e.textContent),/متوسطة · مؤكدة/);
+    await page.select(".appBar [data-language]","en");
     await page.type("[data-summary]","Verified evidence");
     await click("[data-include]");
     page.once("dialog",dialog=>dialog.dismiss());
@@ -79,6 +82,8 @@ async function run(){
     assert.deepEqual(draft.items,["r0"]);
     assert.equal(await page.$eval("[data-submit-draft]",el=>el.disabled),true);
     await page.select(".appBar [data-language]","ar");
+    assert.doesNotMatch(await page.$eval(".rvOverview",el=>el.textContent),/Time unknown/);
+    assert.match(await page.$eval(".rvScroll:has([role=alert])",e=>e.textContent),/Account policy 1 · متوسطة · مؤكدة/);
     assert.match(await page.$eval(".rvScroll [role=alert]",e=>e.textContent),/استعد.*البصمات/);
     assert.equal(await page.$eval("[data-summary]",el=>el.value),"Verified evidence");
     assert.equal(versions.length,0);
@@ -98,6 +103,11 @@ async function run(){
     await wait("[data-return]");
     await click(".rvEdit details summary");
     const citations=await page.$$eval(".rvEdit article",rows=>rows.map(el=>el.innerText));
+    await page.select(".appBar [data-language]","ar");
+    const frozen=await page.$eval("[data-frozen-item]",el=>el.innerText);
+    assert.match(frozen,/الحكم · إيجابية كاذبة/);
+    assert.match(frozen,/المرجع · confirmed/);
+    await page.select(".appBar [data-language]","en");
     assert.match(citations[0],/Attempt 2/);
     assert.match(citations[0],/EV-001.*office.jsonl/);
     assert.match(citations[0],/line 1/);

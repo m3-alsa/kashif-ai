@@ -1,3 +1,4 @@
+import {valueLabel} from "./findingLabels";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -272,7 +273,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
             </select>
           </label>
           {item&&<>
-            <p>{item.values.filter(v=>["severity","verdict","priority"].includes(v.key)).map(v=>v.value).join(" · ")} · {item.evidence.length} {item.evidence.length===1?t("citation"):t("citations")}</p>
+            <p>{item.values.filter(v=>["severity","verdict","priority"].includes(v.key)).map(v=>valueLabel(v,t)).join(" · ")} · {item.evidence.length} {item.evidence.length===1?t("citation"):t("citations")}</p>
             <label>{saved.recommendations.some(r=>r.item_id===item.item_id&&r.provenance==="assisted"&&r.body===notes[item.item_id])
               ?t("Reviewed suggestion"):t("Manual recommendation")}
               <textarea data-action value={notes[item.item_id]??""} rows={5} maxLength={4000} disabled={blocked}

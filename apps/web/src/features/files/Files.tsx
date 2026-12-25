@@ -1,5 +1,5 @@
 import {WorkspacePanel} from "../shell/WorkspacePanel";
-import {useText} from "../../locale";
+import {useText,formatCount,formatTimestamp as date} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {ArrowLeft,Copy,Download,FileCheck2,FolderOpen,Plus,RefreshCw,Upload} from "lucide-react";
@@ -10,7 +10,7 @@ import {Deposit} from "./Deposit";
 import "./files.css";
 
 type Snapshot={engagement:Engagement;batches:Batch[];batch?:Batch;rows:Receipt[];receipt?:Receipt;checks:Integrity[]};
-const date=(v:string)=>new Date(v).toLocaleString("en-GB");
+
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 
 async function pages<T>(path:string,period:string){
@@ -135,7 +135,7 @@ function EvidenceWorkspace({session}:{session:Session}){
           {rows.length?<div className="fileTable" tabIndex={0}><table><thead><tr><th>{t("Receipt / original")}</th><th>{t("Received")}</th><th>{t("Bytes")}</th><th>SHA-256</th></tr></thead>
             <tbody>{rows.map(x=><tr key={x.id} data-receipt={x.number} className={receipt?.id===x.id?"chosen":""}>
             <td><Link to={url(batch.id,x.id)}>#{x.number} · <bdi>{x.original_name}</bdi></Link></td>
-            <td>{date(x.received_at)}</td><td>{x.size_bytes.toLocaleString()}</td><td><code>{x.sha256.slice(0,12)}…</code></td>
+            <td>{date(x.received_at)}</td><td>{formatCount(x.size_bytes)}</td><td><code>{x.sha256.slice(0,12)}…</code></td>
             </tr>)}</tbody></table></div>:<p>{t("This batch has no originals yet.")}</p>}
         </section>}
       {receipt&&<section className="box" data-selected={receipt.number}>

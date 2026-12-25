@@ -323,7 +323,8 @@ async function run(){
     assert.match(await page.$eval("[data-apply]",el=>el.textContent),/اعتماد القراءة/);
     assert.equal(await page.$eval("[data-change-search]",el=>el.value),"fleet-600");
     assert.ok(await inView(),"Arabic decision should remain visible");
-    assert.match(await page.$eval(".readDecision",el=>el.innerText),/28,800/);
+    assert.match(await page.$eval(".readDecision",el=>el.innerText),/٢٨٬٨٠٠/);
+    assert.match(await page.$eval("[data-evidence] tbody",el=>el.textContent),/[٠-٩]/);
     await page.select(".appBar [data-language]","en");
     await click("[data-apply]");
     await wait(".readReview [role=alert]");

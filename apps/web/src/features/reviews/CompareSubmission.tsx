@@ -1,3 +1,4 @@
+import {fieldLabel} from "./findingLabels";
 import {useText} from "../../locale";
 import {useMemo,useState} from "react";
 import type {Decision,FrozenItem,SnapshotView,Submission} from "../../../../../docs/api/contracts";
@@ -21,7 +22,7 @@ function changes(previous:FrozenItem[],current:FrozenItem[],t:(text:string)=>str
     const fields=[...new Set([...from.keys(),...to.keys()])].filter(k=>from.get(k)!==to.get(k));
     if(row.title!==old.title)fields.push("title");
     if(JSON.stringify(old.evidence)!==JSON.stringify(row.evidence))fields.push("citations");
-    if(fields.length)diff.push(row.title+" · "+t("Changed")+" "+fields.map(t).join(", "));
+    if(fields.length)diff.push(row.title+" · "+t("Changed")+" "+fields.map(key=>fieldLabel(key,t)).join(", "));
   }
   for(const row of before.values())diff.push(t("Removed")+" · "+row.title);
   return diff;

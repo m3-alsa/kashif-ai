@@ -74,6 +74,7 @@ async function run(){
     await page.type("[data-action]","Review privileges with the account owner.");
     await page.select(".appBar [data-language]","ar");
     assert.match(await page.$eval("[data-save-report]",e=>e.textContent),/حفظ/);
+    assert.match(await page.$eval(".rvEdit:has([data-action])",el=>el.innerText),/متوسطة/);
     await click("[data-next-missing]");
     assert.equal(await page.$eval(".rvEdit select",e=>e.value),"1");
     assert.ok(await fits());

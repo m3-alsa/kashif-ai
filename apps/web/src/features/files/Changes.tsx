@@ -1,8 +1,8 @@
-import {useText} from "../../locale";
+import {useText,formatCount as format} from "../../locale";
 import {useMemo,useState} from "react";
 import type {Difference} from "../../../../../docs/api/contracts";
 
-const format=(n:number)=>n.toLocaleString("en-US");
+
 const kind=(d:Difference)=>d.before===null?"added":d.after===null?"removed":"changed";
 type Group={key:string;title:string;changes:Difference[]};
 const pageSize=20;
@@ -50,7 +50,7 @@ function Pager({page,move,count}:{page:number;move:(page:number)=>void;count:num
   const t=useText();
   return <div className="fileBar">
     <button disabled={!page} onClick={()=>move(page-1)}>{t("Previous")}</button>
-    <small>{page*pageSize+1}–{Math.min(count,(page+1)*pageSize)} {t("of")} {format(count)}</small>
+    <small>{format(page*pageSize+1)}–{format(Math.min(count,(page+1)*pageSize))} {t("of")} {format(count)}</small>
     <button disabled={(page+1)*pageSize>=count} onClick={()=>move(page+1)}>{t("Next")}</button>
   </div>;
 }
