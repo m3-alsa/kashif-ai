@@ -1,3 +1,4 @@
+import {useText} from "../../locale";
 import {useCallback,useContext,useEffect,useRef,useState} from "react";
 import {useNavigate} from "react-router";
 import {ArrowUpRight,Bell,Check,CheckCheck,RefreshCw,ShieldAlert,Wifi,WifiOff,X} from "lucide-react";
@@ -8,12 +9,16 @@ import "./live.css";
 
 type Feed={items:Notice[];alerts:Alert[]};
 const names:Record<string,string>={
+  risk_revoked:"Risk acceptance revoked",risk_expired:"Risk acceptance expired",
   broker_unavailable:"Message broker unavailable",broker_reminder:"Broker outage continues",
   assignment_started:"Engagement assigned",assignment_changed:"Assignment transferred to you",
+  evidence_waiting:"File processing needs review",evidence_failed:"File processing failed",
+  evidence_partial:"Incomplete evidence coverage",evidence_completed:"Evidence processed",
+  evidence_paused:"File processing paused",evidence_cancelled:"File processing cancelled",
   sample_waiting:"Sample needs a decision",sample_failed:"Sample failed",sample_partial:"Sample coverage gap",
   sample_completed:"Sample completed",sample_paused:"Sample paused",sample_cancelled:"Sample cancelled"
 };
-const date=(v:string)=>new Date(v).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
+const date=(v:string)=>new Date(v).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"});
 const urgent=(a:Alert)=>!a.acknowledged_at&&!a.resolved_at&&a.severity==="critical";
 
 async function pages<T extends {id:string}>(route:string){
@@ -28,6 +33,7 @@ async function pages<T extends {id:string}>(route:string){
 }
 
 export function Inbox({session}:{session:Session}){
+  const t=useText();
   const status=useContext(Connection);
   const go=useNavigate();
   const dialog=useRef<HTMLDialogElement>(null);
@@ -82,60 +88,65 @@ export function Inbox({session}:{session:Session}){
   async function visit(n:Notice){
     await read(n);
     if(n.alert_id){switchTab("Incidents");return;}
+    if(["risk_expired","risk_revoked"].includes(n.kind)&&n.object_ref&&manager){
+      dialog.current?.close();
+      go("/followups?"+new URLSearchParams({cycle:n.object_ref,period:session.period_id,tab:"Risk"}));
+      return;
+    }
     if(n.object_ref){
       const item=await api<Engagement>("engagements/"+n.object_ref);
       dialog.current?.close();
-      go((n.kind.startsWith("sample_")?"/workspace":"/engagements")+"?case="+item.id+"&period="+item.period_id);
+      go((/^(sample|evidence)_/.test(n.kind)?"/workspace":"/engagements")+"?case="+item.id+"&period="+item.period_id);
     }
   }
   return <>
-    <span className="liveStatus" data-link={status} title="Update channel · task state is independent">
-      {status==="Live"?<Wifi/>:<WifiOff/>}{status==="Live"?"Live":status+" · REST"}</span>
-    <button ref={bell} className="liveBell" data-bell aria-label={"Notifications, "+(feed?unread.length+" unread":"checking")}
+    <span className="liveStatus" data-link={status} title={t("Update channel · task state is independent")}>
+      {status==="Live"?<Wifi/>:<WifiOff/>}{status==="Live"?t("Live"):t(status)+" · REST"}</span>
+    <button ref={bell} className="liveBell" data-bell aria-label={t("Notifications")+", "+(feed?unread.length+" "+t("Unread"):t("Checking"))}
       onClick={()=>{switchTab("Latest");void refresh();dialog.current?.showModal();}}>
       <Bell/>{feed?unread.length:"–"}{critical.length>0&&<i/>}
     </button>
-    <dialog className="liveInbox" ref={dialog} aria-label="Notification center"
+    <dialog className="liveInbox" ref={dialog} aria-label={t("Notification center")}
       onClose={()=>{switchTab("Latest");bell.current?.focus();}}>
-      <div className="liveRow"><h2>Notifications</h2>
-        <button onClick={()=>void refresh()} aria-label="Refresh notifications"><RefreshCw/></button>
-        <button aria-label="Close notifications" onClick={()=>dialog.current?.close()}><X/></button></div>
-      <nav>{["Latest","All","Unread",...(manager?["Incidents"]:[])].map(t=>
-        <button key={t} data-feed={t} aria-pressed={t===tab} onClick={()=>switchTab(t)}>
-          {t}{t==="Unread"?" "+unread.length:""}</button>)}</nav>
-      {error&&<p role="alert">{error}</p>}
-      {!feed?<p role="status">Checking access to notifications…</p>:<>
+      <div className="liveRow"><h2>{t("Notifications")}</h2>
+        <button onClick={()=>void refresh()} aria-label={t("Refresh notifications")}><RefreshCw/></button>
+        <button aria-label={t("Close notifications")} onClick={()=>dialog.current?.close()}><X/></button></div>
+      <nav>{["Latest","All","Unread",...(manager?["Incidents"]:[])].map(tabName=>
+        <button key={tabName} data-feed={tabName} aria-pressed={tabName===tab} onClick={()=>switchTab(tabName)}>
+          {t(tabName)}{tabName==="Unread"?" "+unread.length:""}</button>)}</nav>
+      {error&&<p role="alert">{t(error)}</p>}
+      {!feed?<p role="status">{t("Checking access to notifications…")}</p>:<>
         {tab!=="Incidents"&&critical.length>0&&<button className="liveHot" onClick={()=>switchTab("Incidents")}>
-          <ShieldAlert/> {critical.length} critical · Awaiting acknowledgement</button>}
+          <ShieldAlert/> {critical.length} {t("critical · Awaiting acknowledgement")}</button>}
         {tab==="Incidents"?<>
-          <p>Reading a notice does not acknowledge an incident. Recovery requires a healthy measurement.</p>
-          {feed.alerts.length===0&&<p>No incidents recorded.</p>}
+          <p>{t("Reading a notice does not acknowledge an incident. Recovery requires a healthy measurement.")}</p>
+          {feed.alerts.length===0&&<p>{t("No incidents recorded.")}</p>}
           {feed.alerts.map(a=><article key={a.id} className={urgent(a)?"urgent":""}>
-            <strong>Message broker · Cycle {a.cycle} · {a.severity}</strong>
-            <small>Opened {date(a.opened_at)} · {a.id.slice(0,8)}</small>
-            {a.acknowledged_at&&<small>Acknowledged {date(a.acknowledged_at)}</small>}
-            {a.resolved_at?<small>Resolved {date(a.resolved_at)}</small>:<small>Open · Waiting for recovery</small>}
+            <strong>{t("Message broker · Cycle")} {a.cycle} · {t(a.severity)}</strong>
+            <small>{t("Opened")} {date(a.opened_at)} · {a.id.slice(0,8)}</small>
+            {a.acknowledged_at&&<small>{t("Acknowledged")} {date(a.acknowledged_at)}</small>}
+            {a.resolved_at?<small>{t("Resolved")} {date(a.resolved_at)}</small>:<small>{t("Open · Waiting for recovery")}</small>}
             {!a.resolved_at&&!a.acknowledged_at&&<button disabled={busy} data-ack onClick={()=>{
               if(ack?.id!==a.id){confirm(a);return;}
               void act(async()=>{await api("alerts/"+a.id+"/ack",{method:"POST",period:session.period_id,
                 version:a.version,key:crypto.randomUUID(),body:{cycle:a.cycle}});});
-            }}>{ack?.id===a.id?"Confirm cycle "+a.cycle:"Acknowledge"}</button>}
+            }}>{ack?.id===a.id?t("Confirm cycle")+" "+a.cycle:t("Acknowledge")}</button>}
           </article>)}
         </>:<>
-          <div className="liveRow"><span>{tab==="Latest"?"Latest five":items?.length+" notices"}</span>
+          <div className="liveRow"><span>{tab==="Latest"?t("Latest five"):items?.length+" "+t("notices")}</span>
             {!!unread.length&&<button disabled={busy} onClick={()=>{
               if(!markAll){bulk(true);return;}
               void act(async()=>{for(const item of unread)await read(item);});
-            }}><CheckCheck/>{markAll?"Confirm read all":"Mark all read"}</button>}</div>
-          {!items?.length&&<p>No notifications in this view.</p>}
+            }}><CheckCheck/>{markAll?t("Confirm read all"):t("Mark all read")}</button>}</div>
+          {!items?.length&&<p>{t("No notifications in this view.")}</p>}
           {items?.map(n=><article key={n.id} data-notice={n.kind} data-unread={!n.read_at}>
-            <div className="liveRow"><strong>{names[n.kind]??"Update"}</strong>
-              {!n.read_at&&<button data-read disabled={busy} onClick={()=>void act(()=>read(n))}><Check/> Mark read</button>}</div>
-            <small>{date(n.created_at)} · {n.read_at?"Read":"Unread"} · {(n.object_ref??n.alert_id)?.slice(0,8)}</small>
+            <div className="liveRow"><strong>{t(names[n.kind]??"Update")}</strong>
+              {!n.read_at&&<button data-read disabled={busy} onClick={()=>void act(()=>read(n))}><Check/> {t("Mark read")}</button>}</div>
+            <small>{date(n.created_at)} · {n.read_at?t("Read"):t("Unread")} · {(n.object_ref??n.alert_id)?.slice(0,8)}</small>
             <button disabled={busy} onClick={()=>void act(()=>visit(n))}>
-              {n.alert_id?"View incidents":n.kind.startsWith("sample_")?"View operations":"View engagement"}<ArrowUpRight/></button>
+              {n.alert_id?t("View incidents"):/^(sample|evidence)_/.test(n.kind)?t("View operations"):t("View engagement")}<ArrowUpRight/></button>
           </article>)}
-          {tab==="Latest"&&<button className="primary" onClick={()=>switchTab("All")}>View all notifications</button>}
+          {tab==="Latest"&&<button className="primary" onClick={()=>switchTab("All")}>{t("View all notifications")}</button>}
         </>}
       </>}
     </dialog>

@@ -1,0 +1,38 @@
+.archiveDesk .rvBar a{margin:0;padding:8px 12px;font-size:14px;font-weight:600;color:#446076;border-radius:6px}
+.archiveDesk .rvBar a[aria-current]{color:#075b5b;background:#def2f0}
+.archiveDesk .rvBar button{margin-left:auto}
+.archiveDesk .rvCard h2 small{margin-left:auto}
+.archiveDesk .rvCard form:not(.toolbar){display:grid;gap:13px;padding:4px 2px}
+.archiveDesk .rvCard form:not(.toolbar) label:has(input[type=checkbox]){display:flex;gap:8px;align-items:center}
+.archiveDesk .rvCard form:not(.toolbar) :is(select,input:not([type=checkbox])){min-height:36px;padding:6px 9px;font-size:14px}
+.archiveDesk .rvCard code{display:block;overflow-wrap:anywhere;color:#274e67;margin:6px 0;user-select:all}
+.archiveDesk .archiveRow,.archiveDesk details{padding:12px 6px;border-bottom:1px solid #dce6ed}
+.archiveDesk .archiveRow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;flex-wrap:wrap}
+.archiveDesk summary{cursor:pointer;font-weight:600;color:#096a73}
+.archiveDesk .storageStat{background:#eef6fa;padding:15px;border-radius:9px}
+.archiveDesk .storageStat strong{font-size:21px;font-variant-numeric:tabular-nums}
+.archiveDesk .rvScroll>p{margin-bottom:12px}
+
+.archiveDesk .storageTools,.archiveDesk h3,.archiveDesk .rvActions a,.archiveItem summary{display:flex;align-items:center;gap:10px}
+.archiveDesk .storageTools button{margin-left:8px}
+.archiveDesk .rvGrid{grid-template-columns:minmax(0,.94fr) minmax(0,1.18fr)}
+.archiveDesk .rvCard{padding:16px 18px;gap:12px}
+.archiveDesk .rvCard h2{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.archiveDesk .archiveBlank{padding:25px 10px;display:grid;gap:8px;justify-items:center;text-align:center}
+.archiveDesk .archiveBlank svg{width:30px;height:30px;color:#5c88aa}
+.archiveDesk .archiveItem summary::before{content:"›";font-size:18px;line-height:1}
+.archiveDesk .archiveItem[open] summary::before{transform:rotate(90deg)}
+.archiveItem summary span:first-of-type{margin-left:auto;font-size:12px;color:var(--muted)}
+.archiveItem[open] summary{margin-bottom:12px}
+.archiveDesk .archiveRow details,.archiveDesk .archiveRow small{width:100%;border:none;padding:0}
+.archiveDesk .archiveRow strong{text-transform:capitalize}
+.archiveDesk .restoreMeta,.archiveDesk .archiveItem[open]{padding:10px 12px;background:#f3f8fb;border-radius:8px}
+.archiveDesk .restoreMeta code{font-size:12px}
+.archiveDesk .rvCard .search{width:100%;padding-left:10px}
+.archiveDesk .rvCard .search input{border:0;min-width:0}
+.archiveDesk .rvCard .rvScroll>form:not(.toolbar){gap:10px}
+.archiveDesk .rvScroll .state{white-space:nowrap}
+.archiveDesk .rvScroll select{width:100%;min-width:0}
+.archiveDesk .rvCard .rvPrimary:hover:not(:disabled){background:#095b68}
+.archiveDesk .rvScroll p{font-size:13px}
+.archiveDesk .rvScroll textarea{min-height:54px}

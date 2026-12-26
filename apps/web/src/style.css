@@ -1,3 +1,5 @@
+.trainingExit { margin-left:auto; display:inline-flex; align-items:center; gap:5px; padding:6px 10px; border-radius:6px; background:#fff1c9; color:#784500; font-size:.82rem; font-weight:650 }
+.trainingExit:hover { background:#ffe290 }
 :root {
   font-family: "Segoe UI", system-ui, sans-serif;
   font-synthesis: none;

@@ -9,10 +9,11 @@ from access.mandates import bump, visible
 from access.models import Account, RequestRecord
 from access.services import Denied, lock_directory
 from workflow.jobs import now
-from workflow.models import Job
+from workflow.models import Job, Operation
 from . import custody, isolation
+from .contracts import PACKAGES
 from .models import Observation, ProfileVersion, Reading, ReadingIssue, WorkingCopy
-from .reader import failure
+from .reader import MAX_ROWS, failure
 from .readings import eligible
 
 
@@ -23,6 +24,10 @@ def permitted(row, request):
             visible(actor).filter(pk=row.engagement_id, period=request.period_key).exists()):
         return False
     profile = ProfileVersion.objects.select_related("profile").get(pk=row.profile_version_id)
+    if row.operation_id:
+        # A superseded publication is still trusted for already confirmed work.
+        return profile.state in ("published","retired") and Operation.objects.filter(
+            pk=row.operation_id, state__in=("running","pausing")).exclude(task__state="cancelling").exists()
     try:
         eligible(profile, row.receipt)
     except Denied:
@@ -39,7 +44,8 @@ def process(row, job, request):
     data = custody.measure(row.receipt, job, copy)
     if not data:
         return failure("copy_blocked")
-    return isolation.run(row.source, data, row.profile_version.defaults)
+    settings = row.operation.effective_values if row.operation_id else row.profile_version.defaults
+    return isolation.run(row.source, data, settings)
 
 
 @transaction.atomic
@@ -69,7 +75,8 @@ def consume(source):
     ReadingIssue.objects.bulk_create([
         ReadingIssue(reading=row, code=issue["code"], locator={"path":issue["locator"]},
                      impact="partial" if state=="partial" else "blocking",
-                     detail=issue["code"].replace("_"," ").capitalize())
+                     detail=(f"Exceeded {MAX_ROWS[source]:,} observations per file."
+                             if issue["code"] == "row_limit" else issue["code"].replace("_"," ").capitalize()))
         for issue in result["issues"]])
     bump(row, ended_at=now(), state=state, counts={"observations":len(observations) if state!="failed" else None})
     custody.event(job, "failed" if state=="failed" else "done", "reading_"+state)
@@ -95,7 +102,7 @@ class ReaderLanes:
             return
         self.next_tick = monotonic()+1
         pending = set(Reading.objects.filter(state="running").values_list("source",flat=True).distinct())
-        for source in ("nmap","nuclei"):
+        for source in PACKAGES:
             prior = self.active.get(source)
             if prior and not prior.done():
                 continue

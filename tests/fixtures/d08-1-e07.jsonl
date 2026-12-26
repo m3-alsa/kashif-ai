@@ -1,0 +1,6 @@
+{"template-id": "F-27", "matched-at": "https://office.example.test/account", "info": {"name": "Account policy", "severity": "medium"}}
+{"template-id": "F-28", "matched-at": "https://office.example.test/account", "info": {"name": "Account review", "severity": "high"}}
+{"template-id": "F-29", "matched-at": "https://office.example.test/billing", "info": {"name": "Billing review", "severity": "low"}}
+{"template-id": "F-27", "matched-at": "https://office.example.test/account", "info": {"name": "Account policy", "severity": "medium"}}
+{"template-id": "F-30", "matched-at": "https://office.example.test/portal", "info": {"name": "Portal review", "severity": "info"}}
+{"template-id": "F-31", "matched-at": "https://office.example.test/orders", "info": {"name": "Order review", "severity": "high"}}

@@ -1,5 +1,5 @@
 /** Standalone D02 fixtures. No customer records, real endpoints or API writes. */
-export const base = "/engagements/142";
+export const base = "/sample/engagements/142";
 export const list = base + "/findings";
 export const levels = ["Critical", "High", "Medium", "Low", "Info"] as const;
 export type Level = typeof levels[number];

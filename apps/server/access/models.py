@@ -42,8 +42,9 @@ class DecisionContext(Record):
 class AccountManager(BaseUserManager):
     """Create only explicit product identities; never persist raw passwords."""
 
-    def create_user(self, login, display_name, role, password=None):
-        account = self.model(login=login.strip().lower(), display_name=display_name.strip(), role=role)
+    def create_user(self, login, display_name, role, password=None, *, phone="", email="", digital_address=""):
+        account = self.model(login=login.strip().lower(), display_name=display_name.strip(), role=role,
+                             phone=phone, email=email, digital_address=digital_address)
         account.set_password(password)
         account.full_clean(validate_unique=False, validate_constraints=False)
         account.save(using=self._db, force_insert=True)
@@ -63,6 +64,10 @@ class Account(AbstractBaseUser):
     version = models.BigIntegerField(db_default=1)
     login = models.CharField(max_length=150, unique=True)
     display_name = models.CharField(max_length=180)
+    # Optional professional contacts. Neither credentials nor password reset destinations.
+    phone = models.CharField(max_length=32, blank=True, default="", db_default="")
+    email = models.EmailField(blank=True, default="", db_default="")
+    digital_address = models.CharField(max_length=180, blank=True, default="", db_default="")
     role = models.CharField(max_length=32, choices=Role)
     is_active = models.BooleanField(default=True, db_default=True)
     must_change_password = models.BooleanField(default=True, db_default=True)

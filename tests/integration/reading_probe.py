@@ -12,7 +12,7 @@ from evidence.contracts import PACKAGES
 from evidence.isolation import run
 
 
-def exercise(write, analyst, reviewer, other, case, period):
+def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
     csv = (Path(__file__).parents[1]/"fixtures/e08-availability.csv").read_bytes()
     check(len(run("csv", csv, {})["rows"])==2, "CSV sandbox unavailable")
     batch = api(analyst, case+"/batches", dict(reference="Readings", source="Saved reports",
@@ -65,17 +65,114 @@ def exercise(write, analyst, reviewer, other, case, period):
         raise AssertionError("reader did not settle")
 
     xml = publish("nmap","qa.xml")
+    if fleet:
+        from hashlib import sha256
+        from findings.models import AssetSource
+        sample = Path(fleet).read_bytes()
+        check(sha256(sample).hexdigest() == "43d2dffea3effffba53d33a9d376a90d9bb18f330d3ff097ed44a21d677105ab",
+              "Use the original fleet training file only")
+        start = monotonic()
+        ref = deposit("nmap-fleet-return.xml", sample, 1)
+        reading = wait(ref, submit(ref, xml), "complete")
+        check(reading["count"] == 6000, "incomplete observation set")
+        ready = monotonic()
+        url = "readings/" + reading["id"]
+        api(other, url+"/comparison", expected=404)
+        # Exercise the same cursor size as the analyst UI against the whole file.
+        from collections import Counter
+        from urllib.parse import urlencode
+        kinds = Counter()
+        page_start = monotonic()
+        cursor = None
+        seen = 0
+        while True:
+            query = {"limit": 50}
+            if cursor:
+                query["cursor"] = cursor
+            page = api(analyst, url+"/observations?"+urlencode(query), period=period)
+            check(page["total"] == 6000 and len(page["items"]) == 50, "unexpected fleet page size")
+            check([item["ordinal"] for item in page["items"]] == list(range(seen+1,seen+51)),
+                  "fleet observations out of file order")
+            kinds.update(item["kind"] for item in page["items"])
+            seen += len(page["items"])
+            cursor = page["next_cursor"]
+            if not cursor:
+                break
+            check(seen < 6000, "cursor overflow")
+        check(seen == 6000, "missing fleet observations")
+        page_time = monotonic()-page_start
+        check(kinds == {"host":600,"service":5400}, "unexpected host or port count")
+        print(f"R3 fleet pages PASS 120 pages in source order, paging={page_time:.2f}s", flush=True)
+        comparison = api(analyst, url+"/comparison", period=period)
+        check(len(comparison["differences"]) == 28800, "incomplete field comparison")
+        body = dict(comparison_id=comparison["comparison_id"], accept_partial=False)
+        api(reviewer, url+"/apply", body, 403, period=period, key=uuid4(), version=1)
+        inventory = case+"/assets"
+        check(api(analyst, inventory, period=period)["total"] == 0, "premature inventory")
+        before = monotonic()
+        key = uuid4()
+        result = api(analyst, url+"/apply", body, period=period, key=key, version=1)
+        applied = monotonic()
+        check(api(analyst, url+"/apply", body, period=period, key=key, version=1) == result, "replay failed")
+        sources = AssetSource.objects.filter(observation__reading_id=reading["id"])
+        check(sources.count() == 28800, "incomplete citations")
+        check(sources.values("observation_id").distinct().count() == 6000, "missing observations")
+        check(sources.exclude(service_id=None).values("service_id").distinct().count() == 2000, "wrong services")
+        findings = case+"/findings?reading_id="+reading["id"]
+        check(api(analyst, findings, period=period)["total"] == 0, "inventory fabricated findings")
+        list_start = monotonic()
+        check(api(analyst, inventory, period=period)["total"] == 600, "wrong asset count")
+        list_time = monotonic()-list_start
+        print(f"R3 fleet inventory={list_time:.2f}s", flush=True)
+        check(list_time < 15, "inventory exceeded the web request deadline")
+        print(f"R3 fleet PASS 600 hosts 5400 port rows 2000 services 28800 citations "
+              f"intake={ready-start:.2f}s compare+guards={before-ready-page_time:.2f}s apply={applied-before:.2f}s", flush=True)
+        # A CSV can repeat an XML address. Preserve independent citations until human review.
+        from urllib.parse import quote
+        address = sources.filter(field="address", observation__kind="host").first()
+        label = address.observation.normalized["address"]
+        route = inventory + "?q=" + quote(label, safe="")
+        before_ids = {a["id"] for a in api(analyst, route, period=period)["items"]}
+        check(str(address.asset_id) in before_ids, "missing XML asset")
+        profile = publish("csv", "qa.inventory")
+        ref = deposit("office.csv", f"status;address\r\nup;{label}\r\n".encode(), 2)
+        imported = wait(ref, submit(ref, profile), "complete")
+        url = "readings/" + imported["id"]
+        comparison = api(analyst, url+"/comparison", period=period)
+        check({a["id"] for a in api(analyst, route, period=period)["items"]} == before_ids,
+              "CSV visible before approval")
+        api(analyst, url+"/apply", dict(comparison_id=comparison["comparison_id"], accept_partial=False),
+            version=1, period=period, key=uuid4())
+        after_ids = {a["id"] for a in api(analyst, route, period=period)["items"]}
+        check(before_ids < after_ids and len(after_ids-before_ids)==1, "address merged across receipts")
+        suffix = "?engagement_id="+case.split("/")[-1]
+        for asset, expected in [(str(address.asset_id), reading), ((after_ids-before_ids).pop(), imported)]:
+            path = "assets/"+asset+"/sources"+suffix
+            facts = api(analyst, path, period=period)["items"]
+            check(any(f["field"]=="address" and f["value"]==label for f in facts), "lost address")
+            for fact in facts:
+                observation = api(reviewer, "observations/"+fact["observation_id"])
+                locators = {f["key"]: f["value"] for f in observation["field_sources"]}
+                check(fact["locator"]==locators[fact["field"]], "citation drift")
+                check(AssetSource.objects.filter(asset_id=asset, observation_id=observation["id"],
+                      observation__reading_id=expected["id"], field=fact["field"]).exists(), "wrong reading")
+            api(other, path, expected=404)
+        print("R3 CSV and XML: shared address, approval boundary and separate field citations OK",flush=True)
+        return
     strict = publish("nuclei","qa.strict")
     lenient = publish("nuclei","qa.partial",True)
     original = b'{"template-id":"Q","matched-at":"example.test"}\n{}\n'
     lines = deposit("report.jsonl",original,1)
-    hosts = deposit("report.xml",b'<nmaprun><host><address addr="192.0.2.1"/><status state="up"/></host></nmaprun>',2)
+    hosts = deposit("report.xml",b'<nmaprun><host><address addr="192.0.2.1"/><status state="up"/><ports>'
+        b'<port protocol="tcp" portid="53"><state state="open"/><service product="Demo" version="1"/></port>'
+        b'<port protocol="udp" portid="53"><state state="open"/></port></ports></host>'
+        b'<host><address addr="192.0.2.1"/><status state="up"/></host></nmaprun>',2)
     submit(lines,xml,status=422)
     bad = submit(lines,strict)
     good = submit(hosts,xml)
     rejected = wait(lines,bad,"failed")
     complete = wait(hosts,good,"complete")
-    check(rejected["count"] is None and complete["count"]==1,"contamination")
+    check(rejected["count"] is None and complete["count"]==4,"contamination")
     check(analyst.get("/api/v1/"+lines+"/file",secure=True,headers={"X-Period-ID":period}).content==original,"changed original")
     url = "readings/"+complete["id"]
     item = api(reviewer,url+"/observations")["items"][0]
@@ -84,10 +181,40 @@ def exercise(write, analyst, reviewer, other, case, period):
     api(other,source,expected=404)
     api(other,url+"/comparison",expected=404)
     api(reviewer,url+"/apply",{},403,period=period,key=uuid4(),version=1)
+    inventory = case+"/assets?q=192.0.2.1"
+    check(api(analyst,inventory,period=period)["total"]==0, "unapproved observations leaked")
+    comparison = api(analyst,url+"/comparison",period=period)
+    api(analyst,url+"/apply",dict(comparison_id=comparison["comparison_id"],accept_partial=False),
+        version=1,period=period,key=uuid4())
+    page = api(analyst,inventory+"&limit=1",period=period)
+    check(page["total"]==2 and page["next_cursor"], "address-only identity merge")
+    api(analyst,inventory,expected=403,period=str(uuid4()))
+    api(other,inventory,expected=404)
+    check(not api(reviewer,case+"/relations")["items"],"fabricated topology")
+    suffix = "?engagement_id="+case.split("/")[-1]
+    found = []
+    for asset in api(analyst,inventory,period=period)["items"]:
+        base = "assets/"+asset["id"]
+        services = api(analyst,base+"/services"+suffix,period=period)["items"]
+        facts = api(analyst,base+"/sources"+suffix,period=period)["items"]
+        check(any(f["field"]=="address" for f in facts), "missing address locator")
+        api(other,base+"/sources"+suffix,expected=404,period=str(uuid4()))
+        if services:
+            check(any(f["field"]=="release" and f["locator"].endswith("@version") for f in facts),"version lost")
+        found.extend(services)
+    check(sorted((s["transport"],s["port"]) for s in found)==[("tcp",53),("udp",53)], "wrong service keys")
+    check(all(s["name"] is None for s in found), "guessed service name")
+    print("D07.1: applied evidence, separate hosts, transport keys, locators and scope OK",flush=True)
     ctx = rejected["context_id"]
     submit(hosts,xml,ctx,404)
     partial = wait(lines,submit(lines,lenient,ctx),"partial")
     check(partial["issues"][0]["path"]=="line 2" and partial["count"]==1,"lost rejection")
+    summary = case + "/summary"
+    queue = api(analyst, summary, period=period).get("review_readings", [])
+    check(len(queue)==1 and queue[0]["id"]==partial["id"] and queue[0]["count"]==1,
+          "incomplete or unrelated reading in approval guide")
+    check("review_readings" not in api(reviewer, summary), "reviewer received analyst shortcut")
+    check("review_readings" not in api(analyst, summary+"?severity=high", period=period), "filtered leakage")
     path = "readings/"+partial["id"]
     before = api(analyst,path+"/comparison",period=period)
     check(before["differences"],"no diff")
@@ -100,6 +227,8 @@ def exercise(write, analyst, reviewer, other, case, period):
     check(api(analyst,path+"/apply",body,version=1,period=period,key=token)==selected,"apply replay")
     api(analyst,path+"/apply",body,409,version=1,period=period,key=uuid4())
     candidates = [wait(lines,submit(lines,lenient,ctx),"partial") for _ in range(2)]
+    check(not api(analyst, summary, period=period).get("review_readings"), "replacement advertised as first approval")
+    print("R3 first approval guide: role, period, filters and replacements OK",flush=True)
     def decision(r):
         route = "readings/"+r["id"]
         comp = api(analyst, route+"/comparison",period=period)
@@ -120,10 +249,18 @@ def exercise(write, analyst, reviewer, other, case, period):
         check(sorted(pool.map(race,decisions))==[200,409],"two decisions committed")
     history = api(analyst,lines+"/readings")["items"]
     check(sum(r["applied"] for r in history)==1 and all(r["context_version"]==3 for r in history),"pointer mismatch")
+    labels = api(analyst,case+"/assets?q=example.test",period=period)
+    check(labels["total"]==1, "new interpretation duplicated the original host")
+    links = api(analyst,"assets/"+labels["items"][0]["id"]+"/sources"+suffix,period=period)
+    check(links["total"]==1, "retired citations remained visible")
     fresh = api(analyst,path+"/comparison")
     write("profiles/"+lenient["id"]+"/transition",dict(reason="QA trust",state="revoked"),200,lenient["version"])
     api(analyst,path+"/apply",dict(body,comparison_id=fresh["comparison_id"]),409,version=3,period=period,key=uuid4())
     submit(lines,lenient,status=409)
     check(api(analyst,lines+"/readings")["total"]==4,"new receipt or lost history")
+    deposit("comma.csv",csv,3)
+    deposit("semicolon.csv",csv.replace(b",", b";"),4)
+    from findings_probe import exercise as inspect_findings
+    inspect_findings(analyst, reviewer, other, case, period, strict, deposit, submit, wait, batch)
     print("D06.3: isolated XML/JSONL/CSV, failed vs partial, provenance, concurrency, stale apply and trust OK",flush=True)
     return source

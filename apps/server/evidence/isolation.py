@@ -1,5 +1,6 @@
 """Start a short-lived offline reader with only the bundled program mounted."""
 import json
+import os
 from pathlib import Path
 import subprocess
 from uuid import uuid4
@@ -9,14 +10,14 @@ from .reader import failure, MAX_ISSUES, MAX_ROWS, TYPES, text
 IMAGE = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
 
 
-def checked(result):
+def checked(result, source):
     """Treat container output as untrusted, including field names and locations."""
     rows, issues, state = result["rows"], result["issues"], result["state"]
-    if not isinstance(rows, list) or not isinstance(issues, list) or len(rows)>MAX_ROWS or len(issues)>MAX_ISSUES:
+    if not isinstance(rows, list) or not isinstance(issues, list) or len(rows)>MAX_ROWS[source] or len(issues)>MAX_ISSUES:
         raise ValueError
     if state != ("partial" if rows and issues else "failed" if issues else "complete"):
         raise ValueError
-    allowed = {"host":{"address","status"}, "service":{"address","port","state","protocol","service"},
+    allowed = {"host":{"address","status"}, "service":{"address","port","state","protocol","service","product","release"},
                "result":{"template-id","matched-at","info.name","info.severity"}}
     for row in rows:
         text(row["locator"])
@@ -43,13 +44,13 @@ def run(source, data, options):
             "--security-opt=no-new-privileges", "--pids-limit=12", "--memory=192m",
             "--memory-swap=192m", "--cpus=1", "--ulimit=cpu=10:12", "--log-driver=none",
             "--mount", f"type=bind,source={Path(__file__).with_name('reader.py').resolve()},target=/reader.py,readonly",
-            IMAGE, "python", "-I", "-B", "/reader.py", source]
+            IMAGE.split("@")[1] if os.getenv("KASHIF_ENV") == "demo" else IMAGE, "python", "-I", "-B", "/reader.py", source]
     try:
         response = subprocess.run(args, input=json.dumps(options).encode()+b"\n"+data, timeout=40,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
         if len(response.stdout) > 16 * 1024 * 1024:
             return failure("output_limit")
-        return checked(json.loads(response.stdout))
+        return checked(json.loads(response.stdout), source)
     except subprocess.TimeoutExpired:
         try:
             subprocess.run(["docker", "kill", name], timeout=8, capture_output=True)

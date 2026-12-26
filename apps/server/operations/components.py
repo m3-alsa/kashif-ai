@@ -1,4 +1,6 @@
 """Manager-only projections and versioned changes to local reader policy."""
+import re
+
 from django.db.models import Count, Q
 from django.utils import timezone
 
@@ -20,6 +22,17 @@ def component_view(row, readers, counts=None):
     result = dict(id=row.pk, code=row.code, kind=row.kind, release=row.release,
                   active=row.active, version=row.version, contract_version=row.contract_version,
                   readiness=row.last_state or "unknown", measured_at=row.last_time, stale=stale(row))
+    if row.code=="assistant.local":
+        from reviews.models import SuggestionRequest
+        pending = SuggestionRequest.objects.filter(state="queued")
+        oldest = pending.order_by("created_at").first()
+        sample = HealthMeasurement.objects.filter(component=row,measured_at=row.last_time,
+                                                  metrics__version=row.version).first()
+        if not sample or not row.active:
+            result.update(readiness="unknown",stale=True)
+        result.update(waiting=pending.count(),
+                      wait_seconds=max(0,int((timezone.now()-oldest.created_at).total_seconds())) if oldest else 0,
+                      diagnostic=sample.metrics.get("diagnostic","unknown") if sample and row.active else "unknown")
     if row.kind == "reader":
         reader = readers.get(row.settings.get("reader_profile_id"))
         if reader:
@@ -61,7 +74,15 @@ def listing(action, pk):
 
 def diagnostics():
     now = timezone.now()
+    sample = HealthMeasurement.objects.filter(component__code="foundation.samples").order_by("-measured_at").first()
+    ready = Job.objects.filter(state="queued",available_at__lte=now)
+    oldest = ready.order_by("available_at").values_list("available_at",flat=True).first()
+    metrics = sample.metrics if sample and (now-sample.measured_at).total_seconds()<=90 else {}
     return dict(measured_at=now, pending=Job.objects.filter(state="queued").count(),
+                  admission=metrics.get("admission","unknown"),host_cpu=metrics.get("host_cpu"),
+                  host_memory=metrics.get("host_memory"),free_bytes=metrics.get("free_bytes"),
+                  sampled_at=sample.measured_at if sample else None,
+                  wait_seconds=max(0,int((now-oldest).total_seconds())) if oldest else 0,
                 stale_leases=JobLease.objects.filter(released_at=None, expires_at__lte=now).count(),
                 unconfirmed=OutboxEvent.objects.filter(confirmed_at=None).count(),
                 committed_effects=Effect.objects.count())
@@ -84,7 +105,8 @@ def detail(request, live, action, pk):
         return diagnostics()
     current = find(Component.objects, pk=pk)
     link = current.settings.get("reader_profile_id")
-    editable = current.kind == "reader" and bool(link)
+    model = current.code == "assistant.local"
+    editable = model or (current.kind == "reader" and bool(link))
     if action == "componentSettings":
         request.target = current
         return dict(version=current.version, values=exposed(current.settings) if editable else [],
@@ -92,7 +114,12 @@ def detail(request, live, action, pk):
     if not editable:
         raise Denied("forbidden")
     body = json_body(request)
-    if (body.keys() != {"active", "values", "reason"} or type(body["active"]) is not bool
+    allowed = {"active","values","reason"} | ({"model_release"} if model else set())
+    if model and (not isinstance(body.get("model_release"),str) or
+                  not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_./:-]{0,95}",body["model_release"]) or
+                  "://" in body["model_release"] or ".." in body["model_release"]):
+        raise Denied("invalid",422,field="model_release")
+    if (body.keys() != allowed or type(body["active"]) is not bool
             or not isinstance(body["reason"], str) or body["reason"] not in REASONS):
         raise Denied("invalid", 422)
     try:
@@ -102,6 +129,12 @@ def detail(request, live, action, pk):
     version = number(request.headers.get("X-Expected-Version", ""), 9007199254740991)
 
     def apply():
+        if model:
+            row = find(Component.objects.select_for_update(),pk=pk,code="assistant.local")
+            require_version(row,version)
+            request.audit_reason = body["reason"]
+            return change(row,active=body["active"],release=body["model_release"],
+                          settings={**row.settings,**patch})
         # Same lock order as the reading library. Neither path changes a pinned revision.
         reader = find(ReaderProfile.objects.select_for_update(), pk=link)
         row = find(Component.objects.select_for_update(), pk=pk, kind="reader",
@@ -117,4 +150,4 @@ def detail(request, live, action, pk):
     if isinstance(result, Denied):
         return result
     request.target = result
-    return component_view(measured().get(pk=pk), {link: ReaderProfile.objects.get(pk=link)})
+    return component_view(measured().get(pk=pk), {} if model else {link: ReaderProfile.objects.get(pk=link)})

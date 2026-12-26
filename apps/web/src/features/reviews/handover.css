@@ -1,0 +1,62 @@
+.hv{grid-template-columns:minmax(290px,.82fr) minmax(420px,1.3fr)}
+.hv nav{display:grid;gap:5px}
+.hv a,.rvDesk a.hvButton,.fu a{color:#006873;font-weight:600;text-decoration:none}
+.hv nav a,.fu nav a{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #d7e4ee;border-radius:7px;color:#234564}
+.hv nav a[aria-current],.fu nav a[aria-current]{background:#e2f5f4;border-color:#68b5b9;color:#005962}
+.hv nav span{margin-inline-start:auto;font-size:12px}
+.hv .hvWarning{padding:7px 10px;background:#fff5dd;border-inline-start:3px solid #c47e19;margin:8px 0;font-size:13px}
+.hv code{display:block;font-size:12px;padding:9px;background:#eff4fa;overflow-wrap:anywhere;margin:6px 0 12px}
+.hv input,.hv select,.fu input,.fu select{display:block;width:100%;min-width:0;border:1px solid #b8cbd9;padding:8px;color:#193c5b;background:white;border-radius:6px;font:inherit;font-weight:400}
+.hv form,.fu form{margin-block:10px}
+.hv label,.fu label{min-width:0;grid-template-columns:minmax(0,1fr)}
+.hv form small{margin-bottom:8px}
+.hvTimes{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:0 10px}
+.hvTimes input{font-size:13px}
+.hv button,.hv a,.fu button,.fu a{font-size:13px}
+.hv .rvActions{flex-wrap:wrap}
+.hv details p{font-size:13px}
+.hvButton{padding:9px 12px;border-radius:7px;background:#e3f4f4}
+.fu nav a{justify-content:space-between;margin-bottom:6px}
+.fu nav span{display:grid;min-width:0;gap:5px}
+.fu nav b{font-size:12px;color:#526981}
+
+.access .rvDesk :is(.hv,.fu) form:not(.toolbar){gap:9px;margin-block:6px}
+.access .rvDesk :is(.hv,.fu) form:not(.toolbar) label{gap:4px;font-size:13px;margin:0}
+.access .rvDesk :is(.hv,.fu) form:not(.toolbar) :is(input,select){min-height:34px;padding:6px 9px;font-size:14px}
+.access .rvDesk .hvTimes{grid-template-columns:minmax(0,1fr);gap:5px}
+.access .rvDesk .hvTimes label{grid-template-columns:90px minmax(0,1fr);align-items:center}
+.hv form small{margin:0}
+.hv form p{font-size:13px;margin-bottom:2px}
+.hv code{margin-bottom:6px}
+.hv nav a{padding:10px}
+.hv .rvScroll{scrollbar-gutter:stable}
+.rvDesk .rvBar .hvButton + a{margin-inline-start:6px}
+
+.fu .rvBar input{max-width:300px}
+.fuTabs,.fuEntry strong{display:flex;align-items:center;gap:8px}
+.fuTabs{height:38px;border-bottom:1px solid var(--line);flex:none}
+.fuTabs a{padding:9px 6px;color:#47637c}
+.fuTabs a[aria-current]{color:#006671;border-bottom:3px solid #017781}
+.fuTabs button{margin-inline-start:auto;padding:5px}
+.fuDates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fuDates>div,.fuEntry{border-inline-start:3px solid #45959e;background:#f0f7fa;padding:10px;margin-bottom:6px;border-radius:4px}
+.fuDates>div[data-late=true]{background:#fff3e6;border-color:#bf5a17;color:#833500}
+.fu .fuCheck{display:flex;align-items:center;font-weight:400}
+.fu .fuCheck input{width:auto}
+.fu summary svg{vertical-align:middle}
+.fu form select{max-width:100%}
+
+.fu .rvGrid{grid-template-columns:minmax(280px,.6fr) minmax(530px,1.15fr)}
+.fu nav.rvScroll{display:block}
+.fu .rvEdit form{display:grid;gap:9px;font-size:13px}
+.fu .rvEdit .fuRuling{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.fu .rvEdit form label{margin:0;gap:4px}
+.fu .rvEdit form label.fuCheck{display:flex;align-self:end;min-height:36px}
+.fu .rvEdit form label.fuCheck input{width:15px;flex:none}
+.fu .fuRuling label:has(textarea){grid-column:1/-1}
+.fu .rvEdit form button{justify-self:end;grid-column:1/-1}
+.fu .rvEdit form :is(input,select,textarea){padding:6px;font-size:13px;min-height:32px}
+.fu .rvEdit form textarea{min-height:42px}
+.fu .fuState{flex:none;text-align:end}
+.fu [data-acceptance=active]{color:#006f57;font-weight:600}
+.fu [data-acceptance=pending]{color:#985304}

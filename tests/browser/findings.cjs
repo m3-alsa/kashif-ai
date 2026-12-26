@@ -1,0 +1,343 @@
+// Laptop-only interaction checks. HTTP fixtures cannot write to the development database.
+const assert = require("node:assert/strict");
+const puppeteer = require("puppeteer");
+const id = n => String(n).padStart(8,"0")+"-0000-4000-8000-"+String(n).padStart(12,"0");
+const period=id(98), root="engagements/"+id(99);
+const levels=["high","medium","critical","low","info","unknown"];
+const titles=["Certificate review","Access policy variance","Unsupported software","Cookie policy review","Version disclosure","Missing classification"];
+const items=Array.from({length:58},(_,i)=>({id:id(i+1),title:"Office review · "+titles[i%6]+" · "+(i+1),
+  severity:levels[i%6],verdict:i%4===0?"confirmed":"pending",asset_id:id(402+i),priority:null}));
+const batches=[0,1].map(i=>({id:id(201+i),source:"Office",reference:"Office review",
+  observed_at:"2026-11-0"+(i+1)+"T10:00:00Z",version:2,completeness:"complete"}));
+const pageOf=items=>({items,total:items.length,next_cursor:null});
+async function run(){
+  const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH});
+  try{
+    const page=await browser.newPage(), errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    let writes=0, moved=false, updates=0, contextReads=0, interrupted=false;
+    async function fixture(tab){
+      await tab.setRequestInterception(true);
+      tab.on("request",r=>{
+      const url=new URL(r.url());
+      if(!url.pathname.startsWith("/api/v1/"))return r.continue();
+      const path=url.pathname.slice(8);
+      if(path===root){
+        contextReads++;
+        if(interrupted)return r.respond({status:503,contentType:"application/json",body:"{}"});
+      }
+      if(moved&&path.startsWith(root)){
+        return r.respond({status:403,contentType:"application/json",body:JSON.stringify({code:"forbidden"})});
+      }
+      const sources=[1,2].flatMap(n=>["info.severity","matched-at","template-id"].map(field=>({
+        field,locator:"line "+n+" / "+field,receipt_id:id(300+n),observation_id:id(400+n),
+        reading_id:id(500+n),batch_id:id(201),job_id:id(600+n),attempt_number:null
+      })));
+      const windowId=url.searchParams.get("batch_id");
+      const visible=windowId===id(201)?items.slice(0,2):windowId===id(202)?
+        [{...items[0],severity:"medium"},items[2]]:
+        items.filter(x=>!url.searchParams.has("q")||x.title.toLowerCase().includes(url.searchParams.get("q")))
+          .filter(x=>!url.searchParams.has("verdict")||x.verdict===url.searchParams.get("verdict"))
+          .filter(x=>!url.searchParams.get("severity")||x.severity===url.searchParams.get("severity"));
+      const receipt={id:id(301),batch_id:id(201),number:1,original_name:"office.jsonl",
+        media_type:"application/x-ndjson",size_bytes:110,sha256:"aa".repeat(32),received_at:batches[0].observed_at};
+      const body={
+        ["batches/"+id(201)+"/receipts"]:pageOf([receipt]),
+        ["receipts/"+receipt.id]:receipt,
+        ["receipts/"+receipt.id+"/readings"]:pageOf([{id:id(501),receipt_id:receipt.id,applied:true,
+          context_id:id(620),state:"complete",started_at:receipt.received_at,count:1,issues:[],reader_release:"fixture"}]),
+        "auth/session":{user:{role:"analyst",display_name:"Case analyst"},period_id:id(90)},
+        "auth/csrf":{csrf_token:"fixture"},
+        [root]:{id:id(99),name:"Annual review",reference:"ENG-01",client_name:"Cedar Trading",period_id:period},
+        [root+"/batches"]:pageOf(batches),
+        [root+"/findings"]:pageOf(visible),
+        [root+"/summary"]:{rows:visible.length>40?visible.length+31+updates:visible.length,unique_findings:visible.length,
+          confirmed:visible.filter(row=>row.verdict==="confirmed").length,partial:true,
+          review_readings:[{id:id(992),batch_id:id(201),receipt_id:id(991),number:3,state:"partial",count:129},
+            {id:id(994),batch_id:id(202),receipt_id:id(993),number:5,state:"complete",count:112}]},
+      };
+      let data=body[path]||pageOf([]);
+      if(path.endsWith("/occurrences"))data=pageOf([{id:id(421),batch_id:id(201),observed_at:batches[0].observed_at,sources}]);
+      else if(path.startsWith("findings/"))data=items.find(row=>row.id===path.split("/")[1]);
+      if(path.startsWith("observations/"))data={id:path.split("/")[1],kind:"result",ordinal:1,locator:"line 1",
+        normalized:[{key:"info.severity",value:"high"}],field_sources:[{key:"info.severity",value:"line 1 / info.severity"}]};
+      if(path.endsWith("/comparisons")){
+        writes++;
+        data={scope:"full",persistent:[id(1)],added:[id(3)],absent:[id(2)],rationale:"Absence requires verification."};
+      }
+      return r.respond({status:200,contentType:"application/json",body:JSON.stringify(data)});
+      });
+    }
+    await fixture(page);
+    const start=(process.env.WEB_ORIGIN||"http://127.0.0.1:4174")+"/findings?case="+id(99)+"&period="+period;
+    const wait=s=>page.waitForSelector(s,{visible:true,timeout:6000});
+    const click=s=>page.locator(s).setTimeout(5500).click();
+    async function fits(){
+      const bounds=await page.evaluate(()=>[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth]);
+      assert.ok(bounds.every(n=>n<=1),"page overflow "+bounds);
+    }
+    await page.setViewport({width:1366,height:768});
+    const records=items.splice(0);
+    await page.goto(start);
+    await wait(".frEmpty");
+    const links=await page.$$eval("[data-reading-review]",nodes=>nodes.map(el=>el.href));
+    assert.equal(links.length,2);
+    const target=new URL(links[0]);
+    assert.equal(target.pathname,"/files");
+    assert.deepEqual(Object.fromEntries(target.searchParams),{case:id(99),period,batch:id(201),receipt:id(991),reading:id(992)});
+    assert.match(await page.$eval("[data-reading-review]",el=>el.innerText),/129/);
+    assert.ok(await page.$("[data-review-evidence]"));
+    assert.equal(new URL(await page.$eval("[data-review-evidence]",el=>el.href)).searchParams.get("period"),period);
+    await page.select(".appBar [data-language]","ar");
+    assert.match(await page.$eval(".frEmpty",el=>el.innerText),/اعتماد/);
+    assert.match(await page.$eval("[data-reading-review]",el=>el.innerText),/جزئية/);
+    assert.ok(await page.$eval("[data-reading-review]",el=>el.getBoundingClientRect().bottom<=innerHeight));
+    await page.select(".appBar [data-language]","en");
+    await click("[data-theme-toggle]");
+    await wait("html[data-theme=dark] .frEmpty");
+    if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/reading-queue.png"});
+    await click("[data-theme-toggle]");
+    await wait("html[data-theme=light] .frEmpty");
+    assert.ok(await page.$eval(".rg .frList",el=>Number(getComputedStyle(el).backgroundColor.match(/\d+/)[0])>200));
+    await click("[data-theme-toggle]");
+    items.push(...records);
+    for(const [width,height] of [[1366,768],[1280,720],[1536,864]]){
+      await page.setViewport({width,height});
+      await page.goto(start);
+      await wait("[data-finding]");
+      assert.equal(await page.$("[data-reading-review]"),null);
+      assert.ok(await page.$("[data-live-workspace]"));
+      assert.match(await page.$eval("[data-live-workspace] .client",el=>el.textContent),/ENG-01/);
+      await click("[data-quick=pending]");
+      await wait('[data-quick=pending][aria-current=true]');
+      assert.equal(new URL(page.url()).searchParams.get("focus"),"pending");
+      await click("[data-quick=pending]");
+      await wait("[data-quick=bookmarked]");
+      assert.equal(await page.$("[data-quick][aria-current]"),null);
+      assert.equal(await page.$eval("[data-quick=pending] small",el=>Number(el.textContent)),items.filter(x=>x.verdict==="pending").length);
+      if(width===1366){
+        await click('.rgStats [data-level="critical"]');
+        await wait('.rgStats [data-level="critical"][aria-pressed=true]');
+        await wait("[data-finding]");
+        const pending=items.filter(x=>x.severity==="critical"&&x.verdict==="pending").length;
+        assert.equal(await page.$eval("[data-quick=pending] small",el=>Number(el.textContent)),pending);
+        await click("[data-quick=pending]");
+        await page.waitForFunction(n=>document.querySelectorAll("[data-finding]").length===n,{},pending);
+        await click("[data-quick=pending]");
+        await click('.rgStats [data-level="critical"]');
+        await wait('.rgStats [data-level="critical"][aria-pressed=false]');
+        await wait("[data-finding]");
+      }
+      const pin=".rg tbody button[aria-pressed]";
+      await click(pin);
+      await click("[data-quick=bookmarked]");
+      await page.waitForFunction(()=>document.querySelectorAll("[data-finding]").length===1);
+      await click("[data-quick=bookmarked]");
+      await click(pin);
+      if(process.env.CAPTURE_FINDINGS&&width===1366)await page.screenshot({path:".local/live-workspace.png"});
+      await wait("[data-finding]");
+      await click("[data-finding]");
+      await wait("[data-source]");
+      await fits();
+      assert.equal((await page.$$("[data-source]")).length,6);
+      if(process.env.CAPTURE_FINDINGS&&width===1366)await page.screenshot({path:".local/d072-list.png"});
+      await click("[data-source]");
+      await wait("[data-origin]");
+      await fits();
+      await page.goBack();
+      await wait("[data-source]");
+      await click("[data-level=critical]");
+      await page.waitForFunction(()=>document.querySelectorAll("[data-finding]").length===10, {timeout:5000});
+      await page.select("[data-risk-focus]","needs-review");
+      await click("[data-compare]");
+      await wait("[data-baseline]");
+      await page.select("[data-baseline]",id(201));
+      await page.select("[data-candidate]",id(202));
+      await click("[data-run]");
+      await wait("[data-diff]");
+      await wait(".frPair button:not(:disabled)");
+      assert.equal((await page.$$(".frPair button:disabled")).length,2);
+      assert.deepEqual(await page.$$eval(".frPair .frBadge",nodes=>nodes.map(n=>n.textContent)),
+        ["high","medium","critical","medium"]);
+      const badgeStyles=()=>page.$$eval(".frPair .frBadge",nodes=>nodes.map(n=>[n.dataset.level,getComputedStyle(n).backgroundColor]));
+      const before=await badgeStyles();
+      await page.select(".appBar [data-language]","ar");
+      assert.deepEqual(await badgeStyles(),before);
+      assert.match(await page.$eval(".frPair .frBadge",n=>n.textContent),/[ء-ي]/);
+      await page.select(".appBar [data-language]","en");
+      await fits();
+      if(process.env.CAPTURE_FINDINGS&&width===1366)await page.screenshot({path:".local/d072-compare.png"});
+      await click(".frPair button");
+      await wait("[data-source]");
+      assert.equal(new URL(page.url()).searchParams.get("batch_id"),id(201));
+      assert.equal(new URL(page.url()).searchParams.get("focus"),null);
+      await page.goBack();
+      await wait("[data-diff]");
+      await page.goBack();
+      await wait("[data-level=critical][aria-pressed=true]");
+    }
+    await page.setViewport({width:1366,height:768});
+    const filtered=start+"&q=review";
+    await page.goto(start);
+    await wait("[data-finding]");
+    await page.select("[data-risk-focus]","needs-priority");
+    await page.waitForFunction(()=>document.querySelectorAll("[data-finding]").length===15);
+    assert.equal(new URL(page.url()).searchParams.get("focus"),"needs-priority");
+    await page.select(".appBar [data-language]","ar");
+    await wait("html[dir=rtl]");
+    assert.match(await page.$eval(".rg h1",el=>el.textContent),/النتائج/);
+    assert.match(await page.$eval("[data-finding]",el=>el.textContent),/Office review/);
+    await click("[data-finding]");
+    await wait("[data-source]");
+    assert.match(await page.$eval(".frDetail",el=>el.innerText),/مصادر الحقول/);
+    assert.match(await page.$eval("[data-origin-batch]",el=>el.innerText),/مكتملة/);
+    await fits();
+    await page.select(".appBar [data-language]","en");
+    await page.goto(start+"&focus=urgent");
+    await wait(".frEmpty");
+    assert.equal(await page.$("[data-reading-review]"),null);
+    items[0].priority=2;
+    items[4].priority=3;
+    await page.reload();
+    await wait("[data-finding]");
+    assert.deepEqual(await page.$$eval("[data-finding]",els=>els.map(el=>el.dataset.finding)),[id(1)]);
+    items[0].priority=items[4].priority=null;
+    await click("[aria-label='Clear filters']");
+    await wait("[data-finding]");
+    await page.goto(filtered);
+    await wait("[data-finding]");
+    assert.equal((await page.$$("[data-finding]")).length,20,"expected a bounded first page");
+    await click('[aria-label="Next findings page"]');
+    await click('[aria-label="Next findings page"]');
+    await wait('[data-page="3"][aria-current="page"]');
+    assert.equal((await page.$$("[data-finding]")).length,18);
+    const row='a[data-finding="'+id(56)+'"]';
+    await wait(row);
+    const list=page.url();
+    const scroll=()=>page.$eval(".frScroll",el=>el.scrollTop);
+    await page.$eval(row,el=>el.scrollIntoView({block:"center"}));
+    const top=await scroll();
+    assert.ok(top>0);
+    await click(row);
+    await wait('[data-source]');
+    const detail=page.url();
+    const source='a[data-source]';
+    const sourceURL=await page.$eval(source,a=>a.href);
+    assert.equal(new URL(sourceURL).searchParams.get("finding"),id(56));
+    await click(source);
+    await wait("[data-origin] .frValue");
+    assert.equal(page.url(),sourceURL);
+    updates++;
+    await page.evaluate(()=>window.dispatchEvent(new Event("live-operations")));
+    await page.waitForFunction(()=>document.querySelector(".frTotals b")?.textContent==="90");
+    assert.equal(page.url(),sourceURL);
+    await page.goBack();
+    await wait(source);
+    await page.waitForFunction(()=>document.activeElement?.hasAttribute("data-source"));
+    assert.equal(page.url(),detail);
+    await page.goBack();
+    await wait(row);
+    await page.waitForFunction(id=>document.activeElement?.dataset.finding===id,{},id(56));
+    assert.equal(page.url(),list);
+    assert.ok(Math.abs(await scroll()-top)<3,"list scroll lost");
+    await fits();
+    // Back restores keyboard focus. A light focus background hides dark-mode text.
+    await page.waitForFunction(()=>{
+      const row=document.activeElement?.closest("tr");
+      if(!row)return false;
+      return !row.getAnimations().some(a=>a.playState==="running");
+    },{timeout:3500});
+    assert.ok(await page.evaluate(()=>{
+      const luminance=color=>{
+        const [r,g,b]=color.match(/\d+/g).slice(0,3).map(value=>{
+          const v=Number(value)/255;
+          return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+        });
+        return .2126*r+.7152*g+.0722*b;
+      };
+      const bg=luminance(getComputedStyle(document.activeElement.closest("tr")).backgroundColor);
+      const fg=luminance(getComputedStyle(document.activeElement).color);
+      return (fg+.05)/(bg+.05)>=4.5;
+    }),"Returning to the register must keep the focused row dark");
+    await page.screenshot({path:".local/s27-list.png"});
+    await page.goForward();
+    await wait(source);
+    assert.equal(page.url(),detail);
+    await page.goForward();
+    await wait("[data-origin] .frValue");
+    assert.equal(page.url(),sourceURL);
+    const tab=await browser.newPage();
+    await tab.setViewport({width:1366,height:768});
+    await fixture(tab);
+    await tab.goto(sourceURL);
+    await tab.waitForSelector("[data-origin] .frValue",{timeout:7000});
+    assert.equal(await tab.$eval("tr[aria-selected=true] [data-finding]",a=>a.dataset.finding),id(56));
+    const filteredSource=new URL(sourceURL);
+    filteredSource.searchParams.set("q","office");
+    await tab.goto(filteredSource.href);
+    for(const lang of ["en","ar"]){
+      await tab.select(".appBar [data-language]",lang);
+      await tab.waitForSelector("[data-origin] .frValue");
+      const link=await tab.$("[data-source-reading]");
+      assert.ok(link,"missing source reading link");
+      const dest=new URL(await link.evaluate(a=>a.href));
+      assert.deepEqual(Object.fromEntries(dest.searchParams),{case:id(99),period,batch:id(201),receipt:id(301),reading:id(501)});
+      await link.click();
+      await tab.waitForSelector('[data-reading-id="'+id(501)+'"]',{timeout:6000});
+      await tab.goBack();
+      await tab.waitForSelector("[data-origin] .frValue");
+      assert.equal(tab.url(),filteredSource.href);
+    }
+    await tab.select(".appBar [data-language]","en");
+    await tab.close();
+    await page.bringToFront();
+    await wait("[data-origin] .frValue");
+    await page.goBack();
+    await wait(source);
+    await click("[data-mode=verdict]");
+    await page.type("[data-reason]","Check later");
+    const prior=contextReads;
+    const other=await browser.newPage();
+    await other.bringToFront();
+    await page.waitForFunction(()=>document.hidden,{polling:50,timeout:3000});
+    interrupted=true;
+    await page.bringToFront();
+    await wait("main [role=alert] button");
+    assert.equal(await page.$eval(".frDesk",el=>el.hidden&&el.inert),true);
+    interrupted=false;
+    await click("main [role=alert] button");
+    await wait("[data-reason]");
+    assert.ok(contextReads>prior);
+    assert.equal(await page.$eval("[data-reason]",el=>el.value),"Check later");
+    await other.close();
+    async function cancelLeave(action){
+      const cancelled=new Promise(resolve=>page.once("dialog",async d=>{await d.dismiss();resolve();}));
+      await action();
+      await Promise.race([cancelled,new Promise((_,reject)=>setTimeout(()=>reject(Error("Missing unsaved warning")),4000))]);
+    }
+    await cancelLeave(()=>click('[aria-label="Refresh findings"]'));
+    assert.equal(await page.$eval("[data-reason]",el=>el.value),"Check later");
+    await cancelLeave(()=>page.evaluate(()=>history.back()));
+    // The router replays the blocked entry after the browser dispatches popstate.
+    await page.waitForFunction(url=>location.href===url,{timeout:3000},detail);
+    assert.equal(page.url(),detail);
+    assert.equal(await page.$eval("[data-reason]",el=>el.value),"Check later");
+    page.once("dialog",d=>d.accept());
+    await click("[data-mode=evidence]");
+    await wait(source);
+    moved=true;
+    const before=contextReads;
+    await page.goBack();
+    await wait("main [role=alert]");
+    assert.ok(contextReads>before);
+    assert.equal(await page.$("[data-finding],[data-origin],[data-source],[data-live-workspace]"),null);
+    await page.goto(sourceURL);
+    await wait("main [role=alert]");
+    assert.equal(await page.$("[data-finding],[data-origin],[data-source],[data-live-workspace]"),null);
+    console.log("S27: page 3, links, live totals, focus, scroll, Back/Forward, unsaved text and stale assignment OK");
+    assert.equal(writes,3);
+    assert.deepEqual(errors,[]);
+    console.log("D07.2 laptop layouts, current citations, compare and native Back OK");
+  }finally{await browser.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,0 +1,54 @@
+import {useText} from "../../locale";
+import {Download} from "lucide-react";
+import inventory from "../../../../../tests/fixtures/d07-1-inventory.xml?raw";
+import findings from "../../../../../tests/fixtures/d08-1-e07.jsonl?raw";
+import {packages,sources,type Source,type ProfileInput,compatible} from "./library";
+import "./kit.css";
+
+export const samples={csv:"address,status\n192.0.2.10,up\n192.0.2.11,down\n",nmap:inventory,nuclei:findings};
+export function starter(source:Source):ProfileInput{
+  const pkg=packages[source];
+  return {...pkg,defaults:pkg.defaults.map(pair=>({...pair,value:pair.key==="missing_fields"?"reject":
+    pair.key==="invalid_lines"?"partial_review":pair.value}))};
+}
+
+// Only import the local schema. Never pass a supplied reader implementation or extra fields to the API.
+export function readSettings(source:Source,raw:string):ProfileInput{
+  const pkg=packages[source], file=JSON.parse(raw);
+  const reject=():never=>{throw Error("Invalid profile");};
+  if(!file||!Array.isArray(file.defaults)||!Array.isArray(file.allowed_changes))return reject();
+  const limit=file.input_spec?.max_bytes;
+  const defaults=pkg.defaults.map(({key})=>{
+    const value=file.defaults.find((pair:{key:string})=>pair?.key===key)?.value;
+    if(typeof value!=="string")return reject();
+    return {key,value};
+  });
+  const allowed_changes=pkg.allowed_changes.filter(k=>file.allowed_changes.includes(k));
+  const draft={...pkg,defaults,allowed_changes,input_spec:{...pkg.input_spec,max_bytes:limit}};
+  function canonical(value:unknown):string{
+    if(Array.isArray(value))return "["+value.map(canonical).join(",")+"]";
+    if(value&&typeof value==="object")return "{"+Object.keys(value).sort().map(
+      k=>JSON.stringify(k)+":"+canonical((value as Record<string,unknown>)[k])).join(",")+"}";
+    return JSON.stringify(value);
+  }
+  if(!compatible(source,draft)||canonical(draft)!==canonical(file))return reject();
+  return draft;
+}
+
+export function SampleLink({source,profile=false}:{source:Source;profile?:boolean}){
+  const t=useText();
+  const raw=profile?JSON.stringify(starter(source),null,2):samples[source].replace(/\r\n/g,"\n");
+  const ext=profile?"json":packages[source].format;
+  return <a className="kitDownload" href={"data:application/octet-stream;charset=utf-8,"+encodeURIComponent(raw)}
+    download={profile?source+".json":"office."+ext}>
+    <Download/><span>{profile?t("Download "):""}<bdi dir="ltr">{profile?source+".json":sources[source].name+" "+sources[source].format}</bdi></span></a>;
+}
+export function ReaderKit({manager}:{manager:boolean}){
+  const t=useText();
+  return <section className="kitPanel" aria-label={t("Reader downloads")}>
+    <div><strong>{manager?t("Reader templates & example results"):t("Example results")}</strong>
+      <small>{manager?t("Download a JSON template, then open its library to import settings. XML, JSONL and CSV are sample reports."):t("Upload XML, JSONL or CSV from Evidence inside a test engagement.")}</small></div>
+    <SampleLink source="nmap"/><SampleLink source="nuclei"/><SampleLink source="csv"/>
+    {manager&&<><SampleLink source="nmap" profile/><SampleLink source="nuclei" profile/><SampleLink source="csv" profile/></>}
+  </section>;
+}

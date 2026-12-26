@@ -1,0 +1,51 @@
+.languageChoice{display:inline-flex;align-items:center;gap:6px;color:#27496c;font-size:.86rem}
+.languageChoice select{padding:5px 7px;border:1px solid var(--rule);border-radius:7px;background:white;color:inherit;font:inherit}
+.loginBox>.languageChoice{align-self:flex-end;margin-bottom:10px}
+html[lang=ar] body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;letter-spacing:normal}
+html[dir=rtl] :is(h1,h2,h3,h4,button,nav,small){letter-spacing:normal}
+html[dir=rtl] :is(.appSide,.rail){left:auto;right:0}
+html[dir=rtl] .appBody{margin-left:0;margin-inline-start:var(--nav-size)}
+html[dir=rtl] .body{margin-left:0;margin-inline-start:var(--rail)}
+html[dir=rtl] .console .appBar>div.appPath{margin:0 0 0 auto;text-align:start}
+html[dir=rtl] .appBar .accountBadge{border-left:0;padding-left:0;border-right:1px solid var(--rule);padding-right:12px}
+html[dir=rtl] :is(.lucide-arrow-right,.lucide-arrow-left,.lucide-chevron-right,.lucide-chevron-left){transform:scaleX(-1)}
+html[dir=rtl] :is(code,pre,input[type=email],input[type=url],input[type=tel],input[name=login],input[type=password]){direction:ltr;unicode-bidi:isolate}
+html[dir=rtl] :is(th,td,caption,.atService,.readDiff,.appTools){text-align:start}
+@media(max-width:760px){html[dir=rtl] :is(.body,.appBody){margin:0}}
+
+.console dialog.displaySettings{padding:22px;color:#182943;text-align:start;white-space:normal}
+.console .displaySettings h2{margin:0;font-size:20px}
+.console .displaySettings p{font-size:14px;line-height:1.55;color:#536680}
+.console .displaySettings>div,.console .displaySettings>label{display:flex;align-items:center;gap:10px;padding-block:10px;border-top:1px solid #dae3ed}
+.console .displaySettings>div{justify-content:space-between}
+.console .displaySettings input[type=checkbox]{width:18px;height:18px;accent-color:#28658a}
+.console .displaySettings button{padding:8px 12px;border-radius:7px;border:1px solid #aec1d6;background:white;color:#284b70}
+.console .displaySettings button:last-child{background:#305e88;color:white}
+html[data-density=compact] .console table :is(td,th){padding-block:5px}
+html[data-motion=reduced] *,html[data-motion=reduced] *::before,html[data-motion=reduced] *::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+
+[data-sample-shell] .languageChoice,
+[data-sample-shell] .languageChoice select {color:var(--ink);background:var(--card)}
+html[dir=rtl] [data-sample-shell] :is(.stat,table,.profile) {text-align:start}
+html[dir=rtl] [data-sample-shell] .stat .trend {right:auto;left:9%}
+html[dir=rtl] [data-sample-shell] .toolbar .search {margin-right:0;margin-left:auto}
+html[dir=rtl] [data-sample-shell] .popBody {right:auto;left:0}
+html[dir=rtl] [data-sample-shell] :is(nav a>small,.client svg:last-child,.attachment svg:last-child,.trainingExit,.sample,.popBody select) {margin-left:0;margin-right:auto}
+html[dir=rtl] [data-sample-shell] :is(.crumbs,.profile) {border-left:0;border-right:1px solid var(--rule);padding-left:0;padding-right:18px}
+html[dir=rtl] [data-sample-shell] :is(.pagination button svg,.crumbs svg,.client svg:last-child,.attachment svg:last-child,.back>svg) {transform:scaleX(-1)}
+
+@media(min-width:1024px) and (max-height:900px) {
+  [data-sample-shell] header {min-height:54px;height:54px}
+  [data-sample-shell] main {padding:12px 22px}
+  [data-sample-shell] :is(.heading,.stats) {margin-bottom:12px}
+  [data-sample-shell] .stat {padding:9px 14px}
+  [data-sample-shell] .stat strong {margin-top:3px;font-size:1.6rem}
+  [data-sample-shell] .stat .trend {height:26px;bottom:10px}
+  [data-sample-shell] :is(.toolbar,.pagination) {padding:7px 14px}
+  [data-sample-shell] .scroll {max-height:calc(100dvh - 338px)}
+  [data-sample-shell] .tablePanel:has(.chips) .scroll {max-height:calc(100dvh - 390px)}
+  [data-sample-shell] th {position:sticky;top:0;z-index:1}
+  [data-sample-shell] td {height:48px}
+  [data-sample-shell] .finding {padding:3px 0}
+  [data-sample-shell] nav h3 {margin-block:12px 4px;letter-spacing:normal}
+}

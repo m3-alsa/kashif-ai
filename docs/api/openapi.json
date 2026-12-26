@@ -665,6 +665,31 @@
               "maxLength": 120,
               "pattern": "\\S"
             }
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "manager",
+                "analyst",
+                "reviewer"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "disabled"
+              ]
+            }
           }
         ],
         "security": [
@@ -4338,6 +4363,252 @@
         "x-scenarios": [
           "S2",
           "S28"
+        ],
+        "x-version-source": null,
+        "x-journeys": [
+          "J2"
+        ]
+      }
+    },
+    "/training/results": {
+      "get": {
+        "operationId": "trainingResults",
+        "tags": [
+          "Workflow"
+        ],
+        "summary": "تمارين النتائج",
+        "description": "قراءة بيانات تدريبية ثابتة دون تعديل أدلة العملاء",
+        "parameters": [
+          {
+            "name": "exercise",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "normalize",
+                "deduplicate",
+                "partial"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "تمارين النتائج",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingResults"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager",
+          "analyst",
+          "reviewer"
+        ],
+        "x-tables": [
+          "k_account"
+        ],
+        "x-requirement": "K02",
+        "x-scenarios": [
+          "S27"
+        ],
+        "x-version-source": null,
+        "x-journeys": [
+          "J2"
+        ]
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "operationId": "dashboard",
+        "tags": [
+          "Workflow"
+        ],
+        "summary": "لوحة عمل الموظف",
+        "description": "تستبعد العينات وتجمع أعداد المهام المأذونة وتعيد أحدثها حسب الحالة ضمن الإسناد الحالي",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "draft",
+                "in_progress",
+                "completed",
+                "other"
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "لوحة عمل الموظف",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager",
+          "analyst",
+          "reviewer"
+        ],
+        "x-tables": [
+          "k_task",
+          "k_engagement",
+          "k_assignment",
+          "k_client"
+        ],
+        "x-requirement": "K02",
+        "x-scenarios": [
+          "S2",
+          "S14",
+          "S27"
         ],
         "x-version-source": null,
         "x-journeys": [
@@ -9761,6 +10032,24 @@
             }
           },
           {
+            "name": "batch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -10081,6 +10370,159 @@
       }
     },
     "/findings/{id}/decisions": {
+      "get": {
+        "operationId": "decisions",
+        "tags": [
+          "Findings"
+        ],
+        "summary": "سجل الأحكام الفنية",
+        "description": "حصر سجل الحكم وأسانيده بالتكليف وفترة الإسناد",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "engagement_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "غير متاح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "سجل الأحكام الفنية",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerdictViewPage"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager",
+          "analyst",
+          "reviewer"
+        ],
+        "x-tables": [
+          "k_finding_decision",
+          "k_occurrence"
+        ],
+        "x-requirement": "K05",
+        "x-scenarios": [
+          "S22"
+        ],
+        "x-version-source": null,
+        "x-journeys": [
+          "J5"
+        ]
+      },
       "post": {
         "operationId": "decideFinding",
         "tags": [
@@ -12605,6 +13047,17 @@
               "minimum": 1,
               "maximum": 100,
               "default": 30
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
             }
           }
         ],
@@ -15979,6 +16432,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "security": [
@@ -16278,6 +16740,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -16593,6 +17064,15 @@
             }
           },
           {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -16869,6 +17349,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -17181,6 +17670,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -17828,6 +18326,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -19148,6 +19655,15 @@
             }
           },
           {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -19467,6 +19983,15 @@
           {
             "name": "id",
             "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
             "required": true,
             "schema": {
               "type": "string",
@@ -20398,6 +20923,15 @@
               "minimum": 1,
               "maximum": 100,
               "default": 30
+            }
+          },
+          {
+            "name": "account_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -22686,6 +23220,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ],
         "security": [
@@ -23065,6 +23608,93 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "operation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attempt_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reading_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "batch_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "asset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "\\S"
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "unknown",
+                "info",
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ]
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "potential",
+                "confirmed",
+                "false_positive",
+                "inconclusive"
+              ]
             }
           }
         ],
@@ -25998,6 +26628,50 @@
         ],
         "additionalProperties": false
       },
+      "AccountCounts": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "manager": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "analyst": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "reviewer": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "disabled": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "total",
+          "manager",
+          "analyst",
+          "reviewer",
+          "active",
+          "disabled"
+        ],
+        "additionalProperties": false
+      },
       "Account": {
         "type": "object",
         "properties": {
@@ -26016,6 +26690,21 @@
             "minLength": 1,
             "maxLength": 180,
             "pattern": "\\S"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Empty or 7–15 digits with phone punctuation"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Work email or empty"
+          },
+          "digital_address": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Professional contact handle or empty"
           },
           "role": {
             "type": "string",
@@ -26038,6 +26727,9 @@
           "id",
           "login",
           "display_name",
+          "phone",
+          "email",
+          "digital_address",
           "role",
           "is_active",
           "version"
@@ -27204,6 +27896,157 @@
           "consumer",
           "provider",
           "required_output_role"
+        ],
+        "additionalProperties": false
+      },
+      "DashboardCounts": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "draft": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "in_progress": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "other": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "total",
+          "draft",
+          "in_progress",
+          "completed",
+          "other"
+        ],
+        "additionalProperties": false
+      },
+      "DashboardTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "queued",
+              "running",
+              "pausing",
+              "paused",
+              "waiting",
+              "cancelling",
+              "cancelled",
+              "completed",
+              "partial",
+              "failed"
+            ]
+          },
+          "engagement_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "client_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "engagement_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "period_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "number",
+          "state",
+          "engagement_id",
+          "client_name",
+          "engagement_name",
+          "period_id",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "Dashboard": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DashboardTask"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/DashboardCounts"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "next_cursor",
+          "counts"
         ],
         "additionalProperties": false
       },
@@ -28984,6 +29827,30 @@
             "type": "string",
             "format": "uuid"
           },
+          "asset_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "service_id": {
             "anyOf": [
               {
@@ -29044,6 +29911,23 @@
             "minLength": 1,
             "maxLength": 4000,
             "pattern": "\\S"
+          },
+          "asset_importance": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
           }
         },
         "required": [
@@ -29394,6 +30278,30 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "entry_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -29402,7 +30310,9 @@
           "category",
           "description",
           "state",
-          "version"
+          "version",
+          "reason",
+          "entry_id"
         ],
         "additionalProperties": false
       },
@@ -29417,6 +30327,52 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          },
+          "source_release": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "reversed_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sha256": {
             "type": "string",
@@ -29460,6 +30416,12 @@
         "required": [
           "id",
           "version",
+          "filename",
+          "source",
+          "source_release",
+          "created_at",
+          "columns",
+          "reversed_count",
           "sha256",
           "state",
           "total",
@@ -29467,6 +30429,52 @@
           "updates",
           "duplicates",
           "rejected"
+        ],
+        "additionalProperties": false
+      },
+      "ImportDiff": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after",
+          "locator"
         ],
         "additionalProperties": false
       },
@@ -29479,10 +30487,17 @@
             "maximum": 9007199254740991
           },
           "external_key": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 160,
-            "pattern": "\\S"
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "disposition": {
             "type": "string",
@@ -29496,7 +30511,7 @@
           "diff": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Difference"
+              "$ref": "#/components/schemas/ImportDiff"
             },
             "minItems": 0,
             "maxItems": 500
@@ -29550,6 +30565,26 @@
           }
         ]
       },
+      "ReferenceValue": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 16000
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      },
       "Reference": {
         "type": "object",
         "properties": {
@@ -29585,7 +30620,7 @@
           "values": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Option"
+              "$ref": "#/components/schemas/ReferenceValue"
             },
             "minItems": 0,
             "maxItems": 500
@@ -29601,12 +30636,175 @@
         ],
         "additionalProperties": false
       },
+      "RiskProof": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "original_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "original_name"
+        ],
+        "additionalProperties": false
+      },
+      "RepairSource": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engagement_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt_id",
+          "engagement_id",
+          "reference",
+          "filename",
+          "number",
+          "complete"
+        ],
+        "additionalProperties": false
+      },
+      "ReturnSource": {
+        "type": "object",
+        "properties": {
+          "occurrence_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engagement_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "finding_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "batch": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        },
+        "required": [
+          "occurrence_id",
+          "engagement_id",
+          "period_id",
+          "finding_id",
+          "reference",
+          "batch",
+          "observed_at"
+        ],
+        "additionalProperties": false
+      },
       "Cycle": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "repair_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepairSource"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "return_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnSource"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "risk_status": {
+            "type": "string",
+            "enum": [
+              "none",
+              "active",
+              "scheduled",
+              "pending"
+            ]
+          },
+          "risk_grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Grant"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "proofs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiskProof"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "pattern": "\\S"
           },
           "finding_id": {
             "type": "string",
@@ -29711,6 +30909,43 @@
             "type": "string",
             "format": "uuid"
           },
+          "comparison": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "source_period": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S"
+          },
+          "sha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "complete": {
+            "type": "boolean"
+          },
           "receipt_id": {
             "type": "string",
             "format": "uuid"
@@ -29775,6 +31010,68 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "effective": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "scheduled",
+              "active",
+              "expired",
+              "suspended",
+              "revoked",
+              "rejected"
+            ]
+          },
+          "decision_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoke_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "starts_at": {
             "type": "string",
@@ -29865,12 +31162,364 @@
         ],
         "additionalProperties": false
       },
+      "FrozenScope": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "limits": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "\\S"
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "authorization": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "limits",
+          "exclusions",
+          "authorization"
+        ],
+        "additionalProperties": false
+      },
+      "FrozenReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "original_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "pattern": "\\S"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "original_name",
+          "sha256",
+          "size_bytes"
+        ],
+        "additionalProperties": false
+      },
+      "FrozenTask": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "name",
+          "state",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "FrozenOperation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          }
+        },
+        "required": [
+          "id",
+          "task_id",
+          "position",
+          "source",
+          "state",
+          "reason",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "FrozenAttempt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "outcome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "operation_id",
+          "number",
+          "outcome",
+          "started_at",
+          "ended_at"
+        ],
+        "additionalProperties": false
+      },
+      "SubmissionOverview": {
+        "type": "object",
+        "properties": {
+          "reviewer": {
+            "type": "string",
+            "maxLength": 16000
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrozenReceipt"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrozenTask"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrozenOperation"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrozenAttempt"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "assets": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "services": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "relations": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "findings": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "occurrences": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "scope": {
+            "$ref": "#/components/schemas/FrozenScope"
+          }
+        },
+        "required": [
+          "reviewer",
+          "receipts",
+          "tasks",
+          "operations",
+          "attempts",
+          "assets",
+          "services",
+          "relations",
+          "findings",
+          "occurrences",
+          "scope"
+        ],
+        "additionalProperties": false
+      },
+      "PreviewFinding": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "pattern": "\\S"
+          },
+          "verdict": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "severity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "verdict",
+          "severity"
+        ],
+        "additionalProperties": false
+      },
       "Preview": {
         "type": "object",
         "properties": {
           "preview_id": {
             "type": "string",
-            "format": "uuid"
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
           },
           "version": {
             "type": "integer",
@@ -29889,13 +31538,26 @@
             "type": "string",
             "format": "date-time",
             "pattern": "Z$"
+          },
+          "overview": {
+            "$ref": "#/components/schemas/SubmissionOverview"
+          },
+          "selected": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PreviewFinding"
+            },
+            "minItems": 0,
+            "maxItems": 500
           }
         },
         "required": [
           "preview_id",
           "version",
           "issues",
-          "expires_at"
+          "expires_at",
+          "overview",
+          "selected"
         ],
         "additionalProperties": false
       },
@@ -30047,6 +31709,24 @@
             },
             "minItems": 0,
             "maxItems": 500
+          },
+          "report_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
           }
         },
         "required": [
@@ -30409,6 +32089,27 @@
             "type": "string",
             "format": "uuid"
           },
+          "waiting": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "wait_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "diagnostic": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "credentials",
+              "not_listed",
+              "offline",
+              "invalid",
+              "unknown"
+            ]
+          },
           "linked": {
             "type": "integer",
             "minimum": 0,
@@ -30581,6 +32282,30 @@
               }
             ]
           },
+          "actor_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "account_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "occurred_at": {
             "type": "string",
             "format": "date-time",
@@ -30617,6 +32342,8 @@
         "required": [
           "id",
           "actor_id",
+          "actor_name",
+          "account_ref",
           "occurred_at",
           "action",
           "result",
@@ -30862,6 +32589,11 @@
               "rediscovered"
             ]
           },
+          "format_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -30875,6 +32607,11 @@
             "type": "string",
             "format": "date-time",
             "pattern": "Z$"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -30882,9 +32619,11 @@
           "manifest_digest",
           "verified_at",
           "source",
+          "format_version",
           "version",
           "manifest_ref",
-          "cutoff_at"
+          "cutoff_at",
+          "size_bytes"
         ],
         "additionalProperties": false
       },
@@ -30966,13 +32705,43 @@
                 "type": "null"
               }
             ]
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "covered_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewer_id": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
           "id",
           "kind",
           "outcome",
-          "reason"
+          "reason",
+          "source_ref",
+          "covered_until",
+          "reviewer_id"
         ],
         "additionalProperties": false
       },
@@ -31061,6 +32830,21 @@
             "maxLength": 180,
             "pattern": "\\S"
           },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Empty or 7–15 digits with phone punctuation"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Work email or empty"
+          },
+          "digital_address": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Professional contact handle or empty"
+          },
           "role": {
             "type": "string",
             "enum": [
@@ -31092,6 +32876,21 @@
             "minLength": 1,
             "maxLength": 180,
             "pattern": "\\S"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Empty or 7–15 digits with phone punctuation"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "Work email or empty"
+          },
+          "digital_address": {
+            "type": "string",
+            "maxLength": 180,
+            "description": "Professional contact handle or empty"
           },
           "is_active": {
             "type": "boolean"
@@ -31779,6 +33578,12 @@
             "minLength": 1,
             "maxLength": 4000,
             "pattern": "\\S"
+          },
+          "acknowledge_exclusions": {
+            "type": "boolean"
+          },
+          "preserve_newer": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -32271,7 +34076,9 @@
         "properties": {
           "preview_id": {
             "type": "string",
-            "format": "uuid"
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "\\S"
           }
         },
         "required": [
@@ -32339,9 +34146,40 @@
           }
         ]
       },
+      "Assistant": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "model_release": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "enabled",
+          "ready",
+          "model_release"
+        ],
+        "additionalProperties": false
+      },
       "Editor": {
         "type": "object",
         "properties": {
+          "assistant": {
+            "$ref": "#/components/schemas/Assistant"
+          },
+          "correction_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -32513,6 +34351,33 @@
             },
             "minItems": 0,
             "maxItems": 500
+          },
+          "inventory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportAsset"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportLink"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "partial": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
           }
         },
         "required": [
@@ -32521,6 +34386,62 @@
           "version",
           "sections",
           "issues"
+        ],
+        "additionalProperties": false
+      },
+      "ReportAsset": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "name",
+          "services"
+        ],
+        "additionalProperties": false
+      },
+      "ReportLink": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "source",
+          "kind",
+          "target"
         ],
         "additionalProperties": false
       },
@@ -32575,11 +34496,35 @@
             "type": "string",
             "format": "uuid"
           },
+          "replacement_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
             "maxLength": 4000,
             "pattern": "\\S"
+          },
+          "cancellation_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "state": {
             "type": "string",
@@ -32598,7 +34543,9 @@
         "required": [
           "id",
           "previous_id",
+          "replacement_id",
           "reason",
+          "cancellation_reason",
           "state",
           "version"
         ],
@@ -32743,6 +34690,11 @@
       "Choice": {
         "type": "object",
         "properties": {
+          "report_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "choice": {
             "type": "string",
             "enum": [
@@ -32759,6 +34711,7 @@
           }
         },
         "required": [
+          "report_version",
           "choice"
         ],
         "additionalProperties": false,
@@ -32856,6 +34809,12 @@
       "Settings": {
         "type": "object",
         "properties": {
+          "model_release": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          },
           "active": {
             "type": "boolean"
           },
@@ -33101,6 +35060,10 @@
           },
           "confirmed": {
             "const": true
+          },
+          "comparison_id": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [
@@ -33113,6 +35076,34 @@
       "CycleEvent": {
         "type": "object",
         "properties": {
+          "actor_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "\\S"
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "previous_due": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "revised_due": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -33137,6 +35128,148 @@
           "kind",
           "occurred_at",
           "reference_id"
+        ],
+        "additionalProperties": false
+      },
+      "TrainingRecord": {
+        "type": "object",
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "raw": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "normalized": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "finding_id",
+          "line",
+          "raw",
+          "normalized"
+        ],
+        "additionalProperties": false
+      },
+      "TrainingIssue": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "locator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "code",
+          "locator"
+        ],
+        "additionalProperties": false
+      },
+      "TrainingResults": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingRecord"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrainingIssue"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "partial",
+              "complete",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "records",
+          "issues",
+          "state"
+        ],
+        "additionalProperties": false
+      },
+      "ReviewReading": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receipt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "batch_id",
+          "receipt_id",
+          "number",
+          "state",
+          "count"
         ],
         "additionalProperties": false
       },
@@ -33181,6 +35314,14 @@
           },
           "partial": {
             "type": "boolean"
+          },
+          "review_readings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReviewReading"
+            },
+            "minItems": 0,
+            "maxItems": 500
           }
         },
         "required": [
@@ -33194,6 +35335,68 @@
       "Diagnostics": {
         "type": "object",
         "properties": {
+          "admission": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "limited",
+              "paused",
+              "unknown"
+            ]
+          },
+          "host_cpu": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "host_memory": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "free_bytes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sampled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wait_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
           "measured_at": {
             "type": "string",
             "format": "date-time",
@@ -33229,9 +35432,95 @@
         ],
         "additionalProperties": false
       },
+      "FollowupNeed": {
+        "type": "object",
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "pattern": "\\S"
+          },
+          "severity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "occurrence_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          },
+          "cycle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "owner_assigned": {
+            "type": "boolean"
+          },
+          "reviewer_assigned": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "finding_id",
+          "confirmed_at",
+          "title",
+          "severity",
+          "version",
+          "occurrence_id",
+          "scope_key",
+          "cycle_id",
+          "owner_assigned",
+          "reviewer_assigned"
+        ],
+        "additionalProperties": false
+      },
       "Readiness": {
         "type": "object",
         "properties": {
+          "required": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowupNeed"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -33264,6 +35553,7 @@
           }
         },
         "required": [
+          "required",
           "version",
           "activation_issues",
           "closure_issues",
@@ -33675,9 +35965,159 @@
         ],
         "additionalProperties": false
       },
+      "MatchSnapshot": {
+        "type": "object",
+        "properties": {
+          "linked": {
+            "type": "boolean"
+          },
+          "left_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "right_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "left_verdict": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "potential",
+              "confirmed",
+              "false_positive",
+              "inconclusive"
+            ]
+          },
+          "right_verdict": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "potential",
+              "confirmed",
+              "false_positive",
+              "inconclusive"
+            ]
+          },
+          "left_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "right_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "linked",
+          "left_version",
+          "right_version",
+          "left_verdict",
+          "right_verdict",
+          "left_sources",
+          "right_sources"
+        ],
+        "additionalProperties": false
+      },
+      "VerdictView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "potential",
+              "confirmed",
+              "false_positive",
+              "inconclusive"
+            ]
+          },
+          "previous": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "potential",
+              "confirmed",
+              "false_positive",
+              "inconclusive"
+            ]
+          },
+          "occurrence_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "actor_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "verdict",
+          "previous",
+          "occurrence_id",
+          "sources",
+          "reason",
+          "decided_at",
+          "actor_id"
+        ],
+        "additionalProperties": false
+      },
       "MatchView": {
         "type": "object",
         "properties": {
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "before": {
+            "$ref": "#/components/schemas/MatchSnapshot"
+          },
+          "after": {
+            "$ref": "#/components/schemas/MatchSnapshot"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -33724,6 +36164,9 @@
           }
         },
         "required": [
+          "decided_at",
+          "before",
+          "after",
           "id",
           "left_finding_id",
           "right_finding_id",
@@ -33761,6 +36204,69 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "external_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "\\S"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "criticality": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verdict": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "reference_severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
           }
         },
         "required": [
@@ -33768,7 +36274,15 @@
           "revision_id",
           "policy_release",
           "explanation",
-          "prior_version"
+          "prior_version",
+          "external_key",
+          "revision",
+          "priority",
+          "severity",
+          "criticality",
+          "verdict",
+          "reference_severity",
+          "created_at"
         ],
         "additionalProperties": false
       },
@@ -33805,6 +36319,9 @@
             },
             "minItems": 0,
             "maxItems": 500
+          },
+          "overview": {
+            "$ref": "#/components/schemas/SubmissionOverview"
           }
         },
         "required": [
@@ -33812,7 +36329,8 @@
           "summary",
           "gaps",
           "can_accept",
-          "blockers"
+          "blockers",
+          "overview"
         ],
         "additionalProperties": false
       },
@@ -34420,12 +36938,16 @@
                 "type": "null"
               }
             ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/AccountCounts"
           }
         },
         "required": [
           "items",
           "total",
-          "next_cursor"
+          "next_cursor",
+          "counts"
         ],
         "additionalProperties": false
       },
@@ -35084,6 +37606,42 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Occurrence"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "VerdictViewPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerdictView"
             },
             "minItems": 0,
             "maxItems": 100

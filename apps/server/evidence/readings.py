@@ -4,7 +4,12 @@ from hmac import compare_digest
 import json
 from uuid import UUID
 
+from django.apps import apps
 from rest_framework import serializers as s
+
+from findings.projection_v1 import materialize
+from findings.results_v1 import project
+from findings.anchors_v1 import align
 
 from access.api.inputs import identifier, number, payload
 from access.mandates import bump, found, require, visible
@@ -101,8 +106,10 @@ def differences(previous, candidate):
     def fields(reading):
         if not reading:
             return {}
-        return {(r.locator["path"], key):value for r in Observation.objects.filter(reading=reading)
-                for key,value in r.normalized.items()}
+        # Avoid hydrating raw evidence or retaining a second copy of every row.
+        rows = Observation.objects.filter(reading=reading).values_list("locator", "normalized")
+        return {(locator["path"], key): value for locator, values in rows.iterator(chunk_size=500)
+                for key, value in values.items()}
     old, new = fields(previous), fields(candidate)
     return [dict(locator=loc, field=key, before=old.get((loc,key)), after=new.get((loc,key)))
             for loc,key in sorted(old.keys() | new.keys()) if old.get((loc,key)) != new.get((loc,key))]
@@ -136,6 +143,9 @@ def select(request, live, row, authority, body, version):
     decision = ApplicationDecision.objects.create(context=context, revision=context.version+1,
         previous_id=context.current_reading_id, selected=row, engagement_id=row.engagement_id,
         authority=authority, decided_at=now(), reason=body.get("reason","Complete reading approved"))
+    materialize(apps, row, authority.client_id)
+    project(apps, row, authority.client_id)
+    align(apps, row.engagement_id, row.pk)
     bump(context, current_reading=row)
     return decision
 

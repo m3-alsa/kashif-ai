@@ -1,7 +1,7 @@
 """Durable incident cycles and minimal, permission-scoped notifications."""
 from datetime import timedelta
 
-from django.db.models import CharField, Exists, OuterRef
+from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast, Substr
 from django.utils import timezone
 
@@ -20,11 +20,11 @@ def deliver(assignment, kind, event):
 
 
 def task_notice(task, event):
-    """The sample worker already holds the directory lock and the task row."""
+    """The scheduler already holds the directory lock and the task row."""
     if task.state not in ("waiting","failed","partial","completed","cancelled","paused"):
         return
     for period in Assignment.objects.filter(engagement_id=task.engagement_id,role="analyst",ends_at=None):
-        deliver(period,"sample_"+task.state,event)
+        deliver(period,("sample_" if "sample" in task.summary else "evidence_")+task.state,event)
 
 
 def broker_cycle(component, status, stamp):
@@ -50,7 +50,7 @@ def inbox(actor):
     """Apply both eligibility and period before counting, paging, reading or replaying."""
     rows = Notification.objects.filter(recipient=actor)
     if actor.role=="manager":
-        return rows.filter(alert__isnull=False)
+        return rows.filter(Q(alert__isnull=False)|Q(kind__in=["risk_expired","risk_revoked"]))
     cases = visible(actor).filter(pk=OuterRef("object_ref")).annotate(
         period_text=Cast("period",output_field=CharField()))
     return rows.annotate(assigned=Substr("event_key",1,36)).filter(

@@ -38,7 +38,8 @@ def classify(name, data):
                     reject()
             return "application/x-ndjson"
         if suffix == ".csv":
-            rows = csv.reader(StringIO(text), strict=True)
+            header = text.partition("\n")[0]
+            rows = csv.reader(StringIO(text, newline=""), delimiter=";" if ";" in header and "," not in header else ",", strict=True)
             width = len(next(rows, []))
             if width >= 2 and all(len(row) == width for row in rows if row):
                 return "text/csv"
@@ -52,7 +53,7 @@ class Vault:
         self.root = Path(root)
 
     def path(self, kind, key):
-        if kind not in ("original", "working") or not isinstance(key, UUID):
+        if kind not in ("original", "working", "report") or not isinstance(key, UUID):
             raise ValueError("Invalid storage reference")
         folder = self.root / kind
         path = folder / key.hex

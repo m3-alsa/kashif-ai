@@ -1,0 +1,126 @@
+/* Shared workspace surfaces. Keep risk and workflow colours distinct from navigation. */
+.light.access {
+  --page:#f2f5fa; --card:#fff; --ink:#122844; --copy:#304967; --muted:#566c84;
+  --soft:#f6f8fc; --rule:#d9e2ed; --control:#c4d1e0; --accent:#145ca4;
+  --cta:#145bb0; --hover:#edf5ff; --tint:#e9f3ff;
+  --drop:0 2px 4px #0e294006; --shadow:0 18px 52px #0a244229;
+  --nav:#10243e; --sea:#63e3d1; --focus:#087c99;
+  font-variant-numeric:tabular-nums;
+  accent-color:var(--cta); caret-color:var(--cta);
+}
+.access ::selection {background:#bcebea;color:#0d2843}
+.access :is(input,textarea)::placeholder {color:#64758c;opacity:1}
+.access :is(a,button,input,select,textarea,summary):focus-visible {outline:3px solid var(--focus);outline-offset:2px}
+.access :is(a,button) {text-underline-offset:3px}
+.access :is(button,.button,input,textarea,select) {font-family:inherit}
+.console .appFrame {background:var(--page)}
+.console .appSide {
+  background:linear-gradient(160deg,#172f51 0%,var(--nav) 48%,#0c1e35);
+  color:#e4ecf8;--focus:var(--sea);scrollbar-color:#40587a transparent;
+}
+.appFrame .appBrand {justify-content:center}
+.appFrame .appBrand img {width:174px}
+.appFrame [data-app-nav] {scrollbar-width:thin;scrollbar-color:#40587a transparent;scroll-padding-block:10px}
+.appFrame [data-app-nav] h3 {color:#a0b6d2;font-size:.69rem;font-weight:650}
+.appFrame [data-app-nav] .railHead a {color:#e5edf8;border-radius:8px;font-weight:500}
+.appFrame [data-app-nav] .railHead a:hover {background:#ffffff10;color:#fff}
+.appFrame [data-app-nav] .railHead a[aria-current] {
+  background:#224767;color:white;font-weight:650;box-shadow:none;
+  border-inline-start:3px solid var(--sea);padding-inline-start:7px;
+}
+.appFrame .railGroup[data-selected=true] .railHead button {background:#224767;color:var(--sea)}
+.appFrame .railChildren {border:0;border-inline-start:1px solid #38526f;margin:4px 0 6px;margin-inline-start:18px;padding:0;padding-inline-start:7px}
+.appFrame [data-app-nav] .railChildren a[aria-current] {background:#174554;color:#99f6e4;box-shadow:none}
+[dir=rtl] .railHead button[aria-expanded=false] svg {transform:rotate(90deg)}
+.console .appBar {border-bottom:1px solid var(--rule);gap:12px}
+.console .appFrame .appBar>button,.appBar .languageChoice select {border-radius:9px;border-color:var(--rule);background:#f7f9fc;color:#294563}
+.console .appBar>div.accountBadge {
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:1px 10px;
+  text-align:start;line-height:1.35;
+}
+.accountBadge .accountInitials {
+  grid-row:1/3;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;
+  background:#d9f4f0;color:#105e5a;font-size:.83rem;font-weight:700;
+}
+.accountBadge bdi {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.console .appBar .liveStatus[data-link=Live] {color:#096654}
+.appFrame .caseTabs {border-bottom:1px solid var(--control)}
+.appFrame .caseTabs a {border-radius:7px 7px 0 0}
+.appFrame .caseTabs a[aria-current] {background:#e2f0ff;color:#154e92;border-color:var(--cta)}
+/* Preserve destructive actions and severity badges. */
+.access :is(.appBody,.loginBox,dialog) :is(button.primary,a.primary,button.rvPrimary,button.kbPrimary):not(.danger) {
+  background:var(--cta);border-color:var(--cta);color:#fff;border-radius:8px;font-weight:600
+}
+.access :is(.appBody,.loginBox,dialog) :is(button.primary,a.primary,button.rvPrimary,button.kbPrimary):not(.danger,:disabled):hover {background:#104a90}
+.console :is(.box,.rvCard,.homePanel,.homeAdmin,.adminDesk .tableCard) {border-color:var(--rule);border-radius:13px}
+.console .appBody table:not(.rg table,.rgLab table,.wDesk.dark table) th {color:#405a76;background:#edf2f9;font-weight:650;text-align:start}
+.console .appBody table:not(.rg table,.rgLab table,.wDesk.dark table) td {border-color:#e3eaf2}
+.console .appBody tbody tr:not(.rg tr,.rgLab tr,[aria-selected=true],[data-selected=true]):hover {background:#f0f7ff}
+.console .appBody .adminStats .stat {text-align:start}
+.console .adminStats .stat {border-radius:11px;box-shadow:none}
+.console .adminStats .stat[aria-pressed=true] {background:#eaf3ff;border-color:#3977c0;box-shadow:inset 0 -2px #276ab6}
+.console .adminStats .stat strong {margin-inline:0 8px}
+.console .adminStats .stat span {color:#304866}
+.console :is(.adminDesk,.archiveDesk) .heading h1,.console .homeHeading h1 {font-size:1.65rem;font-weight:700}
+.console dialog:not(.appDrawer) {border:1px solid var(--rule);border-radius:16px;box-shadow:var(--shadow)}
+.console dialog:not(.appDrawer)::backdrop {background:#081d38a6}
+.console .homeHeading p {color:var(--muted)}
+.homeOverview {border-radius:14px;overflow:hidden;background:var(--card);border:1px solid var(--rule)}
+.homeOverview .homeMetrics {gap:0;grid-template-columns:1.02fr 1fr 1fr 1fr 1.35fr}
+.homeOverview .homeMetrics button {
+  display:grid;grid-template-columns:auto 1fr;align-content:center;gap:5px 12px;padding:16px;
+  border:0;border-radius:0;box-shadow:none;text-align:start;min-height:90px;background:white
+}
+.homeOverview .homeMetrics button+button {border-inline-start:1px solid var(--rule)}
+.homeOverview .homeMetrics button svg {grid-row:1/3;align-self:center;border-radius:50%;padding:9px;width:20px;height:20px}
+.homeOverview .homeMetrics strong {grid-area:1/2;font-size:1.65rem}
+.homeOverview .homeMetrics button span {grid-column:2;color:#435a72;line-height:1.3}
+.homeOverview .homeMetrics button:hover {background:#f2f8ff}
+.homeOverview .homeMetrics button[aria-pressed=true] {background:#16375c;color:white}
+.homeOverview .homeMetrics button[aria-pressed=true] :is(span,strong) {color:white}
+.homeOverview .homeMetrics button[aria-pressed=true] svg {background:#285174;color:#88f2e1}
+.homeOverview .homeMetrics button:focus-visible {outline-offset:-4px;outline-color:#35b8ad}
+.homeDistribution {display:flex;height:5px;background:#dfe7f1}
+.homeDistribution span {flex-basis:0;background:#7b62c7}
+.homeDistribution [data-band=in_progress] {background:#228bb1}
+.homeDistribution [data-band=completed] {background:#0b9a80}
+.homeDistribution [data-band=other] {background:#e29540}
+.homePanel .homeHead {padding:15px 18px}
+.homePanel .homeHead h2 svg {color:#2161a5}
+.homePanel .homeTask,.homePanel .homeCase {text-align:start}
+.homePanel .homeRisk {background:#edf6ff;border-color:#cfe1f6}
+.homePanel .homeTask>svg {color:#526f91}
+.homePanel .homeCase,.homePanel .homeTask {border-color:#e4ebf3}
+.homeAdmin {color:var(--copy);font-weight:600}
+.homeAdmin>a {border-inline-start:1px solid var(--rule);padding-inline-start:16px}
+html[lang=ar] .appFrame [data-app-nav] h3 {font-size:.8rem;letter-spacing:0}
+html[lang=ar] .appFrame [data-app-nav] .railHead a {font-size:.95rem}
+html[lang=ar] .console :is(h1,h2,h3,.stat strong,.homeMetrics strong) {letter-spacing:0}
+html[dir=rtl] .console .appBody :is(th,td,.adminStats .stat,.homeMetrics button) {text-align:start}
+@media (max-width:1180px){
+  .homeOverview .homeMetrics button {padding:12px 8px;gap:4px 6px}
+  .homeOverview .homeMetrics button svg {padding:6px;width:16px;height:16px}
+}
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-motion=reduced]) .console :is(.railHead a,.caseTabs a,.homeMetrics button,tbody tr,.primary) {transition:background-color .16s ease-out,color .16s ease-out}
+}
+
+/* Direction-sensitive offsets and dark results workspace. */
+html[dir=rtl] .console .appBar>div.accountBadge {border-left:0;padding-left:0}
+html[dir=rtl] .console .adminDesk .toolbar .icon {margin-left:0;margin-inline-start:auto}
+html[dir=rtl] .rg .heading .title,html[dir=rtl] .rgTools form {margin-right:0;margin-inline-end:auto}
+html[dir=rtl] .rgStats .stat .rgTrend {right:auto;left:12px}
+html[dir=rtl] .rgStats .stat {text-align:start}
+.console:has(.rg,.rgLab) .appFrame .appBar :is(button.icon,button.liveBell,.languageChoice select) {
+  background:#21354f;border-color:#415573;color:#e3edfb
+}
+.console:has(.rg,.rgLab) .appBar .languageChoice {color:#d2dff5}
+.console:has(.rg,.rgLab) .appBar .liveStatus {color:#ffda9e}
+.console:has(.rg,.rgLab) .appBar .liveStatus[data-link=Live] {color:#86ecd5}
+.console:has(.rg,.rgLab) .appBar>div.accountBadge {border-color:#3d5371}
+.console .rg .rgTools input::placeholder {color:#aebfd6}
+.console .rg {--hover:#233954;caret-color:#9adfff;--focus:#80ded7}
+.console .rg .frList tbody tr:is(:hover,:focus-within) {background:#233954}
+.console .rg .frList tbody tr:focus-within td:first-child {box-shadow:inset 3px 0 #68dcca}
+[dir=rtl] .console .rg .frList tbody tr:focus-within td:first-child {box-shadow:inset -3px 0 #68dcca}
+.console .rg .frList tbody tr:focus-within {transition:none}

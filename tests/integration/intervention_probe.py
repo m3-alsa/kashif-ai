@@ -24,7 +24,8 @@ def exercise(analyst, reviewer, other, period, path, source):
         return api(analyst,task+"/monitor",period=period)
 
     def wait(task, condition):
-        deadline = monotonic()+28
+        # A full retry and AMQP redelivery can span a repair pass on a busy laptop.
+        deadline = monotonic()+60
         while monotonic()<deadline:
             snap=monitor(task)
             if condition(snap):

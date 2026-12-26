@@ -1,6 +1,8 @@
+import {useText} from "../../locale";
+import {readSettings,SampleLink} from "./Kit";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useBlocker} from "react-router";
-import {CheckCircle2,FileSearch,Save,X} from "lucide-react";
+import {CheckCircle2,FileSearch,Save,Upload,X} from "lucide-react";
 import type {Outcome} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {packages,label,compatible,sources,type Profile,type Reader,type ProfileInput,type Source} from "./library";
@@ -11,7 +13,8 @@ type Write={action:string;path:string;method:"PUT"|"POST";version?:number;body:o
 
 /** An uncertain write is resolved by its original receipt, never retried as a second mutation. */
 function useSave({period,saved}:WriteProps) {
-  const [busy,wait]=useState(false),[error,fail]=useState("");
+  const t=useText();
+  const [busy,wait]=useState(false),[error,fail]=useState<string|{field:string}>("");
   const [pending,remember]=useState<{key:string;action:string}>();
   async function check(receipt:{key:string;action:string}) {
     wait(true);
@@ -37,33 +40,40 @@ function useSave({period,saved}:WriteProps) {
         const field=e.problem.issues[0]?.path;
         fail(e.problem.code==="invalid_transition"?"This action is no longer available. Reload the revision.":
           field==="/code"?"Choose a unique code using letters, numbers, dots, underscores or hyphens.":
-          field?"Check "+label(field.slice(1))+" against the local contract.":explain(e));
+          field?{field:label(field.slice(1))}:explain(e));
       }
     }finally{wait(false);}
   }
-  const notice=<>{error&&<p role="alert">{error}</p>}{pending&&
-    <button type="button" disabled={busy} onClick={()=>check(pending)}>Check outcome</button>}</>;
+  const notice=<>{error&&<p role="alert">{typeof error==="string"?t(error):<>{t("Check")} <bdi>{t(error.field)}</bdi> {t("against the local contract.")}</>}</p>}{pending&&
+    <button type="button" disabled={busy} onClick={()=>check(pending)}>{t("Check outcome")}</button>}</>;
   return {submit,busy,disabled:busy||!!pending,notice};
 }
 
 export function Sample({source,value}:{source:Source;value:ProfileInput|Profile}) {
+  const t=useText();
   const option=(name:string)=>value.defaults.find(pair=>pair.key===name)?.value;
+  if(source==="csv")return <section className="samplePreview">
+    <h3><FileSearch/> {t("Synthetic preview")}</h3>
+    <code dir="ltr">{["address","status"].join(option("delimiter")===";"?";":",")}</code>
+    <p>{t("One IP per row. Status must be up, down or unknown. Only these two columns are accepted.")}</p>
+  </section>;
   const xml=source==="nmap";
   const sample=xml?'<host><status state="up"/></host>':'{"template-id":"sample-02"}';
   const skip=xml?option("missing_fields")==="flag":option("invalid_lines")==="partial_review";
   return <section className="samplePreview">
-    <h3><FileSearch/> Synthetic preview</h3>
-    <p>Example only · No file was processed</p>
-    <code>{sample}</code>
-    <dl><dt>Present</dt><dd>{xml?"host.status":"template-id"}</dd>
-      <dt>Missing</dt><dd>{xml?"host.address":"matched-at"}</dd>
-      <dt>Location</dt><dd>{xml?"Host 2":"Line 2"}</dd>
-      <dt>Policy</dt><dd>{skip?(xml?"Flag incomplete record":"Index and review valid lines"):"Reject file"}</dd>
+    <h3><FileSearch/> {t("Synthetic preview")}</h3>
+    <p>{t("Example only · No file was processed")}</p>
+    <code dir="ltr">{sample}</code>
+    <dl><dt>{t("Present")}</dt><dd>{xml?"host.status":"template-id"}</dd>
+      <dt>{t("Missing")}</dt><dd>{xml?"host.address":"matched-at"}</dd>
+      <dt>{t("Location")}</dt><dd>{xml?t("Host 2"):t("Line 2")}</dd>
+      <dt>{t("Policy")}</dt><dd>{skip?t(xml?"Flag incomplete record":"Index and review valid lines"):t("Reject file")}</dd>
     </dl>
   </section>;
 }
 
-export function Editor(props:WriteProps & {source:Source;reader:Reader;original?:Profile;cancel:()=>void}) {
+export function Editor(props:WriteProps & {source:Source;reader:Reader;original?:Profile;focusImport?:boolean;cancel:()=>void}) {
+  const t=useText();
   const {source,reader,original}=props;
   const editing=original?.state==="draft";
   const pkg=packages[source];
@@ -83,7 +93,21 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
     window.addEventListener("beforeunload",warn);
     return ()=>window.removeEventListener("beforeunload",warn);
   },[dirty,disabled]);
-  const ok=compatible(source,value);
+  const [loadedFile,setLoadedFile]=useState("");
+  const [importNote,report]=useState("");
+  const [reading,read]=useState(false);
+  const ok=!reading&&compatible(source,value);
+  async function importSettings(file:File){
+    read(true);
+    try{
+      if(!file.name.toLowerCase().endsWith(".json")||!file.size||file.size>65536){
+        report("Choose a non-empty .json file up to 64 KiB. No settings changed.");return;
+      }
+      set(readSettings(source,await file.text()));
+      setLoadedFile(file.name);mark(true);report("Settings loaded. Check the draft before saving.");
+    }catch{report("mismatch");}
+    finally{read(false);}
+  }
   function save(e:FormEvent){
     e.preventDefault();
     if(!ok)return;
@@ -91,44 +115,57 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
       path:editing?"profiles/"+original.id:"readers/"+reader.id+"/versions",
       version:editing?original.version:reader.version,body:value});
   }
-  return <form className="readerEditor box" data-profile-editor onChange={()=>mark(true)} onSubmit={save}>
-    <div className="rLine"><h2>{editing?"Edit draft "+original.revision:original?"Derive from revision "+original.revision:"New reading profile"}</h2>
-      <button type="button" disabled={disabled} onClick={props.cancel}>Cancel</button></div>
+  return <form className="readerEditor box" data-profile-editor onChange={e=>{if(!(e.target instanceof HTMLInputElement&&e.target.type==="file"))mark(true);}} onSubmit={save}>
+    <div className="rLine"><h2><bdi>{reader.name}</bdi> · {editing?t("Edit draft ")+original.revision:original?t("Derive from revision ")+original.revision:t("New reading profile")}</h2>
+      <button type="button" disabled={disabled} onClick={props.cancel}>{t("Cancel")}</button></div>
+    <div className="kitImport">
+      <div><strong>{t("Import settings ·")} {source}{t(".json · up to 64 KiB")}</strong>
+        <small>{t("Optional. Use this reader’s Kashif template or edit the defaults below. Import replaces the form values only.")}</small></div>
+      <label className="kitPicker"><Upload/>{t("Load profile settings")} <input dir="ltr" autoFocus={props.focusImport} type="file" accept=".json" disabled={disabled||reading}
+        onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)void importSettings(file);}}/></label>
+      <SampleLink source={source} profile/>
+      {loadedFile&&<small className="kitLoaded"><CheckCircle2/>{t("Last imported file")} · <bdi data-loaded-file>{loadedFile}</bdi></small>}
+      {(reading||importNote)&&<small role="status" className={!reading&&!importNote.startsWith("Settings loaded")?"kitRejected":""}>
+        {reading?t("Checking settings…"):importNote==="mismatch"?<>
+          {t("This file does not match the ")}{sources[source].name}{t(" reading profile. Download ")}{source}{t(".json below and keep its structure. No settings changed.")}
+        </>:t(importNote)}</small>}
+    </div>
     <section className="readerInfo">
-      <div><small>File format</small><strong>{sources[source].format}</strong></div>
-      <div><small>Contract</small><strong>v{value.contract_version}</strong></div>
-      <div><small>Local package</small><strong>{value.reader_release}</strong></div>
+      <div><small>{t("File format")}</small><strong>{sources[source].format}</strong></div>
+      <div><small>{t("Contract")}</small><strong>v{value.contract_version}</strong></div>
+      <div><small>{t("Local package")}</small><strong>{value.reader_release}</strong></div>
     </section>
-    <label>Maximum file size in bytes · Up to {pkg.input_spec.max_bytes/1048576} MiB
-      <input type="number" lang="en" min={1} max={pkg.input_spec.max_bytes} required value={value.input_spec.max_bytes||""}
+    <label>{t("Maximum file size in bytes · Up to")} {pkg.input_spec.max_bytes/1048576} MiB
+      <input type="number" disabled={reading} lang="en" min={1} max={pkg.input_spec.max_bytes} required value={value.input_spec.max_bytes||""}
         onChange={e=>set({...value,input_spec:{...value.input_spec,max_bytes:Number(e.target.value)}})}/>
     </label>
-    <p>Primary attachment · Required fields: {value.input_spec.required_fields.join(", ")}</p>
-    <h3>Reading options</h3>
+    <p>{t("Primary attachment · Required fields:")} {value.input_spec.required_fields.join(", ")}</p>
+    <h3>{t("Reading options")}</h3>
     {value.input_spec.options.map(rule=><div className="optionRow" key={rule.key}>
-      <label>{label(rule.key)}
-        <select name="setting" value={value.defaults.find(v=>v.key===rule.key)?.value} disabled={!rule.editable}
+      <label>{t(label(rule.key))}
+        <select name="setting" value={value.defaults.find(v=>v.key===rule.key)?.value} disabled={reading||!rule.editable}
           onChange={e=>set({...value,defaults:value.defaults.map(pair=>pair.key===rule.key?{...pair,value:e.target.value}:pair)})}>
-          {(rule.kind==="boolean"?["true","false"]:rule.choices).map(v=><option value={v} key={v}>{label(v)}</option>)}
+          {(rule.kind==="boolean"?["true","false"]:rule.choices).map(v=><option value={v} key={v}>{t(label(v))}</option>)}
         </select>
       </label>
-      {rule.editable?<label className="activeField"><input type="checkbox" name="editable"
+      {rule.editable?<label className="activeField"><input type="checkbox" name="editable" disabled={reading}
         checked={value.allowed_changes.includes(rule.key)} onChange={e=>set({...value,allowed_changes:e.target.checked?
-          [...value.allowed_changes,rule.key]:value.allowed_changes.filter(k=>k!==rule.key)})}/>Allow analyst changes</label>:<span>Required by contract</span>}
+          [...value.allowed_changes,rule.key]:value.allowed_changes.filter(k=>k!==rule.key)})}/>{t("Allow analyst changes")}</label>:<span>{t("Required by contract")}</span>}
     </div>)}
     <Sample source={source} value={value}/>
     {notice}
-    <div className="rLine"><span className={ok?"rGood":""}>{ok?<><CheckCircle2/> Compatible settings</>:"Review file size and required options"}</span>
-      <button type="submit" className="primary" data-save-profile disabled={disabled||!ok}><Save/>Save draft</button></div>
+    <div className="rLine rSave"><span className={ok?"rGood":""}>{ok?<><CheckCircle2/> {t("Compatible settings")}</>:t("Review file size and required options")}</span>
+      <button type="submit" className="primary" data-save-profile disabled={disabled||!ok}><Save/>{t("Save draft")}</button></div>
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();blocker.reset?.();}}>
-      <h2>Discard unsaved changes?</h2>
-      <div className="rLine"><button type="button" data-keep onClick={()=>blocker.reset?.()}>Keep editing</button>
-        <button type="button" className="danger" disabled={busy} onClick={()=>blocker.proceed?.()}>Discard</button></div>
+      <h2>{t("Discard unsaved changes?")}</h2>
+      <div className="rLine"><button type="button" data-keep onClick={()=>blocker.reset?.()}>{t("Keep editing")}</button>
+        <button type="button" className="danger" disabled={busy} onClick={()=>blocker.proceed?.()}>{t("Discard")}</button></div>
     </dialog>
   </form>;
 }
 
 export function Confirm(props:WriteProps & {source:Source;reader?:Reader;row?:Profile;action:DialogAction;close:()=>void}){
+  const t=useText();
   const {source,reader,row,action,close}=props;
   const modal=useRef<HTMLDialogElement>(null);
   const {submit,busy,disabled,notice}=useSave(props);
@@ -144,22 +181,22 @@ export function Confirm(props:WriteProps & {source:Source;reader?:Reader;row?:Pr
     else if(row)void submit({path:"profiles/"+row.id+"/transition",action:"profileTransition",method:"POST",
       version:row.version,body:{...fields,state:action}});
   }
-  return <dialog ref={modal} aria-label={title} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
-    <div className="heading"><h2>{title}</h2><button disabled={busy} aria-label="Close" onClick={close}><X/></button></div>
+  return <dialog ref={modal} aria-label={t(title)} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
+    <div className="heading"><h2>{t(title)}</h2><button disabled={busy} aria-label={t("Close")} onClick={close}><X/></button></div>
     <form onSubmit={save}>
       {action==="register"?<>
-        <label>Reader name<input name="name" defaultValue={sources[source].name+" "+sources[source].format} required maxLength={160}/></label>
-        <label>Unique code<input name="code" defaultValue={source+"-"+packages[source].format} required maxLength={64}/></label>
+        <label>{t("Reader name")}<input name="name" defaultValue={sources[source].name+" "+sources[source].format} required maxLength={160}/></label>
+        <label>{t("Unique code")}<input name="code" defaultValue={source+"-"+packages[source].format} required maxLength={64}/></label>
       </>:<>
-        <p>{reader?.name}{action!=="toggle"&&" · Revision "+row?.revision}</p>
-        <p>{{toggle:reader?.active?"Stop new selections without changing published settings.":"Make published settings available for selection.",
+        <p>{reader?.name}{action!=="toggle"&&t(" · Revision ")+row?.revision}</p>
+        <p>{t({toggle:reader?.active?"Stop new selections without changing published settings.":"Make published settings available for selection.",
           published:"Seal this revision and retire the previous publication. Existing references stay pinned.",
           retired:"Remove this revision from new selections. Existing references stay pinned.",
-          revoked:"Withdraw trust permanently. This revision cannot be restored."}[action]}</p>
-        <label>Decision reason<textarea name="reason" required maxLength={4000}/></label>
+          revoked:"Withdraw trust permanently. This revision cannot be restored."}[action])}</p>
+        <label>{t("Decision reason")}<textarea name="reason" required maxLength={4000}/></label>
       </>}
       {notice}
-      <button type="submit" disabled={disabled} className={action==="revoked"?"danger":"primary"}>{title}</button>
+      <button type="submit" disabled={disabled} className={action==="revoked"?"danger":"primary"}>{t(title)}</button>
     </form>
   </dialog>;
 }

@@ -1,0 +1,32 @@
+.rvDesk .rvBar a{margin-left:auto;color:#006b7a;font-weight:600}
+.rvWriter select{width:100%;min-width:0;text-overflow:ellipsis}
+.rvWriter label{grid-template-columns:minmax(0,1fr)}
+.rvWriter .rvEdit small,.rvDesk .rvConfirm button{margin-top:12px}
+.rvDesk .rvActions strong{color:#036f74}
+.rvWriter details p{padding:4px 6px;background:var(--soft,#f6f9fc)}
+.rvWriter .reportReceipt{overflow-wrap:anywhere}
+.rvWriter .reportReceipt code{display:block;user-select:all;font-size:12px}
+.rvWriter .reportReceipt ul{margin:6px 0;padding-inline-start:18px;font-size:13px}
+.rvDesk .rvActions span{font-size:13px;color:#415c76}
+.console .caseTabs:has(a[href^="/reports"]) a{padding-inline:10px}
+
+.rvAssistant .rvModel{display:flex;align-items:center;justify-content:space-between;background:#edf6fa;padding:8px 12px;margin-bottom:10px;border-radius:8px;color:#145675}
+.rvAssistant .rvModel button{padding:5px 8px}
+.rvAssistant .rvProposal{padding:0 10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.rvAssistant .rvProposal small{margin-bottom:8px}
+.rvAssistant .rvProposal p{padding:8px;background:#f4f8fa}
+.rvAssistant .rvRow{font-weight:500}
+.rvAssistant h2 small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.rvDesk .rvSingle{flex:1;display:flex;min-height:0}
+.rvSingle>.rvCard{flex:1}
+.rvDesk [data-corrections] code{display:block;margin:8px 0;overflow-wrap:anywhere}
+.rvDesk [data-corrections] summary{font-weight:600;cursor:pointer;padding:9px 0}
+.rvDesk [data-corrections] details{border-top:1px solid var(--line)}
+.rvDesk [data-corrections] .rvConfirm{margin:10px 0;background:#f1f8fb}
+.rvDesk [data-corrections] .hvButton{display:inline-flex;margin-top:8px;color:#00616d;font-weight:650}
+.rvDesk [data-assist][hidden]{display:none}
+
+.reportChecks{padding:10px;background:var(--soft,#fff6de);border-inline-start:3px solid #c3841e;margin-block-end:10px}
+.reportChecks>div{display:flex;gap:6px;flex-wrap:wrap;max-height:84px;overflow:auto;margin-top:6px}
+.rvDesk .reportChecks button{padding:5px 9px}

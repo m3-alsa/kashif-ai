@@ -143,6 +143,8 @@ def examples():
     test("Asset",{**asset,"criticality_basis":None},False)
     test("Asset",{**asset,"criticality":"4"},False)
     history=test("Import",dict(id=u(55),version=1,sha256=digest,state="preview",total=100,
+                               filename="review.csv",columns=["cveID"],reversed_count=None,
+                               source="KEV",source_release="v1",created_at=stamp,
                                additions=60,updates=20,duplicates=15,rejected=5))
     test("ImportDecision",dict(sha256=history["sha256"],action="apply",reason="preview approved"))
     for number, accepted in [(1,False),(2,True)]:

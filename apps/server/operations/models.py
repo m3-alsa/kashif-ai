@@ -80,3 +80,91 @@ class AuditEvent(Record):
 
     class Meta:
         db_table = "k_audit_event"
+
+
+class BackupSchedule(Versioned):
+    """The destination is a registered identifier, never an uploaded path."""
+    destination_ref = models.UUIDField()
+    cadence = models.CharField(max_length=32)
+    weekday = models.IntegerField(null=True)
+    local_time = models.TimeField()
+    zone = models.CharField(max_length=64)
+    keep_count = models.IntegerField(db_default=3)
+    enabled = models.BooleanField(db_default=True)
+    next_run_at = models.DateTimeField(null=True)
+    manager = reference("access.Account")
+
+    class Meta:
+        db_table = "k_backup_schedule"
+
+
+class BackupAttempt(Versioned):
+    schedule = reference(BackupSchedule,null=True)
+    manager = reference("access.Account",null=True)
+    job = reference("workflow.Job")
+    destination_ref = models.UUIDField()
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True)
+    state = models.CharField(max_length=32,db_default="running")
+    reason_code = models.CharField(max_length=80,null=True)
+
+    class Meta:
+        db_table = "k_backup_attempt"
+
+
+class BackupBundle(Versioned):
+    manifest_ref = models.UUIDField()
+    manifest_digest = models.CharField(max_length=64)
+    source = models.CharField(max_length=32)
+    attempt = reference(BackupAttempt,null=True)
+    storage_key = models.UUIDField()
+    format_version = models.IntegerField()
+    schema_release = models.CharField(max_length=64)
+    cutoff_at = models.DateTimeField()
+    verified_at = models.DateTimeField()
+    verified_by = reference("access.Account",null=True)
+    removed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_backup_bundle"
+
+
+class ManifestItem(Record):
+    bundle = reference(BackupBundle)
+    kind = models.CharField(max_length=64)
+    original_ref = models.UUIDField()
+    size_bytes = models.BigIntegerField()
+    sha256 = models.CharField(max_length=64)
+
+    class Meta:
+        db_table = "k_manifest_item"
+
+
+class RestoreAttempt(Versioned):
+    """Restoration targets are isolated. No transition enables application access."""
+    bundle = reference(BackupBundle)
+    job = reference("workflow.Job")
+    target_ref = models.UUIDField()
+    manager = reference("access.Account")
+    confirmed_at = models.DateTimeField()
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True)
+    state = models.CharField(max_length=32,db_default="running")
+
+    class Meta:
+        db_table = "k_restore_attempt"
+
+
+class RestoreCheck(Record):
+    restore = reference(RestoreAttempt)
+    kind = models.CharField(max_length=64)
+    resource_ref = models.UUIDField(null=True)
+    source_ref = models.UUIDField(null=True)
+    covered_until = models.DateTimeField(null=True)
+    checked_at = models.DateTimeField()
+    reviewer = reference("access.Account")
+    outcome = models.CharField(max_length=32)
+    reason = models.TextField()
+
+    class Meta:
+        db_table = "k_restore_check"

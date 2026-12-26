@@ -5,13 +5,18 @@ import {api} from "../access/api";
 export type Source = keyof typeof registry;
 export type {Profile,Reader,ProfileInput,Session};
 export const sources = {
-  nmap:{name:"Nmap",title:"Reading profiles",format:"XML",description:"Choose host and service sections and how to handle incomplete records."},
-  nuclei:{name:"Nuclei",title:"Result templates",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
-};
+  csv:{extension:".csv",media:"text/csv",name:"Inventory",title:"Reading profiles",format:"CSV",description:"Read IP addresses and status from CSV. Commas and semicolons are detected automatically."},
+  nmap:{extension:".xml",media:"application/xml",name:"Nmap",title:"Reading profiles",format:"XML",description:"Choose host and service sections and how to handle incomplete records."},
+  nuclei:{extension:".jsonl",media:"application/x-ndjson",name:"Nuclei",title:"Reading profiles",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
+} as const;
+// One allowlist drives navigation, upload restrictions and receipt resolution.
+export const readerSources=Object.keys(registry) as Source[];
+export const isSource=(key?:string):key is Source=>!!key&&Object.hasOwn(registry,key);
+export const readerFor=(media:string)=>readerSources.find(key=>sources[key].media===media);
 export const packages = registry as Record<Source,ProfileInput>;
-const captions:Record<string,string>={hosts_services:"Hosts and services",true:"Yes",false:"No",flag:"Flag for review",reject:"Reject file"};
+const captions:Record<string,string>={auto:"Automatic",delimiter:"Delimiter",hosts_services:"Hosts and services",true:"Yes",false:"No",flag:"Flag for review",reject:"Reject file"};
 export const label=(key:string)=>captions[key]??key.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
-export const time=(stamp:string|null)=>stamp?new Date(stamp).toLocaleString("en-GB"):"No measurement";
+export const time=(stamp:string|null)=>stamp&&Number.isFinite(Date.parse(stamp))?new Date(stamp).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB"):"No measurement";
 export const base=(source:Source)=>"/integrations/"+source;
 export function link(source:Source,reader:string,revision?:string,view?:string){
   const query=new URLSearchParams({reader});
@@ -37,12 +42,23 @@ export async function load(source:Source|undefined,readerId:string|null,revision
   const readers=await pages<Reader>("readers");
   if(!source)return {readers,versions:[]};
   const matches=readers.filter(r=>r.source===source);
-  const reader=readerId?matches.find(r=>r.id===readerId):matches[0];
+  let reader=readerId?matches.find(r=>r.id===readerId):matches.find(r=>r.active)??matches[0];
+  let versions:Profile[]|undefined;
+  // An unfinished registration must not hide an existing publication.
+  if(!readerId&&!revision){
+    for(const candidate of matches.filter(r=>r.active)){
+      const list=await pages<Profile>("readers/"+candidate.id+"/versions");
+      if(candidate===reader)versions=list;
+      if(list.some(p=>p.state==="published")){
+        reader=candidate;versions=list;break;
+      }
+    }
+  }
   if((readerId||revision)&&!reader)throw new Error("Reader unavailable");
   if(!reader)return {readers,versions:[]};
-  const versions=await pages<Profile>("readers/"+reader.id+"/versions");
+  versions??=await pages<Profile>("readers/"+reader.id+"/versions");
   versions.sort((a,b)=>b.revision-a.revision);
-  const id=revision??versions[0]?.id;
+  const id=revision??(!readerId?versions.find(v=>v.state==="published")?.id:undefined)??versions[0]?.id;
   // Redirecting a historical link to the latest publication would change its meaning.
   if(id&&!versions.some(v=>v.id===id)) throw new Error("Revision unavailable");
   const selected=id?await api<Profile>("profiles/"+id):undefined;

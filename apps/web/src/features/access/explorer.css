@@ -1,0 +1,26 @@
+.console .appBody:has(.ax){display:flex;flex-direction:column;height:100dvh}
+.console #app-main:has(.ax),.ax,.ax aside{display:flex;flex-direction:column;min-height:0;flex:1;width:100%}
+.ax{gap:14px;font-size:14px;color:#203650}
+.ax header,.ax header a,.ax label,.axPath,.axSelect,.ax button{display:flex;gap:10px;align-items:center}
+.ax header h1,.ax h2{margin:0;font-size:23px}
+.ax a{color:#076c91;text-decoration:none;font-weight:600}
+.ax header a,.ax button{margin-left:auto}
+.axGrid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(335px,35%) 1fr;gap:15px}
+.ax aside,.ax article{border:1px solid #d2e0ec;border-radius:12px;background:white;overflow:auto;padding:16px;gap:10px;min-width:0}
+.ax nav{min-height:0;overflow:auto}
+.ax nav b,.ax nav a{display:flex;align-items:center;font-size:13px;gap:10px;padding:9px;border-bottom:1px solid #e2ebf3;overflow-wrap:anywhere}
+.ax nav a:hover,.ax nav a[aria-current]{background:#e4f3fc}
+.ax nav a[aria-current]{box-shadow:inset 3px 0 #1286ad}
+.ax input,.ax select,.ax button{background:white;color:inherit;border:1px solid #c9d9e7;padding:8px;border-radius:7px;min-width:0}
+.ax select,.ax input{flex:1}
+.ax strong{font:700 12px monospace;color:#00836e;min-width:42px}
+.ax strong[data-method=POST]{color:#a6610b}
+.ax strong[data-method=PUT]{color:#6751bb}
+.axPath{background:#edf4fa;padding:10px;border-radius:8px;overflow-wrap:anywhere}
+.ax article h2{margin:6px 0 14px}
+.ax article section,.axFields>div{border-bottom:1px solid #e2ebf3;padding:8px 0}
+.axFields>div{display:grid;grid-template-columns:1.2fr 1fr 1.3fr;gap:10px;overflow-wrap:anywhere}
+.ax pre{background:#14263c;color:#e4f5ff;padding:12px;border-radius:8px;overflow:auto;max-height:45vh}
+.ax summary{cursor:pointer;color:#086687;margin-top:12px}
+.ax h3{font-size:16px;margin:22px 0 8px}
+.ax small{color:#506981}

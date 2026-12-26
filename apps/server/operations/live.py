@@ -18,7 +18,7 @@ from access.models import ActiveSession
 from access.services import Denied, digest
 from workflow.interventions import event_frame
 from workflow.models import Job, Operation
-from workflow.sample import ROOT, CHILD
+from workflow.sample import ROOTS, CHILD
 from .inbox import Alert, inbox
 
 
@@ -35,7 +35,8 @@ def key_from(scope):
     local,_,port = host.partition(":")
     if local not in ("127.0.0.1","localhost") or one(b"origin")!=scheme+"://"+host:
         return None
-    if not port.isdecimal() or (settings.ENVIRONMENT!="test" and port not in ("4174","5174","8011")):
+    allowed = ("8012",) if settings.ENVIRONMENT == "demo" else ("4174", "5174", "8011")
+    if not port.isdecimal() or (settings.ENVIRONMENT != "test" and port not in allowed):
         return None
     return parse_cookie(one(b"cookie")).get(settings.SESSION_COOKIE_NAME)
 
@@ -71,7 +72,7 @@ def permitted(live, job_id, period):
             raise Denied("permission_changed")
     else:
         case=case.filter(period=period)
-    job=Job.objects.filter(pk=job_id,owner_type__in=(ROOT,CHILD),engagement_id__in=case).first()
+    job=Job.objects.filter(pk=job_id,owner_type__in=(*ROOTS,CHILD,"evidence.read"),engagement_id__in=case).first()
     if not job:
         raise Denied("permission_changed")
     return job

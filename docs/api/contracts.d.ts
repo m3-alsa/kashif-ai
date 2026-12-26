@@ -3,7 +3,8 @@ export type Issue = { "code": string, "path": string, "row_id"?: string, "messag
 export type Problem = { "code": "invalid" | "bad_credentials" | "sign_in_required" | "csrf_failed" | "forbidden" | "not_found" | "version_conflict" | "key_conflict" | "pending" | "invalid_transition" | "stale_preview" | "invalid_cursor" | "file_unavailable" | "too_large" | "unsupported_format" | "rate_limited" | "unavailable" | "internal_error", "message": string, "correlation_id": string, "issues": Array<Issue>, "current_version"?: number }
 export type RoleInfo = { "id": string, "display_name": string, "role": "manager" | "analyst" | "reviewer", "must_change_password": boolean, "version": number }
 export type Session = { "user": RoleInfo, "period_id": string, "expires_at": string }
-export type Account = { "id": string, "login": string, "display_name": string, "role": "manager" | "analyst" | "reviewer", "is_active": boolean, "version": number }
+export type AccountCounts = { "total": number, "manager": number, "analyst": number, "reviewer": number, "active": number, "disabled": number }
+export type Account = { "id": string, "login": string, "display_name": string, "phone": string, "email": string, "digital_address": string, "role": "manager" | "analyst" | "reviewer", "is_active": boolean, "version": number }
 export type Client = { "id": string, "name": string, "reference": string, "active": boolean, "version": number }
 export type Grant = { "id": string, "contract_ref": string, "revision": number, "purpose": "assessment" | "delivery" | "followup" | "risk", "starts_at": string, "ends_at": string, "revoked_at": string | null, "recipient_ref": string | null, "version": number, "grantor"?: string, "scope"?: Array<string> }
 export type Assignment = { "id": string, "account_id": string, "role": "analyst" | "reviewer", "starts_at": string, "ends_at": string | null, "version": number }
@@ -27,6 +28,9 @@ export type Option = { "key": string, "value": string }
 export type Input = { "receipt_id": string, "role": string }
 export type Row = { "row_id": string, "source"?: string, "profile_version_id"?: string, "overrides"?: Array<Option>, "inputs"?: Array<Input> }
 export type Edge = { "consumer": string, "provider": string, "required_output_role": string }
+export type DashboardCounts = { "total": number, "draft": number, "in_progress": number, "completed": number, "other": number }
+export type DashboardTask = { "id": string, "name": string, "number": number, "state": "draft" | "queued" | "running" | "pausing" | "paused" | "waiting" | "cancelling" | "cancelled" | "completed" | "partial" | "failed", "engagement_id": string, "client_name": string, "engagement_name": string, "period_id": string, "created_at": string }
+export type Dashboard = { "items": Array<DashboardTask>, "total": number, "next_cursor": string | null, "counts": DashboardCounts }
 export type TaskInput = { "name": string, "policy": "wait" | "continue_independent" | "stop_remaining", "rows": Array<Row>, "dependencies": Array<Edge> }
 export type RowMap = { "row_id": string, "operation_id": string }
 export type DraftSaved = { "id": string, "version": number, "rows": Array<RowMap>, "issues": Array<Issue> }
@@ -50,46 +54,58 @@ export type Observation = { "id": string, "ordinal": number, "kind": string, "lo
 export type Asset = { "id": string, "kind": string, "display_name": string, "version": number, "criticality": number | null, "last_seen": string | null, "criticality_basis": string | null }
 export type Service = { "id": string, "asset_id": string, "transport": string, "port": number, "endpoint": string, "name": string | null, "product": string | null, "release": string | null, "version": number }
 export type Relation = { "id": string, "from_asset_id": string, "to_asset_id": string, "kind": string, "state": "observed" | "inferred" | "rejected", "sources": Array<string>, "version": number }
-export type Finding = { "id": string, "asset_id": string, "service_id": string | null, "title": string, "severity": "unknown" | "info" | "low" | "medium" | "high" | "critical", "verdict": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "version": number, "priority": number | null, "priority_reason": string }
+export type Finding = { "id": string, "asset_id": string, "asset_name"?: string, "source"?: string, "last_seen"?: string | null, "service_id": string | null, "title": string, "severity": "unknown" | "info" | "low" | "medium" | "high" | "critical", "verdict": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "version": number, "priority": number | null, "priority_reason": string, "asset_importance"?: number | null, "created_at"?: string }
 export type Source = { "field": string, "observation_id": string, "reading_id": string, "receipt_id": string, "input_id": string | null, "job_id": string, "attempt_id": string | null, "locator": string, "attempt_number": number | null, "batch_id": string }
 export type Occurrence = { "id": string, "batch_id": string, "observed_at": string | null, "sources": Array<Source> }
 export type BatchDiff = { "id": string, "scope": "full" | "partial" | "incompatible", "persistent": Array<string>, "added": Array<string>, "absent": Array<string>, "rationale": string }
 export type Dictionary = { "id": string, "revision": number, "state": "draft" | "published" | "retired", "version": number }
 export type Entry = { "id": string, "category": string, "normalized_key": string, "label": string, "definition": string, "alias_of_id": string | null, "version": number }
-export type Proposal = { "id": string, "label": string, "category": string, "description": string, "state": "pending" | "accepted" | "merged" | "rejected", "version": number }
-export type Import = { "id": string, "version": number, "sha256": string, "state": "preview" | "applied" | "cancelled" | "reversed", "total": number, "additions": number, "updates": number, "duplicates": number, "rejected": number }
-export type ImportRow = { "ordinal": number, "external_key": string, "disposition": "add" | "update" | "duplicate" | "reject", "diff": Array<Difference>, "reason": string | null }
-export type Reference = { "id": string, "source": string, "external_key": string, "revision": number, "action": "publish" | "restore" | "withdraw", "values": Array<Option> }
-export type Cycle = { "id": string, "finding_id": string, "scope_key": string, "state": "open" | "in_progress" | "pending_review" | "closed", "current_due": string, "original_due": string, "period_id": string, "version": number, "number": number, "founding_occurrence_id": string, "policy_id": string | null, "manual_reason": string | null, "owner_assigned": boolean, "reviewer_assigned": boolean }
-export type Proof = { "id": string, "receipt_id": string, "occurrence_id": string | null, "submitted_by_id": string, "outcome": "pending" | "verified" | "insufficient" | "rejected", "reason": string | null, "version": number }
-export type Risk = { "id": string, "starts_at": string, "ends_at": string, "state": "pending" | "accepted" | "rejected" | "revoked", "reason": string, "version": number }
+export type Proposal = { "id": string, "label": string, "category": string, "description": string, "state": "pending" | "accepted" | "merged" | "rejected", "version": number, "reason": string | null, "entry_id": string | null }
+export type Import = { "id": string, "version": number, "filename": string, "source": string, "source_release": string, "created_at": string, "columns": Array<string>, "reversed_count": number | null, "sha256": string, "state": "preview" | "applied" | "cancelled" | "reversed", "total": number, "additions": number, "updates": number, "duplicates": number, "rejected": number }
+export type ImportDiff = { "field": string, "before": string | null, "after": string | null, "locator": string }
+export type ImportRow = { "ordinal": number, "external_key": string | null, "disposition": "add" | "update" | "duplicate" | "reject", "diff": Array<ImportDiff>, "reason": string | null }
+export type ReferenceValue = { "key": string, "value": string }
+export type Reference = { "id": string, "source": string, "external_key": string, "revision": number, "action": "publish" | "restore" | "withdraw", "values": Array<ReferenceValue> }
+export type RiskProof = { "id": string, "number": number, "original_name": string }
+export type RepairSource = { "receipt_id": string, "engagement_id": string, "reference": string, "filename": string, "number": number, "complete": boolean }
+export type ReturnSource = { "occurrence_id": string, "engagement_id": string, "period_id": string, "finding_id": string, "reference": string, "batch": string, "observed_at": string }
+export type Cycle = { "id": string, "repair_sources"?: Array<RepairSource>, "return_sources"?: Array<ReturnSource>, "risk_status"?: "none" | "active" | "scheduled" | "pending", "risk_grants"?: Array<Grant>, "proofs"?: Array<RiskProof>, "title"?: string, "finding_id": string, "scope_key": string, "state": "open" | "in_progress" | "pending_review" | "closed", "current_due": string, "original_due": string, "period_id": string, "version": number, "number": number, "founding_occurrence_id": string, "policy_id": string | null, "manual_reason": string | null, "owner_assigned": boolean, "reviewer_assigned": boolean }
+export type Proof = { "id": string, "comparison"?: string, "source_period"?: string, "filename"?: string, "sha256"?: string, "observed_at"?: string | null, "complete"?: boolean, "receipt_id": string, "occurrence_id": string | null, "submitted_by_id": string, "outcome": "pending" | "verified" | "insufficient" | "rejected", "reason": string | null, "version": number }
+export type Risk = { "id": string, "effective"?: "pending" | "scheduled" | "active" | "expired" | "suspended" | "revoked" | "rejected", "decision_reason"?: string | null, "decided_at"?: string | null, "revoked_at"?: string | null, "revoke_reason"?: string | null, "starts_at": string, "ends_at": string, "state": "pending" | "accepted" | "rejected" | "revoked", "reason": string, "version": number }
 export type Draft = { "id": string, "version": number, "summary": string, "items": Array<string>, "gaps": Array<string> }
-export type Preview = { "preview_id": string, "version": number, "issues": Array<Issue>, "expires_at": string }
+export type FrozenScope = { "id": string, "limits": Array<string>, "exclusions": Array<string>, "authorization": string }
+export type FrozenReceipt = { "id": string, "number": number, "original_name": string, "sha256": string, "size_bytes": number }
+export type FrozenTask = { "id": string, "number": number, "name": string, "state": string, "created_at": string }
+export type FrozenOperation = { "id": string, "task_id": string, "position": number, "source": string | null, "state": string, "reason": string | null, "created_at": string }
+export type FrozenAttempt = { "id": string, "operation_id": string, "number": number, "outcome": string, "started_at": string, "ended_at": string | null }
+export type SubmissionOverview = { "reviewer": string, "receipts": Array<FrozenReceipt>, "tasks": Array<FrozenTask>, "operations": Array<FrozenOperation>, "attempts": Array<FrozenAttempt>, "assets": number, "services": number, "relations": number, "findings": number, "occurrences": number, "scope": FrozenScope }
+export type PreviewFinding = { "id": string, "title": string, "verdict": string, "severity": string }
+export type Preview = { "preview_id": string, "version": number, "issues": Array<Issue>, "expires_at": string, "overview": SubmissionOverview, "selected": Array<PreviewFinding> }
 export type Submission = { "id": string, "number": number, "snapshot_id": string, "sha256": string, "submitted_at": string, "state": "submitted" | "accepted" | "returned" }
 export type FrozenItem = { "item_id": string, "occurrence_id": string, "title": string, "evidence": Array<Source>, "values": Array<Option> }
 export type Note = { "item_id": string, "body": string }
-export type Decision = { "id": string, "accepted": boolean, "report_id": string | null, "reason": string | null, "notes": Array<Note> }
+export type Decision = { "id": string, "accepted": boolean, "report_id": string | null, "reason": string | null, "notes": Array<Note>, "report_reference"?: string | null, "decided_at"?: string }
 export type Suggestion = { "id": string, "state": "queued" | "working" | "succeeded" | "failed" | "cancelled" | "timeout", "model_release": string, "job_id": string, "version": number }
 export type SuggestionItem = { "id": string, "item_id": string, "proposal": string, "choice": "pending" | "kept" | "edited" | "rejected", "version": number }
 export type Report = { "id": string, "reference": string, "version": number, "decision_id": string, "current_id": string | null, "correction_id": string | null, "snapshot_id": string }
 export type Edition = { "id": string, "revision": number, "sha256": string, "issued_at": string, "replaced_at": string | null }
 export type Delivery = { "id": string, "report_version_id": string, "recipient_ref": string, "requested_at": string, "available_at": string, "received_at": string, "sha256": string, "receipt_ref": string }
 export type ComponentImpact = { "id": string, "engagement_id": string, "engagement": string, "task_id": string, "task": string, "task_state": string, "position": number, "revision": number, "release": string, "state": string }
-export type Component = { "id": string, "linked"?: number, "reader_id"?: string, "reader_name"?: string, "source"?: string, "code": string, "kind": string, "active": boolean, "release": string, "readiness": "ready" | "degraded" | "unavailable" | "unknown", "stale": boolean, "measured_at": string | null, "version": number, "contract_version": number }
+export type Component = { "id": string, "waiting"?: number, "wait_seconds"?: number, "diagnostic"?: "ready" | "credentials" | "not_listed" | "offline" | "invalid" | "unknown", "linked"?: number, "reader_id"?: string, "reader_name"?: string, "source"?: string, "code": string, "kind": string, "active": boolean, "release": string, "readiness": "ready" | "degraded" | "unavailable" | "unknown", "stale": boolean, "measured_at": string | null, "version": number, "contract_version": number }
 export type Measurement = { "measured_at": string, "cpu_pct": number | null, "memory_bytes": number | null, "free_bytes": number | null, "readiness": "ready" | "degraded" | "unavailable" | "unknown" }
-export type Audit = { "id": string, "actor_id": string | null, "occurred_at": string, "action": string, "result": "allowed" | "denied" | "failed", "reason_code": string | null }
+export type Audit = { "id": string, "actor_id": string | null, "actor_name": string | null, "account_ref": string | null, "occurred_at": string, "action": string, "result": "allowed" | "denied" | "failed", "reason_code": string | null }
 export type Notice = { "id": string, "kind": string, "alert_id": string | null, "read_at": string | null, "created_at": string, "version": number, "object_ref": string | null }
 export type Alert = { "id": string, "cycle": number, "severity": "info" | "warning" | "critical", "opened_at": string, "acknowledged_at": string | null, "resolved_at": string | null, "version": number }
 export type Backup = { "id": string, "state": "running" | "failed" | "verified" | "cancelled", "job_id": string, "version": number, "bundle_id": string | null }
-export type Bundle = { "id": string, "manifest_digest": string, "verified_at": string | null, "source": "created" | "rediscovered", "version": number, "manifest_ref": string, "cutoff_at": string }
+export type Bundle = { "id": string, "manifest_digest": string, "verified_at": string | null, "source": "created" | "rediscovered", "format_version": number, "version": number, "manifest_ref": string, "cutoff_at": string, "size_bytes": number }
 export type Restore = { "id": string, "state": "running" | "reconciling" | "verified" | "blocked" | "failed", "job_id": string, "version": number, "bundle_id": string, "target_ref": string }
-export type Check = { "id": string, "kind": string, "outcome": "verified" | "blocked" | "conflict", "reason": string | null }
+export type Check = { "id": string, "kind": string, "outcome": "verified" | "blocked" | "conflict", "reason": string | null, "source_ref": string | null, "covered_until": string | null, "reviewer_id": string }
 export type Csrf = { "csrf_token": string }
 export type Credentials = { "login": string, "password": string }
 export type SignedOut = { "signed_out": true }
 export type PasswordChange = { "current": string, "replacement": string }
-export type NewAccount = { "login": string, "display_name": string, "role": "manager" | "analyst" | "reviewer", "temporary_password": string }
-export type AccountChange = { "display_name": string, "is_active": boolean, "reason": string }
+export type NewAccount = { "login": string, "display_name": string, "phone"?: string, "email"?: string, "digital_address"?: string, "role": "manager" | "analyst" | "reviewer", "temporary_password": string }
+export type AccountChange = { "display_name": string, "phone"?: string, "email"?: string, "digital_address"?: string, "is_active": boolean, "reason": string }
 export type NewClient = { "name": string, "reference": string }
 export type EditClient = { "name": string, "active": boolean }
 export type Activation = { "scope_id": string, "dictionary_version_id": string, "analyst_assignment_id": string, "reviewer_assignment_id": string }
@@ -111,7 +127,7 @@ export type EntryInput = { "category": string, "normalized_key": string, "label"
 export type ProposalInput = { "category": string, "label": string, "description": string }
 export type ProposalDecision = { "state": "accepted" | "merged" | "rejected", "entry_id"?: string, "reason": string }
 export type ImportFile = { "source": string, "source_release": string, "file": Blob }
-export type ImportDecision = { "action": "apply" | "cancel" | "reverse", "sha256": string, "reason": string }
+export type ImportDecision = { "action": "apply" | "cancel" | "reverse", "sha256": string, "reason": string, "acknowledge_exclusions"?: boolean, "preserve_newer"?: boolean }
 export type Enrich = { "revision_id": string, "explanation": string }
 export type Deadline = { "severity": "unknown" | "info" | "low" | "medium" | "high" | "critical", "days": number }
 export type Policy = { "rules": Array<Deadline>, "calendar": string, "zone": string, "effective_at": string }
@@ -128,31 +144,39 @@ export type ReturnResult = { "decision_id": string, "new_cycle_id": string | nul
 export type DraftInput = { "summary": string, "items": Array<string>, "gaps": Array<string> }
 export type SubmissionInput = { "preview_id": string }
 export type Review = { "snapshot_id": string, "accepted": boolean, "reason"?: string, "notes"?: Array<Note> }
-export type Editor = { "version": number, "working_text": string | null, "recommendations": Array<Recommendation>, "correction_id": string | null }
+export type Assistant = { "enabled": boolean, "ready": boolean, "model_release": string }
+export type Editor = { "assistant"?: Assistant, "correction_version"?: number, "version": number, "working_text": string | null, "recommendations": Array<Recommendation>, "correction_id": string | null }
 export type Recommendation = { "item_id": string, "body": string, "provenance": "manual" | "assisted", "suggestion_item_id"?: string }
 export type ReportInput = { "working_text": string, "recommendations": Array<Recommendation>, "correction_id"?: string }
-export type ReportPreview = { "preview_digest": string, "template_release": string, "version": number, "sections": Array<string>, "issues": Array<Issue> }
+export type ReportPreview = { "preview_digest": string, "template_release": string, "version": number, "sections": Array<string>, "issues": Array<Issue>, "inventory"?: Array<ReportAsset>, "links"?: Array<ReportLink>, "partial"?: Array<string> }
+export type ReportAsset = { "name": string, "services": Array<string> }
+export type ReportLink = { "source": string, "kind": string, "target": string }
 export type IssueReport = { "template_release": string, "preview_digest": string }
 export type Correction = { "previous_id": string, "reason": string }
-export type CorrectionState = { "id": string, "previous_id": string, "reason": string, "state": "pending" | "applied" | "cancelled", "version": number }
+export type CorrectionState = { "id": string, "previous_id": string, "replacement_id": string | null, "reason": string, "cancellation_reason": string | null, "state": "pending" | "applied" | "cancelled", "version": number }
 export type Replacement = { "previous_id": string, "report_version": number, "preview_digest": string, "template_release": string }
 export type DeliveryPreview = { "report_version_id": string, "sha256": string, "grants": Array<DeliveryGrant> }
 export type DeliveryInput = { "authorization_id": string, "report_version_id": string, "sha256": string, "recipient_ref": string, "requested_at": string, "available_at": string, "received_at": string, "receipt_ref": string }
 export type SuggestInput = { "snapshot_id": string, "items": Array<string> }
-export type Choice = { "choice": "kept" | "edited" | "rejected", "body"?: string }
+export type Choice = { "report_version": number, "choice": "kept" | "edited" | "rejected", "body"?: string }
 export type MonitorOption = { "key": "sample_interval_seconds" | "stale_after_seconds", "value": "15" | "30" | "60" | "120" | "300" | "600" }
-export type Settings = { "active": boolean, "values": Array<MonitorOption>, "reason": "maintenance" | "quality_review" | "monitoring_policy" | "return_to_service" }
+export type Settings = { "model_release"?: string, "active": boolean, "values": Array<MonitorOption>, "reason": "maintenance" | "quality_review" | "monitoring_policy" | "return_to_service" }
 export type Ack = { "cycle": number }
 export type ReadNotice = { "read": true }
 export type ScheduleInput = { "destination_ref": string, "cadence": "daily" | "weekly", "weekday"?: number, "local_time": string, "zone": string, "keep_count": number, "enabled": boolean }
 export type Schedule = { "id": string, "version": number, "settings": ScheduleInput, "next_run_at": string | null }
 export type BackupInput = { "destination_ref": string, "reason": string }
 export type Manifest = { "manifest_ref": string, "manifest_digest": string }
-export type RestoreInput = { "isolated_target_ref": string, "manifest_digest": string, "confirmed": true }
-export type CycleEvent = { "kind": "assignment" | "due" | "risk" | "verification" | "return", "occurred_at": string, "reference_id": string }
-export type Summary = { "rows": number | null, "unique_findings": number | null, "confirmed": number | null, "partial": boolean }
-export type Diagnostics = { "measured_at": string, "pending": number, "stale_leases": number, "unconfirmed": number, "committed_effects": number }
-export type Readiness = { "version": number, "activation_issues": Array<Issue>, "closure_issues": Array<Issue>, "missing_followups": Array<string> }
+export type RestoreInput = { "isolated_target_ref": string, "manifest_digest": string, "confirmed": true, "comparison_id"?: string }
+export type CycleEvent = { "actor_name"?: string, "action"?: string, "previous_due"?: string, "revised_due"?: string, "reason"?: string, "kind": "assignment" | "due" | "risk" | "verification" | "return", "occurred_at": string, "reference_id": string }
+export type TrainingRecord = { "finding_id": string, "line": number, "raw": string, "normalized": string }
+export type TrainingIssue = { "code": string, "locator": string }
+export type TrainingResults = { "items": Array<Finding>, "records": Array<TrainingRecord>, "issues": Array<TrainingIssue>, "state": "partial" | "complete" | "failed" }
+export type ReviewReading = { "id": string, "batch_id": string, "receipt_id": string, "number": number, "state": "complete" | "partial", "count": number }
+export type Summary = { "rows": number | null, "unique_findings": number | null, "confirmed": number | null, "partial": boolean, "review_readings"?: Array<ReviewReading> }
+export type Diagnostics = { "admission"?: "normal" | "limited" | "paused" | "unknown", "host_cpu"?: number | null, "host_memory"?: number | null, "free_bytes"?: number | null, "sampled_at"?: string | null, "wait_seconds"?: number, "measured_at": string, "pending": number, "stale_leases": number, "unconfirmed": number, "committed_effects": number }
+export type FollowupNeed = { "finding_id": string, "confirmed_at": string, "title": string, "severity": string, "version": number, "occurrence_id": string | null, "scope_key": string, "cycle_id": string | null, "owner_assigned": boolean, "reviewer_assigned": boolean }
+export type Readiness = { "required": Array<FollowupNeed>, "version": number, "activation_issues": Array<Issue>, "closure_issues": Array<Issue>, "missing_followups": Array<string> }
 export type Preflight = { "task_id": string, "version": number, "pins": Array<Pin> | null, "issues": Array<Issue>, "policy_effect": string }
 export type Window = { "engagement_id": string, "period_id": string, "operation_id": string, "attempt_id"?: string, "output_id"?: string, "tab": "status" | "timeline" | "outputs" | "findings" }
 export type ReaderHealth = { "active": boolean, "readiness": "ready" | "degraded" | "unavailable" | "unknown", "stale": boolean, "measured_at": string | null, "current_release": string | null }
@@ -160,9 +184,11 @@ export type OptionRule = { "key": string, "kind": "choice" | "boolean" | "intege
 export type InputSpec = { "roles": Array<string>, "required_fields": Array<string>, "max_bytes": number, "options": Array<OptionRule> }
 export type Integrity = { "copy_kind": "original" | "working", "ordinal": number | null, "checked_at": string, "outcome": "verified" | "mismatch" | "missing" | "error", "reason": string | null }
 export type AssetFact = { "asset_id": string, "service_id": string | null, "field": string, "value": string, "observation_id": string, "locator": string }
-export type MatchView = { "id": string, "left_finding_id": string, "right_finding_id": string, "action": "merge" | "separate" | "reject" | "undo", "previous_id": string | null, "rule_release": string, "reason": string }
-export type EnrichmentView = { "id": string, "revision_id": string, "policy_release": string, "explanation": string, "prior_version": number }
-export type SnapshotView = { "submission": Submission, "summary": string, "gaps": Array<string>, "can_accept": boolean, "blockers": Array<Issue> }
+export type MatchSnapshot = { "linked": boolean, "left_version": number, "right_version": number, "left_verdict": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "right_verdict": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "left_sources": Array<string>, "right_sources": Array<string> }
+export type VerdictView = { "id": string, "revision": number, "verdict": "potential" | "confirmed" | "false_positive" | "inconclusive", "previous": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "occurrence_id": string, "sources": Array<string>, "reason": string, "decided_at": string, "actor_id": string }
+export type MatchView = { "decided_at": string, "before": MatchSnapshot, "after": MatchSnapshot, "id": string, "left_finding_id": string, "right_finding_id": string, "action": "merge" | "separate" | "reject" | "undo", "previous_id": string | null, "rule_release": string, "reason": string }
+export type EnrichmentView = { "id": string, "revision_id": string, "policy_release": string, "explanation": string, "prior_version": number, "external_key": string, "revision": number, "priority": number | null, "severity": string, "criticality": number | null, "verdict": string, "reference_severity": string | null, "created_at": string }
+export type SnapshotView = { "submission": Submission, "summary": string, "gaps": Array<string>, "can_accept": boolean, "blockers": Array<Issue>, "overview": SubmissionOverview }
 export type Trace = { "edition_id": string, "action": string, "occurred_at": string, "role": "manager" | "analyst" | "reviewer", "reference_id": string }
 export type CycleAssignment = { "id": string, "role": "owner" | "reviewer", "account_id": string, "starts_at": string, "ends_at": string | null, "permissions": Array<string>, "version": number }
 export type Location = { "id": string, "label": string, "purpose": "backup" | "isolated_restore", "available": boolean }
@@ -180,7 +206,7 @@ export type CatchUp = { "type": "ready", "job_id": string, "through": number }
 export type Refresh = { "type": "invalidate", "topic": "notifications" | "operations" }
 export type Revoked = { "type": "revoked", "code": "session_ended" | "permission_changed" }
 export type ServerFrame = Update | CatchUp | Refresh | Revoked
-export type AccountPage = { "items": Array<Account>, "total": number, "next_cursor": string | null }
+export type AccountPage = { "items": Array<Account>, "total": number, "next_cursor": string | null, "counts": AccountCounts }
 export type ClientPage = { "items": Array<Client>, "total": number, "next_cursor": string | null }
 export type GrantPage = { "items": Array<Grant>, "total": number, "next_cursor": string | null }
 export type EngagementPage = { "items": Array<Engagement>, "total": number, "next_cursor": string | null }
@@ -200,6 +226,7 @@ export type ServicePage = { "items": Array<Service>, "total": number, "next_curs
 export type RelationPage = { "items": Array<Relation>, "total": number, "next_cursor": string | null }
 export type FindingPage = { "items": Array<Finding>, "total": number, "next_cursor": string | null }
 export type OccurrencePage = { "items": Array<Occurrence>, "total": number, "next_cursor": string | null }
+export type VerdictViewPage = { "items": Array<VerdictView>, "total": number, "next_cursor": string | null }
 export type DictionaryPage = { "items": Array<Dictionary>, "total": number, "next_cursor": string | null }
 export type EntryPage = { "items": Array<Entry>, "total": number, "next_cursor": string | null }
 export type ProposalPage = { "items": Array<Proposal>, "total": number, "next_cursor": string | null }
@@ -243,7 +270,7 @@ export interface Operations {
   session: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: Session } }
   logout: { parameters: { "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 200: SignedOut } }
   changePassword: { parameters: { "X-Expected-Version": number, "X-Period-ID": string }, body: PasswordChange, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: SignedOut } }
-  listAccounts: { parameters: { "cursor"?: string, "limit"?: number, "q"?: string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: AccountPage } }
+  listAccounts: { parameters: { "cursor"?: string, "limit"?: number, "q"?: string, "role"?: "manager" | "analyst" | "reviewer", "status"?: "active" | "disabled" }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: AccountPage } }
   createAccount: { parameters: { "Idempotency-Key": string, "X-Period-ID": string }, body: NewAccount, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Account } }
   updateAccount: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: AccountChange, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Account } }
   listClients: { parameters: { "cursor"?: string, "limit"?: number, "q"?: string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ClientPage } }
@@ -266,6 +293,8 @@ export interface Operations {
   preferences: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Layout } }
   saveLayout: { parameters: { "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: LayoutInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Layout } }
   requestStatus: { parameters: { "id": string, "X-Period-ID": string, "action": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Outcome } }
+  trainingResults: { parameters: { "exercise": "normalize" | "deduplicate" | "partial" }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: TrainingResults } }
+  dashboard: { parameters: { "status"?: "all" | "draft" | "in_progress" | "completed" | "other", "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: Dashboard } }
   tasks: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: TaskPage } }
   createTask: { parameters: { "id": string, "Idempotency-Key": string, "X-Period-ID": string }, body: TaskInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: DraftSaved } }
   task: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Task } }
@@ -299,8 +328,9 @@ export interface Operations {
   assets: { parameters: { "id": string, "cursor"?: string, "limit"?: number, "q"?: string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: AssetPage } }
   services: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number, "engagement_id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ServicePage } }
   relations: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: RelationPage } }
-  findings: { parameters: { "id": string, "operation_id"?: string, "attempt_id"?: string, "reading_id"?: string, "cursor"?: string, "limit"?: number, "q"?: string, "severity"?: "unknown" | "info" | "low" | "medium" | "high" | "critical", "verdict"?: "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive" }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: FindingPage } }
+  findings: { parameters: { "id": string, "operation_id"?: string, "attempt_id"?: string, "reading_id"?: string, "batch_id"?: string, "asset_id"?: string, "cursor"?: string, "limit"?: number, "q"?: string, "severity"?: "unknown" | "info" | "low" | "medium" | "high" | "critical", "verdict"?: "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive" }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: FindingPage } }
   occurrences: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number, "engagement_id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: OccurrencePage } }
+  decisions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number, "engagement_id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: VerdictViewPage } }
   decideFinding: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Verdict, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Finding } }
   match: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Match, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Result } }
   matches: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number, "engagement_id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: MatchViewPage } }
@@ -316,7 +346,7 @@ export interface Operations {
   decideProposal: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ProposalDecision, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Proposal } }
   previewImport: { parameters: { "Idempotency-Key": string, "X-Period-ID": string }, body: ImportFile, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Import } }
   imports: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ImportPage } }
-  importRows: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ImportRowPage } }
+  importRows: { parameters: { "id": string, "cursor"?: string, "limit"?: number, "q"?: string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ImportRowPage } }
   applyImport: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ImportDecision, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Import } }
   revisions: { parameters: { "cursor"?: string, "limit"?: number, "q"?: string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ReferencePage } }
   enrich: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Enrich, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Result } }
@@ -336,19 +366,19 @@ export interface Operations {
   submitProof: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ProofInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Proof } }
   verifyProof: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Verification, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Proof } }
   confirmReturn: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Return, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: ReturnResult } }
-  draft: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Draft } }
+  draft: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Draft } }
   saveDraft: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: DraftInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Draft } }
-  preview: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Preview } }
+  preview: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Preview } }
   submitDraft: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: SubmissionInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Submission } }
-  submissions: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SubmissionPage } }
+  submissions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SubmissionPage } }
   snapshotItems: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: FrozenItemPage } }
-  decision: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Decision } }
+  decision: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Decision } }
   review: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Review, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Decision } }
-  reports: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportPage } }
+  reports: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportPage } }
   editor: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Editor } }
   editReport: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ReportInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Editor } }
   issueReport: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: IssueReport, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 202: Accepted } }
-  editions: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: EditionPage } }
+  editions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: EditionPage } }
   reportFile: { parameters: { "id": string, "X-Period-ID": string, "version_id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 200: Blob } }
   requestCorrection: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Correction, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: CorrectionState } }
   corrections: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: CorrectionStatePage } }
@@ -356,15 +386,15 @@ export interface Operations {
   deliveries: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: DeliveryPage } }
   deliver: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: DeliveryInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Delivery } }
   suggest: { parameters: { "id": string, "Idempotency-Key": string, "X-Period-ID": string }, body: SuggestInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 202: SuggestionAccepted } }
-  suggestions: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionPage } }
+  suggestions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionPage } }
   cancelSuggestion: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Reason, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Suggestion } }
-  suggestionItems: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionItemPage } }
+  suggestionItems: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SuggestionItemPage } }
   chooseSuggestion: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Choice, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: SuggestionItem } }
   components: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ComponentPage } }
   componentImpact: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ComponentImpactPage } }
   measurements: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: MeasurementPage } }
   updateComponent: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Settings, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Component } }
-  audit: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: AuditPage } }
+  audit: { parameters: { "cursor"?: string, "limit"?: number, "account_id"?: string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: AuditPage } }
   alerts: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: AlertPage } }
   acknowledge: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Ack, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Alert } }
   notifications: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: NoticePage } }
@@ -380,10 +410,10 @@ export interface Operations {
   restoreStatus: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Restore } }
   checks: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: CheckPage } }
   contract: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: Record<string, unknown> } }
-  reportPreview: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportPreview } }
+  reportPreview: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportPreview } }
   deliveryPreview: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: DeliveryPreview } }
   history: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: CycleEventPage } }
-  summary: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Summary } }
+  summary: { parameters: { "id": string, "operation_id"?: string, "attempt_id"?: string, "reading_id"?: string, "batch_id"?: string, "asset_id"?: string, "q"?: string, "severity"?: "unknown" | "info" | "low" | "medium" | "high" | "critical", "verdict"?: "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive" }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Summary } }
   diagnostics: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: Diagnostics } }
   readiness: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Readiness } }
   preflight: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Preflight } }

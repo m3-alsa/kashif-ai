@@ -1,53 +1,59 @@
+import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useNavigate,useParams,useSearchParams} from "react-router";
-import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck} from "lucide-react";
-import {base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
+import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck,Upload} from "lucide-react";
+import {readerSources,isSource,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
+import {ReaderKit,SampleLink} from "./Kit";
 
-function Cards({readers}:{readers:Reader[]}) {
+function Cards({readers,manager}:{readers:Reader[];manager:boolean}) {
+  const t=useText();
   return <section data-library>
-    <div className="heading"><div><h1>Tool integrations</h1><p>Reading profiles for saved evidence files</p></div>
-      <span className="readOnly"><ShieldCheck/>Reading only</span></div>
-    <div className="readerCards">{(["nmap","nuclei"] as const).map(source=>{
+    <div className="heading"><div><h1>{t("File readers")}</h1><p>{t("Reading profiles for saved evidence files")}</p></div>
+      <span className="readOnly"><ShieldCheck/>{t("Reading only")}</span></div>
+    <ReaderKit manager={manager}/>
+    <div className="readerCards">{readerSources.map(source=>{
       const info=sources[source], rows=readers.filter(r=>r.source===source);
       const Icon=source==="nmap"?FileCode2:FileJson2;
       return <Link key={source} className={"box readerCard "+source} to={base(source)}>
         <div className="rLine"><span className="formatIcon"><Icon/></span><strong>{info.format}</strong></div>
-        <div><h2>{info.name}</h2><h3>{info.title}</h3></div>
-        <p>{info.description}</p>
-        <div className="rLine"><span>{rows.length?rows.filter(r=>r.active).length+" of "+rows.length+" enabled":"No readers registered"}</span>
-          <strong>Open library <ArrowRight/></strong></div>
+        <div><h2>{t(info.name)}</h2><h3>{t(info.title)}</h3></div>
+        <p>{t(info.description)}</p>
+        <div className="rLine"><span>{rows.length?rows.filter(r=>r.active).length+" "+t("of")+" "+rows.length+" "+t("enabled"):t("No readers registered")}</span>
+          <strong>{t("Open library")} <ArrowRight/></strong></div>
       </Link>;
     })}</div>
   </section>;
 }
 
 function Health({reader:r}:{reader:Reader}){
+  const t=useText();
   return <div className="readerHealth">
-    <span><Activity/> {r.active?"Enabled":"Disabled"}</span>
-    <span>Health · {r.health.stale?"Unknown":label(r.health.readiness)}{r.health.stale&&r.health.measured_at?" (last "+r.health.readiness+", stale)":""}</span>
-    <span>{time(r.health.measured_at)}</span>
-    {r.health.current_release&&<span>Release {r.health.current_release}</span>}
+    <span><Activity/> {r.active?t("Enabled"):t("Disabled")}</span>
+    <span>{t("Health ·")} {r.health.stale?t("Unknown"):t(label(r.health.readiness))}{r.health.stale&&r.health.measured_at?t(" (last ")+t(label(r.health.readiness))+t(", stale)"):""}</span>
+    <span>{t(time(r.health.measured_at))}</span>
+    {r.health.current_release&&<span>{t("Release")} {r.health.current_release}</span>}
   </div>;
 }
 
 function Compare({row,other}:{row:Profile;other?:Profile}){
+  const t=useText();
   const value=(p:Profile,key:string)=>p.defaults.find(x=>x.key===key)?.value??"—";
   const access=(p:Profile,key:string)=>p.allowed_changes.includes(key)?"editable":"locked";
   const items:[string,(p:Profile)=>string][]=[
     ["Format",p=>p.format.toUpperCase()],["Contract",p=>String(p.contract_version)],["Release",p=>p.reader_release],
-    ["Max bytes",p=>p.input_spec.max_bytes.toLocaleString("en-GB")],
-    ["Required",p=>p.input_spec.required_fields.join(", ")],["Attachments",p=>p.input_spec.roles.join(", ")],
+    ["Max bytes",p=>formatCount(p.input_spec.max_bytes)],
+    ["Required",p=>p.input_spec.required_fields.join(", ")],["Attachments",p=>p.input_spec.roles.map(role=>t(role)).join(", ")],
   ];
   const keys=new Set([...row.defaults,...(other?.defaults??[])].map(x=>x.key));
-  for(const key of keys)items.push([label(key),p=>label(value(p,key))+" · "+access(p,key)]);
+  for(const key of keys)items.push([label(key),p=>t(label(value(p,key)))+" · "+t(access(p,key))]);
   return <section className={"rCompare"+(other?" paired":"")}>
-    <div><strong>Setting</strong>{other&&<strong>Before · {other.revision}</strong>}<strong>{other?"After":"Revision"} · {row.revision}</strong></div>
+    <div><strong>{t("Setting")}</strong>{other&&<strong>{t("Before ·")} {other.revision}</strong>}<strong>{other?t("After"):t("Revision")} · {row.revision}</strong></div>
     {items.map(([title,read])=>{
       const changed=other&&read(row)!==read(other);
       return <div key={title} className={changed?"changed":""}>
-        <strong>{title}{changed&&<small>Changed</small>}</strong>
+        <strong>{t(title)}{changed&&<small>{t("Changed")}</small>}</strong>
         {other&&<span>{read(other)}</span>}<span>{read(row)}</span>
       </div>;
     })}
@@ -56,6 +62,7 @@ function Compare({row,other}:{row:Profile;other?:Profile}){
 
 function Review({source,reader,row,versions,manage,ask}:{source:Source;reader:Reader;row:Profile;versions:Profile[];
   manage:boolean;ask:(a:DialogAction)=>void}){
+  const t=useText();
   const draft=row.state==="draft", published=row.state==="published";
   const alternatives=versions.filter(v=>v.id!==row.id&&v.state!=="draft");
   const [against,compare]=useState(alternatives.find(v=>v.state==="published")?.id??"");
@@ -63,33 +70,34 @@ function Review({source,reader,row,versions,manage,ask}:{source:Source;reader:Re
   const ok=compatible(source,row);
   return <article className="box revisionReview" data-profile-state={row.state}>
     <div className="rLine">
-      <h2>Revision {row.revision} <span className={"rBadge "+row.state}>{label(row.state)}</span></h2>
-      {manage&&draft&&<Link className="button" data-edit-profile to={link(source,reader.id,row.id,"edit")}>Edit draft</Link>}
+      <h2>{t("Revision")} {row.revision} <span className={"rBadge "+row.state}>{t(label(row.state))}</span></h2>
+      {manage&&draft&&<Link className="button" data-edit-profile to={link(source,reader.id,row.id,"edit")}>{t("Edit draft")}</Link>}
       {manage&&(published||row.state==="retired")&&!versions.some(v=>v.state==="draft")&&
-        <Link className="button" data-derive to={link(source,reader.id,row.id,"derive")}><Copy/>Derive draft</Link>}
+        <Link className="button" data-derive to={link(source,reader.id,row.id,"derive")}><Copy/>{t("Derive draft")}</Link>}
     </div>
-    {row.published_at&&<p>Published {time(row.published_at)}{row.reason&&manage?" · "+row.reason:""}</p>}
-    {manage&&alternatives.length>0&&<label className="rLine">Compare with
-      <select value={against} onChange={e=>compare(e.target.value)}><option value="">No comparison</option>
-        {alternatives.map(v=><option key={v.id} value={v.id}>Revision {v.revision} · {v.state}</option>)}</select></label>}
+    {row.published_at&&<p>{t("Published")} {time(row.published_at)}{row.reason&&manage?" · "+row.reason:""}</p>}
+    {manage&&alternatives.length>0&&<label className="rLine">{t("Compare with")}
+      <select value={against} onChange={e=>compare(e.target.value)}><option value="">{t("No comparison")}</option>
+        {alternatives.map(v=><option key={v.id} value={v.id}>{t("Revision")} {v.revision} · {t(label(v.state))}</option>)}</select></label>}
     <Compare row={row} other={other}/>
     {manage&&draft&&<>
       <Sample source={source} value={row}/>
-      <p>{ok?"Settings match the local contract.":"Incompatible settings. Review the draft."} Publishing keeps existing references on their original revisions.</p>
+      <p>{ok?t("Settings match the local contract."):t("Incompatible settings. Review the draft.")} {t("Publishing keeps existing references on their original revisions.")}</p>
     </>}
     {manage&&<div className="actions">
-      {draft&&<button data-transition="published" disabled={!ok} className="primary" onClick={()=>ask("published")}>Publish revision</button>}
-      {published&&<button data-transition="retired" onClick={()=>ask("retired")}>Retire revision</button>}
-      {(published||row.state==="retired")&&<button data-transition="revoked" className="danger" onClick={()=>ask("revoked")}>Revoke trust</button>}
+      {draft&&<button data-transition="published" disabled={!ok} className="primary" onClick={()=>ask("published")}>{t("Publish revision")}</button>}
+      {published&&<button data-transition="retired" onClick={()=>ask("retired")}>{t("Retire revision")}</button>}
+      {(published||row.state==="retired")&&<button data-transition="revoked" className="danger" onClick={()=>ask("revoked")}>{t("Revoke trust")}</button>}
     </div>}
   </article>;
 }
 
 export function ReadingLibrary({session}:{session:Session}){
+  const t=useText();
   const {source:route}=useParams();
-  const source=route==="nmap"||route==="nuclei"?route:undefined;
+  const source=isSource(route)?route:undefined;
   const [params]=useSearchParams();
-  const {key}=useLocation();
+  const {key,state}=useLocation();
   const navigate=useNavigate();
   const readerId=params.get("reader"),id=params.get("revision"),view=params.get("view");
   // Never mount a form from a previous location while the requested revision loads.
@@ -111,61 +119,74 @@ export function ReadingLibrary({session}:{session:Session}){
     return ()=>{stale=true;};
   },[source,readerId,id,key,reload,access]);
 
-  if(failed)return <div className="box"><p role="alert">Revision unavailable or changed. Reload the library.</p>
-    <Link to="/integrations">Tool integrations</Link></div>;
-  if(!data)return <p role="status">Loading reading profiles…</p>;
-  if(!source)return <section className="readerUI"><Cards readers={data.readers}/></section>;
+  if(failed)return <div className="box"><p role="alert">{t("Revision unavailable or changed. Reload the library.")}</p>
+    <Link to="/integrations">{t("File readers")}</Link></div>;
+  if(!data)return <p role="status">{t("Loading reading profiles…")}</p>;
+  if(!source)return <section className="readerUI"><Cards readers={data.readers} manager={manager}/></section>;
   const info=sources[source],{reader,selected,versions}=data;
   const editor=manager&&reader&&((view==="new"&&!versions.some(v=>v.state==="draft"))||
     (view==="derive"&&selected&&["published","retired"].includes(selected.state))||
     (view==="edit"&&selected?.state==="draft"));
   const matches=(text:string)=>text.toLowerCase().includes(query.toLowerCase().trim());
+  const draft=versions.find(v=>v.state==="draft");
   const all=data.readers.filter(r=>r.source===source);
   function saved(ref:string){
     set(undefined);ask(undefined);filter("");
-    if(action==="register")open(link(source!,ref));
+    if(action==="register")open(link(source!,ref,undefined,"new"));
     else if(action==="toggle")refresh(v=>v+1);
     else if(reader)open(link(source!,reader.id,ref));
   }
   return <section className={"readerUI "+source}>
-    <Link className="rBack" to="/integrations"><ChevronLeft/>Tool integrations</Link>
+    <Link className="rBack" to="/integrations"><ChevronLeft/>{t("File readers")}</Link>
     <div className="heading">
-      <div><h1>{info.name} · {info.title}</h1><p>{info.format} files · Reading only</p></div>
+      <div><h1>{t(info.name)} · {t(info.title)}</h1><p>{t((manager?"Configure how analysts read ":"Reading settings for ")+info.format+" results")}</p></div>
       {!editor&&<div className="actions">
-        <button aria-label="Refresh library" onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
-        {manager&&<button data-register onClick={()=>ask("register")}><Plus/>Register reader</button>}
+        <button aria-label={t("Refresh library")} onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
+        {manager&&<button data-register onClick={()=>ask("register")}><Plus/>{t("Register reader")}</button>}
       </div>}
     </div>
     <div className="rGrid">
       <aside className="box rList">
-        <h2><LibraryBig/>Readers</h2>
-        <input type="search" aria-label="Search readers and revisions" placeholder="Name, code or revision" value={query} onChange={e=>filter(e.target.value)}/>
+        <h2><LibraryBig/>{t("Readers")}</h2>
+        <input type="search" aria-label={t("Search readers and revisions")} placeholder={t("Name, code or revision")} value={query} onChange={e=>filter(e.target.value)}/>
         {all.filter(r=>matches(r.name+" "+r.code)).map(r=>
           <Link key={r.id} to={link(source,r.id)} aria-current={r.id===reader?.id?"page":undefined}>
-            <strong><bdi>{r.name}</bdi></strong><small>{r.code} · {r.active?"Enabled":"Disabled"}</small>
+            <strong><bdi>{r.name}</bdi></strong><small>{r.code&&<><bdi>{r.code}</bdi> · </>}{r.active?t("Enabled"):t("Disabled")}</small>
           </Link>)}
-        {reader&&<><h2><History/>Revisions</h2>
-          {versions.filter(v=>matches("revision "+v.revision+" "+v.state+" "+v.reader_release+" "+reader.name+" "+reader.code)).map(v=>
+        {reader&&<><h2><History/>{t("Revisions")}</h2>
+          {versions.filter(v=>matches(t("Revision")+" "+v.revision+" "+t(label(v.state))+" revision "+v.revision+" "+v.state+" "+v.reader_release+" "+reader.name+" "+reader.code)).map(v=>
             <Link key={v.id} data-revision to={link(source,reader.id,v.id)} aria-current={v.id===selected?.id&&!editor?"page":undefined}>
-              <strong>Revision {v.revision}</strong><span className={"rBadge "+v.state}>{label(v.state)}</span>
+              <strong>{t("Revision")} {v.revision}</strong><span className={"rBadge "+v.state}>{t(label(v.state))}</span>
             </Link>)}</>}
       </aside>
       <div className="rBody">
-        {!reader?<section className="box"><h2>No readers yet</h2><p>{manager?"Register a reader to create a definition for saved "+info.format+" files.":"No reader is available for this format."}</p></section>:<>
-          <section className="box">
+        {!reader?<section className="box"><h2>{t("No readers yet")}</h2><p>{manager?t("Register a reader first. Then import a Kashif ")+source+t(".json profile (up to 64 KiB) or use the built-in settings."):t("No reader is available for this format.")}</p></section>:<>
+          <section className="box rOverview">
             <div className="rLine"><h2><bdi>{reader.name}</bdi></h2>
               {manager&&!editor&&<div className="actions">
-                <button onClick={()=>ask("toggle")}>{reader.active?"Disable":"Enable"}</button>
-                {!versions.some(v=>v.state==="draft")&&<Link className="button primary" data-new-profile to={link(source,reader.id,undefined,"new")}><Plus/>New draft</Link>}
+                <button onClick={()=>ask("toggle")}>{reader.active?t("Disable"):t("Enable")}</button>
+                {!draft&&<Link className="button primary" data-new-profile to={link(source,reader.id,undefined,"new")}><Plus/>{t("New draft")}</Link>}
               </div>}
             </div>
             <Health reader={reader}/>
-            {manager&&<Link to={"/components?reader="+reader.id}><Activity/> Component settings and history</Link>}
+            {!editor&&(manager?<div className="kitTools profileEntry">
+              <div><strong>{t("Reader settings ·")} {source}{t(".json · up to 64 KiB")}</strong>
+                <small>{t("Use the Kashif template below.")} {source==="csv"?t("CSV reports"):source==="nmap"?t("Zenmap profiles and XML reports"):t("Nuclei YAML templates and JSONL reports")} {t("are not accepted here.")}</small></div>
+              <Link className="button primary" data-import-profile state={{focusImport:true}}
+                to={link(source,reader.id,draft?.id,draft?"edit":"new")}><Upload/>{t("Import profile JSON")}</Link>
+              <SampleLink source={source} profile/>
+              <small>{draft?t("Opens draft ")+draft.revision:t("Opens a new draft")}{t(". Review settings before saving and publishing.")}</small>
+            </div>:<div className="kitTools profileEntry">
+              {session.user.role==="analyst"&&<Link className="button primary" data-upload-guide to="/engagements">
+                <Upload/>{t("Choose engagement to upload results")}</Link>}
+              <SampleLink source={source}/>
+              {session.user.role==="analyst"&&<small>{t("To upload results, open your engagement and choose Evidence → Upload results.")}</small>}</div>)}
+            {manager&&<Link to={"/components?reader="+reader.id}><Activity/> {t("Component settings and history")}</Link>}
           </section>
-          {editor?<Editor key={key} source={source} reader={reader} period={session.period_id} original={view==="new"?undefined:selected}
+          {editor?<Editor focusImport={state?.focusImport===true} key={key} source={source} reader={reader} period={session.period_id} original={view==="new"?undefined:selected}
             saved={saved} cancel={()=>navigate(link(source,reader.id,id??undefined))}/>:
             selected?<Review key={selected.id} source={source} reader={reader} row={selected} versions={versions} manage={manager} ask={ask}/>:
-            <section className="box"><h2>No available revision</h2><p>{manager?"Save a draft before reviewing it for publication.":"Only published revisions of enabled readers are available."}</p></section>}
+            <section className="box"><h2>{t("No available revision")}</h2><p>{manager?t("Save a draft before reviewing it for publication."):t("Only published revisions of enabled readers are available.")}</p></section>}
         </>}
       </div>
     </div>

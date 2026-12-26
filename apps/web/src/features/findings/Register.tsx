@@ -1,0 +1,247 @@
+import {WorkspacePanel} from "../shell/WorkspacePanel";
+import {useText} from "../../locale";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {Link,useSearchParams} from "react-router";
+import {ArrowDown,ArrowUp,ArrowUpDown,Bookmark,CircleAlert,CircleCheck,CircleX,Columns3,Download,
+  Filter,Info,Orbit,Radar,Search,TriangleAlert,X} from "lucide-react";
+import type {Engagement,Finding,Summary} from "../../../../../docs/api/contracts";
+import {Metric,RecordHeading} from "../shell/RecordControls";
+import {destination,filters,levels,reset,short,type Change} from "./data";
+import {Pager,pageSize,usePosition,type Positions,type Position} from "./navigation";
+import "./register.css";
+
+const icons={critical:CircleX,high:TriangleAlert,medium:CircleAlert,low:CircleCheck,info:Info,unknown:CircleAlert};
+const titles={title:"Finding",severity:"Severity",asset_name:"Asset",source:"Source",verdict:"Status",last_seen:"Last seen"};
+type Column=keyof typeof titles;
+const focusModes={
+  pending:"Pending",
+  urgent:"P1 & P2",
+  "needs-priority":"Confirmed without priority",
+  "needs-review":"High or critical · awaiting verdict",
+};
+function inFocus(row:Finding,mode:string){
+  switch(mode){
+    case "pending":return row.verdict==="pending";
+    case "urgent":return row.priority===1||row.priority===2;
+    case "needs-priority":return row.verdict==="confirmed"&&row.priority==null;
+    case "needs-review":return ["high","critical"].includes(row.severity)&&row.verdict==="pending";
+    default:return true;
+  }
+}
+
+const columns=Object.keys(titles) as Column[];
+const formatSource=(source?:string)=>source==="nuclei"?"Nuclei":source==="nmap"?"Nmap":source||"—";
+const formatter=(language:string)=>new Intl.DateTimeFormat(language,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"UTC"});
+
+/** Quote every cell, including embedded quotes, and neutralise spreadsheet formulas. */
+function download(rows:Finding[],shown:Column[],training:boolean){
+  const cell=(value:string)=>'"'+(/^[\s\uFEFF]*[=+@-]/.test(value)?"'":"")+value.replaceAll('"','""')+'"';
+  const records=[["ID","Priority",...shown.map(c=>titles[c])],...rows.map(row=>[row.id,row.priority?"P"+row.priority:"",...shown.map(c=>row[c]??"")])];
+  const blob=new Blob(["\uFEFF"+records.map(row=>row.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(blob);
+  link.download=(training?"training-":"")+"findings.csv";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+
+/** Count last sightings per UTC day, not a fabricated severity history. */
+function Trend({days,level}:{days:number[];level:string}){
+  const max=Math.max(...days);
+  if(!max)return null;
+  const points=days.map((n,i)=>[i*10,31-26*n/max]);
+  const line=points.slice(1).reduce((d,[x,y],i)=>d+" C"+(x-5)+" "+points[i][1]+" "+(x-5)+" "+y+" "+x+" "+y,"M"+points[0].join(" "));
+  const id="trend-"+level;
+  return <svg className="rgTrend" viewBox="0 0 110 38" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
+      <stop stopColor="currentColor" stopOpacity=".3"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
+    </linearGradient></defs>
+    <path d={line+" L110 38 H0 Z"} fill={"url(#"+id+")"}/>
+    <path d={line} stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" fill="none"/>
+  </svg>;
+}
+
+type Props={evidence?:string;analyst?:boolean;workspace?:Engagement;rows:Finding[];counts?:Summary;ready:boolean;failed?:boolean;change:Change;positions:Positions;
+  tools:ReactNode;status:ReactNode;training?:boolean;detail:(row:Finding,saved?:Position)=>ReactNode};
+export function Register({evidence,analyst,workspace,rows,counts,ready,failed,change,positions,tools,status,training=false,detail}:Props){
+  const t=useText();
+  const [query]=useSearchParams();
+  const date=useMemo(()=>formatter(document.documentElement.lang==="ar"?"ar":"en-GB"),[t]);
+  const term=query.get("q")??"",level=query.get("severity"),verdict=query.get("verdict");
+  const [text,search]=useState(term),[menu,open]=useState(""),[hidden,hide]=useState<Column[]>(()=>columns.filter(c=>positions.hidden.has(c)));
+  const [pins,pin]=useState(positions.pins);
+  function setColumns(next:Column[]){
+    positions.hidden=new Set(next);
+    hide(next);
+  }
+  const input=useRef<HTMLInputElement>(null);
+  const selected=query.get("finding"),bookmarked=query.get("pinned")==="1";
+  const {split,remember,saved}=usePosition(positions,ready,selected);
+  const sort=columns.find(k=>k===query.get("sort"));
+  const descending=query.get("dir")==="desc";
+  useEffect(()=>{search(term);open("");},[query,term]);
+  useEffect(()=>{
+    function shortcut(event:KeyboardEvent){
+      if(event.key==="Escape")open("");
+      if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&
+          !(event.target as Element)?.closest?.("input,select,textarea,[contenteditable]")){
+        event.preventDefault();input.current?.focus();
+      }
+    }
+    window.addEventListener("keydown",shortcut);
+    return ()=>window.removeEventListener("keydown",shortcut);
+  },[]);
+  // Focus is a client-side view. Never send unsupported scope parameters to the API.
+  const focus=query.get("focus")??"";
+  // Quick links replace one another but keep the server filters and selected severity.
+  const quick=useMemo(()=>{
+    let saved=0,pending=0;
+    for(const row of rows){
+      if(level&&row.severity!==level)continue;
+      if(pins.has(row.id))saved++;
+      if(inFocus(row,"pending"))pending++;
+    }
+    return {saved,pending};
+  },[rows,level,pins]);
+  const scoped=useMemo(()=>rows.filter(row=>inFocus(row,focus)&&(!bookmarked||pins.has(row.id))),[rows,focus,bookmarked,pins]);
+  const filtered=useMemo(()=>{
+    const list=scoped.filter(r=>!level||r.severity===level);
+    if(sort)list.sort((a,b)=>{
+      if(!a[sort]||!b[sort])return Number(!a[sort])-Number(!b[sort]);
+      const result=sort==="severity"?levels.indexOf(a.severity)-levels.indexOf(b.severity):
+        sort==="last_seen"?Date.parse(a.last_seen!)-Date.parse(b.last_seen!):a[sort]!.localeCompare(b[sort]!);
+      return descending?-result:result;
+    });
+    return list;
+  },[scoped,level,sort,descending]);
+  const stats=useMemo(()=>{
+    const day=(row:Finding)=>Math.floor(Date.parse(row.last_seen??"")/86400000);
+    const last=scoped.reduce((n,row)=>Math.max(n,day(row)||0),0);
+    return levels.map(key=>{
+      const items=scoped.filter(row=>row.severity===key);
+      const series=Array<number>(12).fill(0);
+      items.forEach(row=>{const i=11-last+day(row);if(i>=0&&i<12)series[i]++;});
+      return {key,items,series,last};
+    }).filter(({key,items})=>key!=="unknown"||items.length||key===level);
+  },[scoped,level]);
+  const index=selected?filtered.findIndex(item=>item.id===selected):-1;
+  const requested=Number(query.get("page"));
+  const last=Math.ceil(filtered.length/pageSize);
+  const page=index>=0?Math.floor(index/pageSize)+1:
+    Number.isSafeInteger(requested)&&requested>0?Math.min(requested,last||1):1;
+  const visible=filtered.slice((page-1)*pageSize,page*pageSize);
+  const target=selected?filtered[index]:undefined;
+  const expanded=!!target||!!selected;
+  const shown=columns.filter(c=>!hidden.includes(c));
+  const compact=expanded?shown.filter(c=>c==="title"||c==="severity"||c==="verdict"):shown;
+  const active=filters.filter(k=>query.has(k));
+  function apply(values:Record<string,string>){change({...reset,...values});}
+  function badge(row:Finding,c:Column){
+    switch(c){
+      case "title":return <Link data-finding={row.id} preventScrollReset
+        to={destination(query,{...reset,page:String(page),finding:row.id})}>
+        <bdi>{row.title}</bdi><small>{row.priority?"P"+row.priority+" · ":""}F-{short(row.id)}</small></Link>;
+      case "severity":return <span className="rgLevel" data-level={row.severity}><i/>{t(row.severity)}</span>;
+      case "asset_name":return <><bdi>{row.asset_name||short(row.asset_id)}</bdi>
+        {!training&&row.asset_name&&<small>{short(row.asset_id)}</small>}</>;
+      case "source":return <span className="rgSource" data-reader={row.source}>
+        {row.source==="nuclei"?<Orbit/>:row.source==="nmap"?<Radar/>:null}{formatSource(row.source)}</span>;
+      case "verdict":return <span className="rgStatus" data-state={row.verdict}>{t(row.verdict.replaceAll("_"," "))}</span>;
+      case "last_seen":return row.last_seen?<time title={row.last_seen}>{date.format(new Date(row.last_seen))}</time>:"—";
+    }
+  }
+  return <div className="rg">
+    {workspace&&!training&&<WorkspacePanel job={workspace}>
+      <Link data-quick="bookmarked" aria-current={(bookmarked)||undefined} to={destination(query,{...reset,pinned:bookmarked?"":"1",focus:""})}>
+        <Bookmark/><span>{t("Bookmarked")}</span><small>{ready?quick.saved:"—"}</small>
+      </Link>
+      <Link data-quick="pending" aria-current={(focus==="pending")||undefined} to={destination(query,{...reset,pinned:"",focus:focus==="pending"?"":"pending"})}>
+        <CircleAlert/><span>{t("Pending")}</span><small>{ready?quick.pending:"—"}</small>
+      </Link>
+    </WorkspacePanel>}
+    <RecordHeading title={t(training?"Training findings":"Findings")} count={ready?filtered.length:undefined}>
+      {tools}
+      <button disabled={!filtered.length} className="rgDownload" onClick={()=>download(filtered,shown,training)}><Download/>{t("Export CSV")}</button>
+    </RecordHeading>
+    <div className="rgStats" style={{gridTemplateColumns:"repeat("+stats.length+",1fr)"}}>
+      {stats.map(({key,items,series,last})=><Metric key={key} tone={key} level={key} icon={icons[key]} label={t(key)}
+        value={ready?items.length:"—"} selected={key===level}
+        title={last?t("Last sightings per UTC day · 12 days ending")+" "+new Date(last*86400000).toISOString().slice(0,10):t("No observed dates")}
+        onClick={()=>apply({severity:level===key?"":key})}>
+        <Trend days={series} level={key}/></Metric>)}
+    </div>
+    <div className="frSplit" data-expanded={expanded} ref={split} onClickCapture={remember}>
+      <section className="frList">
+        <div className="rgTools">
+          <form className="toolbar" onSubmit={e=>{e.preventDefault();apply({q:text.trim()});}}>
+            <Search/><input ref={input} aria-label={t("Search findings")} placeholder={t("Search findings…")} type="search"
+              maxLength={120} value={text} onChange={e=>search(e.target.value)}/><button aria-label={t("Search")} title={t("Press / to focus")}>/</button>
+          </form>
+          {!training&&<select data-risk-focus="" aria-label={t("Risk focus")} value={focus} onChange={e=>apply({focus:e.target.value})}>
+            <option value="">{t("All priorities")}</option>
+            {Object.entries(focusModes).map(([value,name])=><option key={value} value={value}>{t(name)}</option>)}
+          </select>}
+          <button aria-label={t("Bookmarked findings")} title={t("Bookmarks in this view")} aria-pressed={bookmarked}
+            onClick={()=>apply({pinned:bookmarked?"":"1"})}><Bookmark/>{ready?focus?filtered.filter(row=>pins.has(row.id)).length:quick.saved:"—"}</button>
+          {(active.length>0||bookmarked||focus)&&<button aria-label={t("Clear filters")} onClick={()=>apply({pinned:"",focus:"",...Object.fromEntries(filters.map(k=>[k,""]))})}><X/></button>}
+          <button aria-expanded={menu==="filters"} onClick={()=>open(menu==="filters"?"":"filters")}><Filter/>{t("Filters")}{active.length?" · "+active.length:""}</button>
+          <button aria-expanded={menu==="columns"} onClick={()=>open(menu==="columns"?"":"columns")}><Columns3/>{t("Columns")}</button>
+        </div>
+        {menu==="filters"&&<div className="rgOptions">
+          <select aria-label={t("Verdict")} value={verdict??""} onChange={e=>apply({verdict:e.target.value})}>
+            <option value="">{t("All verdicts")}</option>
+            {["pending","potential","confirmed","false_positive","inconclusive"].map(v=><option key={v} value={v}>{t(v.replaceAll("_"," "))}</option>)}
+          </select>
+          <select aria-label={t("Severity")} value={level??""} onChange={e=>apply({severity:e.target.value})}>
+            <option value="">{t("All severities")}</option>{levels.map(v=><option key={v} value={v}>{t(v)}</option>)}
+          </select>
+          {filters.slice(3).map(key=>query.has(key)&&<button key={key} onClick={()=>apply({[key]:""})}>{key.replace("_id","")} {short(query.get(key)!)} <X/></button>)}
+        </div>}
+        {menu==="columns"&&<div className="rgOptions">{columns.slice(1).map(c=>
+          <label key={c}><input type="checkbox" checked={shown.includes(c)}
+            onChange={()=>setColumns(shown.includes(c)?[...hidden,c]:hidden.filter(k=>k!==c))}/>{t(titles[c])}</label>)}
+          <button onClick={()=>setColumns([])}>{t("Reset")}</button></div>}
+        {failed?<p role="alert">{t("Could not load findings. Refresh to retry.")}</p>:!ready?<p role="status">{t("Loading findings…")}</p>:
+          !filtered.length?<div className="frEmpty"><h2>{active.length||bookmarked||focus?t("No matching findings"):t("No findings yet")}</h2>
+          {!training&&evidence&&!active.length&&!bookmarked&&!focus?<div className="findingGuide">
+            {analyst&&counts?.review_readings?.length?<div className="reviewQueue">
+              <strong>{t("Latest Nuclei readings awaiting review")}</strong>
+              <small>{t("Compare before approval. Observation counts may differ from finding counts.")}</small>
+              {counts.review_readings.map(r=><Link key={r.id} data-reading-review="" to={evidence+"&"+new URLSearchParams({
+                batch:r.batch_id,receipt:r.receipt_id,reading:r.id
+              })}>
+                <span>{t("Receipt")} <bdi>#{r.number}</bdi></span>
+                <span>{t(r.state==="partial"?"Partial reading":"Complete reading")}</span>
+                <span>{r.count} {t("observations")}</span>
+                <strong>{t("Review reading")}</strong>
+              </Link>)}
+            </div>:<p>{analyst?t("Reading a file does not publish findings. Nmap updates assets and services. For Nuclei, open the reading, compare it with the current one and apply it after review."):
+              t("No findings have been applied. Ask the assigned analyst to review the Nuclei readings.")}</p>}
+            <Link data-review-evidence to={evidence}>{t("Review evidence")}</Link>
+          </div>:<p>{counts?.rows===null?t("No applied reading in this scope. Totals are unknown."):t("Try another filter or check the available evidence.")}</p>}</div>:
+          <div className="frScroll"><table aria-label={t("Findings")}><thead><tr>{compact.map(c=>{
+            const Arrow=sort===c?descending?ArrowDown:ArrowUp:ArrowUpDown;
+            return <th key={c} data-col={c} aria-sort={sort===c?descending?"descending":"ascending":"none"}>
+              <button onClick={()=>apply({sort:c,dir:sort===c?!descending?"desc":"asc":c==="last_seen"?"desc":"asc"})}>
+                {t(titles[c])}<Arrow/></button></th>;
+          })}<th aria-label={t("Bookmark")}/></tr></thead>
+          <tbody>{visible.map(row=><tr key={row.id} aria-selected={row.id===target?.id}>
+            {compact.map(c=><td key={c}>{badge(row,c)}</td>)}
+            <td><button disabled={bookmarked&&row.id===selected} aria-label={t("Bookmark")+" "+row.title} aria-pressed={pins.has(row.id)} onClick={()=>{
+              const next=new Set(pins);
+              if(!next.delete(row.id))next.add(row.id);
+              positions.pins=next;
+              pin(next);
+            }}><Bookmark/></button></td>
+          </tr>)}</tbody></table></div>}
+        <Pager page={page} total={filtered.length}/>
+      </section>
+      {expanded&&<aside className="frDetail">
+        <button className="rgClose" aria-label={t("Close finding")} onClick={()=>change({finding:"",occurrence:"",observation:"",field:""})}><X/>{t("All findings")}</button>
+        {target?detail(target,saved):<p>{t("Selection unavailable. Choose a visible finding.")}</p>}
+      </aside>}
+    </div>
+    <footer className="frTotals" aria-live="polite">{(focus||bookmarked)&&<strong>{t("Before quick filters")}</strong>}<span><b>{counts?.rows??"—"}</b> {t("records")}</span>
+      <span>{counts?.unique_findings??"—"} {t("unique")}</span><span>{counts?.confirmed??"—"} {t("confirmed")}</span>{status}</footer>
+  </div>;
+}

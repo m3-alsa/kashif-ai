@@ -18,14 +18,28 @@ class PasswordChange(serializers.Serializer):
     replacement = serializers.CharField(max_length=512, trim_whitespace=False, write_only=True)
 
 
-class NewAccount(serializers.Serializer):
+class Contacts(serializers.Serializer):
+    """Omitted fields stay unchanged on edit. An empty string explicitly clears the field."""
+    phone = serializers.RegexField(r"\A\+?[0-9][0-9 ().-]*[0-9]\Z", max_length=32,
+                                   required=False, allow_blank=True)
+    email = serializers.EmailField(max_length=254, required=False, allow_blank=True)
+    digital_address = serializers.RegexField(r"\A[^\x00-\x1f\x7f]+\Z", max_length=180,
+                                             required=False, allow_blank=True)
+
+    def validate_phone(self, value):
+        if value and not 7 <= sum(c.isdigit() for c in value) <= 15:
+            raise serializers.ValidationError("Expected 7 to 15 digits.")
+        return value
+
+
+class NewAccount(Contacts):
     login = serializers.CharField(max_length=150)
     display_name = serializers.CharField(max_length=180)
     role = serializers.ChoiceField(choices=Account.Role.choices)
     temporary_password = serializers.CharField(max_length=512, trim_whitespace=False, write_only=True)
 
 
-class AccountChange(serializers.Serializer):
+class AccountChange(Contacts):
     display_name = serializers.CharField(max_length=180)
     is_active = serializers.BooleanField()
     reason = serializers.CharField(max_length=4000)
@@ -78,6 +92,8 @@ def payload(request, action, schema=None):
                 raise Denied("invalid", 422, field=name) from None
             continue
         expected = bool if isinstance(field, serializers.BooleanField) else str
+        if isinstance(field, serializers.IntegerField):
+            expected = int
         if type(value) is not expected or (expected is str and "\x00" in value):
             raise Denied("invalid",422,field=name)
         if expected is str:

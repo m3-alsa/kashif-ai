@@ -23,7 +23,7 @@
 .accessLinks a[aria-current] { background:#dbeefa; padding:9px 12px; border-radius:9px }
 .access p[role] { border-radius:8px; padding:12px; background:#e3f4fb; color:#135679 }
 .access p[role=alert] { color:#932e3c; background:#fff0f1 }
-.console[hidden], .console[hidden] dialog { display:none !important }
+.entry[hidden], .console[hidden], .console[hidden] dialog { display:none !important }
 .console header { background:#0b2242; color:#fff; flex-wrap:wrap; padding-block:10px }
 .console header img { width:154px; display:block }
 .console header>div { margin-left:auto; text-align:right; overflow-wrap:anywhere }
@@ -36,6 +36,9 @@
 .console td { max-width:350px; white-space:normal; overflow-wrap:anywhere; padding-block:9px }
 .console td:last-child,.console th:last-child { width:auto; padding-right:20px }
 .loading { display:grid; place-items:center }
+.sessionRetry { display:grid; gap:14px; justify-items:start; max-width:410px; padding:28px }
+.sessionRetry img { width:135px }
+.sessionRetry h1 { font-size:1.35rem }
 @media(max-width:760px){
   .entry { grid-template-columns:100%; grid-template-rows:auto 1fr }
   .identity { padding:17px 25px; background:#0b2242 }

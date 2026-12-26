@@ -22,12 +22,12 @@ def vault():
     return Vault(settings.EVIDENCE_ROOT)
 
 
-def event(job, state, code):
+def event(job, state, code, **metadata):
     """Persist a checkpoint with its audit event before releasing the job lock."""
     stamp = now()
     bump(job, state=state, last_seq=job.last_seq + 1)
     JobEvent.objects.create(job=job, sequence=job.last_seq, category="state", occurred_at=stamp,
-                            contract_version=1, data={"state": state, "reason_code": code})
+                            contract_version=1, data={"state": state, "reason_code": code, **metadata})
     audit(job, code, stamp)
 
 

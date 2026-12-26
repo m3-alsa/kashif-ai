@@ -1,4 +1,4 @@
-"""Strict API02 draft inputs. D04.2 recognises preview fixtures only, never real receipts."""
+"""Strict API02 draft inputs. Ownership and format are verified in the engagement transaction."""
 from graphlib import CycleError, TopologicalSorter
 from uuid import UUID
 
@@ -9,6 +9,15 @@ PREVIEWS = {
     "nmap": "00000000-0000-4000-8000-000000000001",
     "nuclei": "00000000-0000-4000-8000-000000000002",
 }
+
+
+def is_training(summary):
+    """Match the dashboard exclusion for drafts as well as launched samples."""
+    return "sample" in summary or any(
+        item.get("receipt_id") in PREVIEWS.values()
+        for row in summary.get("draft_rows", {}).values()
+        for item in row.get("inputs", [])
+    )
 
 
 def require(ok, path):
@@ -39,6 +48,7 @@ def parse(body):
     require(body["policy"] in ("wait", "continue_independent", "stop_remaining"), "policy")
     graph = TopologicalSorter()
     rows = {}
+    training = None
     for index, row in enumerate(array(body["rows"], "rows")):
         path = f"rows/{index}"
         require(isinstance(row, dict) and row.keys() <= {
@@ -63,7 +73,17 @@ def parse(body):
         # The two bundled definitions each support exactly one primary input.
         require(len(inputs) <= 1, path+"/inputs")
         if inputs:
-            require(source and inputs == [{"role":"primary", "receipt_id":PREVIEWS[source]}], path+"/inputs")
+            item = inputs[0]
+            require(source and isinstance(item, dict) and item.keys() == {"role", "receipt_id"}
+                    and item["role"] == "primary", path+"/inputs")
+            receipt = uid(item["receipt_id"], path+"/inputs")
+            # Empty rows have no provenance yet. The first linked row sets the
+            # mode for the entire graph, including when replacing an old draft.
+            preview = receipt in PREVIEWS.values()
+            if training is not None and preview != training:
+                raise Denied("invalid", 422, field=path+"/inputs", issue="mixed_inputs")
+            training = preview
+            inputs = [dict(role="primary", receipt_id=receipt)]
         rows[key] = dict(source=source, profile_version_id=pin, overrides=changes, inputs=inputs)
 
     edges = []

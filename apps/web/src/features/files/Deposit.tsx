@@ -1,18 +1,36 @@
+import {useText,formatCount} from "../../locale";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useBlocker} from "react-router";
 import type {Accepted,Batch,Receipt} from "../../../../../docs/api/contracts";
 import {api,Fault,explain} from "../access/api";
 
+export type DepositResult={batch?:string;receipt?:string;job?:string};
 type Props={mode:"batch"|"upload"|"copy"; engagement:string; period:string; batch?:Batch; receipt?:Receipt;
-  close:()=>void; saved:(result:{batch?:string;receipt?:string;job?:string})=>void};
+  embedded?:boolean;uploadNext?:boolean;accept?:".xml"|".jsonl"|".csv";close:()=>void;
+  saved:(result:DepositResult,details?:{batch?:Batch;receipt?:Receipt})=>void};
 
-export function Deposit({mode,engagement,period,batch,receipt,close,saved}:Props) {
+// React Router allows one blocker. A containing draft owns its own navigation guard.
+function NavigationGuard({dirty,busy}:{dirty:boolean;busy:boolean}){
+  const t=useText();
+  const guard=useBlocker(dirty||busy);
+  useEffect(()=>{
+    if(guard.state==="blocked"){
+      if(!busy&&window.confirm(t("Discard unsaved changes?")))guard.proceed();
+      else guard.reset();
+    }
+  },[guard,busy]);
+  return null;
+}
+
+export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedded,accept,uploadNext}:Props) {
+  const t=useText();
   const modal=useRef<HTMLDialogElement>(null);
   const [precision,setPrecision]=useState("unknown");
   const [file,choose]=useState<File>();
   const [dirty,mark]=useState(false), [busy,wait]=useState(false), [error,fail]=useState("");
   const key=useRef(crypto.randomUUID());
-  const guard=useBlocker(dirty||busy);
+  const [uncertain,freeze]=useState(false);
+  const snapshot=useRef<FormData|null>(null);
   useEffect(()=>{modal.current?.showModal();},[]);
   useEffect(()=>{
     if(!dirty&&!busy)return;
@@ -20,17 +38,18 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved}:Props
     window.addEventListener("beforeunload",warn);
     return ()=>window.removeEventListener("beforeunload",warn);
   },[busy,dirty]);
-  useEffect(()=>{
-    if(guard.state==="blocked"){
-      if(!busy&&window.confirm("Discard unsaved changes?"))guard.proceed();
-      else guard.reset();
-    }
-  },[guard,busy]);
-  function cancel(){if(!busy&&(!dirty||window.confirm("Discard unsaved changes?")))close();}
+  function cancel(){if(!busy&&(!dirty||window.confirm(t(uncertain?
+    "The request may have succeeded. Close and check existing records before trying again?" :"Discard unsaved changes?"))))close();}
+  const invalid=file&&(!file.size||file.size>16777216||
+    !(accept?[accept]:[".xml",".jsonl",".csv"]).some(ext=>file.name.toLowerCase().endsWith(ext)));
+  const hint=file?.name.toLowerCase().endsWith(".xml")?"Nmap XML":
+    file?.name.toLowerCase().endsWith(".jsonl")?"Nuclei JSONL":"CSV";
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
-    if(busy)return;
-    const form=new FormData(e.currentTarget);
+    if(busy||invalid)return;
+    // Disabled fields are omitted from FormData. Reuse the original payload on uncertain writes.
+    const form=uncertain?snapshot.current!:new FormData(e.currentTarget);
+    snapshot.current=form;
     const options={period,key:key.current,method:"POST" as const};
     wait(true);fail("");
     try{
@@ -42,55 +61,61 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved}:Props
         }
         const row=await api<Batch>("engagements/"+engagement+"/batches",{...options,
           body:{...body,coverage:body.coverage.split("\n").map(x=>x.trim()).filter(Boolean)}});
-        saved({batch:row.id});
+        saved({batch:row.id},{batch:row});
       }else if(mode==="upload"&&batch){
         const row=await api<Receipt>("batches/"+batch.id+"/receipts",{...options,version:batch.version,body:form});
-        saved({batch:batch.id,receipt:row.id});
+        saved({batch:batch.id,receipt:row.id},{receipt:row});
       }else if(receipt){
         const result=await api<Accepted>("receipts/"+receipt.id+"/copies",{...options,body:Object.fromEntries(form)});
         saved({job:result.job_id});
       }
     }catch(err){
-      if(err instanceof Fault){
+      if(err instanceof Fault&&!["pending","unavailable"].includes(err.problem.code)){
+        freeze(false);
         const code=err.problem.code;
         fail(code==="unsupported_format"?"Check the file content and format. No receipt was issued.":
           code==="invalid"?"Check the fields and use a unique batch reference.":
           code==="version_conflict"?"This batch changed. Close and refresh before uploading again.":explain(err));
-      }else fail("Response not confirmed. Retry without changing the form to reuse this request.");
+      }else{
+        freeze(true);
+        fail("Response not confirmed. Retry the same request to recover its result.");
+      }
     }finally{wait(false);}
   }
-  const title={batch:"New batch",upload:"Deposit original",copy:"Prepare working copy"}[mode];
+  const title={batch:uploadNext?"Upload results · Create a batch first":"New batch",upload:"Upload results",copy:"Prepare working copy"}[mode];
   return <dialog ref={modal} className="fileDialog" aria-labelledby="depositTitle" onCancel={e=>{e.preventDefault();cancel();}}>
+    {!embedded&&<NavigationGuard dirty={dirty} busy={busy}/>}
     <form onSubmit={submit} onChange={()=>{mark(true);key.current=crypto.randomUUID();fail("");}}>
-      <h2 id="depositTitle">{title}</h2>
-      <fieldset disabled={busy}>
+      <h2 id="depositTitle">{t(title)}</h2>
+      <fieldset disabled={busy||uncertain}>
       {mode==="batch"?<>
-        <div className="filePair"><label>Batch reference<input required maxLength={64} name="reference"/></label>
-        <label>External source<input required maxLength={80} name="source"/></label></div>
-        <label>Coverage · one item per line<textarea required rows={2} name="coverage"/></label>
-        <div className="filePair"><label>Completeness<select name="completeness">
-          {["unknown","partial","complete"].map(x=><option key={x}>{x}</option>)}</select></label>
-        <label>Time precision<select name="precision_kind" onChange={e=>setPrecision(e.target.value)}>
-          {["unknown","day","hour","minute","second"].map(x=><option key={x}>{x}</option>)}</select></label></div>
-        {precision==="unknown"?<label>Why is the observation time unknown?<input name="missing_reason" required maxLength={4000}/></label>:
-          <><label>Observed from (UTC)<input name="observed_at" required type="datetime-local" step="1"/></label>
-          <label>Until (UTC, optional)<input name="observed_until" type="datetime-local" step="1"/></label>
-          <label>Source time zone<input name="observed_zone" required maxLength={64} defaultValue="UTC"/></label></>}
+        <div className="filePair"><label>{t("Batch reference")}<input required maxLength={64} name="reference" placeholder={t("e.g. Office · December")}/></label>
+        <label>{t("External source")}<input required maxLength={80} name="source" placeholder={t("e.g. Customer export")}/></label></div>
+        <label>{t("Coverage · one item per line")}<textarea required rows={2} name="coverage" placeholder={t("Which systems are covered by these files?")}/></label>
+        <div className="filePair"><label>{t("Completeness")}<select name="completeness">
+          {["unknown","partial","complete"].map(x=><option key={x} value={x}>{t(x)}</option>)}</select></label>
+        <label>{t("Time precision")}<select name="precision_kind" onChange={e=>setPrecision(e.target.value)}>
+          {["unknown","day","hour","minute","second"].map(x=><option key={x} value={x}>{t(x)}</option>)}</select></label></div>
+        {precision==="unknown"?<label>{t("Why is the observation time unknown?")}<input name="missing_reason" required maxLength={4000}/></label>:
+          <><label>{t("Observed from (UTC)")}<input name="observed_at" required type="datetime-local" step="1"/></label>
+          <label>{t("Until (UTC, optional)")}<input name="observed_until" type="datetime-local" step="1"/></label>
+          <label>{t("Source time zone")}<input name="observed_zone" required maxLength={64} defaultValue="UTC"/></label></>}
       </>:mode==="upload"?<>
-        <p>Batch <strong>{batch?.reference}</strong> · XML, JSONL or CSV up to 16 MiB. Your original is preserved as submitted.</p>
-        <label>Choose one file<input required type="file" accept=".xml,.jsonl,.csv" name="file"
+        <p>{t("Batch")} <strong>{batch?.reference}</strong> · {accept??t("XML, JSONL or CSV")} {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
+        <label>{t("Choose one file")}<input required type="file" accept={accept??".xml,.jsonl,.csv"} name="file"
           onChange={e=>choose(e.target.files?.[0])}/></label>
-        {file&&<p role={file.size&&file.size<=16777216?"status":"alert"}>{file.name} · {file.size.toLocaleString()} bytes
-          {!file.size||file.size>16777216?" · Choose a non-empty file within the size limit.":" · Not yet deposited"}</p>}
+        {file&&!invalid&&hint==="CSV"&&<p>{t("Asset CSV · address and status only. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
+        {file&&<p role={invalid?"alert":"status"}>{file.name} · {formatCount(file.size)} {t("bytes")}
+          {invalid?t("· Check the extension and choose a non-empty file within the size limit."):` · ${t("Expected")} ${t(hint)}. ${t("Contents will be checked on upload.")}`}</p>}
       </>:<>
-        <p>Receipt #{receipt?.number} · {receipt?.original_name}. A new copy will be verified against the original.</p>
-        <label>Reason<input required name="reason" maxLength={4000}/></label>
+        <p>{t("Receipt #")}{receipt?.number} · {receipt?.original_name}{t(". A new copy will be verified against the original.")}</p>
+        <label>{t("Reason")}<input required name="reason" maxLength={4000}/></label>
       </>}
       </fieldset>
-      {error&&<p role="alert">{error}</p>}
-      <div className="fileBar"><button type="button" disabled={busy} onClick={cancel}>Cancel</button>
-        <button className="primary" disabled={busy||(mode==="upload"&&(!file?.size||file.size>16777216))} type="submit">
-          {busy?"Saving…":mode==="batch"?"Create batch":title}</button></div>
+      {error&&<p role="alert">{t(error)}</p>}
+      <div className="fileBar"><button type="button" disabled={busy} onClick={cancel}>{t("Cancel")}</button>
+        <button className="primary" disabled={busy||(mode==="upload"&&(!file||invalid))} type="submit">
+          {busy?t("Saving…"):uncertain?t("Retry same request"):mode==="batch"?t(uploadNext?"Create batch & choose file":"Create batch"):t(title)}</button></div>
     </form>
   </dialog>;
 }

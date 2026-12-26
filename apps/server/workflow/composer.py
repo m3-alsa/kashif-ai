@@ -8,7 +8,9 @@ from access.api.inputs import identifier, json_body
 from access.mandates import found, visible
 from access.models import Assignment, Client, Engagement
 from access.services import Denied, recorded_write, require_version
-from evidence.models import ProfileVersion, ReaderProfile
+from evidence.models import ProfileVersion, ReaderProfile, Receipt
+from evidence.reader import TYPES
+from .draft_input import PREVIEWS
 from .draft_input import check_pin, parse
 from .models import Dependency, Operation, Task
 
@@ -66,7 +68,7 @@ def project(task, *, saved=False):
         elif pin.state != "published" or not pin.profile.active:
             problem = ("review_required", "profile_version_id", "Review this unavailable revision.")
         elif not item["inputs"]:
-            problem = ("input_required", "inputs", "Link a sample input.")
+            problem = ("input_required", "inputs", "Link an evidence receipt.")
         else:
             continue
         code, field, message = problem
@@ -84,6 +86,14 @@ def project(task, *, saved=False):
 
 def save_graph(actor, case, pk, version, body):
     rows, edges = parse(body)
+    # Resolve every reference in the same engagement. Preview keys can only be simulated.
+    references = {item["receipt_id"] for row in rows.values() for item in row["inputs"]}
+    media = {str(r.pk):r.media_type for r in Receipt.objects.filter(engagement=case,pk__in=references)}
+    for i, row in enumerate(rows.values()):
+        for item in row["inputs"]:
+            ref = item["receipt_id"]
+            if ref != PREVIEWS.get(row["source"]) and media.get(ref) != TYPES[row["source"]]:
+                raise Denied("invalid", 422, field=f"rows/{i}/inputs")
     fields = dict(name=body["name"].strip(), policy=body["policy"])
     previous = {}
     if pk:

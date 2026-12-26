@@ -1,11 +1,14 @@
 """Standalone parser. No application imports, credentials, network or user paths."""
 import csv
 import io
+from ipaddress import ip_address
 import json
 import sys
 from xml.etree import ElementTree as ET
 
-MAX_ROWS = 5000
+# Each XML host and each selected port produce separate observations.
+# Both the isolated parser and its caller must enforce the same family limit.
+MAX_ROWS = {"nmap": 10_000, "nuclei": 5_000, "csv": 5_000}
 MAX_ISSUES = 200
 LIMIT = 16 * 1024 * 1024
 TYPES = {"nmap": "application/xml", "nuclei": "application/x-ndjson", "csv": "text/csv"}
@@ -54,9 +57,11 @@ def xml_items(content, options):
                 paths = dict(address=loc+"/address[1]/@addr", port=path+"/@portid",
                              protocol=path+"/@protocol", state=path+"/state/@state")
                 service = port.find("service")
-                if service is not None and service.get("name"):
-                    fields["service"] = text(service.get("name"))
-                    paths["service"] = path+"/service/@name"
+                if service is not None:
+                    for attr, field in (("name","service"), ("product","product"), ("version","release")):
+                        if service.get(attr):
+                            fields[field] = text(service.get(attr))
+                            paths[field] = path+"/service/@"+attr
                 yield path, ("service", fields, paths)
             except (ValueError, AttributeError):
                 yield path, None
@@ -83,15 +88,31 @@ def line_items(content, options):
 
 
 def csv_items(content, options):
-    rows = csv.reader(io.StringIO(content), strict=True)
-    if next(rows, []) != ["address", "status"]:
+    """Resolve only the two inventory columns. Never guess a finding from a host."""
+    delimiter = options.get("delimiter", "auto")
+    if delimiter == "auto":
+        delimiter = ";" if ";" in content.partition("\n")[0] else ","
+    if delimiter not in (",", ";"):
+        raise ValueError
+    rows = csv.reader(io.StringIO(content, newline=""), delimiter=delimiter, strict=True)
+    names = [cell.strip().casefold() for cell in next(rows, [])]
+    if sorted(names) != ["address", "status"]:
         raise ValueError
     for i, row in enumerate(rows, 2):
+        if not row:
+            continue
         loc = f"record {i}"
-        if len(row) != 2:
-            raise ValueError
-        yield loc, ("host", dict(address=text(row[0]), status=text(row[1])),
-                    dict(address=loc+" / address", status=loc+" / status"))
+        try:
+            values = dict(zip(names, row, strict=True))
+            address = text(values["address"])
+            status = text(values["status"]).lower()
+            if "%" in address or status not in ("up", "down", "unknown"):
+                raise ValueError
+            fields = dict(address=str(ip_address(address)), status=status)
+        except ValueError:
+            yield loc, None
+            continue
+        yield loc, ("host", fields, {key: loc+" / "+key for key in names})
 
 
 def failure(code="invalid_document", locator="file"):
@@ -115,8 +136,8 @@ def parse(source, data, options):
                     return failure("issue_limit")
                 issues.append(dict(code="invalid_record", locator=loc))
             else:
-                if len(rows) >= MAX_ROWS:
-                    return failure("row_limit")
+                if len(rows) >= MAX_ROWS[source]:
+                    return failure("row_limit", loc)
                 kind, fields, paths = item
                 rows.append(dict(kind=kind, locator=loc, fields=fields, paths=paths))
     except (ET.ParseError, ValueError, KeyError, csv.Error, RecursionError):

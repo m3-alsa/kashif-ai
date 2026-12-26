@@ -4,12 +4,12 @@ from django.db import transaction
 from .models import AuditEvent, Component, HealthMeasurement
 
 
-def access_event(ref, action, result, actor=None, target=None, reason=None):
+def access_event(ref, action, result, actor=None, target=None, reason=None, *, context_id=None):
     """Project authorization decisions onto the append-only, non-secret audit fields."""
     from django.utils import timezone
 
     AuditEvent.objects.create(
-        request_ref=ref, action=action, actor=actor, result=result, reason_code=reason,
+        request_ref=ref, action=action, actor=actor, result=result, reason_code=reason, context_id=context_id,
         occurred_at=timezone.now(), object_type=target._meta.db_table.removeprefix("k_") if target else None,
         object_ref=target.pk if target else None, object_version=getattr(target, "version", None),
     )

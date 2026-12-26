@@ -13,11 +13,11 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 ROOT_URLCONF = "config.urls"
 ASGI_APPLICATION = "config.asgi.application"
 INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth",
-                  "django.contrib.sessions", "rest_framework", "access", "workflow", "operations", "knowledge", "evidence"]
+                  "django.contrib.sessions", "rest_framework", "access", "workflow", "operations", "knowledge", "evidence", "findings", "reviews", "remediation"]
 AUTH_USER_MODEL = "access.Account"
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    "access.middleware.KashifSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -27,6 +27,9 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
 }
+# Ports do not isolate cookies. Avoid collisions with other local Django apps.
+SESSION_COOKIE_NAME = f"kashif_{ENVIRONMENT}_session"
+CSRF_COOKIE_NAME = f"kashif_{ENVIRONMENT}_csrf"
 SESSION_COOKIE_SECURE = True
 SESSION_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SECURE = True

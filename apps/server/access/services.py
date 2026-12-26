@@ -13,15 +13,15 @@ from django.db import connection, transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from operations.records import access_event
-from .models import Account, ActiveSession, RequestRecord
+from .models import Account, ActiveSession, DecisionContext, RequestRecord
 
 
 class Denied(Exception):
     """Only public codes and field pointers may cross the HTTP boundary."""
 
-    def __init__(self, code, status=403, *, field=None, version=None):
+    def __init__(self, code, status=403, *, field=None, version=None, issue="invalid"):
         self.code, self.status = code, status
-        self.field, self.version = field, version
+        self.field, self.version, self.issue = field, version, issue
 
 
 def digest(purpose, value):
@@ -88,9 +88,9 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    if action in ("reinterpret", "applyReading", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
+    if action in ("requestCorrection","cancelCorrection","applyCorrection","submitProof","verifyProof","confirmReturn","requestRisk","reviseDue","decideRisk","revokeRisk","deliver","startCycle","assignCycle","closeEngagement","suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
-                  "createTask", "replaceTask", "startSample", "taskAction", "operationAction",
+                  "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
                   "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition"):
         lock_directory()
     if not request.user.is_authenticated:
@@ -108,11 +108,21 @@ def authorize(request, action, period):
     if period is not None and period != str(live.id):
         raise Denied("forbidden")
     if action not in ("session", "changePassword", "logout"):
-        shared = {"readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
-                  "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope",
+        shared = {"proofs","history","risks","cycles","cycle","reports","decision","submission","submissions","snapshotItems","enrichmentHistory", "revisions", "proposals", "decisions", "matches", "findings", "summary", "occurrences", "finding", "assets", "relations", "services", "assetSources", "operations", "operation", "outputs", "readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
+                  "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope", "dashboard", "trainingResults",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor"}
-        if action in ("reinterpret", "applyReading", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
+        if action in ("submitProof","requestRisk","saveDraft","submitDraft","draft","preview","confirmTask", "preflight", "reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:
+                raise Denied("forbidden")
+            shared.add(action)
+        if action in ("corrections","editions","reportFile") and actor.role==Account.Role.REVIEWER:
+            shared.add(action)
+        if action in ("applyCorrection","verifyProof","confirmReturn","suggest","suggestions","cancelSuggestion","suggestionItems","chooseSuggestion","review","editor","editReport","issueReport","reportPreview"):
+            if actor.role != Account.Role.REVIEWER:
+                raise Denied("forbidden")
+            shared.add(action)
+        if action == "propose":
+            if actor.role not in (Account.Role.ANALYST, Account.Role.REVIEWER):
                 raise Denied("forbidden")
             shared.add(action)
         if actor.must_change_password or (action not in shared and actor.role != Account.Role.MANAGER):
@@ -149,6 +159,20 @@ def sign_out(request, account, live, change=None, version=None):
 def account_write(request, live, action, key, version, body, target_id):
     return recorded_write(request, live, action, key, version, body, Account,
                           lambda: apply_change(action, body, target_id, version))
+
+
+def record_authority(request, action, case, authorization_id, at, *, assignment_id=None):
+    """Freeze the authority already checked by the caller inside the audited transaction.
+
+    The assignment, if any, belongs to the actor. A manager's newly assigned employee
+    is the event target, never the actor responsible for the transfer.
+    """
+    context = DecisionContext.objects.create(
+        actor=request.actor, actor_role=request.actor.role, action=action, decided_at=at,
+        client_id=case.client_id, engagement=case, scope_version_id=case.scope_version_id,
+        authorization_id=authorization_id, assignment_id=assignment_id,
+    )
+    request.decision_context_id = context.pk
 
 
 def recorded_write(request, live, action, key, version, body, model, apply):
@@ -188,6 +212,7 @@ def finish(record, state, reference):
 
 
 def apply_change(action, body, target_id, version):
+    contacts = {key: body[key] for key in ("email", "phone", "digital_address") if key in body}
     if action == "createAccount":
         login = body["login"].strip().lower()
         if Account.objects.filter(login=login).exists():
@@ -197,7 +222,7 @@ def apply_change(action, body, target_id, version):
             validate_secret(candidate, body["temporary_password"])
         except ValidationError:
             raise Denied("invalid",422,field="temporary_password") from None
-        user = Account.objects.create_user(login,candidate.display_name,candidate.role,body["temporary_password"])
+        user = Account.objects.create_user(login,candidate.display_name,candidate.role,body["temporary_password"], **contacts)
     else:
         user = Account.objects.select_for_update().filter(pk=target_id).first()
         if not user:
@@ -213,5 +238,7 @@ def apply_change(action, body, target_id, version):
         user.display_name = body["display_name"].strip()
         user.is_active = body["is_active"]
         user.version += 1
-        user.save(update_fields=["display_name","is_active","version","session_epoch"])
+        for field, value in contacts.items():
+            setattr(user, field, value)
+        user.save(update_fields=["display_name","is_active","version","session_epoch", *contacts])
     return user

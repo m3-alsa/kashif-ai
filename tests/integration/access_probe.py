@@ -11,6 +11,7 @@ os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 import django
 
 django.setup()
+from django.conf import settings
 from django.db import connection
 from django.test import Client
 from access.models import Account
@@ -52,6 +53,11 @@ def main():
         check(cursor.fetchone() == ("kashif_test","kashif_test_runtime"), "unsafe target")
     a, b = client(), client()
     api(a, "auth/csrf")
+    name = settings.SESSION_COOKIE_NAME
+    check(name == "kashif_test_session" and settings.CSRF_COOKIE_NAME == "kashif_test_csrf",
+          "shared cookie names")
+    a.cookies["sessionid"] = "foreign"
+    a.cookies["csrftoken"] = "foreign"
     from access.services import bootstrap
     from django.core.exceptions import ValidationError
     initial, changed = secrets.token_urlsafe(), secrets.token_urlsafe()
@@ -70,10 +76,18 @@ def main():
     api(a, "accounts", expected=403)
     period = first["period_id"]
     api(a, "auth/password", {"current":"wrong","replacement":changed},403,period=period,version=2)
+    previous = a.cookies[name].value
     api(a, "auth/password", {"current":initial,"replacement":changed},period=period,version=2)
     api(a, "auth/session", expected=403)
     credentials["password"] = changed
     old = api(a, "auth/login", credentials)
+    # A delayed polling response carrying a deleted key cannot clear a newer login.
+    late = client()
+    late.cookies[name] = previous
+    stale = late.get("/api/v1/auth/session", secure=True)
+    check(stale.status_code == 403 and name not in stale.cookies, "late check expired a newer login")
+    check("Cookie" in stale["Vary"], "session variation lost")
+    check(a.cookies["sessionid"].value == "foreign", "unrelated cookie changed")
     api(b, "auth/login", {**credentials,"password":"wrong"},403)
     check(api(a,"auth/session")==old, "failed login evicted current session")
     active = api(b,"auth/login",credentials)
@@ -83,11 +97,20 @@ def main():
     check(admin.last_login and admin.version == 5, "login version mismatch")
     period = active["period_id"]
     api(b,"auth/logout",{},403,period=old["period_id"])
-    check(api(b,"schema")["openapi"].startswith("3."), "contract")
+    spec = api(b,"schema")
+    check(spec["openapi"].startswith("3.") and spec["paths"]["/accounts"]["post"]["x-mounted"], "contract")
+    training = api(b, "training/results?exercise=deduplicate")
+    check(len(training["items"]) == 48 and len(training["records"]) == 60, "exact consolidation")
+    api(b, "training/results?exercise=unknown", expected=400)
     temp = secrets.token_urlsafe()
-    body = dict(login="Case",display_name="Case analyst",role="analyst",temporary_password=temp)
+    body = dict(login="Case",display_name="Case analyst",role="analyst",temporary_password=temp,
+                phone="+1 202 555 0101",email="case@example.test",digital_address="@case:example.test")
     key = uuid4()
     item = api(b,"accounts",body,201,period=period,key=key)
+    check(all(item[k] == body[k] for k in ("email", "phone", "digital_address")), "employee contacts")
+    check(api(b,"accounts?q=example.test")["items"] == [item], "contact search")
+    for field, invalid in (("phone", "12"), ("email", "bad"), ("digital_address", "a\nb")):
+        api(b,"accounts",{**body, "login":"invalid",field:invalid},422,period=period,key=uuid4())
     check(api(b,"accounts",body,201,period=period,key=key)==item,"duplicate create")
     diff = api(b,"accounts",{**body,"temporary_password":initial},409,period=period,key=key)
     check(diff["code"]=="key_conflict","different body reused key")
@@ -96,10 +119,22 @@ def main():
     api(b,"accounts",'{"login":"x","login":"y"}',400,period=period,key=uuid4())
     page = api(b,"accounts?limit=1")
     check(page["total"]==2 and page["next_cursor"],"page")
+    check(page["counts"]==dict(total=2,manager=1,analyst=1,reviewer=0,active=2,disabled=0),
+          "Counts must cover the entire directory, not the current page")
+    check(api(b,"accounts?role=analyst&status=active")["items"]==[item],"combined employee filters")
+    api(b,"accounts?status=invalid",expected=400)
+    api(b,"accounts?role=operator",expected=400)
+    api(b,"accounts?role=manager&limit=1&cursor="+page["next_cursor"],expected=400)
+    check(api(b,"accounts?status=disabled")["total"]==0,"disabled filter")
+    history=api(b,"audit?account_id="+item["id"])
+    check(any(e["action"]=="createAccount" and e["account_ref"]==item["id"] for e in history["items"]),
+          "missing account creation history")
+    check(all(item["id"] in (e["actor_id"],e["account_ref"]) for e in history["items"]),"unrelated event")
+    api(b,"audit?account_id=wrong",expected=400)
     api(b,"accounts?limit=1&cursor="+page["next_cursor"])
     api(b,"accounts?q=case&limit=1&cursor="+page["next_cursor"],expected=400)
     check(api(b,"accounts?q=case")["items"]==[item],"filter")
-    check(set(item)=={"id","login","role","is_active","display_name","version"}, "account disclosure")
+    check(set(item)=={"id","login","role","is_active","display_name","version","phone","email","digital_address"}, "account disclosure")
     edit = dict(display_name="Disabled",is_active=False,reason="Review")
     api(b,"accounts/"+str(admin.pk),edit,409,period=period,key=uuid4(),version=5,method="put")
     analyst = api(a,"auth/login",dict(login="case",password=temp))
@@ -120,10 +155,13 @@ def main():
         check(not disabled["is_active"] and disabled["version"]==5,"disable or replay")
     api(a,"auth/session",expected=403)
     api(a,"auth/login",dict(login="case",password=changed),403)
+    filtered=api(b,"accounts?status=disabled&role=analyst")
+    check(filtered["total"]==1 and filtered["counts"]["disabled"]==1,"stale account status")
     events = api(b,"audit")
     check(any(e["result"]=="denied" for e in events["items"]), "missing denied audit")
     check(AuditEvent.objects.filter(action="createAccount",result="allowed").count()==1,"replayed effect")
     api(b,"auth/logout",{},period=period)
+    check(str(b.cookies[name]["max-age"]) == "0", "explicit logout did not clear cookie")
     api(b,"auth/session",expected=403)
     print("D03.1 access probe passed", flush=True)
 

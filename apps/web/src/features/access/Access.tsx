@@ -1,24 +1,37 @@
+import {Language,ThemeToggle,useText} from "../../locale";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
-import { ArrowRight, BookOpen, Fingerprint, FlaskConical, KeyRound, LogOut, ShieldCheck, Users } from "lucide-react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router";
+import { ArrowRight, Fingerprint, FlaskConical, KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
+import {Storage} from "../storage/Storage";
+import {PlatformSettings} from "../components/PlatformSettings";
 import {Components} from "../components/Components";
-import { Activity, Library, BriefcaseBusiness, Blocks } from "lucide-react";
+import {Dashboard} from "./Dashboard";
+import {Explorer} from "./Explorer";
+import {ConsoleFrame} from "./ConsoleFrame";
 import { ReadingLibrary } from "../readers/ReadingLibrary";
 import { Engagements } from "../engagements/Engagements";
+import {Knowledge} from "../knowledge/Knowledge";
 import { DictionaryView } from "../knowledge/Dictionary";
 import "./access.css";
 import { Composer } from "../composer/Composer";
 import { Monitor } from "../monitor/Monitor";
+import {Followups} from "../reviews/Followups";
+import {Reports} from "../reviews/Reports";
+import {Submissions} from "../reviews/Submissions";
+import {Training} from "../findings/Training";
+import {Results} from "../findings/Results";
+import {Assets} from "../assets/Assets";
 import {Files} from "../files/Files";
 import {Workspace} from "../workspace/Workspace";
 import {Live} from "../live/channel";
-import {Inbox} from "../live/Inbox";
+
 
 
 function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Session|null)=>void}) {
+  const t=useText();
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
   async function submit(e:FormEvent<HTMLFormElement>) {
@@ -41,76 +54,103 @@ function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Sessio
   }
   return <form className="credentials" onSubmit={submit}>
     <span className="authIcon">{session ? <KeyRound/> : <Fingerprint/>}</span>
-    <h1>{session ? "Change password" : "Sign in"}</h1>
-    <p>{session ? "Use at least 15 characters. Sign in again after saving." : "Use your local kashif AI account."}</p>
+    <h1>{session ? t("Change password") : t("Sign in")}</h1>
+    <p>{session ? t("Use at least 15 characters. Sign in again after saving.") : t("Use your local kashif AI account.")}</p>
     {session ? <>
-      <label>Current password<input name="current" type="password" autoComplete="current-password" required maxLength={512}/></label>
-      <label>New password<input name="replacement" type="password" autoComplete="new-password" minLength={15} maxLength={512} required/></label>
-      <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={15} maxLength={512} required/></label>
+      <label>{t("Current password")}<input name="current" type="password" autoComplete="current-password" required maxLength={512}/></label>
+      <label>{t("New password")}<input name="replacement" type="password" autoComplete="new-password" minLength={15} maxLength={512} required/></label>
+      <label>{t("Confirm password")}<input name="confirm" type="password" autoComplete="new-password" minLength={15} maxLength={512} required/></label>
     </> : <>
-      <label>Login<input name="login" autoComplete="username" maxLength={150} required autoFocus/></label>
-      <label>Password<input name="password" type="password" autoComplete="current-password" maxLength={512} required/></label>
+      <label>{t("Login")}<input name="login" autoComplete="username" maxLength={150} required autoFocus/></label>
+      <label>{t("Password")}<input name="password" type="password" autoComplete="current-password" maxLength={512} required/></label>
     </>}
-    {error && <p role="alert">{error}</p>}
-    <button type="submit" className="primary" disabled={busy}>{busy?"Please wait…":session?"Change password":"Sign in"}<ArrowRight/></button>
+    {error && <p role="alert">{t(error)}</p>}
+    <button type="submit" className="primary" disabled={busy}>{busy?t("Please wait…"):session?t("Change password"):t("Sign in")}<ArrowRight/></button>
   </form>;
 }
 
 export function Access() {
+  const t=useText();
   const [session,set] = useState<Session|null>();
   const [masked,mask] = useState(false);
   const [notice,show] = useState("");
   const [offline,fail] = useState(false);
   const sequence = useRef(0);
   const peers = useRef<BroadcastChannel|null>(null);
-  const {pathname} = useLocation();
+  const {pathname,search} = useLocation();
   const go = useNavigate();
-  const check = useCallback(async()=>{
+  const pending = useRef(false);
+  const retry = useRef<number|undefined>(undefined);
+  const failures = useRef(0);
+
+  const invalidate = useCallback(()=>{
+    ++sequence.current;
+    pending.current = false;
+    window.clearTimeout(retry.current);
+  },[]);
+
+  // Only the session endpoint can confirm that the browser is signed out.
+  // Never retry a write or let a delayed check supersede a login/logout.
+  const check = useCallback(async function verify(){
+    if (pending.current || document.hidden) return;
+    window.clearTimeout(retry.current);
+    pending.current = true;
     const id = ++sequence.current;
     try {
       const current = await api<Session>("auth/session");
-      if (id===sequence.current) { set(current); fail(false); }
+      if (id!==sequence.current) return;
+      if (!current?.period_id || !current.user?.role) throw new Error("Invalid session response");
+      set(current);
+      show("");
     } catch (e) {
       if (id!==sequence.current) return;
+      if (!(e instanceof Fault && e.status===403 && e.problem.code==="sign_in_required")) {
+        mask(true);
+        fail(true);
+        failures.current = Math.min(failures.current+1,4);
+        retry.current = window.setTimeout(verify,Math.min(15000,1000*2**failures.current));
+        return;
+      }
       set(null);
-      fail(!(e instanceof Fault && e.problem.code==="sign_in_required"));
     } finally {
-      if (id===sequence.current) mask(false);
+      if (id===sequence.current) pending.current = false;
     }
+    failures.current = 0;
+    fail(false);
+    mask(false);
   },[]);
   useEffect(()=>{
-    document.title = "Account · kashif AI";
     const channel = new BroadcastChannel("kashif.access");
-    const hide = ()=>{ ++sequence.current; set(undefined); };
+    // Keep edits mounted but inaccessible until the same period is verified.
+    // A different period remounts the console, including its live subscriptions.
+    const hide = ()=>{ invalidate(); mask(true); };
     const reload = ()=>{hide(); void check();};
-    // Preserve unsaved edits across tab changes. Reveal them only after the
-    // same session is verified. A different period remounts the entire console.
-    const visibility = ()=>{
-      if (document.hidden) { ++sequence.current; mask(true); }
-      else void check();
-    };
+    const visibility = ()=>{ if (document.hidden) hide(); else void check(); };
     peers.current = channel;
     channel.onmessage = reload;
     window.addEventListener("session-ended",reload);
     window.addEventListener("pageshow",reload);
     window.addEventListener("pagehide",hide);
+    window.addEventListener("online",reload);
     document.addEventListener("visibilitychange",visibility);
-    const timer = setInterval(()=>{ if (!document.hidden) void check(); },15000);
+    const timer = setInterval(()=>void check(),15000);
     void check();
     return ()=>{
-      ++sequence.current;
+      invalidate();
       peers.current = null;
       channel.close();
       clearInterval(timer);
       window.removeEventListener("session-ended",reload);
       window.removeEventListener("pageshow",reload);
       window.removeEventListener("pagehide",hide);
+      window.removeEventListener("online",reload);
       document.removeEventListener("visibilitychange",visibility);
     };
-  },[check]);
+  },[check,invalidate]);
 
   function transition(next:Session|null, message="") {
-    ++sequence.current;
+    invalidate();
+    failures.current = 0;
     set(next); show(message); fail(false); mask(false);
     // Reuse the subscriber so this tab cannot receive its own notification
     // and unmount the first-password form just as the user starts typing.
@@ -124,26 +164,39 @@ export function Access() {
       transition(null,"You signed out.");
     } catch { show("Could not confirm sign-out. Check your session."); void check(); }
   }
-  const signOut = <button data-logout onClick={logout}><LogOut/> Sign out</button>;
-  if (session===undefined) return <div className="light access loading" role="status">Checking session…</div>;
+  const signOut = <button data-logout aria-label={t("Sign out")} title={t("Sign out")} onClick={logout}><LogOut/><span>{t("Sign out")}</span></button>;
+  useEffect(()=>{
+    if(!session || session.user.must_change_password || pathname==="/password"){
+      document.title=(session?t("Change password"):t("Sign in"))+" · kashif AI";
+    }
+  },[session,pathname,t]);
+  const gate = offline ? <div className="light access loading">
+    <section className="sessionRetry box">
+      <img src="/logo.png" alt="kashif AI"/>
+      <h1 role="status">{t("Reconnecting…")}</h1>
+      <p>{t("We’ll check your session again automatically. Keep this tab open.")}</p>
+      <button type="button" className="primary" data-session-retry onClick={check}>{t("Retry now")}</button>
+    </section>
+  </div> : masked || session===undefined ? <div className="light access loading" role="status">{t("Checking session…")}</div> : null;
+  if (session===undefined) return gate;
   if (!session || session.user.must_change_password || pathname==="/password") {
-    return <div className="light access entry">
+    return <>{gate}<div className="light access entry" hidden={masked} inert={masked}>
       <section className="identity">
         <img src="/logo.png" alt="kashif AI"/>
         <div className="emblem" aria-hidden="true"><ShieldCheck/></div>
-        <span>Network Security Assessment Platform</span>
+        <span>{t("Network Security Assessment Platform")}</span>
       </section>
       <main>
         <div className="loginBox">
-          {notice&&<p role="status">{notice}</p>}
-          {offline ? <><h1>Connection unavailable</h1><button onClick={check}>Retry</button></> :
-          <Credentials key={session?.period_id ?? "guest"} session={session??undefined} onSuccess={s=>transition(s,s?"":"Password changed. Sign in again.")}/>}
+          <div className="entryDisplay"><Language/><ThemeToggle/></div>
+          {notice&&<p role="status">{t(notice)}</p>}
+          <Credentials key={session?.period_id ?? "guest"} session={session??undefined} onSuccess={s=>transition(s,s?"":"Password changed. Sign in again.")}/>
           <div className="accessLinks">{session ? <>
-            {signOut}{!session.user.must_change_password && <Link to="/">Cancel</Link>}
-          </> : <><Link to="/sample"><FlaskConical/> Sample workspace</Link><Link to="/readiness">System readiness</Link></>}</div>
+            {signOut}{!session.user.must_change_password && <Link to="/">{t("Cancel")}</Link>}
+          </> : <><Link to="/sample"><FlaskConical/> {t("Sample workspace")}</Link><Link to="/readiness">{t("System readiness")}</Link></>}</div>
         </div>
       </main>
-    </div>;
+    </div></>;
   }
   const manager = session.user.role==="manager";
   const audit = pathname==="/audit";
@@ -152,37 +205,28 @@ export function Access() {
   const monitor = pathname==="/monitor";
   const workspace = pathname==="/workspace";
   const components = pathname==="/components";
+  const reports = pathname==="/reports";
+  const submissions = pathname==="/submissions";
+  const findings = pathname==="/findings";
+  const assets = pathname==="/assets";
   const files = pathname==="/files";
-  const cases = files || pathname==="/engagements" || composer || monitor || workspace;
+  // A bare bookmark cannot identify an assignment. Never infer one from the first result.
+  const context = new URLSearchParams(search);
+  if ((composer||workspace||files||monitor||assets||findings||submissions||reports)&&(!context.get("case")||!context.get("period"))) {
+    return <Navigate replace to="/engagements"/>;
+  }
+  const cases = pathname==="/engagements";
   const readers = pathname==="/integrations"||pathname.startsWith("/integrations/");
-  return <div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
+  return <>{gate}<div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <Live>
-    <header><Link to="/"><img src="/logo.png" alt="kashif AI"/></Link>
-      <Inbox session={session}/>
-      <div><strong><bdi>{session.user.display_name}</bdi></strong><small>{session.user.role}</small></div>
-      <Link to="/password" className="button"><KeyRound/> Password</Link>{signOut}
-    </header>
-    <main>
-      {notice && <p role="status">{notice}</p>}
-      <div className="accessLinks">
-        {manager && <>
-          <Link to="/accounts" aria-current={!audit&&!dictionary&&!cases&&!readers&&!components?"page":undefined}><Users/> Accounts</Link>
-          <Link to="/components" aria-current={components?"page":undefined}><Activity/> Components</Link>
-          <Link to="/audit" aria-current={audit?"page":undefined}><ShieldCheck/> Audit log</Link>
-          <a href="/api/v1/schema" target="_blank" rel="noopener"><BookOpen/> API schema</a>
-        </>}
-        <Link to="/dictionary" aria-current={dictionary?"page":undefined}><Library/> Dictionary</Link>
-        <Link to="/engagements" aria-current={cases?"page":undefined}><BriefcaseBusiness/> {manager?"Clients & engagements":"My engagements"}</Link>
-        <Link to="/integrations" aria-current={readers?"page":undefined}><Blocks/> Tool integrations</Link>
-        <Link to="/sample"><FlaskConical/> Sample workspace</Link>
-      </div>
-      {components ? manager ? <Components session={session}/> : <p role="alert">Manager access required.</p> :
-      files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
-      cases ? <Engagements session={session}/> : dictionary ? <DictionaryView session={session}/> :
+    <ConsoleFrame session={session} signOut={signOut}>
+      {pathname==="/settings"? <PlatformSettings session={session}/> : pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : pathname==="/training" ? <Training/> : pathname==="/api-explorer" ? manager ? <Explorer/> : <p role="alert">{t("Manager access required.")}</p> : pathname==="/storage" ? manager ? <Storage period={session.period_id}/> : <p role="alert">{t("Manager access required.")}</p> : components ? manager ? <Components session={session}/> : <p role="alert">{t("Manager access required.")}</p> :
+      pathname==="/followups" ? <Followups session={session}/> : reports ? <Reports role={session.user.role}/> : submissions ? <Submissions role={session.user.role}/> : findings ? <Results analyst={session.user.role==="analyst"}/> : assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
+      cases ? <Engagements session={session}/> : pathname==="/knowledge" ? <Knowledge session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :
-      <section className="box"><h1>My account</h1><p>Signed in as <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
-        <p>Session expires {new Date(session.expires_at).toLocaleString("en-GB")}.</p></section>}
-    </main>
+      <section className="box"><h1>{t("My account")}</h1><p>{t("Signed in as")} <bdi>{session.user.display_name}</bdi> · {session.user.role}</p>
+        <p>{t("Session expires")} {new Date(session.expires_at).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB")}.</p></section>}
+    </ConsoleFrame>
     </Live>
-  </div>;
+  </div></>;
 }

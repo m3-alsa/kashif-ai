@@ -121,5 +121,53 @@
       "invalid_lines",
       "retain_metadata"
     ]
+  },
+  "csv": {
+    "format": "csv",
+    "reader_release": "inventory-1.0",
+    "contract_version": 1,
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "status"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "delimiter",
+          "kind": "choice",
+          "choices": [
+            "auto",
+            ",",
+            ";"
+          ],
+          "required": true,
+          "editable": true
+        },
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false
+        }
+      ]
+    },
+    "package_digest": "c7aabb7a1b3a787d39fb2f45ade473597958c3917f9eb086c1f056a067be930f",
+    "defaults": [
+      {
+        "key": "delimiter",
+        "value": "auto"
+      },
+      {
+        "key": "index_rejected",
+        "value": "true"
+      }
+    ],
+    "allowed_changes": [
+      "delimiter"
+    ]
   }
 }

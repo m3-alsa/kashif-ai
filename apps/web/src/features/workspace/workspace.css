@@ -14,10 +14,10 @@
 .wCrumb small {color:var(--accent);background:var(--tint);padding:5px 10px;border-radius:5px}
 .wTitle h1 {font-size:1.65rem;letter-spacing:-.03em}
 .wMetrics {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
-.wDesk .wMetrics button {display:grid;justify-content:start;text-align:left;gap:4px;padding:12px 16px;
+.wDesk .wMetrics button {display:grid;justify-content:start;text-align:start;gap:4px;padding:12px 16px;
   white-space:normal;box-shadow:var(--drop);color:var(--muted);font-size:.8rem;position:relative}
 .wMetrics strong {font-size:1.4rem;color:var(--ink);line-height:1.15}
-.wMetrics button:after {content:"";width:8px;height:8px;border-radius:50%;background:var(--dot,#8a98a9);position:absolute;right:13px;top:16px}
+.wMetrics button:after {content:"";width:8px;height:8px;border-radius:50%;background:var(--dot,#8a98a9);position:absolute;inset-inline-end:13px;top:16px}
 .wDesk .gap {--dot:#dc5860}
 .wDesk .waiting {--dot:#de982b}
 .wDesk .done {--dot:#199874}
@@ -34,22 +34,31 @@
   min-width:min(230px,100%);color:var(--muted);border:1px solid var(--control);border-radius:8px}
 .wDesk .wSearch input {border:none;background:transparent;min-width:0;width:100%;padding:8px 2px;color:var(--ink);font-size:.84rem}
 .wDesk select {background:var(--card);color:var(--ink);border:1px solid var(--control);max-width:min(245px,100%);padding:8px;border-radius:7px;font-size:.84rem}
-.wScroll {overflow:auto;max-height:390px;scroll-padding:45px 12px 0 230px}
+.wScroll {overflow:auto;max-height:390px;scroll-padding:45px 12px 0;scroll-padding-inline-start:230px}
 .wScroll table {table-layout:fixed;min-width:100%}
 .wDesk .wScroll :is(td,th) {min-width:0;width:auto;padding-inline:12px;overflow-wrap:anywhere}
+.wDesk.dark .wScroll th {background:var(--soft);color:var(--copy)}
+.wDesk.dark .wScroll th button:hover {background:var(--hover);color:var(--ink)}
+.wDesk.dark .wScroll td {border-color:var(--rule)}
+.wDesk.dark .wSearch input::placeholder {color:var(--muted);opacity:1}
 .wScroll th {position:sticky;top:0;z-index:2;border-top:1px solid var(--rule)}
 .wScroll th button {padding:0;white-space:normal}
 .wScroll tr {background:var(--card)}
 .wScroll tr[aria-selected=true] {background:var(--hover)}
-.wScroll tr>*:first-child {position:sticky;left:0;z-index:1;box-shadow:1px 0 var(--rule)}
+.wScroll tr>*:first-child {position:sticky;inset-inline-start:0;z-index:1;box-shadow:1px 0 var(--rule)}
 .wScroll td:first-child {background:inherit}
 .wScroll th:first-child {z-index:3}
-.wScroll .wName {display:grid;gap:2px;text-align:left;background:none;color:var(--ink);border:none;padding:0}
+.wScroll .wName {display:grid;gap:2px;text-align:start;background:none;color:var(--ink);border:none;padding:0}
 .wName small {font-weight:400}
+.wSource,.wReading {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.wSource {padding-inline-start:44px;flex-basis:100%;font-size:.81rem}
+.wReading {margin-top:14px;padding-top:12px;border-top:1px solid var(--rule)}
+.wReading a {display:inline-flex;align-items:center;gap:4px;width:fit-content;font-weight:600}
+.wDesk a:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 .wScroll .wPin {padding:7px;min-height:30px}
 .wDesk.wCompact .wScroll td {height:46px;padding-block:4px;font-size:.8rem}
 .wLetter {display:inline-grid;place-items:center;color:white;background:#106fa4;width:24px;height:24px;border-radius:6px;font-size:.8rem}
-.wScroll .wLetter {margin-left:auto}
+.wScroll .wLetter {margin-inset-inline-start:auto}
 .wPanel[data-slot="1"] .wLetter {background:#6351aa}
 .wBadge {display:inline-flex;align-items:center;gap:6px;font-size:.81rem;font-weight:600}
 .wBadge:before {content:"";width:8px;height:8px;background:var(--dot,#8a98a9);border-radius:50%}
@@ -60,7 +69,7 @@
 .wPanel {display:flex;flex-direction:column}
 .wPanel>.wLine:first-child {padding:16px 18px 10px;gap:12px}
 .wPanel h2,.wConfig h2 {font-size:1rem}
-.wPanel h2 small {margin-left:6px}
+.wPanel h2 small {margin-inline-start:6px}
 .wPanel>.wLine:first-child :is(button,.button) {padding:7px;min-height:30px}
 .wAttempt {padding:0 18px 10px;justify-content:space-between}
 .wPanel .wTabs {padding:0 12px;gap:5px;border-bottom:1px solid var(--rule)}
@@ -74,7 +83,7 @@
 .wBody ol {margin:0;padding:0}
 .wBody li {display:flex;align-items:center;gap:9px;padding:6px 0;flex-wrap:wrap}
 .wBody li svg {color:var(--accent)}
-.wBody time {color:var(--muted);margin-left:auto;font-size:.8rem}
+.wBody time {color:var(--muted);margin-inset-inline-start:auto;font-size:.8rem}
 .wFoot small {overflow-wrap:anywhere}
 .wEmpty {padding:28px;text-align:center;color:var(--muted);border-style:dashed;align-content:center}
 .wPrompt {padding:12px;background:var(--tint);border-radius:10px}
@@ -111,7 +120,7 @@
   .wDesk .wTabs {width:100%;gap:0;justify-content:space-between;padding:0}
   .wDesk .wTabs button {padding-inline:5px;font-size:.77rem}
   .wScroll tr>*:first-child {position:static}
-  .wScroll tr>th:first-child {position:sticky;left:auto}
+  .wScroll tr>th:first-child {position:sticky;inset-inline-start:auto}
   .wDesk .wSearch {flex-basis:100%}
   .wDesk .wTools select {flex:1;max-width:none}
   .wSummary {gap:4px}
@@ -120,4 +129,47 @@
   .wChoices input[type=range] {width:62px}
   .wChoices .wLine {gap:4px}
   .wChoices .wLine>svg {display:none}
+}
+
+/* Keep comparison and search visible together on laptop screens. */
+@media(min-width:1060px) and (min-height:660px){
+  .console #app-main:has(.wDesk){height:calc(100dvh - 67px);padding:10px 18px;display:flex;flex-direction:column;overflow:auto}
+  .wDesk{display:flex;flex-direction:column;gap:7px;flex:1;min-height:0}
+  .wDesk.dark{padding:10px}
+  .wDesk .wTitle h1{font-size:1.28rem;letter-spacing:normal}
+  .wDesk :is(button,.button){min-height:30px;font-size:.82rem;padding-block:4px}
+  .wDesk .wMetrics button{display:flex;align-items:center;padding:7px 10px;gap:9px;padding-inline-end:22px}
+  .wMetrics strong{font-size:1.1rem}
+  .wMetrics button:after{inset-inline-end:8px;top:calc(50% - 4px)}
+  .wDesk .wTools,.wDesk .wSummary,.wDesk .wFoot{padding:5px 12px}
+  .wDesk .wSearch input,.wDesk select{padding-block:5px}
+  .wDesk .wCard{display:flex;flex-direction:column;flex:1;min-height:184px}
+  .wDesk .wScroll{max-height:none;flex:1;scrollbar-width:thin}
+  .wDesk .wScroll td{padding-block:3px;height:48px}
+  .wDesk .wScroll tr[data-operation] td:first-child .wLine{column-gap:6px}
+  .wDesk .wScroll .wName{padding-block:0}
+  .wDesk .wScroll .wPin{padding:5px}
+  .wDesk .wScroll .wSource{padding-inline-start:34px}
+  .wDesk .wScroll .wLetter{height:20px;width:20px}
+  .wDesk .wScroll .wLetter[data-slot-index="1"]{background:#6351aa}
+  .wDesk .wPanel .wBody dl{padding:0;border:none;font-size:.84rem}
+  .wDesk .wPanel .wBody code{direction:ltr}
+  .wDesk .wPanel .wBody dd{min-width:0}
+  .wDesk .wPanel .wBody time{font-variant-numeric:tabular-nums}
+  .wDesk .wPanel .wBody{scrollbar-gutter:stable}
+  .wDesk .wPanel .wBody li{padding-block:2px}
+  .wDesk .wScroll td .wLine{row-gap:1px}
+  .wDesk .wScroll .wName{gap:0}
+  .wDesk .wScroll th{height:34px}
+  .wDesk .wEmpty{padding:9px}
+  .wDesk .wPanels:has(.wPanel){min-height:210px;flex:1;grid-template-rows:minmax(0,1fr)}
+  .wDesk .wPanels:not(.single){gap:10px}
+  .wDesk .wPanel>.wLine:first-child{padding:5px 12px;gap:8px}
+  .wPanel .wAttempt{padding:0 12px 4px}
+  .wPanel .wBody{overflow:auto;min-height:0;scrollbar-width:thin;padding:8px 12px}
+  .wPanel .wBody dl{margin:0;gap:5px 15px}
+  .wPanel .wBody ol{margin:0}
+  .wPanel .wTabs{padding-inline:6px}
+  .wPanel .wTabs button{padding-inline:7px}
+  .wPanel .wFoot small{max-width:55%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 }

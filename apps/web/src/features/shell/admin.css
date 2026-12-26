@@ -1,0 +1,15 @@
+.console .adminStats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+.console .adminStats .Green{--tone:#087456;--chart:#32af89;--bg:#dcf7ef}
+.console .adminStats .Violet{--tone:#6951ad;--chart:#9975e3;--bg:#f0eaff}
+.console .adminStats .stat{display:block;padding:12px 15px;border-radius:12px;text-align:left;min-height:84px;border:1px solid var(--rule);background:var(--card);color:var(--ink)}
+.console .adminStats .stat[aria-pressed=true],.console .adminStats .stat:hover:not(:disabled){border-color:var(--chart);background:linear-gradient(115deg,var(--card) 45%,var(--bg));color:var(--ink)}
+.console .adminStats .stat span{font-size:13px;font-weight:600}
+.console .adminStats .stat span svg{width:17px;height:17px}
+.console .adminStats .stat strong{display:inline-block;font-size:24px;margin:7px 8px 0 0;line-height:1.15}
+.console .adminStats .stat small{display:inline;color:var(--muted);font-size:12px}
+.console .state:is(.Online,.Encrypted,.Active,.verified,.Enabled) i{background:#079573}
+.console .state:is(.Offline,.Unencrypted,.Disabled,.failed,.blocked,.conflict) i{background:#db4960}
+.console .state:is(.running,.reconciling,.Pending) i{background:#da8a15}
+.console .adminDesk .heading,.console .archiveDesk .heading{margin:0;min-height:40px}
+.console .adminDesk h1,.console .archiveDesk h1{font-size:23px}
+@media(max-height:800px){.console .adminStats .stat{padding:9px 13px;min-height:70px}.console .adminStats .stat strong{margin-top:4px;font-size:22px}}

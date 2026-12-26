@@ -1,6 +1,7 @@
 """Manage dedicated local databases. Test clusters live only for one verification."""
 import argparse
 import hmac
+import time
 import json
 import os
 from pathlib import Path
@@ -29,6 +30,36 @@ def credentials(name):
     return values
 
 
+def archive_secret(name):
+    """Keep the independent recovery key out of database credentials and delivery files."""
+    if name=="test":
+        return secrets.token_hex(32)
+    from operations.archive import direct
+    root = direct(ROOT/".local"/"recovery-keys"/name)
+    path = direct(root/"archive-v2.key")
+    if not path.exists():
+        archives = direct(ROOT/".local"/name/"archives")
+        if root.exists() or any(archives.glob("*/manifest.enc")):
+            raise RuntimeError("Missing archive key. Restore the authorized recovery key before starting.")
+        root.mkdir(parents=True,mode=0o700)
+        if os.name=="nt":
+            import csv
+            import re
+            system = Path(os.environ["SystemRoot"])/"System32"
+            identity = subprocess.check_output([system/"whoami.exe","/user","/fo","csv","/nh"])
+            sid = next(csv.reader([identity.decode("ascii",errors="replace")]))[-1]
+            if not re.fullmatch(r"S-1-[0-9-]+",sid):
+                raise RuntimeError("Cannot determine the local key owner")
+            # Apply a private ACL only to the newly created directory before writing a key.
+            subprocess.run([system/"icacls.exe",root,"/inheritance:r","/grant:r","*"+sid+":(OI)(CI)F"],
+                           stdout=subprocess.DEVNULL,check=True)
+        with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),"wb") as stream:
+            stream.write(secrets.token_bytes(32))
+    if not path.is_file() or path.stat().st_size!=32:
+        raise RuntimeError("Invalid archive key. Recover the original key before continuing.")
+    return path.read_bytes().hex()
+
+
 def provision(db, port, keys):
     """Use the transient bootstrap connection only to grant distinct local roles."""
     import psycopg
@@ -54,14 +85,118 @@ def provision(db, port, keys):
         print("PostgreSQL", conn.info.server_version, "database", db, flush=True)
 
 
+def supervised_demo(frontend, worker, archive, checking):
+    """Keep the console and both restricted workers together for the life of this terminal."""
+    import socket
+    from urllib.request import ProxyHandler, build_opener
+
+    url = "http://127.0.0.1:8012"
+    opener = build_opener(ProxyHandler({}))
+    processes = []
+
+    def worker_ready():
+        # A live child can still be retrying the broker. Wait for a measurement from this run.
+        import psycopg
+        with psycopg.connect(host="127.0.0.1", port=frontend["KASHIF_DB_PORT"], dbname="kashif_demo",
+                             user="kashif_demo_runtime", password=frontend["KASHIF_DB_PASSWORD"],
+                             connect_timeout=5, sslmode="disable") as connection:
+            return connection.execute(
+                "SELECT EXISTS(SELECT 1 FROM k_health_measurement m JOIN k_component c "
+                "ON c.id = m.component_id WHERE c.code = 'foundation.samples' AND m.measured_at >= to_timestamp(%s))",
+                (started,)).fetchone()[0]
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 8012))
+    try:
+        started = time.time()
+        for env, command in (
+            (frontend, ["serve.py"]),
+            (worker, ["manage.py", "samples"]),
+            (archive, ["manage.py", "archives"]),
+        ):
+            processes.append(subprocess.Popen(
+                [sys.executable, "-B", str(SERVER / command[0]), *command[1:]], env=env, cwd=ROOT))
+        heartbeat = ROOT / ".local/demo/archives/.service"
+        until = time.monotonic() + 60
+        while time.monotonic() < until:
+            if any(p.poll() is not None for p in processes):
+                raise RuntimeError("Demo service stopped early")
+            if heartbeat.exists() and heartbeat.stat().st_mtime >= started:
+                try:
+                    with opener.open(url + "/health/ready/", timeout=2) as response:
+                        if json.load(response).get("ready") is True and worker_ready():
+                            break
+                except OSError:
+                    pass
+            time.sleep(.5)
+        else:
+            raise RuntimeError("The console, sample worker or archive service did not become ready")
+        if checking:
+            from html.parser import HTMLParser
+
+            class Assets(HTMLParser):
+                def handle_starttag(self, tag, attrs):
+                    if tag in ("link", "script"):
+                        ref = dict(attrs).get("src" if tag == "script" else "href", "")
+                        if not ref.startswith(("/assets/", "/favicon.ico")):
+                            raise RuntimeError("Non-local asset")
+                        expected = (ROOT / "apps/web/dist" / ref.lstrip("/")).read_bytes()
+                        with opener.open(url + ref, timeout=5) as asset:
+                            if not expected or asset.read(len(expected) + 1) != expected:
+                                raise RuntimeError("Missing or incomplete console asset: " + ref)
+
+            with opener.open(url + "/composer?task=new", timeout=5) as page:
+                shell = page.read().decode()
+                if "/assets/" not in shell:
+                    raise RuntimeError("Missing console")
+                Assets().feed(shell)
+            print("Standalone demo, database, deep link, assets, worker measurement and archive heartbeat OK", flush=True)
+            return
+        print("Open " + url + "/  |  Ctrl+C to end this demo session.", flush=True)
+        while all(p.poll() is None for p in processes):
+            time.sleep(1)
+        raise RuntimeError("A demo service stopped unexpectedly")
+    except KeyboardInterrupt:
+        if checking:
+            raise
+    finally:
+        for process in processes:
+            if process.poll() is None:
+                process.terminate()
+        for process in processes:
+            process.wait(timeout=15)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("environment", choices=ENVIRONMENTS)
-    modes = ("submit", "worker", "publisher", "status", "samples")
-    parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", *modes])
+    modes = ("archives", "submit", "worker", "publisher", "status", "samples")
+    parser.add_argument("action", choices=["verify", "up", "stop", "serve", "bootstrap", "check-files", "launch", "demo-check", *modes])
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
+    parser.add_argument("--fleet-file", type=Path, help="Run the disposable R3 approval probe with the known fleet sample")
+    parser.add_argument("--pressure-only", action="store_true", help="Exercise S18 in the disposable project")
+    parser.add_argument("--authority-races", action="store_true", help="Exercise S28 against a disposable database")
+    parser.add_argument("--handoff", action="store_true", help="Run isolated assignment transfer journey")
+    parser.add_argument("--ui-only", action="store_true",
+                        help="Skip the reversible schema rehearsal during isolated browser iterations")
+    parser.add_argument("--archive-only",action="store_true",help="Test backup and recovery on a disposable deployment")
     args = parser.parse_args()
+    launching = args.action in ("launch", "demo-check")
+    if launching and args.environment != "demo":
+        parser.error("The standalone console only runs in demo")
+    if args.archive_only and (args.action!="verify" or args.browser):
+        parser.error("--archive-only is exclusive to test verify")
+    if args.fleet_file and (args.action != "verify" or args.browser or args.archive_only or args.authority_races or args.pressure_only):
+        parser.error("--fleet-file is exclusive to test verify")
+    if args.pressure_only and (args.action != "verify" or args.browser or args.archive_only or args.authority_races):
+        parser.error("--pressure-only is exclusive to test verify")
+    if args.authority_races and (args.action != "verify" or args.browser or args.archive_only):
+        parser.error("--authority-races is exclusive to test verify")
+    if args.handoff and not args.ui_only:
+        parser.error("--handoff requires --ui-only")
+    if args.ui_only and not args.browser:
+        parser.error("--ui-only requires test verify --browser")
     if args.browser and args.action != "verify":
         parser.error("--browser is restricted to test verify")
     if args.once and args.action not in ("publisher", "worker"):
@@ -77,7 +212,13 @@ def main():
         parser.error("A local Docker engine is required")
     project = "kashif-" + name + ("-" + secrets.token_hex(8) if test else "")
     db = "kashif_" + name
+    if name == "demo" and args.action == "stop" and not (ROOT / ".local/demo.json").exists():
+        parser.error("No demo has been initialized in this folder")
     keys = credentials(name)
+    # A second unpacked delivery must never adopt another demo's database or evidence directory.
+    bundled = name == "demo" and (ROOT / "infrastructure/compose.offline.yaml").is_file()
+    if bundled:
+        project += "-" + hmac.digest(keys["admin"].encode(), b"demo.project", "sha256").hex()[:16]
     # Domain-separated keys keep existing D01.1 secrets and volumes compatible.
     for purpose in ("worker", "broker"):
         keys[purpose] = hmac.digest(keys["admin"].encode(), ("foundation:" + purpose).encode(),
@@ -85,6 +226,8 @@ def main():
     overlay = "test" if test else "persistent"
     compose = ["docker", "compose", "--project-name", project, "-f", "infrastructure/compose.yaml",
                "-f", f"infrastructure/compose.{overlay}.yaml"]
+    if bundled:
+        compose.extend(["-f", "infrastructure/compose.offline.yaml"])
     # Do not inherit an unrelated DSN, project override or PostgreSQL service file.
     base = {k: v for k, v in os.environ.items()
             if not k.startswith(("KASHIF_", "PG", "COMPOSE_", "DJANGO_"))}
@@ -138,13 +281,15 @@ def main():
                 env.update(mq)
             subprocess.run([sys.executable, "-B", str(file), *args], env=env, cwd=ROOT, check=True)
 
-        def sample_probe(file):
+        def sample_probe(file, *options, pressure=False):
             # Start a restricted worker only in the disposable project. No web credentials are shared.
             env = dict(common, KASHIF_DB_ROLE="worker", KASHIF_DB_PASSWORD=keys["worker"], **mq)
-            with subprocess.Popen([sys.executable, "-B", str(SERVER/"manage.py"), "samples"],
-                                  env=env, cwd=ROOT) as process:
+            command = [str(SERVER/"manage.py"), "samples"]
+            if pressure:
+                command = [str(ROOT/"tests/integration/pressure_worker.py"), scratch.name]
+            with subprocess.Popen([sys.executable, "-B", *command], env=env, cwd=ROOT) as process:
                 try:
-                    run("runtime", ROOT / "tests/integration" / file)
+                    run("runtime", ROOT / "tests/integration" / file, *options)
                     if process.poll() is not None:
                         raise RuntimeError("Sample worker exited")
                 finally:
@@ -153,6 +298,16 @@ def main():
         def manage(*args):
             run("migrator", SERVER / "manage.py", *args)
 
+        if args.action=="archives" or args.archive_only or launching:
+            # The web process and general worker never receive the archive authentication key.
+            private = dict(common,KASHIF_DB_ROLE="migrator",KASHIF_DB_PASSWORD=keys["migrator"],
+                KASHIF_ARCHIVE_DB=docker("ps","-q","db",capture=True).strip(),
+                KASHIF_ARCHIVE_KEY=archive_secret(name),
+                KASHIF_LEGACY_ARCHIVE_KEY=hmac.digest(keys["admin"].encode(),b"local.archive.v1","sha256").hex())
+        if args.action=="archives":
+            subprocess.run([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],
+                           env=private,cwd=ROOT,check=True)
+            return
         if args.action in modes:
             # Submit depends only on the database, even while the broker is stopped.
             mq = {} if args.action == "submit" else broker_settings()
@@ -165,7 +320,7 @@ def main():
 
         manage("check")
         manage("makemigrations", "--check", "--dry-run")
-        if test:
+        if test and not args.ui_only and not args.archive_only and not args.authority_races and not args.pressure_only and not args.fleet_file:
             manage("sqlmigrate", "access", "0001")
             manage("migrate", "access", "0001", "--noinput")
             probe = ROOT / "tests/integration/schema_probe.py"
@@ -178,11 +333,30 @@ def main():
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "workflow", "0002", "--noinput")
             manage("migrate", "workflow", "0003", "--noinput")
+            manage("migrate", "access", "0006", "--noinput")
             manage("migrate", "access", "0005", "--noinput")
             manage("migrate", "operations", "0002", "--noinput")
             manage("migrate", "evidence", "0002", "--noinput")
             manage("migrate", "operations", "0003", "--noinput")
-            manage("migrate", "evidence", "0003", "--noinput")
+            manage("migrate", "evidence", "0004", "--noinput")
+            manage("migrate", "findings", "0003", "--noinput")
+            manage("migrate", "knowledge", "0002", "--noinput")
+            manage("migrate", "operations", "0005", "--noinput")
+            manage("migrate", "operations", "0004", "--noinput")
+            manage("migrate", "operations", "0003", "--noinput")
+            manage("migrate", "remediation", "0003", "--noinput")
+            manage("migrate", "remediation", "0002", "--noinput")
+            manage("migrate", "remediation", "0001", "--noinput")
+            manage("migrate", "remediation", "zero", "--noinput")
+            manage("migrate", "reviews", "0006", "--noinput")
+            manage("migrate", "reviews", "0005", "--noinput")
+            manage("migrate", "reviews", "0004", "--noinput")
+            manage("migrate", "reviews", "0003", "--noinput")
+            manage("migrate", "reviews", "0002", "--noinput")
+            manage("migrate", "reviews", "0001", "--noinput")
+            manage("migrate", "reviews", "zero", "--noinput")
+            manage("migrate", "knowledge", "0001", "--noinput")
+            manage("migrate", "findings", "zero", "--noinput")
             manage("migrate", "evidence", "0001", "--noinput")
             manage("migrate", "knowledge", "zero", "--noinput")
             manage("migrate", "workflow", "zero", "--noinput")
@@ -215,7 +389,7 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_reader_profile, "
                                  "k_profile_version TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_health_measurement TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (active,settings,version) ON k_component TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (active,settings,release,version) ON k_component TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT (released_at,expires_at) ON k_job_lease TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_workflow_decision, "
                                  "k_job_event, k_outbox_event TO {}").format(runtime))
@@ -230,8 +404,56 @@ def main():
                                  "ON k_reading_context TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT ON k_observation, k_reading_issue TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_receipt, k_batch, k_reading_context TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, UPDATE (state, counts, ended_at, version) "
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_recommendation TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (choice,reviewer_id,decided_at,version) ON k_suggestion_item TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE (proposal,version) ON k_suggestion_item TO {}").format(worker))
+            # PostgreSQL requires an UPDATE column for the receipt trigger's FOR SHARE lock.
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_restore_attempt TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_restore_check TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_backup_schedule TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_backup_attempt TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_backup_bundle, k_manifest_item TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE (id) ON k_report_version TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_delivery TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,current_due,state,closed_at) ON k_followup_cycle TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_return_decision TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,reviewer_id,authority_id,outcome,reason,decided_at) ON k_verification TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_due_change TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,approver_id,authority_id,state,proof_ref,decided_at,decision_reason,revoked_at,revoke_reason) ON k_risk_acceptance TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT(id,cycle_id,state,ends_at) ON k_risk_acceptance TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,ends_at) ON k_followup_assignment TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT UPDATE (working_text, editor_id, updated_at, version) ON k_report TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_report, k_report_version, k_recommendation, k_review_decision, "
+                                 "k_snapshot, k_snapshot_item TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,state,draft,cancellation_reason,completed_at) ON k_report_correction TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, UPDATE(version,state,draft,replacement_id,completed_at) ON k_report_correction TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT UPDATE(version,body,storage_key,replaced_at) ON k_report_version TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT UPDATE (version,updated_at,working_text,editor_id) ON k_report TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_report_version TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_review_decision, k_review_note, k_report TO {}").format(runtime))
+            # PostgreSQL requires one UPDATE privilege for row locks. History triggers prohibit mutations.
+            conn.execute(sql.SQL("GRANT UPDATE (id) ON k_draft_version, k_snapshot TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_working_draft, k_draft_version, "
+                                 "k_snapshot, k_snapshot_item TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT UPDATE (editor_id,version,body,updated_at) ON k_working_draft TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_dictionary_proposal, k_knowledge_batch, "
+                                 "k_knowledge_row, k_reference_revision, k_enrichment, k_deadline_policy TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT UPDATE (version,state,entry_id,reviewer_id,reason,decided_at) "
+                                 "ON k_dictionary_proposal TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT UPDATE (version,state,applied_at,applied_by_id,metadata) "
+                                 "ON k_knowledge_batch TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_finding_decision, k_match_decision TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT UPDATE (version, verdict, priority, asset_id) ON k_finding TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_finding, k_occurrence, k_field_source, k_batch_comparison TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_asset, k_service, k_asset_source TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_asset_relation, k_relation_source TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_operation_input, k_reading_context TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_output TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT ON k_receipt, k_batch, k_reading_context, k_operation_input TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_output TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state, counts, ended_at, version) "
                                  "ON k_reading TO {}").format(worker))
             conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_observation, k_reading_issue TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT (id, actor_id, period_key) ON k_request_record TO {}").format(worker))
@@ -251,15 +473,72 @@ def main():
             conn.execute(sql.SQL(
                 "GRANT SELECT, INSERT ON k_effect, k_job_event, k_audit_event, "
                 "k_health_measurement TO {}").format(worker))
+        if launching:
+            checking = args.action == "demo-check"
+            if not checking:
+                run("runtime", SERVER / "manage.py", "bootstrap_manager", "--if-empty")
+            # Only the archive process can authenticate snapshots. The web role cannot read this key.
+            frontend = dict(common, KASHIF_DB_ROLE="runtime", KASHIF_DB_PASSWORD=keys["runtime"])
+            worker = dict(common, KASHIF_DB_ROLE="worker", KASHIF_DB_PASSWORD=keys["worker"], **broker_settings())
+            supervised_demo(frontend, worker, private, checking)
+            return
+        if args.archive_only:
+            # Two databases on the uniquely named tmpfs test cluster. Never clone,
+            # rename or reconnect a persistent project, even if arguments change.
+            if not test or not scratch or db!="kashif_test" or not project.startswith("kashif-test-"):
+                raise RuntimeError("Disposable archive rehearsal required")
+            def isolated_catalogue(empty):
+                with psycopg.connect(host=host,port=port,dbname="postgres",user="postgres",autocommit=True,
+                                     password=keys["admin"],connect_timeout=5,sslmode="disable") as admin:
+                    if empty:
+                        admin.execute("CREATE DATABASE kashif_empty TEMPLATE kashif_test OWNER kashif_test_migrator")
+                    else:
+                        # No application connections remain. Make the original unavailable.
+                        admin.execute("ALTER DATABASE kashif_test RENAME TO kashif_lost")
+                        admin.execute("ALTER DATABASE kashif_lost ALLOW_CONNECTIONS false")
+                        admin.execute("ALTER DATABASE kashif_empty RENAME TO kashif_test")
+            isolated_catalogue(True)
+            for initial in (True,False):
+                if not initial:
+                    isolated_catalogue(False)
+                with subprocess.Popen([sys.executable,"-B",str(SERVER/"manage.py"),"archives"],env=private,cwd=ROOT) as process:
+                    try:
+                        if initial:
+                            mq = broker_settings()
+                            sample_probe("archive_probe.py")
+                        else:
+                            run("runtime",ROOT/"tests/integration/lost_catalogue.py")
+                    finally:
+                        process.terminate()
+                        process.wait(timeout=20)
+            return
         if test:
-            run("runtime", probe, "runtime", str(baseline))
+            if args.fleet_file:
+                mq = broker_settings()
+                run("runtime", ROOT / "tests/integration/dictionary_probe.py")
+                sample_probe("engagement_probe.py", str(args.fleet_file.resolve(strict=True)))
+                return
+            if args.pressure_only:
+                mq = broker_settings()
+                sample_probe("pressure_probe.py", scratch.name, pressure=True)
+                return
+            if args.authority_races:
+                mq = broker_settings()
+                sample_probe("authority_probe.py")
+                return
+            if not args.ui_only:
+                run("runtime", probe, "runtime", str(baseline))
             if args.browser:
                 mq = broker_settings()
+                if args.handoff:
+                    sample_probe("browser_probe.py", "handoff")
+                    return
                 run("worker", ROOT / "tests/integration/recovery_probe.py", "browser-incident")
                 sample_probe("browser_probe.py")
                 return
             run("runtime", ROOT / "tests/integration/access_probe.py")
             run("runtime", ROOT / "tests/integration/dictionary_probe.py")
+            run("runtime", ROOT / "tests/integration/knowledge_probe.py")
             run("runtime", ROOT / "tests/integration/profile_probe.py")
             health_probe = ROOT / "tests/integration/reader_health_probe.py"
             run("migrator", health_probe, "seed")
@@ -273,6 +552,12 @@ def main():
             mq = broker_settings()
             run("worker", recovery, "recover")
             sample_probe("engagement_probe.py")
+            expiry = ROOT / "tests/integration/expiry_probe.py"
+            run("runtime", expiry, "seed")
+            run("worker", expiry, "replay")
+            run("worker", expiry, "replay")
+            run("runtime", expiry, "check")
+            run("migrator", ROOT / "tests/integration/topology_probe.py")
             run("worker", ROOT / "tests/integration/fairness_probe.py")
         if args.action == "check-files":
             run("runtime", SERVER / "manage.py", "shell", "-c",

@@ -9,19 +9,21 @@ from django.db import close_old_connections, transaction
 from django.db.models import Exists, OuterRef, Q
 
 from evidence.custody import prepare_next
+from reviews.publisher import publish_next
+from reviews.advisor import Advisor
 from evidence.processor import ReaderLanes
 from operations.health import Sampler
 from operations.inbox import task_notice
 from operations.records import measure
 from access.mandates import bump
-from access.models import Assignment, Engagement
+from access.models import Assignment, Engagement, RequestRecord
 from access.services import lock_directory
 from workflow import broker, jobs, outbox, sample
 from workflow.envelope import decode
 from workflow.models import Job, OutboxEvent, Task
 
 
-def eligible(task, rows):
+def eligible(task, rows, root=None):
     """Recheck live authority and trust on every block. Supersession preserves a trusted pin."""
     now=jobs.now()
     case=Engagement.objects.filter(pk=task.engagement_id,status="active",client__active=True,
@@ -30,6 +32,9 @@ def eligible(task, rows):
         scope_version__authorization__starts_at__lte=now,scope_version__authorization__ends_at__gt=now)
     grant=Assignment.objects.filter(engagement_id=task.engagement_id,role="analyst",account__is_active=True,
         starts_at__lte=now,ends_at=None)
+    if root and root.owner_type == sample.EVIDENCE:
+        command = RequestRecord.objects.only("period_key","actor_id").get(pk=task.summary.get("resume_request",root.request_id))
+        grant = grant.filter(pk=command.period_key, account_id=command.actor_id)
     return case.exists() and grant.exists() and all(r.profile_version.profile.active and
         r.profile_version.state in ("published","retired") for r in rows if r.state not in sample.FINAL)
 
@@ -38,7 +43,7 @@ def eligible(task, rows):
 def step(job_id,message):
     """A cursor consumes at most one delivery. A later command supersedes earlier wake-ups."""
     lock_directory()
-    root=Job.objects.filter(pk=job_id,owner_type=sample.ROOT,queue=sample.QUEUE,contract_version=1).first()
+    root=Job.objects.filter(pk=job_id,owner_type__in=sample.ROOTS,queue=sample.QUEUE,contract_version=1).first()
     if not root:
         return "invalid"
     task=Task.objects.select_for_update().get(pk=root.owner_ref,engagement_id=root.engagement_id)
@@ -51,13 +56,24 @@ def step(job_id,message):
     if root.available_at>jobs.now():
         return "busy"
     rows=list(task.operation_set.select_related("profile_version__profile").order_by("position"))
-    if task.state!="cancelling" and not eligible(task,rows):
+    if root.owner_type == sample.EVIDENCE:
+        # Only a committed unit may finish under ordinary disablement. Do not start a successor.
+        from workflow import evidence_run
         for row in rows:
-            if row.state in ("running","pausing"):
+            if row.state in ("running","pausing","cancelling"):
+                evidence_run.advance(task, row, task.state == "cancelling")
+    if task.state!="cancelling" and not eligible(task,rows,root):
+        for row in rows:
+            if root.owner_type == sample.ROOT and row.state in ("running","pausing"):
                 sample.change(row,"paused","authority_or_reader",checkpoint={"done":row.progress_done})
-        bump(task,state="waiting")
-        sample.record(root,"waiting","authority_or_reader")
-        task_notice(task,f"{root.pk}:{root.last_seq}")
+        changed = task.state != "waiting"
+        if changed:
+            bump(task,state="waiting")
+        draining = root.owner_type == sample.EVIDENCE and any(r.state in ("running","pausing","cancelling") for r in rows)
+        sample.record(root,"queued" if draining else "waiting","authority_or_reader",
+                      delay=sample.STEP if draining else None)
+        if changed:
+            task_notice(task,f"{root.pk}:{root.last_seq}")
     else:
         sample.settle(task,root,rows)
     return "done"
@@ -69,7 +85,7 @@ def recover():
     now=jobs.now()
     recent=OutboxEvent.objects.filter(job_id=OuterRef("pk"),topic=sample.QUEUE).filter(
         Q(confirmed_at__isnull=True)|Q(confirmed_at__gt=now-timedelta(seconds=30)))
-    root=Job.objects.select_for_update(skip_locked=True).filter(~Exists(recent),owner_type=sample.ROOT,
+    root=Job.objects.select_for_update(skip_locked=True).filter(~Exists(recent),owner_type__in=sample.ROOTS,
             state="queued",available_at__lte=now).order_by("available_at").first()
     if root:
         sample.dispatch(root,root.jobevent_set.get(sequence=root.last_seq))
@@ -108,6 +124,7 @@ class Command(BaseCommand):
     def handle(self,*args,**kwargs):
         next_repair=0
         sampler = Sampler()
+        advisor = Advisor()
         readers = ReaderLanes()
         while True:
             try:
@@ -116,15 +133,22 @@ class Command(BaseCommand):
                     while True:
                         close_old_connections()
                         if monotonic()>=next_repair:
+                            from remediation.expiry import process_expiries
                             recover()
+                            process_expiries()
                             next_repair=monotonic()+10
-                        prepare_next()
-                        readers.tick()
+                        sampler.tick()
+                        # Do not suspend recovery, acknowledgement or in-flight model results.
+                        admit = sampler.monitor.gate.permit(monotonic())
+                        if admit:
+                            prepare_next()
+                            publish_next()
+                            readers.tick()
+                        advisor.tick(admit=admit)
                         busy = cycle(ch)
                         if monotonic() >= next_broker:
                             measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))
                             next_broker = monotonic() + 30
-                        sampler.tick()
                         if not busy:
                             ch.connection.sleep(.18)
             except broker.TRANSPORT_ERRORS:

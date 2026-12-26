@@ -24,7 +24,7 @@ simple = dict(uid=dict(type="string", format="uuid"),
               digest=dict(type="string", pattern="^[a-f0-9]{64}$"),
               num=dict(type="integer", minimum=0, maximum=9007199254740991),
               pos=dict(type="integer", minimum=1, maximum=9007199254740991),
-              flag=dict(type="boolean"), file=dict(type="string", format="binary"),
+              cell=dict(type="string",maxLength=16000), flag=dict(type="boolean"), file=dict(type="string", format="binary"),
               pct=dict(type="number", minimum=0, maximum=100),
               secret=dict(type="string", minLength=1, maxLength=512, writeOnly=True),
               text=dict(type="string", minLength=1, maxLength=4000, pattern=r"\S"),
@@ -32,7 +32,10 @@ simple = dict(uid=dict(type="string", format="uuid"),
 
 
 # API02. Distinguish missing measurements from zero and enforce DB01 ranges.
-simple.update(rank={"type":"integer","minimum":1,"maximum":5},
+simple.update(phone=dict(type="string", maxLength=32, description="Empty or 7–15 digits with phone punctuation"),
+              email=dict(type="string", maxLength=254, description="Work email or empty"),
+              digital=dict(type="string", maxLength=180, description="Professional contact handle or empty"),
+              rank={"type":"integer","minimum":1,"maximum":5},
               port={"type":"integer","minimum":1,"maximum":65535})
 
 def kind(t):
@@ -80,7 +83,8 @@ Issue code:80 path:240 row_id?:uid message:text
 Problem code:80 message:text correlation_id:uid issues:*Issue current_version?:pos
 RoleInfo id:uid display_name:180 role:manager|analyst|reviewer must_change_password:flag version:pos
 Session user:RoleInfo period_id:uid expires_at:time
-Account id:uid login:150 display_name:180 role:manager|analyst|reviewer is_active:flag version:pos
+AccountCounts total:num manager:num analyst:num reviewer:num active:num disabled:num
+Account id:uid login:150 display_name:180 phone:phone email:email digital_address:digital role:manager|analyst|reviewer is_active:flag version:pos
 Client id:uid name:240 reference:48 active:flag version:pos
 Grant id:uid contract_ref:128 revision:pos purpose:assessment|delivery|followup|risk starts_at:time ends_at:time revoked_at:time? recipient_ref:180? version:pos
 Assignment id:uid account_id:uid role:analyst|reviewer starts_at:time ends_at:time? version:pos
@@ -104,6 +108,9 @@ Option key:80 value:240
 Input receipt_id:uid role:80
 Row row_id:uid source?:80 profile_version_id?:uid overrides?:*Option inputs?:*Input
 Edge consumer:uid provider:uid required_output_role:80
+DashboardCounts total:num draft:num in_progress:num completed:num other:num
+DashboardTask id:uid name:240 number:pos state:draft|queued|running|pausing|paused|waiting|cancelling|cancelled|completed|partial|failed engagement_id:uid client_name:240 engagement_name:240 period_id:uid created_at:time
+Dashboard items:*DashboardTask total:num next_cursor:token? counts:DashboardCounts
 TaskInput name:240 policy:wait|continue_independent|stop_remaining rows:*Row dependencies:*Edge
 RowMap row_id:uid operation_id:uid
 DraftSaved id:uid version:pos rows:*RowMap issues:*Issue
@@ -127,40 +134,52 @@ Observation id:uid ordinal:pos kind:80 locator:240 normalized:*Option field_sour
 Asset id:uid kind:80 display_name:240 version:pos criticality:rank? last_seen:time? criticality_basis:text?
 Service id:uid asset_id:uid transport:24 port:port endpoint:255 name:128? product:180? release:96? version:pos
 Relation id:uid from_asset_id:uid to_asset_id:uid kind:80 state:observed|inferred|rejected sources:+uid version:pos
-Finding id:uid asset_id:uid service_id:uid? title:320 severity:unknown|info|low|medium|high|critical verdict:pending|potential|confirmed|false_positive|inconclusive version:pos priority:rank? priority_reason:text
+Finding id:uid asset_id:uid asset_name?:240 source?:80 last_seen?:time? service_id:uid? title:320 severity:unknown|info|low|medium|high|critical verdict:pending|potential|confirmed|false_positive|inconclusive version:pos priority:rank? priority_reason:text asset_importance?:rank? created_at?:time
 Source field:120 observation_id:uid reading_id:uid receipt_id:uid input_id:uid? job_id:uid attempt_id:uid? locator:240 attempt_number:pos? batch_id:uid
 Occurrence id:uid batch_id:uid observed_at:time? sources:+Source
 BatchDiff id:uid scope:full|partial|incompatible persistent:*uid added:*uid absent:*uid rationale:text
 Dictionary id:uid revision:pos state:draft|published|retired version:pos
 Entry id:uid category:64 normalized_key:180 label:200 definition:text alias_of_id:uid? version:pos
-Proposal id:uid label:200 category:64 description:text state:pending|accepted|merged|rejected version:pos
-Import id:uid version:pos sha256:digest state:preview|applied|cancelled|reversed total:num additions:num updates:num duplicates:num rejected:num
-ImportRow ordinal:pos external_key:160 disposition:add|update|duplicate|reject diff:*Difference reason:text?
-Reference id:uid source:96 external_key:160 revision:pos action:publish|restore|withdraw values:*Option
-Cycle id:uid finding_id:uid scope_key:96 state:open|in_progress|pending_review|closed current_due:time original_due:time period_id:uid version:pos number:pos founding_occurrence_id:uid policy_id:uid? manual_reason:text? owner_assigned:flag reviewer_assigned:flag
-Proof id:uid receipt_id:uid occurrence_id:uid? submitted_by_id:uid outcome:pending|verified|insufficient|rejected reason:text? version:pos
-Risk id:uid starts_at:time ends_at:time state:pending|accepted|rejected|revoked reason:text version:pos
+Proposal id:uid label:200 category:64 description:text state:pending|accepted|merged|rejected version:pos reason:text? entry_id:uid?
+Import id:uid version:pos filename:160 source:96 source_release:64 created_at:time columns:*64 reversed_count:num? sha256:digest state:preview|applied|cancelled|reversed total:num additions:num updates:num duplicates:num rejected:num
+ImportDiff field:64 before:cell? after:cell? locator:240
+ImportRow ordinal:pos external_key:160? disposition:add|update|duplicate|reject diff:*ImportDiff reason:text?
+ReferenceValue key:64 value:cell
+Reference id:uid source:96 external_key:160 revision:pos action:publish|restore|withdraw values:*ReferenceValue
+RiskProof id:uid number:pos original_name:255
+RepairSource receipt_id:uid engagement_id:uid reference:64 filename:255 number:pos complete:flag
+ReturnSource occurrence_id:uid engagement_id:uid period_id:uid finding_id:uid reference:64 batch:64 observed_at:time
+Cycle id:uid repair_sources?:*RepairSource return_sources?:*ReturnSource risk_status?:none|active|scheduled|pending risk_grants?:*Grant proofs?:*RiskProof title?:320 finding_id:uid scope_key:96 state:open|in_progress|pending_review|closed current_due:time original_due:time period_id:uid version:pos number:pos founding_occurrence_id:uid policy_id:uid? manual_reason:text? owner_assigned:flag reviewer_assigned:flag
+Proof id:uid comparison?:text source_period?:uid filename?:255 sha256?:64 observed_at?:time? complete?:flag receipt_id:uid occurrence_id:uid? submitted_by_id:uid outcome:pending|verified|insufficient|rejected reason:text? version:pos
+Risk id:uid effective?:pending|scheduled|active|expired|suspended|revoked|rejected decision_reason?:text? decided_at?:time? revoked_at?:time? revoke_reason?:text? starts_at:time ends_at:time state:pending|accepted|rejected|revoked reason:text version:pos
 Draft id:uid version:pos summary:text items:*uid gaps:*text
-Preview preview_id:uid version:pos issues:*Issue expires_at:time
+FrozenScope id:uid limits:+240 exclusions:*240 authorization:uid
+FrozenReceipt id:uid number:pos original_name:255 sha256:digest size_bytes:num
+FrozenTask id:uid number:pos name:240 state:32 created_at:time
+FrozenOperation id:uid task_id:uid position:num source:80? state:32 reason:text? created_at:time
+FrozenAttempt id:uid operation_id:uid number:pos outcome:32 started_at:time ended_at:time?
+SubmissionOverview reviewer:cell receipts:*FrozenReceipt tasks:*FrozenTask operations:*FrozenOperation attempts:*FrozenAttempt assets:num services:num relations:num findings:num occurrences:num scope:FrozenScope
+PreviewFinding id:uid title:320 verdict:32 severity:32
+Preview preview_id:512 version:pos issues:*Issue expires_at:time overview:SubmissionOverview selected:*PreviewFinding
 Submission id:uid number:pos snapshot_id:uid sha256:digest submitted_at:time state:submitted|accepted|returned
 FrozenItem item_id:uid occurrence_id:uid title:320 evidence:*Source values:*Option
 Note item_id:uid body:text
-Decision id:uid accepted:flag report_id:uid? reason:text? notes:*Note
+Decision id:uid accepted:flag report_id:uid? reason:text? notes:*Note report_reference?:80? decided_at?:time
 Suggestion id:uid state:queued|working|succeeded|failed|cancelled|timeout model_release:120 job_id:uid version:pos
 SuggestionItem id:uid item_id:uid proposal:text choice:pending|kept|edited|rejected version:pos
 Report id:uid reference:80 version:pos decision_id:uid current_id:uid? correction_id:uid? snapshot_id:uid
 Edition id:uid revision:pos sha256:digest issued_at:time replaced_at:time?
 Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time available_at:time received_at:time sha256:digest receipt_ref:160
 ComponentImpact id:uid engagement_id:uid engagement:240 task_id:uid task:240 task_state:32 position:pos revision:pos release:80 state:32
-Component id:uid linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
+Component id:uid waiting?:num wait_seconds?:num diagnostic?:ready|credentials|not_listed|offline|invalid|unknown linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
 Measurement measured_at:time cpu_pct:pct? memory_bytes:num? free_bytes:num? readiness:ready|degraded|unavailable|unknown
-Audit id:uid actor_id:uid? occurred_at:time action:120 result:allowed|denied|failed reason_code:80?
+Audit id:uid actor_id:uid? actor_name:180? account_ref:uid? occurred_at:time action:120 result:allowed|denied|failed reason_code:80?
 Notice id:uid kind:80 alert_id:uid? read_at:time? created_at:time version:pos object_ref:uid?
 Alert id:uid cycle:pos severity:info|warning|critical opened_at:time acknowledged_at:time? resolved_at:time? version:pos
 Backup id:uid state:running|failed|verified|cancelled job_id:uid version:pos bundle_id:uid?
-Bundle id:uid manifest_digest:digest verified_at:time? source:created|rediscovered version:pos manifest_ref:uid cutoff_at:time
+Bundle id:uid manifest_digest:digest verified_at:time? source:created|rediscovered format_version:pos version:pos manifest_ref:uid cutoff_at:time size_bytes:num
 Restore id:uid state:running|reconciling|verified|blocked|failed job_id:uid version:pos bundle_id:uid target_ref:uid
-Check id:uid kind:80 outcome:verified|blocked|conflict reason:text?
+Check id:uid kind:80 outcome:verified|blocked|conflict reason:text? source_ref:uid? covered_until:time? reviewer_id:uid
 """)
 
 shapes("""
@@ -168,8 +187,8 @@ Csrf csrf_token:token
 Credentials login:150 password:secret
 SignedOut signed_out:flag
 PasswordChange current:secret replacement:secret
-NewAccount login:150 display_name:180 role:manager|analyst|reviewer temporary_password:secret
-AccountChange display_name:180 is_active:flag reason:text
+NewAccount login:150 display_name:180 phone?:phone email?:email digital_address?:digital role:manager|analyst|reviewer temporary_password:secret
+AccountChange display_name:180 phone?:phone email?:email digital_address?:digital is_active:flag reason:text
 NewClient name:240 reference:48
 EditClient name:240 active:flag
 Activation scope_id:uid dictionary_version_id:uid analyst_assignment_id:uid reviewer_assignment_id:uid
@@ -191,7 +210,7 @@ EntryInput category:64 normalized_key:180 label:200 definition:text alias_of_id?
 ProposalInput category:64 label:200 description:text
 ProposalDecision state:accepted|merged|rejected entry_id?:uid reason:text
 ImportFile source:96 source_release:64 file:file
-ImportDecision action:apply|cancel|reverse sha256:digest reason:text
+ImportDecision action:apply|cancel|reverse sha256:digest reason:text acknowledge_exclusions?:flag preserve_newer?:flag
 Enrich revision_id:uid explanation:text
 Deadline severity:unknown|info|low|medium|high|critical days:pos
 Policy rules:+Deadline calendar:80 zone:64 effective_at:time
@@ -206,33 +225,41 @@ Verification proof_id:uid proof_version:pos receipt_id:uid outcome:verified|insu
 Return new_occurrence_id:uid accepted:flag reason:text
 ReturnResult decision_id:uid new_cycle_id:uid?
 DraftInput summary:text items:*uid gaps:*text
-SubmissionInput preview_id:uid
+SubmissionInput preview_id:512
 Review snapshot_id:uid accepted:flag reason?:text notes?:*Note
-Editor version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
+Assistant enabled:flag ready:flag model_release:96
+Editor assistant?:Assistant correction_version?:pos version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
 Recommendation item_id:uid body:text provenance:manual|assisted suggestion_item_id?:uid
 ReportInput working_text:50000 recommendations:*Recommendation correction_id?:uid
-ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue
+ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue inventory?:*ReportAsset links?:*ReportLink partial?:*text
+ReportAsset name:240 services:*text
+ReportLink source:240 kind:64 target:240
 IssueReport template_release:64 preview_digest:digest
 Correction previous_id:uid reason:text
-CorrectionState id:uid previous_id:uid reason:text state:pending|applied|cancelled version:pos
+CorrectionState id:uid previous_id:uid replacement_id:uid? reason:text cancellation_reason:text? state:pending|applied|cancelled version:pos
 Replacement previous_id:uid report_version:pos preview_digest:digest template_release:64
 DeliveryPreview report_version_id:uid sha256:digest grants:*Grant
 DeliveryInput authorization_id:uid report_version_id:uid sha256:digest recipient_ref:180 requested_at:time available_at:time received_at:time receipt_ref:160
 SuggestInput snapshot_id:uid items:+uid
-Choice choice:kept|edited|rejected body?:text
+Choice report_version:pos choice:kept|edited|rejected body?:text
 MonitorOption key:sample_interval_seconds|stale_after_seconds value:15|30|60|120|300|600
-Settings active:flag values:*MonitorOption reason:maintenance|quality_review|monitoring_policy|return_to_service
+Settings model_release?:96 active:flag values:*MonitorOption reason:maintenance|quality_review|monitoring_policy|return_to_service
 Ack cycle:pos
 ReadNotice read:flag
 ScheduleInput destination_ref:uid cadence:daily|weekly weekday?:pos local_time:5 zone:64 keep_count:pos enabled:flag
 Schedule id:uid version:pos settings:ScheduleInput next_run_at:time?
 BackupInput destination_ref:uid reason:text
 Manifest manifest_ref:uid manifest_digest:digest
-RestoreInput isolated_target_ref:uid manifest_digest:digest confirmed:flag
-CycleEvent kind:assignment|due|risk|verification|return occurred_at:time reference_id:uid
-Summary rows:num? unique_findings:num? confirmed:num? partial:flag
-Diagnostics measured_at:time pending:num stale_leases:num unconfirmed:num committed_effects:num
-Readiness version:pos activation_issues:*Issue closure_issues:*Issue missing_followups:*uid
+RestoreInput isolated_target_ref:uid manifest_digest:digest confirmed:flag comparison_id?:uid
+CycleEvent actor_name?:180 action?:80 previous_due?:time revised_due?:time reason?:text kind:assignment|due|risk|verification|return occurred_at:time reference_id:uid
+TrainingRecord finding_id:uid line:pos raw:text normalized:text
+TrainingIssue code:80 locator:80
+TrainingResults items:*Finding records:*TrainingRecord issues:*TrainingIssue state:partial|complete|failed
+ReviewReading id:uid batch_id:uid receipt_id:uid number:pos state:complete|partial count:num
+Summary rows:num? unique_findings:num? confirmed:num? partial:flag review_readings?:*ReviewReading
+Diagnostics admission?:normal|limited|paused|unknown host_cpu?:pct? host_memory?:pct? free_bytes?:num? sampled_at?:time? wait_seconds?:num measured_at:time pending:num stale_leases:num unconfirmed:num committed_effects:num
+FollowupNeed finding_id:uid confirmed_at:time title:320 severity:80 version:pos occurrence_id:uid? scope_key:96 cycle_id:uid? owner_assigned:flag reviewer_assigned:flag
+Readiness required:*FollowupNeed version:pos activation_issues:*Issue closure_issues:*Issue missing_followups:*uid
 Preflight task_id:uid version:pos pins:+Pin? issues:*Issue policy_effect:text
 Window engagement_id:uid period_id:uid operation_id:uid attempt_id?:uid output_id?:uid tab:status|timeline|outputs|findings
 ReaderHealth active:flag readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? current_release:80?
@@ -240,9 +267,11 @@ OptionRule key:80 kind:choice|boolean|integer|text choices:*240 required:flag ed
 InputSpec roles:+80 required_fields:*80 max_bytes:pos options:*OptionRule
 Integrity copy_kind:original|working ordinal:pos? checked_at:time outcome:verified|mismatch|missing|error reason:text?
 AssetFact asset_id:uid service_id:uid? field:120 value:text observation_id:uid locator:240
-MatchView id:uid left_finding_id:uid right_finding_id:uid action:merge|separate|reject|undo previous_id:uid? rule_release:80 reason:text
-EnrichmentView id:uid revision_id:uid policy_release:80 explanation:text prior_version:pos
-SnapshotView submission:Submission summary:text gaps:*text can_accept:flag blockers:*Issue
+MatchSnapshot linked:flag left_version:pos right_version:pos left_verdict:pending|potential|confirmed|false_positive|inconclusive right_verdict:pending|potential|confirmed|false_positive|inconclusive left_sources:*uid right_sources:*uid
+VerdictView id:uid revision:pos verdict:potential|confirmed|false_positive|inconclusive previous:pending|potential|confirmed|false_positive|inconclusive occurrence_id:uid sources:*uid reason:text decided_at:time actor_id:uid
+MatchView decided_at:time before:MatchSnapshot after:MatchSnapshot id:uid left_finding_id:uid right_finding_id:uid action:merge|separate|reject|undo previous_id:uid? rule_release:80 reason:text
+EnrichmentView id:uid revision_id:uid policy_release:80 explanation:text prior_version:pos external_key:160 revision:pos priority:rank? severity:32 criticality:rank? verdict:32 reference_severity:cell? created_at:time
+SnapshotView submission:Submission summary:text gaps:*text can_accept:flag blockers:*Issue overview:SubmissionOverview
 Trace edition_id:uid action:80 occurred_at:time role:manager|analyst|reviewer reference_id:uid
 CycleAssignment id:uid role:owner|reviewer account_id:uid starts_at:time ends_at:time? permissions:+80 version:pos
 Location id:uid label:160 purpose:backup|isolated_restore available:flag
@@ -402,16 +431,18 @@ def assemble():
             if target != "-":
                 args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft") else "pos", "header", True))
         if who != "P" and (method != "get" or op in ("requestStatus","events","services","occurrences","job",
-                "cycle","history","risks","proofs","finding","matches","assetSources","enrichmentHistory",
+                "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
-                "attempts","outputs","snapshotItems","submission","editor","reportFile")):
+                "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",
+                "suggestions","suggestionItems","reports","editor","editions","reportPreview","reportFile")):
             args.append(param("X-Period-ID", "uid", "header", True))
         if op == "requestStatus":
             args.append(param("action", "80", required=True))
         if op == "reportTrace":
             args += [param("authorization_id","uid",required=True), param("version_id","uid",required=True)]
-        if op == "findings":
-            args += [param("operation_id","uid"),param("attempt_id","uid"),param("reading_id","uid")]
+        if op in ("findings","summary"):
+            args += [param("operation_id","uid"),param("attempt_id","uid"),param("reading_id","uid"),
+                     param("batch_id","uid"),param("asset_id","uid")]
         if op == "operations":
             args += [param("readiness","ready|degraded|unavailable|unknown"),
                      param("integrity","verified|mismatch|missing|error|unknown")]
@@ -419,21 +450,32 @@ def assemble():
             args.append(param("version_id", "uid", required=True))
         if op == "events":
             args.append(param("after", "num", required=True))
+        if op == "trainingResults":
+            args.append(param("exercise","normalize|deduplicate|partial",required=True))
+        if op == "dashboard":
+            models["Dashboard"]["properties"]["items"]["maxItems"] = 100
+            args += [param("status","all|draft|in_progress|completed|other"),param("cursor","token"),
+                     param("limit",dict(type="integer",minimum=1,maximum=100,default=30))]
         if response.startswith("*"):
             page = response[1:] + "Page"
             if page not in models:
-                define(page, f"items:{response} total:num next_cursor:token?")
+                extra = " counts:AccountCounts" if page == "AccountPage" else ""
+                define(page, f"items:{response} total:num next_cursor:token?{extra}")
                 models[page]["properties"]["items"]["maxItems"] = 100
             response = page
             args += [param("cursor","token"), param("limit",dict(type="integer",minimum=1,maximum=100,default=30))]
-        if op in ("operations","findings","listClients","listEngagements","listAccounts","entries","revisions","assets"):
+        if op in ("operations","findings","summary","listClients","listEngagements","listAccounts","entries","revisions","importRows","assets"):
             args.append(param("q","120"))
+        if op == "listAccounts":
+            args += [param("role","manager|analyst|reviewer"),param("status","active|disabled")]
+        if op == "audit":
+            args.append(param("account_id","uid"))
         if op == "operations":
             args += [param("state",models["Operation"]["properties"]["state"]), param("source","80"),
                      param("task_id","uid"), param("sort","newest|oldest")]
-        if op == "findings":
+        if op in ("findings","summary"):
             args += [param(key,models["Finding"]["properties"][key]) for key in ("severity","verdict")]
-        if op in ("services","occurrences","finding","assetSources","matches","enrichmentHistory"):
+        if op in ("services","occurrences","finding","assetSources","matches","decisions","enrichmentHistory"):
             args.append(param("engagement_id","uid",required=True))
         errors = [400,403,429,500,503]
         if "{id}" in route or op in ("requestStatus","preferences"):

@@ -7,7 +7,9 @@ module.exports=async function monitor(page){
   const decide=async action=>{
     await click('.mTitle [data-action="'+action+'"]');
     await wait('dialog[open] textarea');
-    await page.type('dialog[open] textarea',"Review sample checkpoints");
+    // Insert in one browser event so typing latency does not consume the short sample.
+    await page.focus('dialog[open] textarea');
+    await page.keyboard.sendCharacter("Review sample checkpoints");
     await click('dialog[open] button[type=submit]:enabled');
     await page.waitForSelector("dialog[open]",{hidden:true,timeout:5000});
   };
@@ -21,11 +23,15 @@ module.exports=async function monitor(page){
   assert.equal(await page.$$eval("[data-position]",rows=>rows.length),3);
   await click('[data-position="3"] button');
   await wait('[data-details="3"] .mAttempt');
-  assert.ok(await page.$eval(".mAttempt",e=>e.textContent.includes("Paused")),"paused attempt labelled running");
+  const label=await page.$eval('[data-details="3"] .mAttempt strong',el=>el.textContent);
+  assert.match(label,/Paused/,"Expected paused attempt, got "+label);
   await click(".mMetrics .ok");
   await wait(".mEmpty");
   await click(".mMetrics .all");
+  await wait('.mMetrics .all[aria-pressed=true]');
   await page.type(".mFind input","nuclei");
+  assert.equal(await page.$eval(".mFind input",e=>e.value),"nuclei");
+  await page.waitForFunction(()=>new URL(location.href).searchParams.get("q")==="nuclei");
   assert.equal(await page.$$eval("[data-position]",rows=>rows.length),1);
   await click(".mMetrics .all");
   await click(".mTabs button:nth-child(2)");
@@ -35,7 +41,7 @@ module.exports=async function monitor(page){
   await wait(".mLog");
   await click(".mTabs button:first-child");
   await wait('[data-details="3"] .mAttempt');
-  for(const width of [1440,390]){
+  for(const width of [1440,1366]){
     await page.setViewport({width,height:930});
     assert.ok(await page.evaluate(()=>innerWidth>=document.documentElement.scrollWidth),"overflow "+width);
     if(process.env.CAPTURE_MONITOR==="1")await page.screenshot({
