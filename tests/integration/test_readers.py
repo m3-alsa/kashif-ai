@@ -8,6 +8,38 @@ from evidence.reader import parse
 
 
 class ReaderTests(unittest.TestCase):
+    def test_registry_has_one_engine_per_contract(self):
+        import json
+        from evidence.reader import ENGINES, registry
+        packages = json.loads((Path(__file__).resolve().parents[2]/"packages/reader-contracts.json").read_text())
+        self.assertEqual(set(ENGINES), set(packages))
+        with self.assertRaises(ValueError):
+            registry(ENGINES["csv"], ENGINES["csv"])
+        self.assertEqual(parse("unknown", b"something", {})["state"], "failed")
+
+    def test_mapped_inventory_keeps_original_column_locations(self):
+        from evidence.isolation import checked
+        data = "Owner;حالة الجهاز;Device IP\r\nprivate;UP;192.0.2.4\r\n".encode()
+        mapping = dict(address_column="Device IP", status_column="حالة الجهاز")
+        self.assertEqual(parse("csv", data, {})["state"], "failed")
+        result = checked(parse("csv", data, mapping), "csv")
+        self.assertEqual(result["state"], "complete")
+        self.assertEqual(result["rows"][0]["fields"], {"address":"192.0.2.4", "status":"up"})
+        self.assertEqual(result["rows"][0]["paths"],
+                         {"address":"record 2 / Device IP", "status":"record 2 / حالة الجهاز"})
+        self.assertNotIn("private", str(result))
+
+    def test_mapping_rejects_ambiguity_without_weakening_legacy_reader(self):
+        data = b"IP,State,Notes\n192.0.2.1,down,ok"
+        mapping = dict(address_column="IP", status_column="State")
+        for options in (dict(address_column="IP"), dict(mapping, status_column="ip"),
+                        dict(mapping, address_column="missing"), dict(mapping, address_column=1)):
+            self.assertEqual(parse("csv", data, options)["state"], "failed")
+        for raw in (data.replace(b"Notes", b"ip"), data.replace(b"down", b"other"),
+                    data+b"\n192.0.2.5,up", data.replace(b"State", b"")):
+            self.assertEqual(parse("csv", raw, mapping)["state"], "failed")
+        self.assertEqual(parse("csv", b"address,status,notes\n192.0.2.1,up,x", {})["state"], "failed")
+
     def test_xml_locations_and_sections(self):
         data = b'<nmaprun><host><status state="up"/><address addr="192.0.2.1"/><ports><port protocol="tcp" portid="80"><state state="open"/></port></ports></host><host/></nmaprun>'
         result = parse("nmap", data, {"missing_fields":"flag","sections":"hosts_services"})

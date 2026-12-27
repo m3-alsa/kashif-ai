@@ -1,17 +1,17 @@
 """Standalone parser. No application imports, credentials, network or user paths."""
 import csv
+from dataclasses import dataclass
 import io
 from ipaddress import ip_address
 import json
+import re
 import sys
+from types import MappingProxyType
+from typing import Callable
 from xml.etree import ElementTree as ET
 
-# Each XML host and each selected port produce separate observations.
-# Both the isolated parser and its caller must enforce the same family limit.
-MAX_ROWS = {"nmap": 10_000, "nuclei": 5_000, "csv": 5_000}
 MAX_ISSUES = 200
 LIMIT = 16 * 1024 * 1024
-TYPES = {"nmap": "application/xml", "nuclei": "application/x-ndjson", "csv": "text/csv"}
 
 
 def unique(pairs):
@@ -87,6 +87,25 @@ def line_items(content, options):
             yield locator, None
 
 
+CSV_COLUMNS = ("address_column", "status_column")
+
+
+def column_mapping(options):
+    """Only literal column names from the pinned profile. Never evaluate expressions."""
+    if not any(key in options for key in CSV_COLUMNS):
+        return None
+    names = {}
+    for key in CSV_COLUMNS:
+        value = options.get(key)
+        if (not isinstance(value, str) or value != value.strip()
+                or not re.fullmatch(r"[\w .-]{1,80}", value)):
+            raise ValueError
+        names[key.removesuffix("_column")] = value.casefold()
+    if len(set(names.values())) != len(names):
+        raise ValueError
+    return names
+
+
 def csv_items(content, options):
     """Resolve only the two inventory columns. Never guess a finding from a host."""
     delimiter = options.get("delimiter", "auto")
@@ -95,24 +114,65 @@ def csv_items(content, options):
     if delimiter not in (",", ";"):
         raise ValueError
     rows = csv.reader(io.StringIO(content, newline=""), delimiter=delimiter, strict=True)
-    names = [cell.strip().casefold() for cell in next(rows, [])]
-    if sorted(names) != ["address", "status"]:
-        raise ValueError
+    header = [cell.strip() for cell in next(rows, [])]
+    names = [cell.casefold() for cell in header]
+    mapping = column_mapping(options)
+    if mapping is None:
+        if sorted(names) != ["address", "status"]:
+            raise ValueError
+        mapping = {name:name for name in names}
+        labels = mapping
+    else:
+        if not all(names) or len(set(names)) != len(names):
+            raise ValueError
+        labels = {key:text(header[names.index(name)]) for key,name in mapping.items()}
+    indexes = {key:names.index(name) for key,name in mapping.items()}
     for i, row in enumerate(rows, 2):
         if not row:
             continue
         loc = f"record {i}"
         try:
-            values = dict(zip(names, row, strict=True))
-            address = text(values["address"])
-            status = text(values["status"]).lower()
+            if len(row) != len(names):
+                raise ValueError
+            address = text(row[indexes["address"]])
+            status = text(row[indexes["status"]]).lower()
             if "%" in address or status not in ("up", "down", "unknown"):
                 raise ValueError
             fields = dict(address=str(ip_address(address)), status=status)
         except ValueError:
             yield loc, None
             continue
-        yield loc, ("host", fields, {key: loc+" / "+key for key in names})
+        yield loc, ("host", fields, {key: loc+" / "+label for key,label in labels.items()})
+
+
+@dataclass(frozen=True)
+class Engine:
+    source: str
+    media: str
+    max_rows: int
+    items: Callable
+    partial_when: tuple[str, str] | None = None
+    allow_empty: bool = False
+
+
+def registry(*engines):
+    """Register trusted bundled code only. User profiles cannot supply callables."""
+    entries = {}
+    for engine in engines:
+        if engine.source in entries:
+            raise ValueError("Duplicate reader source")
+        entries[engine.source] = engine
+    return MappingProxyType(entries)
+
+
+# XML hosts and selected ports count separately. Share limits with the isolation boundary.
+ENGINES = registry(
+    Engine("nmap", "application/xml", 10_000, xml_items, ("missing_fields", "flag"), allow_empty=True),
+    Engine("nuclei", "application/x-ndjson", 5_000, line_items, ("invalid_lines", "partial_review")),
+    Engine("csv", "text/csv", 5_000, csv_items),
+)
+MAX_ROWS = {key:engine.max_rows for key,engine in ENGINES.items()}
+TYPES = {key:engine.media for key,engine in ENGINES.items()}
 
 
 def failure(code="invalid_document", locator="file"):
@@ -123,12 +183,14 @@ def parse(source, data, options):
     """Strict rejection drops the entire candidate. Partial results always retain issues."""
     if not data or len(data) > LIMIT:
         return failure("size_limit")
-    partial = {"nmap": options.get("missing_fields") == "flag",
-               "nuclei": options.get("invalid_lines") == "partial_review"}.get(source, False)
+    engine = ENGINES.get(source)
+    if engine is None:
+        return failure()
+    rule = engine.partial_when
+    partial = rule is not None and options.get(rule[0]) == rule[1]
     rows, issues = [], []
     try:
-        items = {"nmap": xml_items, "nuclei": line_items, "csv": csv_items}[source]
-        for loc, item in items(data.decode("utf-8-sig"), options):
+        for loc, item in engine.items(data.decode("utf-8-sig"), options):
             if not item:
                 if not partial:
                     return failure("invalid_record", loc)
@@ -136,13 +198,13 @@ def parse(source, data, options):
                     return failure("issue_limit")
                 issues.append(dict(code="invalid_record", locator=loc))
             else:
-                if len(rows) >= MAX_ROWS[source]:
+                if len(rows) >= engine.max_rows:
                     return failure("row_limit", loc)
                 kind, fields, paths = item
                 rows.append(dict(kind=kind, locator=loc, fields=fields, paths=paths))
     except (ET.ParseError, ValueError, KeyError, csv.Error, RecursionError):
         return failure()
-    if not rows and (issues or source != "nmap"):
+    if not rows and (issues or not engine.allow_empty):
         return dict(state="failed", rows=[], issues=issues) if issues else failure("empty_input")
     return dict(state="partial" if issues else "complete", rows=rows, issues=issues)
 

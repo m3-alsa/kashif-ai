@@ -1,3 +1,11 @@
+.readerUI .inventoryColumns {display:grid;min-width:0;gap:12px;border:1px solid var(--rule);border-radius:12px;padding:16px}
+.inventoryColumns legend {font-weight:600;padding-inline:6px}
+.inventoryColumns > div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+.inventoryColumns > div label {display:grid;gap:6px;min-width:0}
+.inventoryColumns :is(input:not([type=checkbox]),select,textarea) {width:100%;min-width:0}
+.inventoryColumns [data-csv-results] {border-inline-start:3px solid var(--family);padding-inline-start:12px}
+.inventoryColumns [data-example-row] {margin-block:6px}
+.inventoryColumns [data-example-row=invalid] {font-weight:700}
 .readerUI { --family:#006a96; --wash:#e9f6ff; overflow-wrap:anywhere }
 .readerUI .nuclei,.readerUI.nuclei { --family:#5840a2; --wash:#f1efff }
 .readerUI .heading,.readerUI .actions,.readerUI h2 { flex-wrap:wrap }

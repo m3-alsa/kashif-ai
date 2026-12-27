@@ -2,7 +2,7 @@ import {useText} from "../../locale";
 import {Download} from "lucide-react";
 import inventory from "../../../../../tests/fixtures/d07-1-inventory.xml?raw";
 import findings from "../../../../../tests/fixtures/d08-1-e07.jsonl?raw";
-import {packages,sources,type Source,type ProfileInput,compatible} from "./library";
+import {packages,sources,type Source,type ProfileInput,compatible,columnKeys} from "./library";
 import "./kit.css";
 
 export const samples={csv:"address,status\n192.0.2.10,up\n192.0.2.11,down\n",nmap:inventory,nuclei:findings};
@@ -23,6 +23,10 @@ export function readSettings(source:Source,raw:string):ProfileInput{
     if(typeof value!=="string")return reject();
     return {key,value};
   });
+  if(source==="csv")for(const key of columnKeys){
+    const pair=file.defaults.find((entry:{key:string})=>entry?.key===key);
+    if(pair)defaults.push({key,value:pair.value});
+  }
   const allowed_changes=pkg.allowed_changes.filter(k=>file.allowed_changes.includes(k));
   const draft={...pkg,defaults,allowed_changes,input_spec:{...pkg.input_spec,max_bytes:limit}};
   function canonical(value:unknown):string{

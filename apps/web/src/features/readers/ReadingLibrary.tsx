@@ -3,7 +3,7 @@ import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useNavigate,useParams,useSearchParams} from "react-router";
 import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck,Upload} from "lucide-react";
-import {readerSources,isSource,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
+import {readerSources,isSource,isColumn,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
 import {ReaderKit,SampleLink} from "./Kit";
@@ -48,7 +48,7 @@ function Compare({row,other}:{row:Profile;other?:Profile}){
     ["Required",p=>p.input_spec.required_fields.join(", ")],["Attachments",p=>p.input_spec.roles.map(role=>t(role)).join(", ")],
   ];
   const keys=new Set([...row.defaults,...(other?.defaults??[])].map(x=>x.key));
-  for(const key of keys)items.push([label(key),p=>t(label(value(p,key)))+" · "+t(access(p,key))]);
+  for(const key of keys)items.push([label(key),p=>(isColumn(key)?value(p,key):t(label(value(p,key))))+" · "+t(access(p,key))]);
   const [only,filter]=useState(false);
   const differences=items.filter(([,read])=>other&&read(row)!==read(other));
   return <>{other&&<div className="revisionFilter">

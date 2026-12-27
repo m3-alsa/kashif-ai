@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from access.services import Denied
+from .reader import CSV_COLUMNS, column_mapping
 
 PACKAGES = json.loads((Path(__file__).resolve().parents[3] / "packages/reader-contracts.json")
                       .read_text(encoding="utf-8"))
@@ -43,12 +44,21 @@ def validate(source, data):
     for pair in data["defaults"]:
         expect(isinstance(pair, dict) and pair.keys() == {"key","value"}, "defaults")
         key, value = pair["key"], pair["value"]
-        expect(isinstance(key, str) and key in options and key not in values, "defaults")
+        expect(isinstance(key, str) and key not in values, "defaults")
+        if source == "csv" and key in CSV_COLUMNS:
+            values[key] = value
+            continue
+        expect(key in options, "defaults")
         rule = options[key]
         choices = ("true","false") if rule["kind"] == "boolean" else rule["choices"]
         expect(value in choices, "defaults")
         values[key] = value
-    expect(values.keys() == options.keys(), "defaults")
+    expect(options.keys() <= values.keys(), "defaults")
+    if source == "csv":
+        try:
+            column_mapping(values)
+        except ValueError:
+            raise Denied("invalid", 422, field="defaults") from None
     # Source location and rejected-line indexing are mandatory for traceability.
     fixed = "preserve_source" if source == "nmap" else "index_rejected"
     expect(values[fixed] == "true", "defaults")

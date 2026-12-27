@@ -14,6 +14,15 @@ export const readerSources=Object.keys(registry) as Source[];
 export const isSource=(key?:string):key is Source=>!!key&&Object.hasOwn(registry,key);
 export const readerFor=(media:string)=>readerSources.find(key=>sources[key].media===media);
 export const packages = registry as Record<Source,ProfileInput>;
+export const columnKeys=["address_column","status_column"] as const;
+export const isColumn=(key:string)=>columnKeys.some(k=>k===key);
+export function validColumns(defaults:ProfileInput["defaults"]) {
+  const pairs=defaults.filter(item=>isColumn(item.key));
+  if(!pairs.length)return true;
+  const names=columnKeys.map(key=>pairs.find(item=>item.key===key)?.value);
+  return pairs.length===2 && names.every(name=>typeof name==="string" && name.trim()===name &&
+    /^[\p{L}\p{N}_ .-]{1,80}$/u.test(name)) && names[0]?.toLowerCase()!==names[1]?.toLowerCase();
+}
 const captions:Record<string,string>={auto:"Automatic",delimiter:"Delimiter",hosts_services:"Hosts and services",true:"Yes",false:"No",flag:"Flag for review",reject:"Reject file"};
 export const label=(key:string)=>captions[key]??key.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 export const time=(stamp:string|null)=>stamp&&Number.isFinite(Date.parse(stamp))?new Date(stamp).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB"):"No measurement";
@@ -70,7 +79,8 @@ export async function load(source:Source|undefined,readerId:string|null,revision
 /** Verify the static catalog at the UI boundary too. The server repeats all checks. */
 export function compatible(source:Source,p:ProfileInput|Profile) {
   const pkg=packages[source], spec=p.input_spec;
-  return pkg.reader_release===p.reader_release && pkg.contract_version===p.contract_version &&
+  return (source!=="csv"||validColumns(p.defaults)) &&
+    pkg.reader_release===p.reader_release && pkg.contract_version===p.contract_version &&
     pkg.format===p.format && Number.isSafeInteger(spec.max_bytes) && spec.max_bytes>0 &&
     spec.max_bytes<=pkg.input_spec.max_bytes &&
     pkg.input_spec.options.every(rule=>{

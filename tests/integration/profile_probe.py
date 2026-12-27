@@ -89,7 +89,30 @@ def main():
         revoked=transition(retired,"revoked")
         transition(revoked,"published",409)
         check(not api(analyst,versions)["items"],"revoked selectable")
-    print("D04.1: XML + JSONL validation, visibility, publication, pinning and revocation OK",flush=True)
+    reader = write("readers", dict(code="csv.mapped", name="Inventory CSV", source="csv"))
+    path = "readers/"+reader["id"]+"/versions"
+    spec = bundles["csv"]
+    def mapped(address, status):
+        return dict(spec, defaults=spec["defaults"] + [
+            dict(key="address_column", value=address), dict(key="status_column", value=status)])
+    for bad in (mapped("IP","ip"), mapped("", "Status"), mapped("IP\n", "State"),
+                dict(mapped("IP","State"), allowed_changes=["status_column"]),
+                dict(spec, defaults=mapped("IP","State")["defaults"][:-1])):
+        write(path, bad, 422, reader["version"])
+    data = mapped("Device IP", "حالة الجهاز")
+    draft = write(path, data, version=reader["version"])
+    route = "profiles/"+draft["id"]
+    published = write(route+"/transition", dict(reason="Approved", state="published"), 200, draft["version"])
+    saved = api(analyst, route)
+    options = {pair["key"]:pair["value"] for pair in saved["defaults"]}
+    check(options["address_column"]=="Device IP" and options["status_column"]=="حالة الجهاز","lost mapping")
+    write(route, spec, 409, published["version"], "put")
+    from evidence.isolation import run
+    sample = "Owner;حالة الجهاز;Device IP\nprivate;UP;192.0.2.4\n".encode()
+    result = run("csv", sample, options)
+    check(result["state"]=="complete" and result["rows"][0]["paths"]["address"]=="record 2 / Device IP"
+          and "private" not in str(result), "published column mapping failed in isolation")
+    print("D04.1: XML, JSONL, mapped CSV, visibility, publication, pinning and revocation OK",flush=True)
 
 
 if __name__ == "__main__":

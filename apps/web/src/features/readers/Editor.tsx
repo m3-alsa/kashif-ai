@@ -1,3 +1,4 @@
+import {InventoryColumns} from "./InventoryColumns";
 import {useText} from "../../locale";
 import {readSettings,SampleLink} from "./Kit";
 import {useEffect,useRef,useState,type FormEvent} from "react";
@@ -54,8 +55,9 @@ export function Sample({source,value}:{source:Source;value:ProfileInput|Profile}
   const option=(name:string)=>value.defaults.find(pair=>pair.key===name)?.value;
   if(source==="csv")return <section className="samplePreview k-terminal">
     <h3><FileSearch/> {t("Synthetic preview")}</h3>
-    <code className="k-terminal__highlight" dir="ltr">{["address","status"].join(option("delimiter")===";"?";":",")}</code>
-    <p>{t("One IP per row. Status must be up, down or unknown. Only these two columns are accepted.")}</p>
+    <code className="k-terminal__highlight" dir="ltr">{[option("address_column")??"address",option("status_column")??"status"].join(option("delimiter")===";"?";":",")}</code>
+    <p>{option("address_column")!==undefined?t("One IP per row. Status must be up, down or unknown. Unmapped columns are ignored."):
+      t("One IP per row. Status must be up, down or unknown. Only these two columns are accepted.")}</p>
   </section>;
   const xml=source==="nmap";
   const sample=xml?'<host><status state="up"/></host>':'{"template-id":"sample-02"}';
@@ -115,7 +117,9 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
       path:editing?"profiles/"+original.id:"readers/"+reader.id+"/versions",
       version:editing?original.version:reader.version,body:value});
   }
-  return <form className="readerEditor box" data-profile-editor onChange={e=>{if(!(e.target instanceof HTMLInputElement&&e.target.type==="file"))mark(true);}} onSubmit={save}>
+  return <form className="readerEditor box" data-profile-editor onChange={e=>{
+    if(!(e.target as HTMLElement).matches('input[type="file"],[data-csv-example]'))mark(true);
+  }} onSubmit={save}>
     <div className="rLine"><h2><bdi>{reader.name}</bdi> · {editing?t("Edit draft ")+original.revision:original?t("Derive from revision ")+original.revision:t("New reading profile")}</h2>
       <button type="button" disabled={disabled} onClick={props.cancel}>{t("Cancel")}</button></div>
     <div className="kitImport">
@@ -139,7 +143,9 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
       <input type="number" disabled={reading} lang="en" min={1} max={pkg.input_spec.max_bytes} required value={value.input_spec.max_bytes||""}
         onChange={e=>set({...value,input_spec:{...value.input_spec,max_bytes:Number(e.target.value)}})}/>
     </label>
-    <p>{t("Primary attachment · Required fields:")} {value.input_spec.required_fields.join(", ")}</p>
+    {source==="csv"&&<InventoryColumns value={value} set={set} disabled={reading||disabled}/>}
+    <p>{t("Primary attachment · Required fields:")} {value.input_spec.required_fields.map(key=>
+      value.defaults.find(pair=>pair.key===key+"_column")?.value??key).join(", ")}</p>
     <h3>{t("Reading options")}</h3>
     {value.input_spec.options.map(rule=><div className="optionRow" key={rule.key}>
       <label>{t(label(rule.key))}

@@ -127,7 +127,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
     {row.issues.length>0&&<div className="readIssues">
       <strong>{row.state==="failed"?t("Reading blocked"):t("Partial reading")} · {row.issues.length} {row.issues.length===1?t("issue"):t("issues")}</strong>
       {source==="csv"&&row.issues.some(i=>["invalid_record","invalid_document"].includes(i.code))&&
-        <p>{t("Asset CSV · address and status only. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
+        <p>{t("Asset CSV · use address and status or the headers in your custom profile. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
       {row.issues.map((issue,i)=>issue.code==="row_limit"?<div key={i}>
         <p>{issue.path==="file"?t("This reading exceeded its observation limit."):<><code>{issue.path}</code> · {t(issue.message)}</>} {t("No observations were saved.")}</p>
         <p>{source==="nmap"?t("Each host and each port count separately when services are included."):""}

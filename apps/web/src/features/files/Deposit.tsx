@@ -104,7 +104,7 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
         <p>{t("Batch")} <strong>{batch?.reference}</strong> · {accept??t("XML, JSONL or CSV")} {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
         <label>{t("Choose one file")}<input required type="file" accept={accept??".xml,.jsonl,.csv"} name="file"
           onChange={e=>choose(e.target.files?.[0])}/></label>
-        {file&&!invalid&&hint==="CSV"&&<p>{t("Asset CSV · address and status only. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
+        {file&&!invalid&&hint==="CSV"&&<p>{t("Asset CSV · use address and status or the headers in your custom profile. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
         {file&&<p role={invalid?"alert":"status"}>{file.name} · {formatCount(file.size)} {t("bytes")}
           {invalid?t("· Check the extension and choose a non-empty file within the size limit."):` · ${t("Expected")} ${t(hint)}. ${t("Contents will be checked on upload.")}`}</p>}
       </>:<>
