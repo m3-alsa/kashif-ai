@@ -2,6 +2,10 @@
 .inventoryColumns legend {font-weight:600;padding-inline:6px}
 .proposalPanel {margin-block:16px;overflow-wrap:anywhere}
 .proposalPanel summary {cursor:pointer;font-weight:650}
+.readerUI [data-reader-checks] summary {cursor:pointer;font-weight:650;margin-block:10px}
+.readerUI [data-reader-checks] .rLine {padding-block:8px;border-block-end:1px solid var(--rule)}
+.readerUI .rList label {display:grid;gap:4px;min-width:0}
+.readerUI .rList select {min-width:0;width:100%}
 .proposalPanel[open] summary {padding-block-end:14px}
 .proposalForm,.proposalDiff,.proposalPanel label {display:grid;min-width:0;gap:10px}
 .proposalPanel :is(textarea,select) {width:100%;min-width:0}

@@ -2,7 +2,7 @@ import {useText} from "../../locale";
 import {Download} from "lucide-react";
 import inventory from "../../../../../tests/fixtures/d07-1-inventory.xml?raw";
 import findings from "../../../../../tests/fixtures/d08-1-e07.jsonl?raw";
-import {packages,sources,type Source,type ProfileInput,compatible,columnKeys,isMapped} from "./library";
+import {packages,sources,type Source,type Profile,type ProfileInput,compatible,columnKeys,isMapped} from "./library";
 import "./kit.css";
 import workbook from "../../../../../packages/reader-example.xlsx?url";
 
@@ -21,9 +21,29 @@ export function starter(source:Source):ProfileInput{
     pair.key==="invalid_lines"?"partial_review":pair.value}))};
 }
 
+// JSON.parse checks syntax, but silently replaces duplicate keys. Inspect the original
+// tokens too, including escaped names. The profile grammar never needs deep nesting.
+function uniqueSettings(raw:string){
+  const parsed=JSON.parse(raw);
+  const stack:Set<string>[]=[];
+  for(const match of raw.matchAll(/"(?:\\.|[^"\\])*"\s*:?|[{}\[\]]/g)){
+    const token=match[0];
+    if(token==="{"||token==="["){
+      if(stack.length>=12)throw Error("Too deep");
+      stack.push(new Set());
+    }else if(token==="}"||token==="]")stack.pop();
+    else if(token.endsWith(":")){
+      const key=JSON.parse(token.slice(0,-1)),keys=stack.at(-1)!;
+      if(keys.has(key))throw Error("Duplicate key");
+      keys.add(key);
+    }
+  }
+  return parsed;
+}
+
 // Only import the local schema. Never pass a supplied reader implementation or extra fields to the API.
 export function readSettings(source:Source,raw:string):ProfileInput{
-  const pkg=packages[source], file=JSON.parse(raw);
+  const pkg=packages[source], file=uniqueSettings(raw);
   const reject=():never=>{throw Error("Invalid profile");};
   if(!file||!Array.isArray(file.defaults)||!Array.isArray(file.allowed_changes))return reject();
   const limit=file.input_spec?.max_bytes;
@@ -49,6 +69,19 @@ export function readSettings(source:Source,raw:string):ProfileInput{
   }
   if(!compatible(source,draft)||canonical(draft)!==canonical(file))return reject();
   return draft;
+}
+
+/** Export only the public input schema. Database IDs, authors and decision reasons stay local. */
+export function exportSettings(source:Source,row:Profile):string|undefined{
+  const pkg=packages[source];
+  if(!compatible(source,row))return;
+  const keys=[...pkg.defaults.map(p=>p.key),...columnKeys] as string[];
+  const defaults=isMapped(source)?row.defaults:[...row.defaults].sort((a,b)=>keys.indexOf(a.key)-keys.indexOf(b.key));
+  const data={...pkg,defaults,input_spec:row.input_spec,
+    allowed_changes:pkg.allowed_changes.filter(k=>row.allowed_changes.includes(k))};
+  try{
+    return JSON.stringify(readSettings(source,JSON.stringify(data)),null,2);
+  }catch{return;}
 }
 
 export function SampleLink({source,profile=false}:{source:Source;profile?:boolean}){

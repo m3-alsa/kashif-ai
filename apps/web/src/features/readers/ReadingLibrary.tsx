@@ -6,7 +6,8 @@ import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,Library
 import {readerSources,isSource,isMapped,isColumn,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
-import {ReaderKit,SampleLink} from "./Kit";
+import {ReaderKit,SampleLink,exportSettings} from "./Kit";
+import {ReaderChecks} from "./ReaderChecks";
 import {Proposals} from "./Proposals";
 
 function Cards({readers,manager}:{readers:Reader[];manager:boolean}) {
@@ -77,13 +78,17 @@ function Review({source,reader,row,versions,manage,ask}:{source:Source;reader:Re
   const [against,compare]=useState(alternatives.find(v=>v.state==="published")?.id??"");
   const other=alternatives.find(v=>v.id===against);
   const ok=compatible(source,row);
+  const exported=manage&&row.state!=="revoked"?exportSettings(source,row):undefined;
   return <article className="box revisionReview" data-profile-state={row.state}>
     <div className="rLine">
       <h2>{t("Revision")} {row.revision} <span className={"rBadge "+row.state}>{t(label(row.state))}</span></h2>
+      {exported&&<a className="button" data-export-profile download={reader.code+"-r"+row.revision+".json"}
+        href={"data:application/json;charset=utf-8,"+encodeURIComponent(exported)}>{t("Export settings")}</a>}
       {manage&&draft&&<Link className="button" data-edit-profile to={link(source,reader.id,row.id,"edit")}>{t("Edit draft")}</Link>}
       {manage&&(published||row.state==="retired")&&!versions.some(v=>v.state==="draft")&&
         <Link className="button" data-derive to={link(source,reader.id,row.id,"derive")}><Copy/>{t("Derive draft")}</Link>}
     </div>
+    <p data-compatible={ok}>{ok?t("Settings match the local contract."):t("Incompatible settings. Review the draft.")}</p>
     {row.published_at&&<p>{t("Published")} {time(row.published_at)}{row.reason&&manage?" · "+row.reason:""}</p>}
     {manage&&alternatives.length>0&&<label className="rLine">{t("Compare with")}
       <select value={against} onChange={e=>compare(e.target.value)}><option value="">{t("No comparison")}</option>
@@ -91,7 +96,7 @@ function Review({source,reader,row,versions,manage,ask}:{source:Source;reader:Re
     <Compare row={row} other={other}/>
     {manage&&draft&&<>
       <Sample source={source} value={row}/>
-      <p>{ok?t("Settings match the local contract."):t("Incompatible settings. Review the draft.")} {t("Publishing keeps existing references on their original revisions.")}</p>
+      <p>{t("Publishing keeps existing references on their original revisions.")}</p>
     </>}
     {manage&&<div className="actions">
       {draft&&<button data-transition="published" disabled={!ok} className="primary" onClick={()=>ask("published")}>{t("Publish revision")}</button>}
@@ -114,6 +119,7 @@ export function ReadingLibrary({session}:{session:Session}){
   const data=snapshot?.key===key?snapshot.data:undefined;
   const [failed,fail]=useState(false);
   const [query,filter]=useState("");
+  const [availability,setAvailability]=useState(""),[revisionState,setRevisionState]=useState("");
   const [action,ask]=useState<DialogAction>();
   const [reload,refresh]=useState(0);
   const [target,open]=useState<string>();
@@ -138,7 +144,7 @@ export function ReadingLibrary({session}:{session:Session}){
     (view==="edit"&&selected?.state==="draft"));
   const matches=(text:string)=>text.toLowerCase().includes(query.toLowerCase().trim());
   const draft=versions.find(v=>v.state==="draft");
-  const all=data.readers.filter(r=>r.source===source);
+  const all=data.readers.filter(r=>r.source===source&&(!availability||r.active===(availability==="enabled")));
   function saved(ref:string){
     set(undefined);ask(undefined);filter("");
     if(action==="register")open(link(source!,ref,undefined,"new"));
@@ -160,13 +166,23 @@ export function ReadingLibrary({session}:{session:Session}){
     <div className="rGrid">
       <aside className="box rList">
         <h2><LibraryBig/>{t("Readers")}</h2>
+        <label>{t("Reader status")}<select data-filter-reader value={availability} onChange={e=>setAvailability(e.target.value)}>
+          <option value="">{t("All states")}</option><option value="enabled">{t("Enabled")}</option>
+          <option value="disabled">{t("Disabled")}</option></select></label>
         <input type="search" aria-label={t("Search readers and revisions")} placeholder={t("Name, code or revision")} value={query} onChange={e=>filter(e.target.value)}/>
         {all.filter(r=>matches(r.name+" "+r.code)).map(r=>
           <Link key={r.id} to={link(source,r.id)} aria-current={r.id===reader?.id?"page":undefined}>
             <strong><bdi>{r.name}</bdi></strong><small>{r.code&&<><bdi>{r.code}</bdi> · </>}{r.active?t("Enabled"):t("Disabled")}</small>
           </Link>)}
         {reader&&<><h2><History/>{t("Revisions")}</h2>
-          {versions.filter(v=>matches(t("Revision")+" "+v.revision+" "+t(label(v.state))+" revision "+v.revision+" "+v.state+" "+v.reader_release+" "+reader.name+" "+reader.code)).map(v=>
+          <label>{t("Revision status")}<select data-filter-revision value={revisionState} onChange={e=>setRevisionState(e.target.value)}>
+            <option value="">{t("All states")}</option>
+            {["draft","published","retired","revoked"].map(state=><option key={state} value={state}>{t(label(state))}</option>)}
+          </select></label>
+          {versions.filter(v=>(!revisionState||v.state===revisionState)&&matches([
+            t("Revision"),v.revision,t(label(v.state)),"revision",v.revision,v.state,
+            v.reader_release,reader.name,reader.code,v.defaults.find(o=>o.key==="tool")?.value
+          ].join(" "))).map(v=>
             <Link key={v.id} data-revision to={link(source,reader.id,v.id)} aria-current={v.id===selected?.id&&!editor?"page":undefined}>
               <strong>{t("Revision")} {v.revision}</strong><span className={"rBadge "+v.state}>{t(label(v.state))}</span>
             </Link>)}</>}
@@ -181,6 +197,7 @@ export function ReadingLibrary({session}:{session:Session}){
               </div>}
             </div>
             <Health reader={reader}/>
+            {manager&&!editor&&<ReaderChecks key={reader.id} reader={reader.id}/>}
             {!editor&&(manager?<div className="kitTools profileEntry">
               <div><strong>{t("Reader settings ·")} {source}{t(".json · up to 64 KiB")}</strong>
                 <small>{t("Use the Kashif template below.")} {isMapped(source)?t("Evidence files"):source==="csv"?t("CSV reports"):source==="nmap"?t("Zenmap profiles and XML reports"):t("Nuclei YAML templates and JSONL reports")} {t("are not accepted here.")}</small></div>
