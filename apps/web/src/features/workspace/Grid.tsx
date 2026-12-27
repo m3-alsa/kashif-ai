@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,Pin,PinOff} from "lucide-react";
@@ -31,7 +32,7 @@ export function Grid({board,rows,layout,pins,toggle,sort,desc,order,focus,clear}
   if(!rows.length)return <div className="wEmpty">{t("No operations match this view.")} <button onClick={clear}>{t("Clear filters")}</button></div>;
   return <>
     {changed&&<button onClick={()=>hold(sorted.map(r=>r.id))}>{t("Order changed · Apply new order")}</button>}
-    <div className="wScroll" tabIndex={0} role="region" aria-label={t("Operations table")}>
+    <Paged rows={display} selected={focus}>{pageRows=><div className="wScroll" tabIndex={0} role="region" aria-label={t("Operations table")}>
       <table className="k-table" style={{width:widths.reduce((a,b)=>a+b,0)}}>
         <colgroup>{columns.map((c,i)=><col key={c} style={{width:widths[i]}}/>)}</colgroup>
         <thead><tr>{columns.map(c=>{
@@ -39,7 +40,7 @@ export function Grid({board,rows,layout,pins,toggle,sort,desc,order,focus,clear}
           return <th key={c} aria-sort={sort!==c?"none":desc?"descending":"ascending"}>
             <button data-sort={c} onClick={()=>order(c)}>{t(labels[c])} <Icon/></button></th>;
         })}</tr></thead>
-        <tbody>{display.map(r=>{
+        <tbody>{pageRows.map(r=>{
           const slot=pins.findIndex(p=>p.operation_id===r.id);
           const cell=cells.get(r.id)!;
           const last=r.attempts[0];
@@ -68,6 +69,6 @@ export function Grid({board,rows,layout,pins,toggle,sort,desc,order,focus,clear}
           </tr>;
         })}</tbody>
       </table>
-    </div>
+    </div>}</Paged>
   </>;
 }

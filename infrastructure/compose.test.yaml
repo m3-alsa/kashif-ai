@@ -1,5 +1,9 @@
 services:
   broker:
+    # The first root-run CLI probe can create a root-only cookie on the empty tmpfs.
+    # Let the broker create it first on every disposable restart.
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && exec rabbitmq-diagnostics -q check_port_connectivity"]
     tmpfs:
       - /var/lib/rabbitmq:size=192m
   db:

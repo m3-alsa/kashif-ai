@@ -1,3 +1,4 @@
+import {RowLimit,rowLimit} from "../tables/Paging";
 import {findingState} from "./RecordControls";
 import {translate,useText} from "../../locale";
 import { useEffect, useRef } from "react";
@@ -11,7 +12,7 @@ import { Popover, useWorkspace } from "./Workspace";
 
 const icons = {Critical:CircleX, High:TriangleAlert, Medium:CircleAlert, Low:CircleCheck, Info};
 const columns = ["Severity","Asset","Source","Status","Last seen"] as const;
-const size = 7;
+
 
 function Trend({level, count}: {level:Level;count:number}) {
   const values = [...history[level],count];
@@ -46,6 +47,7 @@ function exportSample(records: Finding[]) {
 export function Findings(){
   const t=useText();
   const [params, setParams] = useSearchParams();
+  const size=params.has("rows")?rowLimit(params.get("rows")):7;
   const {query,search,bookmarks,bookmark,hidden,hide} = useWorkspace();
   const input = useRef<HTMLInputElement>(null);
   const severity = params.get("severity");
@@ -170,6 +172,7 @@ export function Findings(){
       {!filtered.length && <div className="empty"><SearchX/><h2>{filters||query?t("No matching findings"):t("No bookmarks yet")}</h2>
         <button onClick={()=>{search("");setParams({});}}>{t("Show all findings")}</button></div>}
       {!!filtered.length && <div className="pagination">
+        <RowLimit initial={7} size={size} onChange={n=>update({rows:n===7?"":String(n),page:String(Math.floor(start/n)+1)})}/>
         <span>{t("Showing")} <b>{start+1}–{Math.min(start+size,filtered.length)}</b> {t("of")} <b>{filtered.length}</b> {t("findings")}</span>
         <div><button aria-label={t("Previous page")} disabled={page===1} onClick={()=>update({page:String(page-1)})}><ChevronLeft/></button>
           {Array.from({length:pages},(_,i)=>i+1).map(n=>

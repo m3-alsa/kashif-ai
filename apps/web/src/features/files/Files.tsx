@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText,formatCount,formatTimestamp as date} from "../../locale";
@@ -130,19 +131,19 @@ function EvidenceWorkspace({session}:{session:Session}){
         {batches.length>1&&<input className="batchFilter" type="search" value={batchFilter} onChange={e=>filterBatches(e.target.value)}
           aria-label={t("Search batches")} placeholder={t("Search batches")}/>}
         {batches.length>1&&!visibleBatches.length&&<p role="status">{t("No matching batches")}</p>}
-        {visibleBatches.map(x=><Link key={x.id} to={url(x.id)} aria-current={x.id===batch?.id?"page":undefined}>
-          <FolderOpen/><span><strong>{x.reference}</strong><small>{x.source}</small></span></Link>)}
+        <Paged rows={visibleBatches} selected={batch?.id}>{pageRows=>pageRows.map(x=><Link key={x.id} to={url(x.id)} aria-current={x.id===batch?.id?"page":undefined}>
+          <FolderOpen/><span><strong>{x.reference}</strong><small>{x.source}</small></span></Link>)}</Paged>
         {!batch&&<p>{t("No batches yet.")}</p>}</aside>
       <div className="fileBody">
       {!batch?<section className="box"><h2>{t("Collect evidence")}</h2><p>{analyst?t("Choose Upload results to create your first batch and select a file. You can add more files to the same batch."):t("No evidence has been deposited.")}</p></section>:
         <section className="box">
           <div className="fileBar"><h2>{batch.reference} · {rows.length} {t("receipts")}</h2><small>{t("Coverage ·")} {batch.completeness}</small></div>
           <p>{t("Observed")} {batch.observed_at?date(batch.observed_at):t("time unknown ·")+" "+batch.missing_reason}</p>
-          {rows.length?<div className="fileTable" tabIndex={0}><table className="k-table"><thead><tr><th>{t("Receipt / original")}</th><th>{t("Received")}</th><th>{t("Bytes")}</th><th>SHA-256</th></tr></thead>
-            <tbody>{rows.map(x=><tr key={x.id} data-receipt={x.number} className={receipt?.id===x.id?"chosen":""}>
+          {rows.length?<Paged rows={rows} selected={receipt?.id}>{pageRows=><div className="fileTable" tabIndex={0}><table className="k-table"><thead><tr><th>{t("Receipt / original")}</th><th>{t("Received")}</th><th>{t("Bytes")}</th><th>SHA-256</th></tr></thead>
+            <tbody>{pageRows.map(x=><tr key={x.id} data-receipt={x.number} className={receipt?.id===x.id?"chosen":""}>
             <td><Link to={url(batch.id,x.id)}>#{x.number} · <bdi>{x.original_name}</bdi></Link></td>
             <td>{date(x.received_at)}</td><td>{formatCount(x.size_bytes)}</td><td><code>{x.sha256.slice(0,12)}…</code></td>
-            </tr>)}</tbody></table></div>:<p>{t("This batch has no originals yet.")}</p>}
+            </tr>)}</tbody></table></div>}</Paged>:<p>{t("This batch has no originals yet.")}</p>}
         </section>}
       {receipt&&<section className="box" data-selected={receipt.number}>
         <div className="fileBar"><h2><FileCheck2/> {t("Receipt #")}{receipt.number}</h2>

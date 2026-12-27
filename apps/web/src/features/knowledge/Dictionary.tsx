@@ -1,3 +1,4 @@
+import {RowLimit} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import { useEffect, useState } from "react";
@@ -48,6 +49,7 @@ export function DictionaryView({session}:{session:Session}) {
   const [query,search] = useState("");
   const [category,filter] = useState("");
   const [count,more] = useState(20);
+  const [size,resize]=useState(20);
 
   // Only navigate once the editor has unmounted and released its unsaved-change guard.
   useEffect(()=>{
@@ -71,7 +73,7 @@ export function DictionaryView({session}:{session:Session}) {
   },[selected,revision,accessCheck]);
 
   function refresh(id?:string) {
-    edit(undefined); search(""); filter(""); more(20);
+    edit(undefined); search(""); filter(""); more(size);
     if (id && id!==selected) open(id);
     else update(v=>v+1);
   }
@@ -104,7 +106,7 @@ export function DictionaryView({session}:{session:Session}) {
      <div className="dictionaryGrid">
        <aside className="editions box"><h2><History/> {t("Revisions")}</h2>
          {editions.map(row=><Link key={row.id} to={"?revision="+row.id}
-           onClick={()=>{search("");filter("");more(20);}} aria-current={row.id===active.id?"page":undefined}>
+           onClick={()=>{search("");filter("");more(size);}} aria-current={row.id===active.id?"page":undefined}>
            <span>{t("Revision")} {row.revision}<ChevronRight/></span><RevisionState value={row.state}/>
          </Link>)}
        </aside>
@@ -122,12 +124,13 @@ export function DictionaryView({session}:{session:Session}) {
          </div>
          <div className="tools">
            <label className="search"><Search/><input type="search" aria-label={t("Search terms")} placeholder={t("Search terms or definitions")}
-             value={query} onChange={e=>{search(e.target.value);more(20);}}/></label>
-           <select aria-label={t("Filter category")} value={category} onChange={e=>{filter(e.target.value);more(20);}}>
+             value={query} onChange={e=>{search(e.target.value);more(size);}}/></label>
+           <select aria-label={t("Filter category")} value={category} onChange={e=>{filter(e.target.value);more(size);}}>
              <option value="">{t("All categories")}</option>{categories.map(value=><option key={value}>{value}</option>)}
            </select>
          </div>
          <div className="termList">
+         {filtered.length>10&&<RowLimit size={size} onChange={n=>{resize(n);more(n);}}/>}
          {filtered.slice(0,count).map(row=><article key={row.id} data-term>
            <span className={"termIcon"+(row.alias_of_id?" alias":"")}>{row.alias_of_id?<Link2/>:<BookOpen/>}</span>
            <div className="termContent">
@@ -141,7 +144,7 @@ export function DictionaryView({session}:{session:Session}) {
          {!filtered.length && <div className="empty"><BookOpen/><h2>{terms.length?t("No matching terms"):t("No terms yet")}</h2>
            {terms.length ? <button onClick={()=>{search("");filter("");}}>{t("Clear filters")}</button> : <p>{t("Add a primary term before creating aliases.")}</p>}</div>}
          {filtered.length>count && <div className="pagination"><span>{count} {t("of")} {filtered.length} {t("terms")}</span>
-           <button onClick={()=>more(count+20)}>{t("Show more")}</button></div>}
+           <button onClick={()=>more(count+size)}>{t("Show more")}</button></div>}
          </div>
        </section>
      </div>}

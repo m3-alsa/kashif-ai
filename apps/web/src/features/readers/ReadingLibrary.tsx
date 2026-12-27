@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
@@ -170,22 +171,22 @@ export function ReadingLibrary({session}:{session:Session}){
           <option value="">{t("All states")}</option><option value="enabled">{t("Enabled")}</option>
           <option value="disabled">{t("Disabled")}</option></select></label>
         <input type="search" aria-label={t("Search readers and revisions")} placeholder={t("Name, code or revision")} value={query} onChange={e=>filter(e.target.value)}/>
-        {all.filter(r=>matches(r.name+" "+r.code)).map(r=>
+        <Paged rows={all.filter(r=>matches(r.name+" "+r.code))} selected={reader?.id}>{pageRows=>pageRows.map(r=>
           <Link key={r.id} to={link(source,r.id)} aria-current={r.id===reader?.id?"page":undefined}>
             <strong><bdi>{r.name}</bdi></strong><small>{r.code&&<><bdi>{r.code}</bdi> · </>}{r.active?t("Enabled"):t("Disabled")}</small>
-          </Link>)}
+          </Link>)}</Paged>
         {reader&&<><h2><History/>{t("Revisions")}</h2>
           <label>{t("Revision status")}<select data-filter-revision value={revisionState} onChange={e=>setRevisionState(e.target.value)}>
             <option value="">{t("All states")}</option>
             {["draft","published","retired","revoked"].map(state=><option key={state} value={state}>{t(label(state))}</option>)}
           </select></label>
-          {versions.filter(v=>(!revisionState||v.state===revisionState)&&matches([
+          <Paged rows={versions.filter(v=>(!revisionState||v.state===revisionState)&&matches([
             t("Revision"),v.revision,t(label(v.state)),"revision",v.revision,v.state,
             v.reader_release,reader.name,reader.code,v.defaults.find(o=>o.key==="tool")?.value
-          ].join(" "))).map(v=>
+          ].join(" ")))} selected={selected?.id}>{pageRows=>pageRows.map(v=>
             <Link key={v.id} data-revision to={link(source,reader.id,v.id)} aria-current={v.id===selected?.id&&!editor?"page":undefined}>
               <strong>{t("Revision")} {v.revision}</strong><span className={"rBadge "+v.state}>{t(label(v.state))}</span>
-            </Link>)}</>}
+            </Link>)}</Paged></>}
       </aside>
       <div className="rBody">
         {!reader?<section className="box"><h2>{t("No readers yet")}</h2><p>{manager?t("Register a reader first. Then import a Kashif ")+source+t(".json profile (up to 64 KiB) or use the built-in settings."):t("No reader is available for this format.")}</p></section>:<>

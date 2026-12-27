@@ -1,3 +1,5 @@
+import {RowLimit} from "../tables/Paging";
+import {cursorPage} from "../tables/cursor";
 import {RecordTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -154,6 +156,7 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
   const [editor,edit] = useState<Account|null>();
   const [result,set] = useState<AccountPage|AuditPage>();
   const [history,move] = useState<string[]>([]);
+  const [size,resize]=useState(20);
   const [error,show] = useState("");
   const cursor = history.at(-1);
   const subject=filters.get("account_id");
@@ -164,14 +167,16 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
   useEffect(()=>{
     let current=true;
     const params = new URLSearchParams(request);
-    params.set("limit","20");
-    if (cursor) params.set("cursor",cursor);
     set(undefined); show("");
-    api<AccountPage|AuditPage>((audit?"audit?":"accounts?")+params)
+    cursorPage(size,cursor,(limit,after)=>{
+      params.set("limit",String(limit));
+      if(after)params.set("cursor",after);
+      return api<AccountPage|AuditPage>((audit?"audit?":"accounts?")+params);
+    },()=>current,audit)
       .then(data=>{ if(current) set(data); })
       .catch(e=>{ if(current) show(explain(e)); });
     return ()=>{current=false;};
-  },[cursor,request,audit]);
+  },[cursor,request,audit,size]);
 
   return <div className="adminDesk">
     <RecordTitle area={audit?"audit":"accounts"} title={audit?t("Audit log"):t("Employees")} count={result?.total}>
@@ -236,6 +241,7 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
         </table>
         {!result.items.length&&<p className="empty">{t("No matches")}</p>}</div>
         <div className="pagination"><span>{result.total} {audit?t("events"):t("employees")} {t("· Page")} {history.length+1}</span><div>
+          <RowLimit size={size} onChange={n=>{move([]);resize(n);}}/>
           <button aria-label={t("Previous page")} disabled={!cursor} onClick={()=>move(history.slice(0,-1))}><ChevronLeft/></button>
           <button aria-label={t("Next page")} disabled={!result.next_cursor} onClick={()=>move([...history,result.next_cursor!])}><ChevronRight/></button>
         </div></div>

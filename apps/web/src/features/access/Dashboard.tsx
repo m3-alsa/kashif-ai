@@ -1,3 +1,5 @@
+import {RowLimit,rowLimit} from "../tables/Paging";
+import {cursorPage} from "../tables/cursor";
 import {AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid} from "recharts";
 import {Fragment,useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -29,6 +31,8 @@ export function Dashboard({session}:{session:Session}){
   const status=groups.find(([key])=>key===query.get("status"))?.[0]??"total";
   const cursor=query.get("cursor")??"";
   const caseCursor=query.get("engagements")??"";
+  const caseSize=query.has("caseSize")?rowLimit(query.get("caseSize")):5;
+  const taskSize=query.has("taskSize")?rowLimit(query.get("taskSize")):8;
   const [cycle,retry]=useState(0);
   const [snapshot,publish]=useState<Snapshot>();
   const [failed,fail]=useState(false);
@@ -41,8 +45,10 @@ export function Dashboard({session}:{session:Session}){
       if(document.hidden)return;
       try{
         const [cases,work]=await Promise.all([
-          api<EngagementPage>("engagements?limit=5"+(caseCursor?"&cursor="+encodeURIComponent(caseCursor):"")),
-          api<Summary>("dashboard?limit=8&status="+(status==="total"?"all":status)+(cursor?"&cursor="+encodeURIComponent(cursor):""))
+          cursorPage(caseSize,caseCursor,(limit,after)=>api<EngagementPage>("engagements?limit="+limit+
+            (after?"&cursor="+encodeURIComponent(after):"")),()=>key===generation),
+          cursorPage(taskSize,cursor,(limit,after)=>api<Summary>("dashboard?limit="+limit+"&status="+(status==="total"?"all":status)+
+            (after?"&cursor="+encodeURIComponent(after):"")),()=>key===generation)
         ]);
         if(key===generation)publish({cases,work,at:new Date()});
       }catch{if(key===generation){publish(undefined);fail(true);}}
@@ -63,7 +69,7 @@ export function Dashboard({session}:{session:Session}){
       window.removeEventListener("live-notifications",reset);
       window.removeEventListener("online",reset);
     };
-  },[status,cursor,caseCursor,cycle]);
+  },[status,cursor,caseCursor,cycle,caseSize,taskSize]);
   const update=(fields:Record<string,string>)=>{
     const next=new URLSearchParams(query);
     for(const [key,value] of Object.entries(fields))if(value)next.set(key,value);else next.delete(key);
@@ -128,7 +134,8 @@ export function Dashboard({session}:{session:Session}){
             {expanded===key&&c.status==="active"&&<CaseSummary id={c.id} period={c.period_id} role={role} at={at!}/>}
             </Fragment>;
           })}
-          {(caseCursor||cases.next_cursor)&&<div className="homePager">
+          {(caseCursor||cases.total>5||cases.next_cursor)&&<div className="homePager">
+            <RowLimit initial={5} size={caseSize} onChange={n=>update({engagements:"",caseSize:n===5?"":String(n)})}/>
             {caseCursor&&<button onClick={()=>update({engagements:""})}>{t("First")}</button>}
             {cases.next_cursor&&<button onClick={()=>update({engagements:cases.next_cursor!})}>{t("Next engagements")}</button>}</div>}
           <div className="homeAdmin"><h2><ShieldCheck/>{manager?t("Administration"):t("Resources")}</h2>
@@ -152,7 +159,8 @@ export function Dashboard({session}:{session:Session}){
             new URLSearchParams({case:task.engagement_id,period:task.period_id,task:task.id})}>
             <code dir="ltr">#{task.number}</code><div><b><bdi>{task.name}</bdi></b><small><bdi>{task.client_name}</bdi> / <bdi>{task.engagement_name}</bdi></small></div>
             <span data-state={task.state}>{t(task.state)}</span><ArrowRight/></Link>)}
-          {(cursor||work.next_cursor)&&<div className="homePager">
+          {(cursor||work.total>8||work.next_cursor)&&<div className="homePager">
+            <RowLimit initial={8} size={taskSize} onChange={n=>update({cursor:"",taskSize:n===8?"":String(n)})}/>
             {cursor&&<button onClick={()=>update({cursor:""})}>{t("First")}</button>}
             {work.next_cursor&&<button onClick={()=>update({cursor:work.next_cursor!})}>{t("Next tasks")}</button>}</div>}
         </div>

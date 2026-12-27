@@ -1,3 +1,5 @@
+import {Paged,RowLimit} from "../tables/Paging";
+import {cursorPage} from "../tables/cursor";
 import {useText,formatCount} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -19,7 +21,6 @@ function problem(e:unknown){
   return explain(e);
 }
 
-const PAGE_SIZE=50;
 type Page={trail:string[];data:ObservationPage};
 
 /** Keep only one page of evidence. Advance the cursor trail after a successful reply. */
@@ -27,16 +28,19 @@ function Observations({base,period}:{base:string;period:string}){
   const t=useText();
   const [page,setPage]=useState<Page>();
   const [target,request]=useState<string[]>([""]);
+  const [size,resize]=useState(50);
   const [error,fail]=useState("");
   const [loading,wait]=useState(true);
   const panel=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     let stale=false;
     const cursor=target.at(-1);
-    const query=new URLSearchParams({limit:String(PAGE_SIZE)});
-    if(cursor)query.set("cursor",cursor);
     wait(true);fail("");
-    api<ObservationPage>(base+"/observations?"+query,{period}).then(data=>{
+    cursorPage(size,cursor,(limit,after)=>{
+      const query=new URLSearchParams({limit:String(limit)});
+      if(after)query.set("cursor",after);
+      return api<ObservationPage>(base+"/observations?"+query,{period});
+    },()=>!stale).then(data=>{
       if(stale)return;
       setPage({trail:target,data});
       const scroller=panel.current?.closest(".readReview");
@@ -48,16 +52,17 @@ function Observations({base,period}:{base:string;period:string}){
       fail(problem(e));
     }).finally(()=>{if(!stale)wait(false);});
     return ()=>{stale=true;};
-  },[base,period,target]);
+  },[base,period,target,size]);
   const trail=page?.trail??[""];
   const next=page?.data.next_cursor;
-  const start=(trail.length-1)*PAGE_SIZE;
+  const start=(trail.length-1)*size;
   return <div className="readObservations" ref={panel} aria-busy={loading}>
     <div className="fileBar readPager">
       <span role="status">{loading?t("Loading observations…"):page&&<>
         <bdi>{start+1}–{start+page.data.items.length}</bdi> {t("of")} {page.data.total}
       </>}</span>
-      {page&&page.data.total>PAGE_SIZE&&<div>
+      {page&&page.data.total>10&&<RowLimit size={size} onChange={n=>{setPage(undefined);request([""]);resize(n);}}/>}
+      {page&&page.data.total>size&&<div>
         <button data-obs-first disabled={loading||trail.length===1} onClick={()=>request([""])}>{t("First page")}</button>
         <button data-obs-previous disabled={loading||trail.length===1} onClick={()=>request(trail.slice(0,-1))}>{t("Previous page")}</button>
         <button data-obs-next disabled={loading||!next} onClick={()=>next&&request([...trail,next])}>{t("Next page")}</button>
@@ -212,11 +217,11 @@ export function Readings({receipt,period,analyst,original,verified,copying,lock,
     {invalid?<p role="alert">{t("Reading unavailable for this receipt or attempt.")}</p>:history&&!history.length&&<p>{t("No readings yet. The original receipt is preserved.")}</p>}
     {history&&history.length>0&&<div className="readLayout">
       <div className="readHistory"><h3><History/> {t("History ·")} {history.length}</h3>
-        {history.map((item,i)=><Link key={item.id} to={"?"+target(item.id)} aria-current={item.id===row?.id?"page":undefined}>
-          <strong>#{history.length-i} · {t(label(item.state))}</strong>
+        <Paged rows={history} selected={row?.id}>{(pageRows,start)=>pageRows.map((item,i)=><Link key={item.id} to={"?"+target(item.id)} aria-current={item.id===row?.id?"page":undefined}>
+          <strong>#{history.length-start-i} · {t(label(item.state))}</strong>
           <small>{item.attempt_id?t("Attempt")+" "+item.attempt_id.slice(0,8):t("Independent")}</small>
           <small>{t(time(item.started_at))}</small>{item.applied&&<small className="readApplied">{t("Current")}</small>}
-        </Link>)}
+        </Link>)}</Paged>
       </div>
       {row&&<Review source={sourceForRelease(receipt.media_type,row.reader_release)} key={row.id+row.context_version+row.state} row={row} analyst={analyst} period={period} refresh={update}/>}
     </div>}

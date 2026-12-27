@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
@@ -67,11 +68,11 @@ export function Followups({session}:{session:Session}){
           {Array.from(new Set(list.map(c=>c.state))).map(key=><option key={key} value={key}>{t(key.replaceAll("_"," "))} · {list.filter(c=>c.state===key).length}</option>)}
         </select>
         <nav aria-label={t("Follow-up cycles")} className="rvScroll">
-          {filtered.map(c=><Link key={c.id} to={"?"+new URLSearchParams({cycle:c.id,period:c.period_id})}
+          <Paged rows={filtered} selected={current?.id}>{pageRows=>pageRows.map(c=><Link key={c.id} to={"?"+new URLSearchParams({cycle:c.id,period:c.period_id})}
               aria-current={c.id===current?.id?"page":undefined}>
             <span>{c.title??c.finding_id}<small>#{c.number} · {c.finding_id.slice(0,8)} {t("· Due")} {stamp(c.current_due)}</small></span>
             <span className="fuState"><b>{t(c.state.replaceAll("_"," "))}</b>
-              <small data-acceptance={c.risk_status??"none"}>{t("Risk ·")} {t(c.risk_status??"none")}</small></span></Link>)}
+              <small data-acceptance={c.risk_status??"none"}>{t("Risk ·")} {t(c.risk_status??"none")}</small></span></Link>)}</Paged>
           {!filtered.length&&<p>{q||state?t("No match."):manager?t("Open Reports → Delivery & closure for an issued edition."):t("No active follow-up assignments.")}</p>}
         </nav>
       </article>

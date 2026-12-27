@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {useText} from "../../locale";
 import {useState} from "react";
 import {CalendarClock, History, ShieldCheck, Timer} from "lucide-react";
@@ -105,13 +106,13 @@ export function RiskPanel(props:Props){
       </form>
     </details>}
     {!value.length&&<p>{t("No exceptions on this cycle.")}</p>}
-    {value.map(row=><details key={row.id} data-risk={row.effective} open={value.length===1}>
+    <Paged rows={value}>{pageRows=>pageRows.map(row=><details key={row.id} data-risk={row.effective} open={value.length===1}>
       <summary><ShieldCheck/> {t(row.effective??row.state)} · {stamp(row.starts_at)} → {stamp(row.ends_at)}</summary>
       <p>{row.reason}</p>
       <small>{t("Reference ·")} {row.id.slice(0,8)}</small>
       {row.decision_reason&&<p>{t("Decision ·")} {row.decision_reason}</p>}
       {row.revoke_reason&&<p>{t("Revocation ·")} {row.revoke_reason}</p>}
       {role==="manager"&&<Ruling {...props} row={row}/>}
-    </details>)}
+    </details>)}</Paged>
   </>;
 }

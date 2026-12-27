@@ -1,3 +1,4 @@
+import {RowLimit} from "../tables/Paging";
 import {useText,formatCount as format} from "../../locale";
 import {useMemo,useState} from "react";
 import type {Difference} from "../../../../../docs/api/contracts";
@@ -5,7 +6,6 @@ import type {Difference} from "../../../../../docs/api/contracts";
 
 const kind=(d:Difference)=>d.before===null?"added":d.after===null?"removed":"changed";
 type Group={key:string;title:string;changes:Difference[]};
-const pageSize=20;
 
 // The comparison is positional within one receipt. Never merge separate hosts
 // that happen to share an address, or interpret missing fields as resolved risks.
@@ -31,12 +31,13 @@ function indexChanges(rows:Difference[]){
 function Details({group}:{group:Group}){
   const t=useText();
   const [open,setOpen]=useState(false);
+  const [pageSize,resize]=useState(20);
   const [page,move]=useState(0);
   const offset=page*pageSize;
   return <details data-change-group="" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary><bdi>{group.title}</bdi> <small>{format(group.changes.length)} {t("fields")}</small></summary>
     {open&&<>
-      {group.changes.length>pageSize&&<Pager page={page} move={move} count={group.changes.length}/>}
+      {group.changes.length>10&&<Pager page={page} move={move} count={group.changes.length} pageSize={pageSize} resize={resize}/>}
       {group.changes.slice(offset,offset+pageSize).map((d,i)=><div key={i} className="readDiff">
         <span><strong>{d.field}</strong> · {t(kind(d))}<small>{d.locator}</small></span>
         <span><small>{t("Current")}</small><bdi>{d.before??"—"}</bdi></span>
@@ -46,16 +47,18 @@ function Details({group}:{group:Group}){
   </details>;
 }
 
-function Pager({page,move,count}:{page:number;move:(page:number)=>void;count:number}){
+function Pager({page,move,count,pageSize,resize}:{page:number;move:(page:number)=>void;count:number;pageSize:number;resize:(n:number)=>void}){
   const t=useText();
   return <div className="fileBar">
     <button disabled={!page} onClick={()=>move(page-1)}>{t("Previous")}</button>
+    <RowLimit size={pageSize} onChange={n=>{move(Math.floor(page*pageSize/n));resize(n);}}/>
     <small>{format(page*pageSize+1)}–{format(Math.min(count,(page+1)*pageSize))} {t("of")} {format(count)}</small>
     <button disabled={(page+1)*pageSize>=count} onClick={()=>move(page+1)}>{t("Next")}</button>
   </div>;
 }
 
 export function Changes({rows}:{rows:Difference[]}){
+  const [pageSize,resize]=useState(20);
   const t=useText();
   const {groups,totals}=useMemo(()=>indexChanges(rows),[rows]);
   const [filter,select]=useState("all"),[query,search]=useState(""),[page,move]=useState(0);
@@ -81,7 +84,7 @@ export function Changes({rows}:{rows:Difference[]}){
     </div>
     <div className="fileBar"><small>{t("Total ·")} {format(totals.added)} {t("added ·")} {format(totals.changed)} {t("changed ·")} {format(totals.removed)} {t("removed")}</small>
       <small role="status">{matches.length} {t("of")} {groups.length} {t("records")}</small></div>
-    {matches.length>pageSize&&<Pager page={page} move={move} count={matches.length}/>}
+    {matches.length>10&&<Pager page={page} move={move} count={matches.length} pageSize={pageSize} resize={resize}/>}
     {!matches.length&&<p>{t("No matches. Clear the search or choose All changes.")}</p>}
     {matches.slice(page*pageSize,(page+1)*pageSize).map(g=>
       <Details group={g} key={JSON.stringify([filter,term,g.key])}/>)}

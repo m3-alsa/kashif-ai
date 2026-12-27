@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
@@ -99,8 +100,8 @@ export function Components({session}:{session:Session}){
           </select>
         </div>
       </div>
-      <div className="cpScroll"><table className="k-table"><thead><tr><th>{t("Component")}</th><th>{t("Availability")}</th><th>{t("Readiness")}</th><th>{t("Last sample")}</th><th>{t("Release")}</th><th>{t("Contract")}</th><th>{t("Linked")}</th><th/></tr></thead>
-        <tbody>{visible.map(r=>{
+      <Paged rows={visible}>{pageRows=><div className="cpScroll"><table className="k-table"><thead><tr><th>{t("Component")}</th><th>{t("Availability")}</th><th>{t("Readiness")}</th><th>{t("Last sample")}</th><th>{t("Release")}</th><th>{t("Contract")}</th><th>{t("Linked")}</th><th/></tr></thead>
+        <tbody>{pageRows.map(r=>{
           const p=new URLSearchParams(params);p.set("id",r.id);
           const Icon=r.kind==="broker"?Server:r.kind==="worker"?Cpu:r.source==="nmap"?FileCode2:FileJson2;
           return <tr key={r.id} data-source={r.source??r.kind} data-enabled={r.active}>
@@ -111,7 +112,7 @@ export function Components({session}:{session:Session}){
             <td data-label="Release">{r.release}</td><td data-label="Contract">v{r.contract_version}</td>
             <td data-label="Linked operations">{r.linked??"—"}</td>
             <td><Link to={"?"+p} aria-label={t("Inspect")+" "+(r.reader_name??t(nameOf(r)))}><ChevronRight/></Link></td></tr>;
-        })}</tbody></table></div>
+        })}</tbody></table></div>}</Paged>
       {!visible.length&&<p>{t("No matching components.")} <Link to="/components" onClick={()=>type("")}>{t("Clear filters")}</Link></p>}
       <p>{t("Reader checks validate the local contract and sample format. Stale or missing samples show as unknown. Refreshes every 30 seconds.")}</p>
     </section>

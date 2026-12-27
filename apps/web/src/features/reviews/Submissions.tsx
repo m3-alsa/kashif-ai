@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {findingLabel} from "./findingLabels";
 import {useText} from "../../locale";
@@ -78,14 +79,14 @@ function Overview({data}:{data:SubmissionOverview}){
     <details open><summary>{t("Scope & exclusions")}</summary>
       <p>{data.scope.limits.join(" · ")}</p><small>{t("Excluded ·")} {data.scope.exclusions.join(" · ")||t("None")}</small></details>
     <details><summary>{t("Activity ·")} {data.tasks.length} {t("tasks,")} {data.operations.length} {t("operations,")} {data.attempts.length} {t("attempts")}</summary>
-      {data.tasks.map(task=><article key={task.id}><strong>#{task.number} · {task.name} · {t(task.state)}</strong>
+      <Paged rows={data.tasks}>{pageRows=>pageRows.map(task=><article key={task.id}><strong>#{task.number} · {task.name} · {t(task.state)}</strong>
         <small>{stamp(task.created_at)}</small>
         {data.operations.filter(o=>o.task_id===task.id).map(o=><p key={o.id}>{o.position} · {o.source} · {t(o.state)} {o.reason}
           {data.attempts.filter(a=>a.operation_id===o.id).map(a=>
-            <small key={a.id}>{t("Attempt")} {a.number} · {stamp(a.started_at)} · {a.outcome&&t(a.outcome)}</small>)}</p>)}</article>)}</details>
+            <small key={a.id}>{t("Attempt")} {a.number} · {stamp(a.started_at)} · {a.outcome&&t(a.outcome)}</small>)}</p>)}</article>)}</Paged></details>
     <details open><summary>{t("Cited evidence ·")} {data.receipts.length}</summary>
-      {data.receipts.map(r=><article key={r.id}><strong>EV-{String(r.number).padStart(3,"0")} · {r.original_name}</strong>
-        <code>{r.sha256}</code></article>)}</details>
+      <Paged rows={data.receipts}>{pageRows=>pageRows.map(r=><article key={r.id}><strong>EV-{String(r.number).padStart(3,"0")} · {r.original_name}</strong>
+        <code>{r.sha256}</code></article>)}</Paged></details>
   </div>;
 }
 

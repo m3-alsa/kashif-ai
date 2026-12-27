@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useEffect,useState} from "react";
@@ -144,11 +145,11 @@ export function Detail({row,period,reload}:Props){
           <p>{row.reader_id?t("Local contract and format self-test. Resource usage is measured on the sample worker."):
             row.kind==="local_model"?t("The worker checks the configured ID in the local model catalog. Generation is verified per request."):row.kind==="worker"?t("Sample worker process CPU and memory, with free space on the evidence volume."):t("Broker connectivity observed by the local worker.")}
             {row.stale&&row.measured_at?t("Last sample is stale."):""}</p>
-          {!data.samples.total?<p>{t("No measurements yet.")}</p>:<div className="cpScroll"><table>
+          {!data.samples.total?<p>{t("No measurements yet.")}</p>:<Paged rows={data.samples.items}>{pageRows=><div className="cpScroll"><table>
             <thead><tr><th>{t("Sample time")}</th><th>{t("Result")}</th><th>{t("CPU")}</th><th>{t("Memory")}</th><th>{t("Disk free")}</th></tr></thead>
-            <tbody>{data.samples.items.map((m,i)=><tr key={i}><td data-label="Sample time">{time(m.measured_at)}</td><td data-label="Result">{t(label(m.readiness))}</td>
+            <tbody>{pageRows.map((m,i)=><tr key={i}><td data-label="Sample time">{time(m.measured_at)}</td><td data-label="Result">{t(label(m.readiness))}</td>
               <td data-label="CPU">{m.cpu_pct===null?t("Unknown"):m.cpu_pct+"%"}</td><td data-label="Memory">{t(bytes(m.memory_bytes))}</td><td data-label="Disk free">{t(bytes(m.free_bytes))}</td></tr>)}</tbody>
-          </table></div>}
+          </table></div>}</Paged>}
           {data.samples.next_cursor&&<button disabled={busy} onClick={()=>more("measurements")}>{t("Older samples")}</button>}
         </section>
         {row.kind==="local_model"&&<section className="box">
@@ -158,24 +159,24 @@ export function Detail({row,period,reload}:Props){
         </section>}
         {row.reader_id&&<section className="box">
           <h2><ClipboardList/> {t("Linked operations ·")} {data.impact.total}</h2>
-          {data.impact.total?<div className="cpScroll"><table>
+          {data.impact.total?<Paged rows={data.impact.items}>{pageRows=><div className="cpScroll"><table>
             <thead><tr><th>{t("Task / engagement")}</th><th>{t("Step")}</th><th>{t("Pinned release")}</th><th>{t("Operation")}</th></tr></thead>
-            <tbody>{data.impact.items.map(item=><tr key={item.id} data-impact="">
+            <tbody>{pageRows.map(item=><tr key={item.id} data-impact="">
               <td data-label="Task"><Link to={(item.task_state==="draft"?"/composer":"/monitor")+"?case="+item.engagement_id+"&period="+period+"&task="+item.task_id}>{item.task}</Link>
                 <small>{item.engagement} · {label(item.task_state)}</small></td>
               <td data-label="Step">{item.position}</td><td data-label="Pinned release">{item.release} · r{item.revision}</td><td data-label="Operation">{label(item.state)}</td></tr>)}</tbody>
-          </table></div>:<p>{t("No operations pinned to this reader.")}</p>}
+          </table></div>}</Paged>:<p>{t("No operations pinned to this reader.")}</p>}
           {data.impact.next_cursor&&<button disabled={busy} onClick={()=>more("impact")}>{t("More operations")}</button>}
         </section>}
         {(row.reader_id||row.kind==="local_model")&&<section className="box">
           <div className="cpLine"><h2>{t("Recent policy changes")}</h2><Link to="/audit">{t("Audit log")}</Link></div>
-          {data.settings.history.length?<div className="cpScroll"><table>
+          {data.settings.history.length?<Paged rows={data.settings.history}>{pageRows=><div className="cpScroll"><table>
             <thead><tr><th>{t("Changed at")}</th><th>{t("Manager")}</th><th>{t("Record")}</th><th>{t("Reason")}</th></tr></thead>
-            <tbody>{data.settings.history.map((item,i)=><tr key={i}>
+            <tbody>{pageRows.map((item,i)=><tr key={i}>
               <td data-label="Changed at">{time(item.occurred_at)}</td><td data-label="Manager">{item.actor}</td>
               <td data-label="Record">{item.action==="toggleReader"?t("Availability"):t("Policy")} · v{item.version}</td>
               <td data-label="Reason">{item.reason?t(label(item.reason)):t("Reading library")}</td></tr>)}</tbody>
-          </table></div>:<p>{t("No policy changes recorded.")}</p>}
+          </table></div>}</Paged>:<p>{t("No policy changes recorded.")}</p>}
         </section>}
       </div>
       {!row.reader_id&&row.kind!=="local_model"?<section className="box"><h2>{t("Infrastructure")}</h2><p>{t("Read-only. This component is managed by the local deployment.")}</p></section>:

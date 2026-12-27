@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
@@ -95,15 +96,15 @@ export function Engagements({session}:{session:Session}) {
       <aside className="box caseList" ref={directory}>
         <h2>{manager?<><Building2/>{t("Clients")}</>:<><ClipboardList/>{t("Engagements")}</>}</h2>
         <div className="directorySearch"><input type="search" aria-label={t("Search directory")} placeholder={manager?t("Client name or reference"):t("Name or reference")} maxLength={120} value={search} onChange={e=>filter(e.target.value)}/></div>
-        {manager&&data.clients.filter(x=>matches(x.name+" "+x.reference)).map(x=>
+        {manager&&<Paged rows={data.clients.filter(x=>matches(x.name+" "+x.reference))} selected={c?.id}>{pageRows=>pageRows.map(x=>
           <Link key={x.id} data-record={x.id} to={"?client="+x.id+keep} aria-current={c?.id===x.id?"page":undefined}>
             <span aria-hidden="true" className="directoryMark">{Array.from(x.name.trim())[0]?.toUpperCase()}</span>
-            <strong><bdi>{x.name}</bdi></strong><small>{x.reference}{!x.active&&" · "+t("Inactive")}</small></Link>)}
+            <strong><bdi>{x.name}</bdi></strong><small>{x.reference}{!x.active&&" · "+t("Inactive")}</small></Link>)}</Paged>}
         {manager&&search&&!data.clients.some(x=>matches(x.name+" "+x.reference))&&<p>{t("No matching clients.")}</p>}
         {manager&&c&&<h2><ClipboardList/>{t("Engagements")}</h2>}
-        {jobs.map(x=><Link key={x.id} data-record={x.id} aria-current={x.id===id?"page":undefined} to={"?case="+x.id+(manager?"":"&period="+x.period_id)+keep}>
+        <Paged rows={jobs} selected={id??undefined}>{pageRows=>pageRows.map(x=><Link key={x.id} data-record={x.id} aria-current={x.id===id?"page":undefined} to={"?case="+x.id+(manager?"":"&period="+x.period_id)+keep}>
           <span aria-hidden="true" className="directoryMark"><ClipboardList/></span>
-          <strong><bdi>{x.name}</bdi></strong><small>{!manager&&x.client_name+" · "}{x.reference} · {t(x.status)}</small></Link>)}
+          <strong><bdi>{x.name}</bdi></strong><small>{!manager&&x.client_name+" · "}{x.reference} · {t(x.status)}</small></Link>)}</Paged>
         {!jobs.length&&<p>{!manager&&search?t("No matching engagements."):t("No engagements to show.")}</p>}
         {manager&&c&&button("createEngagement",!c.active)}
       </aside>

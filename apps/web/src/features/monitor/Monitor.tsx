@@ -1,3 +1,4 @@
+import {Paged} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {translate,useText} from "../../locale";
 import {useEffect,useState} from "react";
@@ -124,16 +125,16 @@ function Board({id,period,caseId,analyst}:Route){
             value={search} onChange={e=>change({q:e.target.value})}/></label></div>
         {!rows.length?<div className="mEmpty">{t("No matching operations.")}
           <button onClick={()=>change({status:"",q:""})}>{t("Clear filters")}</button></div>:
-        <div className="mScroll"><table><thead><tr><th><button onClick={()=>change({dir:reverse?"":"down"})}>{t("Operation")} <ArrowUpDown/></button></th>
+        <Paged rows={rows} selected={row?.id}>{pageRows=><div className="mScroll"><table><thead><tr><th><button onClick={()=>change({dir:reverse?"":"down"})}>{t("Operation")} <ArrowUpDown/></button></th>
           <th>{t("Status")}</th><th>{run.scenario==="evidence"?t("Files"):t("Sample blocks")}</th><th>{t("Depends on")}</th><th/></tr></thead>
-          <tbody>{rows.map(r=><tr key={r.id} data-position={r.position} aria-selected={r===row} onClick={()=>change({operation:r.id})}>
+          <tbody>{pageRows.map(r=><tr key={r.id} data-position={r.position} aria-selected={r===row} onClick={()=>change({operation:r.id})}>
             <td><button className="mSelect" aria-pressed={r===row}>{r.source==="nmap"?<FileCode2/>:<FileJson2/>}
               <span dir="ltr">#{r.position} · {t(name(r))}</span></button></td>
             <td><span className={"mPill "+group(r)}>{r.reason==="unknown"?t("Unknown"):t(title(r.state))}</span>
               {r.reason&&<small>{reason(r,byId,t)}</small>}</td>
             <td>{r.total?<><progress max={r.total} value={r.done}/><small dir="ltr">{r.done} / {r.total}</small></>:"—"}</td>
             <td>{r.parents.length?<bdi dir="ltr">{r.parents.map(p=>"#"+byId.get(p)?.position).join(", ")}</bdi>:t("Independent")}</td>
-            <td><ChevronRight/></td></tr>)}</tbody></table></div>}
+            <td><ChevronRight/></td></tr>)}</tbody></table></div>}</Paged>}
       </div>
       {row&&<aside className="mCard" data-details={row.position}>
         <div className="mHeading"><h2><ClipboardList/> <span>{t("Operation #")}{row.position}</span></h2>

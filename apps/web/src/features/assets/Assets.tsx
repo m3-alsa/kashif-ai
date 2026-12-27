@@ -1,3 +1,4 @@
+import {Paged,RowLimit,rowLimit} from "../tables/Paging";
 import {SectionTitle} from "../SectionTitle";
 import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
@@ -48,15 +49,15 @@ function ObservationDetail({id,period,field,close}:{id:string;period:string;fiel
 function Relations({rows,names,inspect}:{rows:Relation[];names:Map<string,string>;inspect:(id:string)=>void}){
   const t=useText();
   return <div className="atScroll" data-relation-table>
-    {rows.length?<table><caption>{t("Documented relationships")}</caption>
+    {rows.length?<Paged rows={rows}>{pageRows=><table><caption>{t("Documented relationships")}</caption>
       <thead><tr><th>{t("From → To")}</th><th>{t("Type")}</th><th>{t("Basis")}</th><th>{t("Sources")}</th></tr></thead>
-      <tbody>{rows.map(row=><tr key={row.id}>
+      <tbody>{pageRows.map(row=><tr key={row.id}>
         <td>{names.get(row.from_asset_id)} <ArrowRight/> {names.get(row.to_asset_id)}</td>
         <td>{t(row.kind)}</td><td><strong>{t(row.state)}</strong></td>
         <td>{row.sources.map(id=><button data-relation-source key={id} onClick={()=>inspect(id)}>
           <BookOpen/>{short(id)}</button>)}</td>
       </tr>)}</tbody>
-    </table>:<p className="atNote">{t("No documented relationships in this selection.")}</p>}
+    </table>}</Paged>:<p className="atNote">{t("No documented relationships in this selection.")}</p>}
   </div>;
 }
 
@@ -109,20 +110,20 @@ function AssetPanel({asset,matches,select,scope,service,change,reload}:PanelProp
       onChange={e=>filterServices(e.target.value)}/>}
     {!matching.length&&services.length>0&&<button onClick={()=>filterServices("")}>{t("No matches · Clear search")}</button>}
     <div className="atServices">
-    {matching.map(s=><button key={s.id} className="atService" data-service={s.id} aria-pressed={service===s.id}
+    <Paged rows={matching} selected={service}>{pageRows=>pageRows.map(s=><button key={s.id} className="atService" data-service={s.id} aria-pressed={service===s.id}
       onClick={()=>change({service:service===s.id?"":s.id})}>
       <b>{s.port}/{s.transport}</b>
       <span>{s.name||t("Unnamed service")}<small>{[s.product,s.release].filter(Boolean).join(" ")||t("Software not reported")}</small></span>
-    </button>)}
+    </button>)}</Paged>
     </div>
     {!services.length&&<p className="atHint">{t("No open service with a documented transport and port in the applied readings.")}</p>}
     {service&&<button onClick={()=>change({service:""})}><ArrowLeft/>{t("All host fields")}</button>}
     {service&&!selected&&<p role="alert">{t("Service unavailable for this asset.")}</p>}
     <h3>{selected?selected.port+"/"+selected.transport:t("Asset")} {t("Evidence")} <small>{citations.length}</small></h3>
-    {citations.map(f=><button className="atFact" data-citation key={f.observation_id+f.field}
+    <Paged rows={citations}>{pageRows=>pageRows.map(f=><button className="atFact" data-citation key={f.observation_id+f.field}
       onClick={()=>change({observation:f.observation_id,field:f.field})}>
       <span><small>{f.field}</small><bdi>{f.value}</bdi><code>{f.locator}</code></span><BookOpen/>
-    </button>)}
+    </button>)}</Paged>
   </section>;
 }
 
@@ -174,7 +175,7 @@ function InventoryPage(scope:Reference){
   const rows=assets.filter(a=>[a.display_name,a.kind,t(a.kind),a.id].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
   const selected=target?rows.find(a=>a.id===target):rows[0];
   // Derive the window from the selection, so back/forward and bookmarks agree.
-  const size=25;
+  const size=query.has("rows")?rowLimit(query.get("rows")):25;
   const offset=Math.floor(Math.max(0,selected?rows.indexOf(selected):0)/size)*size;
   const names=new Map(rows.map(a=>[a.id,a.display_name]));
   const visible=edges.filter(e=>names.has(e.from_asset_id)&&names.has(e.to_asset_id));
@@ -224,7 +225,8 @@ function InventoryPage(scope:Reference){
               <Topology assets={rows} edges={visible} zoom={zoom} selected={selected?.id} select={select}
                 scale={n=>change({zoom:String(n)},true)}/>}
           </div>
-          {rows.length>size&&<div className="atPager">
+          {rows.length>10&&<div className="atPager">
+            <RowLimit size={size} onChange={n=>change({rows:String(n)})}/>
             <button data-prev-assets="" disabled={!offset} onClick={()=>select(rows[offset-size].id)}>{t("Previous")}</button>
             <small>{offset+1}–{Math.min(offset+size,rows.length)} {t("of")} {rows.length} {t("assets")}</small>
             <button disabled={offset+size>=rows.length} onClick={()=>select(rows[offset+size].id)}>{t("Next")}</button>
