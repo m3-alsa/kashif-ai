@@ -58,8 +58,9 @@ async function run(){
     await rows(20);
     await click('[data-col="severity"] button');
     await page.waitForSelector('th[aria-sort="ascending"]');
-    await click('.rgTools>button:last-child');
-    await click('.rgOptions label:first-child input');
+    await click('[data-column-toggle]');
+    await click('[data-layout-column="severity"] input[type=checkbox]');
+    await page.keyboard.press("Escape");
     assert.equal(await page.$('th[data-col="severity"]'),null);
     await click("a[data-finding]");
     await page.waitForSelector(".rgTrace");

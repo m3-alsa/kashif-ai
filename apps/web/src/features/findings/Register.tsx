@@ -10,10 +10,12 @@ import {Metric} from "../shell/RecordControls";
 import {destination,filters,levels,reset,short,type Change} from "./data";
 import {Pager,usePosition,type Positions,type Position} from "./navigation";
 import {pageWindow,rowLimit} from "../tables/Paging";
+import {Columns,visibleColumns} from "../tables/Columns";
+import {columns,compareTraining,ordering,titles,toggleOrder,type Column} from "./order";
 import "./register.css";
 
 const icons={critical:CircleX,high:TriangleAlert,medium:CircleAlert,low:CircleCheck,info:Info,unknown:CircleAlert};
-import {columns,compareTraining,ordering,titles,toggleOrder,type Column} from "./order";
+const widths={title:260,severity:130,asset_name:190,source:140,verdict:150,last_seen:160};
 const focusModes={
   pending:"Pending",
   urgent:"P1 & P2",
@@ -68,12 +70,11 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
   const [query]=useSearchParams();
   const date=useMemo(()=>formatter(document.documentElement.lang==="ar"?"ar":"en-GB"),[t]);
   const term=query.get("q")??"",level=query.get("severity"),verdict=query.get("verdict");
-  const [text,search]=useState(term),[menu,open]=useState(""),[hidden,hide]=useState<Column[]>(()=>columns.filter(c=>positions.hidden.has(c)));
+  const [text,search]=useState(term),[menu,open]=useState("");
+  const [layout,setLayout]=useState(positions.layout);
+  const columnToggle=useRef<HTMLButtonElement>(null);
+  function closeColumns(){open("");columnToggle.current?.focus();}
   const [pins,pin]=useState(positions.pins);
-  function setColumns(next:Column[]){
-    positions.hidden=new Set(next);
-    hide(next);
-  }
   const input=useRef<HTMLInputElement>(null);
   const selected=query.get("finding"),bookmarked=query.get("pinned")==="1";
   const {split,remember,saved}=usePosition(positions,ready,selected);
@@ -82,7 +83,9 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
   useEffect(()=>{search(term);open("");},[query,term]);
   useEffect(()=>{
     function shortcut(event:KeyboardEvent){
-      if(event.key==="Escape")open("");
+      if(event.key==="Escape"){
+        if(menu==="columns")closeColumns();else open("");
+      }
       if(event.key==="/"&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&
           !(event.target as Element)?.closest?.("input,select,textarea,[contenteditable]")){
         event.preventDefault();input.current?.focus();
@@ -90,7 +93,7 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
     }
     window.addEventListener("keydown",shortcut);
     return ()=>window.removeEventListener("keydown",shortcut);
-  },[]);
+  },[menu]);
   // Focus is a client-side view. Never send unsupported scope parameters to the API.
   const focus=query.get("focus")??"";
   // Quick links replace one another but keep the server filters and selected severity.
@@ -125,8 +128,10 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
   const visible=filtered.slice(start,end);
   const target=selected?filtered[index]:undefined;
   const expanded=!!target||!!selected;
-  const shown=columns.filter(c=>!hidden.includes(c));
-  const compact=expanded?shown.filter(c=>c==="title"||c==="severity"||c==="verdict"):shown;
+  const shown=visibleColumns(layout);
+  const compact=expanded?shown.filter(c=>c==="title"||c==="severity"||c==="verdict"||c===layout.sticky):shown;
+  const width=(c:Column)=>layout.widths[c]??widths[c];
+  const custom=!!layout.sticky||Object.keys(layout.widths).length>0;
   const active=filters.filter(k=>query.has(k));
   function apply(values:Record<string,string>){change({...reset,...values});}
   function badge(row:Finding,c:Column){
@@ -179,7 +184,7 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
             onClick={()=>apply({pinned:bookmarked?"":"1"})}><Bookmark/>{ready?focus?filtered.filter(row=>pins.has(row.id)).length:quick.saved:"—"}</button>
           {(active.length>0||bookmarked||focus)&&<button aria-label={t("Clear filters")} onClick={()=>apply({pinned:"",focus:"",...Object.fromEntries(filters.map(k=>[k,""]))})}><X/></button>}
           <button aria-expanded={menu==="filters"} onClick={()=>open(menu==="filters"?"":"filters")}><Filter/>{t("Filters")}{active.length?" · "+active.length:""}</button>
-          <button aria-expanded={menu==="columns"} onClick={()=>open(menu==="columns"?"":"columns")}><Columns3/>{t("Columns")}</button>
+          <button ref={columnToggle} data-column-toggle="" aria-expanded={menu==="columns"} onClick={()=>open(menu==="columns"?"":"columns")}><Columns3/>{t("Columns")}</button>
         </div>
         {menu==="filters"&&<div className="rgOptions">
           <button type="button" aria-pressed={multi} onClick={()=>setMulti(!multi)}>{t("Multi-column sort")}</button>
@@ -194,10 +199,8 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
           </select>
           {filters.slice(3).map(key=>query.has(key)&&<button key={key} onClick={()=>apply({[key]:""})}>{key.replace("_id","")} {short(query.get(key)!)} <X/></button>)}
         </div>}
-        {menu==="columns"&&<div className="rgOptions">{columns.slice(1).map(c=>
-          <label key={c}><input type="checkbox" checked={shown.includes(c)}
-            onChange={()=>setColumns(shown.includes(c)?[...hidden,c]:hidden.filter(k=>k!==c))}/>{t(titles[c])}</label>)}
-          <button onClick={()=>setColumns([])}>{t("Reset")}</button></div>}
+        {menu==="columns"&&<Columns layout={layout} columns={columns} locked="title" titles={titles} widths={widths}
+          change={next=>{positions.layout=next;setLayout(next);}} close={closeColumns}/>}
         {failed?<p role="alert">{t("Could not load findings. Refresh to retry.")}</p>:!ready?<p role="status">{t("Loading findings…")}</p>:
           !filtered.length?<div className="frEmpty"><h2>{active.length||bookmarked||focus?t("No matching findings"):t("No findings yet")}</h2>
           {!training&&evidence&&!active.length&&!bookmarked&&!focus?<div className="findingGuide">
@@ -216,15 +219,17 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
               t("No findings have been applied. Ask the assigned analyst to review the Nuclei readings.")}</p>}
             <Link data-review-evidence to={evidence}>{t("Review evidence")}</Link>
           </div>:<p>{counts?.rows===null?t("No applied reading in this scope. Totals are unknown."):t("Try another filter or check the available evidence.")}</p>}</div>:
-          <div className="frScroll"><table className="k-table" aria-label={t("Findings")}><thead><tr>{compact.map(c=>{
+          <div className="frScroll"><table className="k-table" aria-label={t("Findings")} data-spacing-mode={layout.spacing}
+            style={custom?{width:compact.reduce((sum,key)=>sum+width(key),45)}:undefined}><thead><tr>{compact.map(c=>{
             const rank=rules.findIndex(r=>r.key===c),rule=rules[rank];
             const Arrow=rule?rule.desc?ArrowDown:ArrowUp:ArrowUpDown;
-            return <th key={c} data-col={c} data-rank={rule?rank+1:undefined} aria-sort={rule?rule.desc?"descending":"ascending":"none"}>
+            return <th key={c} data-col={c} data-sticky={layout.sticky===c||undefined} style={custom?{width:width(c)}:undefined}
+              data-rank={rule?rank+1:undefined} aria-sort={rule?rule.desc?"descending":"ascending":"none"}>
               <button title={t("Shift + click to sort by up to three columns")} onClick={e=>apply(toggleOrder(rules,c,multi||e.shiftKey))}>
                 {t(titles[c])}<Arrow/>{rule&&rules.length>1&&<sup>{rank+1}</sup>}</button></th>;
           })}<th aria-label={t("Bookmark")}/></tr></thead>
           <tbody>{visible.map(row=><tr key={row.id} aria-selected={row.id===target?.id}>
-            {compact.map(c=><td key={c}>{badge(row,c)}</td>)}
+            {compact.map(c=><td key={c} data-col={c} data-sticky={layout.sticky===c||undefined}>{badge(row,c)}</td>)}
             <td><button disabled={bookmarked&&row.id===selected} aria-label={t("Bookmark")+" "+row.title} aria-pressed={pins.has(row.id)} onClick={()=>{
               const next=new Set(pins);
               if(!next.delete(row.id))next.add(row.id);

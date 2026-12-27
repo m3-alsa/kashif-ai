@@ -85,6 +85,11 @@ async function run(){
     }
     await fixture(page);
     const start=(process.env.WEB_ORIGIN||"http://127.0.0.1:4174")+"/findings?case="+id(99)+"&period="+period;
+    if(process.env.COLUMNS_ONLY){
+      await require("./table-columns.cjs")(page,start);
+      assert.deepEqual(errors,[]);
+      return;
+    }
     const wait=s=>page.waitForSelector(s,{visible:true,timeout:6000});
     const click=s=>page.locator(s).setTimeout(5500).click();
     async function fits(){

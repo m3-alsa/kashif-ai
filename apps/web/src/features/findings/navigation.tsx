@@ -4,16 +4,18 @@ import {Link, useLocation, useSearchParams} from "react-router";
 import {ChevronLeft, ChevronRight} from "lucide-react";
 import {destination, reset} from "./data";
 import {RowLimit} from "../tables/Paging";
+import {defaults} from "../tables/Columns";
+import {columns} from "./order";
 
 export type Position={finding?:string; source?:string; listTop:number; detailTop:number};
 /** View preferences share the lifetime of this authorized desk, not the browser profile. */
 export class Positions extends Map<string,Position>{
   pins=new Set<string>();
-  hidden=new Set<string>();
+  layout=defaults(columns);
   clear(){
     super.clear();
     this.pins.clear();
-    this.hidden.clear();
+    this.layout=defaults(columns);
   }
 }
 

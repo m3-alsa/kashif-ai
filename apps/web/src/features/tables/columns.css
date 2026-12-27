@@ -1,0 +1,21 @@
+.columnMenu{display:grid;gap:6px;color:var(--fg);background:#132237;border:1px solid var(--edge);
+  border-radius:12px;box-shadow:0 14px 36px #0003;padding:0 12px 12px;max-height:min(68vh,510px,calc(100% - 62px));overflow:auto;
+  width:min(520px,calc(100% - 16px));position:absolute;inset-inline-end:8px;top:54px;z-index:7}
+html[data-theme=light] .columnMenu{background:white;color:var(--ink)}
+.columnMenu .columnsBar,.columnMenu [data-layout-column],.columnMenu label,.frDesk .columnMenu label{display:flex;align-items:center;gap:6px;min-width:0}
+.columnMenu .columnsBar{flex-wrap:wrap;position:sticky;top:0;background:inherit;padding-block:10px;z-index:1;border-bottom:1px solid var(--edge)}
+.columnMenu .columnsBar label,.columnMenu [data-layout-column] label:first-child{flex:1;color:inherit;overflow-wrap:anywhere}
+.columnMenu [data-layout-column]{border-top:1px solid var(--edge);padding-top:6px;cursor:grab}
+.columnMenu label.columnRange{display:flex;width:36%;font-size:12px;font-variant-numeric:tabular-nums}
+.columnMenu input[type=range]{width:100%;min-width:0;cursor:ew-resize;padding:0;accent-color:var(--accent)}
+.columnMenu input[type=checkbox]{min-width:16px;width:16px;height:16px;accent-color:var(--accent)}
+.columnMenu [data-layout-column] button{display:inline-flex;justify-content:center;padding:5px;min-height:32px;min-width:32px}
+.columnMenu button[aria-pressed=true]{background:var(--accent);color:var(--surface)}
+.columnMenu svg{flex:none}
+.columnMenu :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media(max-width:620px){
+  .columnMenu{inset-inline:8px;top:8px;max-height:calc(100% - 16px)}
+  .columnMenu [data-layout-column]{flex-wrap:wrap}
+  .columnMenu label.columnRange{order:1;width:100%}
+  .columnMenu .columnsBar label{flex-wrap:wrap}
+}

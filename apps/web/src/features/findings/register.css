@@ -31,7 +31,23 @@
 .rg .frSplit[data-expanded=false]{grid-template-columns:1fr}
 .rg .frSplit[data-expanded=true]{grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr)}
 .rg .frDetail{color:#203650}
-.rg .frList{background:var(--surface);border-color:var(--edge);border-radius:12px}
+.rg .frList{background:var(--surface);border-color:var(--edge);border-radius:12px;position:relative}
+.rg .frScroll table{min-width:100%}
+.rg .frList .frScroll [data-sticky]{position:sticky;inset-inline-start:0;border-inline-end:1px solid var(--edge);z-index:2}
+.rg .frList .frScroll td[data-sticky]{background:var(--surface)}
+.rg .frList .frScroll th[data-sticky]{z-index:3}
+.rg .frList .frScroll table[data-spacing-mode=compact] td{padding-block:3px}
+.rg .frList .frScroll table[data-spacing-mode=spacious] td{padding-block:16px}
+@media(max-width:760px){
+  .console .frDesk .rg .frSplit{grid-template-columns:minmax(0,1fr);min-height:480px}
+  .console .frDesk .rg .frSplit[data-expanded=true]{grid-template-rows:minmax(320px,1fr) minmax(300px,1fr);min-height:660px}
+  .frDesk .rg .frScroll table{min-width:740px}
+  .frDesk .rg .rgStats{display:flex!important;overflow:auto;flex:none}
+  .frDesk .rg .rgStats .stat{min-width:115px}
+  .frDesk .rg .heading,.frDesk .rg .frTotals{flex-wrap:wrap}
+  .console .frDesk:has(.rg){overflow:auto}
+  .frDesk .rg .frList .rgTools{padding:8px;gap:6px}
+}
 .rg .frList .rgTools,.rgOptions{padding:12px 16px;border-bottom:1px solid var(--edge);flex-wrap:wrap}
 .rgTools form{flex:1;max-width:380px;min-width:132px;margin-right:auto;background:#121e31;border:1px solid var(--edge);border-radius:7px;padding:0 7px 0 10px;color:var(--faint)}
 .console .rg .rgTools form.toolbar{display:flex;flex-direction:row;align-items:center;gap:8px;margin-block:0;padding-block:0}
