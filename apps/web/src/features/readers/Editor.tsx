@@ -14,7 +14,7 @@ type WriteProps={period:string;saved:(id:string)=>void};
 type Write={action:string;path:string;method:"PUT"|"POST";version?:number;body:object};
 
 /** An uncertain write is resolved by its original receipt, never retried as a second mutation. */
-function useSave({period,saved}:WriteProps) {
+export function useSave({period,saved}:WriteProps) {
   const t=useText();
   const [busy,wait]=useState(false),[error,fail]=useState<string|{field:string}>("");
   const [pending,remember]=useState<{key:string;action:string}>();

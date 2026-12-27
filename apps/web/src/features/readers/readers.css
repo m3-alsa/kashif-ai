@@ -1,5 +1,14 @@
 .readerUI .inventoryColumns {display:grid;min-width:0;gap:12px;border:1px solid var(--rule);border-radius:12px;padding:16px}
 .inventoryColumns legend {font-weight:600;padding-inline:6px}
+.proposalPanel {margin-block:16px;overflow-wrap:anywhere}
+.proposalPanel summary {cursor:pointer;font-weight:650}
+.proposalPanel[open] summary {padding-block-end:14px}
+.proposalForm,.proposalDiff,.proposalPanel label {display:grid;min-width:0;gap:10px}
+.proposalPanel :is(textarea,select) {width:100%;min-width:0}
+.proposalPanel .rLine {margin-block:10px}
+.proposalDiff>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.proposalDiff {padding:12px;border-inline-start:3px solid var(--family)}
+.proposalPanel .actions {display:flex;flex-wrap:wrap;gap:10px}
 .inventoryColumns > div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
 .inventoryColumns > div label {display:grid;gap:6px;min-width:0}
 .inventoryColumns :is(input:not([type=checkbox]),select,textarea) {width:100%;min-width:0}

@@ -91,7 +91,8 @@ def authorize(request, action, period):
     if action in ("requestCorrection","cancelCorrection","applyCorrection","submitProof","verifyProof","confirmReturn","requestRisk","reviseDue","decideRisk","revokeRisk","deliver","startCycle","assignCycle","closeEngagement","suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
-                  "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition"):
+                "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition",
+                "createReaderProposal","editReaderProposal","reviewReaderProposal"):
         lock_directory()
     if not request.user.is_authenticated:
         raise Denied("sign_in_required")
@@ -120,6 +121,12 @@ def authorize(request, action, period):
         if action in ("applyCorrection","verifyProof","confirmReturn","suggest","suggestions","cancelSuggestion","suggestionItems","chooseSuggestion","review","editor","editReport","issueReport","reportPreview"):
             if actor.role != Account.Role.REVIEWER:
                 raise Denied("forbidden")
+            shared.add(action)
+        if action in ("createReaderProposal","editReaderProposal"):
+            if actor.role!=Account.Role.ANALYST:
+                raise Denied("forbidden")
+            shared.add(action)
+        if action=="readerProposals" and actor.role==Account.Role.ANALYST:
             shared.add(action)
         if action == "propose":
             if actor.role not in (Account.Role.ANALYST, Account.Role.REVIEWER):

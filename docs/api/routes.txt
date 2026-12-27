@@ -58,6 +58,10 @@ G readings/{id}/observations observations MAR - - *Observation observation 4,34|
 G readings/{id}/comparison compareReading MAR - - Comparison reading,reading_context 16|مقارنة القراءة بالسارية|يربط هوية المقارنة بالإصدار والفترة والمحتوى
 P readings/{id}/apply applyReading A reading_context Apply Applied reading,reading_context,application_decision 16,35|تطبيق قراءة|قرار ومؤشر في التزام واحد وسبب للنقص المسموح
 [Evidence K09]
+G reader-proposals readerProposals MA - - *ReaderProposal reader_proposal,assignment 30|مقترحات القارئات|المسودات خاصة بفترة المحلل ولا تحفظ العينات
+C engagements/{id}/reader-proposals createReaderProposal A - ReaderProposalInput ReaderProposal reader_proposal,assignment 30|اقتراح تعريف|لا ينشر المحلل ولا يرسل صفوف العينة
+U reader-proposals/{id} editReaderProposal A reader_proposal ReaderProposalInput ReaderProposal assignment 30|تحرير اقتراح|المسودة أو المعاد للتصحيح ضمن فترة الإسناد نفسها
+P reader-proposals/{id}/review reviewReaderProposal M reader_proposal ReaderReview ReaderProposal reader_profile,profile_version 30|مراجعة اقتراح|إعادة للتصحيح أو نشر إصدار مستقل بسبب
 G readers readers MAR - - *Reader reader_profile,component,health_measurement 30,32|القارئات المتاحة|القراءة لا تثبت تشغيل أداة
 C readers createReader M - NewReader Reader reader_profile 32|تعريف قارئ ملفات|رمز فريد ومصدر معروف
 U readers/{id} toggleReader M reader_profile Availability Reader reader_profile 30,32|إتاحة قارئ|الإتاحة مستقلة عن عينة الصحة

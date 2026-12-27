@@ -121,7 +121,11 @@ def main():
     if len(sys.argv) == 2:
         import reading_probe
         if sys.argv[1]=="--mapped-only":
+            import reader_proposal_probe
+            transferred_proposal = reader_proposal_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"])
             reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], mapped_only=True)
+            assign(other)
+            transferred_proposal()
             return
         reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], fleet=sys.argv[1])
         return
@@ -215,6 +219,10 @@ def main():
     write(path+"/activate",dict(scope_id=pinned["id"], dictionary_version_id=latest["id"],
         analyst_assignment_id=first["id"],reviewer_assignment_id=second["id"]),200,current())
     reading_probe.exercise(write,analyst,reviewer,other,path,first["id"],mapped_only=True)
+    import reader_proposal_probe
+    transferred_proposal = reader_proposal_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"])
+    assign(other)
+    transferred_proposal()
 
 
 if __name__ == "__main__":

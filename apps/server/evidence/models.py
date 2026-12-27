@@ -4,6 +4,19 @@ from django.db import models
 from workflow.models import Record, Versioned, reference
 
 
+class ReaderProposal(Versioned):
+    """A private mapping, not a reader. Assignment is the sole source of scope and authorship."""
+    assignment = models.ForeignKey("access.Assignment",on_delete=models.PROTECT)
+    source = models.CharField(max_length=80)
+    settings = models.JSONField()
+    state = models.CharField(max_length=16)
+    reason = models.TextField(null=True)
+    published = models.OneToOneField("ProfileVersion",null=True,on_delete=models.PROTECT)
+
+    class Meta:
+        db_table = "k_reader_proposal"
+
+
 class ReaderProfile(Versioned):
     """The source identifies the saved file family. Availability never implies health."""
 

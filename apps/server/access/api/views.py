@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
-from evidence import api as readers, files, readings
+from evidence import api as readers, files, readings, proposals as reader_proposals
 from findings import inventory, comparison, queries, decisions
 from workflow import composer, confirmation, dashboard, interventions, operation_view
 from remediation import risks, verification
@@ -144,6 +144,8 @@ def page(request, live, action, parent=None):
         rows, project = files.listing(request, live, action, parent)
     elif action in components.PAGES:
         rows, project = components.listing(action, parent)
+    elif action=="readerProposals":
+        rows, project = reader_proposals.listing(request.actor)
     elif action in readers.PAGES:
         rows, project = readers.listing(request.actor, action, parent)
     elif action in engagements.PAGES:
@@ -210,6 +212,7 @@ def handle(request, action, pk):
     needs_period = request.method != "GET" or action == "requestStatus"
     period = str(identifier(request,"X-Period-ID")) if needs_period else None
     assignment_writes = verification.WRITES | {'requestRisk'} | assistance.WRITES | reports.WRITES | reviews.WRITES | decisions.WRITES | {"confirmTask", "compareBatch"} | composer.WRITES | interventions.WRITES | files.WRITES | readings.WRITES
+    assignment_writes = assignment_writes | reader_proposals.AUTHOR
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     scoped = scoped_status or action in assignment_writes
@@ -223,6 +226,10 @@ def handle(request, action, pk):
             live = reviews.reviewer_assignment(actor,identifier(request,"X-Period-ID"))
         else:
             live = composer.assignment(actor, identifier(request, "X-Period-ID"))
+    if action=="readerProposals":
+        return page(request,live,action,pk)
+    if action in reader_proposals.AUTHOR or action==reader_proposals.REVIEW:
+        return reader_proposals.write(request,live,action,pk)
     if action in ("preflight", "confirmTask"):
         return confirmation.decide(request, live, action, pk)
     if action == "operation":
@@ -359,7 +366,7 @@ def endpoint(request, actions, pk=None):
              "listAccounts":{"limit","cursor","q","role","status"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
-    if action in ("alerts","notifications"):
+    if action in ("alerts","notifications","readerProposals"):
         query = {"limit","cursor"}
     if action in (backups.PAGES | risks.PAGES | delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
         query = {"limit","cursor"}
@@ -395,7 +402,7 @@ def endpoint(request, actions, pk=None):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (verification.CREATES | risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
-                "newSchedule", "requestCorrection", "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
+                "createReaderProposal", "newSchedule", "requestCorrection", "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("backup","cleanup","restore","rediscover","applyCorrection","suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)

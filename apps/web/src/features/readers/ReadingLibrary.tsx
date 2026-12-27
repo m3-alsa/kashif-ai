@@ -7,6 +7,7 @@ import {readerSources,isSource,isMapped,isColumn,base,compatible,label,link,load
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
 import {ReaderKit,SampleLink} from "./Kit";
+import {Proposals} from "./Proposals";
 
 function Cards({readers,manager}:{readers:Reader[];manager:boolean}) {
   const t=useText();
@@ -154,6 +155,8 @@ export function ReadingLibrary({session}:{session:Session}){
         {manager&&<button data-register onClick={()=>ask("register")}><Plus/>{t("Register reader")}</button>}
       </div>}
     </div>
+    {!editor&&isMapped(source)&&session.user.role!=="reviewer"&&
+      <Proposals key={source+session.period_id} session={session} source={source} refresh={()=>refresh(v=>v+1)}/>}
     <div className="rGrid">
       <aside className="box rList">
         <h2><LibraryBig/>{t("Readers")}</h2>

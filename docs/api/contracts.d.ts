@@ -45,6 +45,9 @@ export type Output = { "id": string, "attempt_id": string, "ordinal": number, "r
 export type Reader = { "id": string, "name": string, "code": string, "source": string, "active": boolean, "version": number, "health": ReaderHealth }
 export type Profile = { "id": string, "profile_id": string, "revision": number, "version": number, "format": string, "reader_release": string, "state": "draft" | "published" | "retired" | "revoked", "defaults": Array<Option>, "allowed_changes": Array<string>, "contract_version": number, "input_spec": InputSpec, "published_at": string | null, "reason": string | null }
 export type ProfileInput = { "format": string, "reader_release": string, "package_digest": string, "contract_version": number, "defaults": Array<Option>, "allowed_changes": Array<string>, "input_spec": InputSpec }
+export type ReaderProposalInput = { "source": string, "settings": ProfileInput, "submit": boolean }
+export type ReaderProposal = { "id": string, "assignment_id": string, "engagement_id": string, "source": string, "settings": ProfileInput, "state": "draft" | "submitted" | "returned" | "published", "reason": string | null, "published_id": string | null, "version": number }
+export type ReaderReview = { "decision": "return" | "publish", "reason": string }
 export type BatchInput = { "reference": string, "source": string, "observed_at"?: string, "observed_until"?: string, "observed_zone"?: string, "precision_kind": "second" | "minute" | "hour" | "day" | "unknown", "missing_reason"?: string, "coverage": Array<string>, "completeness": "unknown" | "complete" | "partial" }
 export type Batch = { "id": string, "reference": string, "source": string, "observed_at": string | null, "missing_reason": string | null, "completeness": "unknown" | "complete" | "partial", "version": number }
 export type Receipt = { "id": string, "batch_id": string, "number": number, "original_name": string, "size_bytes": number, "sha256": string, "received_at": string, "media_type": string, "ordinal": number }
@@ -220,6 +223,7 @@ export type BatchPage = { "items": Array<Batch>, "total": number, "next_cursor":
 export type ReceiptPage = { "items": Array<Receipt>, "total": number, "next_cursor": string | null }
 export type ReadingPage = { "items": Array<Reading>, "total": number, "next_cursor": string | null }
 export type ObservationPage = { "items": Array<Observation>, "total": number, "next_cursor": string | null }
+export type ReaderProposalPage = { "items": Array<ReaderProposal>, "total": number, "next_cursor": string | null }
 export type ReaderPage = { "items": Array<Reader>, "total": number, "next_cursor": string | null }
 export type ProfilePage = { "items": Array<Profile>, "total": number, "next_cursor": string | null }
 export type AssetPage = { "items": Array<Asset>, "total": number, "next_cursor": string | null }
@@ -320,6 +324,10 @@ export interface Operations {
   observations: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ObservationPage } }
   compareReading: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Comparison } }
   applyReading: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Apply, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Applied } }
+  readerProposals: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ReaderProposalPage } }
+  createReaderProposal: { parameters: { "id": string, "Idempotency-Key": string, "X-Period-ID": string }, body: ReaderProposalInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: ReaderProposal } }
+  editReaderProposal: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ReaderProposalInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: ReaderProposal } }
+  reviewReaderProposal: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ReaderReview, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: ReaderProposal } }
   readers: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ReaderPage } }
   createReader: { parameters: { "Idempotency-Key": string, "X-Period-ID": string }, body: NewReader, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: Reader } }
   toggleReader: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Availability, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Reader } }
