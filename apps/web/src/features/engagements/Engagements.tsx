@@ -142,6 +142,8 @@ export function Engagements({session}:{session:Session}) {
             <section className="caseBlock"><h2><ShieldCheck/>{t("Scope")} {s&&"· "+s.revision}</h2>
               {s?<><p>{grant&&grant.contract_ref+" · "}{t("Effective")} {date(s.effective_at)}</p>
                 <strong>{t("Included")}</strong><p>{s.limits.join(" · ")}</p>
+                {manager&&s.targets?.length?<><strong>{t("Authorized IP addresses and ports")}</strong>
+                  {s.targets.map((item,i)=><p key={i}><bdi>{item.limit}</bdi> · <bdi dir="ltr">{item.address} {item.ports.join(", ")}</bdi></p>)}</>:null}
                 <strong>{t("Excluded")}</strong><p>{s.exclusions.join(" · ")||t("None")}</p></>:<p>{t("Choose an assessment authorization to define the scope.")}</p>}
               {manager&&draft&&button("addScope",!c?.active||!selectable)}
             </section>

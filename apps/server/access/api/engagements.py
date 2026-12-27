@@ -3,7 +3,7 @@ from django.db.models import Q
 from rest_framework import serializers as s
 
 from access import mandates
-from access.models import Assignment, Authorization, Client, Engagement, ScopeVersion
+from access.models import Account, Assignment, Authorization, Client, Engagement, ScopeVersion
 from access.services import Denied, record_authority, recorded_write
 from .inputs import identifier, payload
 
@@ -53,6 +53,7 @@ class Scope(s.Serializer):
     authorization_id = s.UUIDField()
     limits = Labels(allow_empty=False)
     exclusions = Labels()
+    targets = s.ListField(child=s.DictField(), required=False)
 
 
 class Reason(s.Serializer):
@@ -83,12 +84,15 @@ VERSIONED = set(WRITES) - {"createClient", "grant", "createEngagement"}
 PAGES = {"listClients", "listEngagements", "grants", "assignments"}
 
 
-def project(row, live):
+def project(row, live, *, manager=False):
     if isinstance(row, Client):
         return dict(id=row.pk, name=row.name, reference=row.reference, active=row.active, version=row.version)
     if isinstance(row, ScopeVersion):
-        return dict(id=row.pk, revision=row.revision, authorization_id=row.authorization_id,
+        data = dict(id=row.pk, revision=row.revision, authorization_id=row.authorization_id,
                     limits=row.limits["items"], exclusions=row.exclusions["items"], effective_at=row.effective_at)
+        if manager and row.targets:
+            data["targets"] = row.targets
+        return data
     data = dict(id=row.pk, starts_at=row.starts_at, ends_at=row.ends_at, version=row.version)
     if isinstance(row, Authorization):
         return dict(data, contract_ref=row.contract_ref, revision=row.revision, purpose=row.purpose,
@@ -124,7 +128,7 @@ def detail(request, live, action, pk):
             raise Denied("not_found", 404)
         row = row.scope_version
     request.target = row
-    return project(row, live)
+    return project(row, live, manager=request.actor.role == Account.Role.MANAGER)
 
 
 def write(request, live, action, pk, version):
@@ -143,4 +147,4 @@ def write(request, live, action, pk, version):
     if isinstance(result, Denied):
         return result
     request.target = result
-    return project(result, live)
+    return project(result, live, manager=request.actor.role == Account.Role.MANAGER)

@@ -1333,6 +1333,8 @@ const ar:Record<string,string>={
   "No authorizations recorded for this client.":"لم يُسجّل أي تفويض لهذا العميل.",
   "· Revision":"· الإصدار",
   "Authorized limits":"الحدود المصرّح بها",
+  "Authorized IP addresses and ports":"عناوين IP والمنافذ المصرّح بها",
+  "Optional · one IP or CIDR per line followed by comma-separated ports":"اختياري · عنوان IP أو شبكة CIDR في كل سطر ثم مسافة ثم المنافذ مفصولة بفاصلة إنجليزية",
   "Revoke":"إلغاء التفويض",
   "Keep editing":"متابعة التحرير",
   "Discard":"تجاهل",

@@ -14,9 +14,9 @@ def main():
     manager, session = identity("manager")
     import suggestion_probe
     suggestion_probe.enable(manager,session)
-    analyst, _ = identity("analyst")
+    analyst, analyst_session = identity("analyst")
     other, _ = identity("analyst")
-    reviewer, _ = identity("reviewer")
+    reviewer, reviewer_session = identity("reviewer")
 
     def write(route, data, status=201, version=None, method="post", key=None):
         return api(manager, route, data, status, period=session, key=key or uuid4(),
@@ -63,7 +63,36 @@ def main():
     for invalid in (dict(scope, authorization_id=foreign["id"]), dict(scope, authorization_id=delivery["id"]),
                     dict(scope, limits=["Elsewhere"])):
         write(path+"/scopes", invalid, 422, current())
-    selected = write(path+"/scopes", scope, version=current())
+    target = dict(limit="Office", address="192.0.2.0/24", ports=[80, 443])
+    scoped = dict(scope, targets=[target])
+    original = current()
+    for person, period in ((analyst, analyst_session), (reviewer, reviewer_session)):
+        api(person, path+"/scopes", scoped, 403, period=period, version=original, key=uuid4())
+    for invalid in (dict(target, address="127.0.0.1"), dict(target, address="192.0.2.1/24"),
+                    dict(target, limit="Other"), dict(target, ports=[True]), "invalid"):
+        write(path+"/scopes", dict(scope, targets=[target, invalid]), 422, original)
+    write(path+"/scopes", dict(scoped, exclusions=["192.0.2.7"]), 422, original)
+    check(current() == original, "invalid target changed the draft")
+    pinned_key = uuid4()
+    pinned = write(path+"/scopes", scoped, version=original, key=pinned_key)
+    check(pinned["revision"] == 1 and pinned["targets"] == [target], "missing frozen targets")
+    check(api(manager, path+"/scope") == pinned, "targets not persisted")
+    legacy = write(path+"/scopes", scope, version=current())
+    check("targets" not in legacy and legacy["revision"] == 2, "legacy scope changed")
+    replacement = dict(target, address="192.0.2.7", ports=[443])
+    selected = write(path+"/scopes", dict(scope, targets=[replacement]), version=current())
+    check(selected["targets"] == [replacement], "old targets carried forward")
+    check(write(path+"/scopes", scoped, version=original, key=pinned_key) == pinned,
+          "new revision changed frozen targets")
+    from django.db import DatabaseError, transaction
+    from access.models import ScopeVersion
+    try:
+        with transaction.atomic():
+            ScopeVersion.objects.filter(pk=pinned["id"]).update(targets=[])
+    except DatabaseError as error:
+        check(error.__cause__.sqlstate == "42501", "unexpected database failure")
+    else:
+        raise AssertionError("runtime changed frozen targets")
     check(api(manager, path+"/scope")==selected, "missing pointer")
     roster = path+"/assignments"
 
@@ -79,9 +108,13 @@ def main():
     api(reviewer, path, expected=404)
     write(path+"/activate", dict(activate, analyst_assignment_id=str(uuid4())), 409, current())
     write(path+"/activate", activate, 200, current())
+    write(path+"/scopes", scoped, 409, current())
+    check(api(manager, path+"/scope") == selected, "active scope changed")
     write(path, body, 409, current(), "put")
     check(api(analyst, "engagements?q=Cedar")["total"]==1, "unrestricted count")
-    check(api(reviewer,path+"/scope")==selected, "scope unavailable")
+    public_scope = {k:v for k,v in selected.items() if k != "targets"}
+    for person in (analyst, reviewer):
+        check(api(person,path+"/scope")==public_scope, "unexpected staff scope projection")
     api(other,path,expected=404)
     api(analyst,roster,expected=403)
     check(api(analyst,path)["period_id"]==first["id"], "wrong period")

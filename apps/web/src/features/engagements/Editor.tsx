@@ -4,7 +4,7 @@ import {useBlocker} from "react-router";
 import {X} from "lucide-react";
 import {api,explain,Fault} from "../access/api";
 import {actions,readiness,status,type Data,type Intent} from "./data";
-import type {Outcome} from "../../../../../docs/api/contracts";
+import type {Outcome,ScopeTarget} from "../../../../../docs/api/contracts";
 
 type Props={data:Data; intent:Intent; period:string; close:()=>void; saved:(id:string)=>void};
 
@@ -15,6 +15,7 @@ const fieldLabels:Record<string,string>={
   scope:"Authorized limits",starts_at:"Starts · local time",ends_at:"Ends · local time",
   dictionary_version_id:"Dictionary",authorization_id:"Assessment authorization",
   limits:"Authorized limits",exclusions:"Exclusions · one per line",account_id:"Account",reason:"Reason",
+  targets:"Authorized IP addresses and ports",
 };
 
 function local(value:string) {
@@ -24,12 +25,21 @@ function local(value:string) {
 
 function fields(data:FormData) {
   const result:Record<string,unknown>={};
+  const targets:ScopeTarget[]=[];
   for(const [key,raw] of data) {
     const value=String(raw).trim();
-    if(key==="scope" || key==="exclusions") result[key]=value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+    if(key.startsWith("targets:")){
+      for(const line of value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean)){
+        const [address,...rest]=line.split(/\s+/);
+        const ports=rest.join(" ").split(",").map(p=>/^\d+$/.test(p.trim())?Number(p):0);
+        targets.push({limit:key.slice(8),address,ports});
+      }
+    }
+    else if(key==="scope" || key==="exclusions") result[key]=value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
     else if(key==="limits") result[key]=data.getAll(key);
     else if(value) result[key]=key.endsWith("_at") ? new Date(value).toISOString() : value;
   }
+  if(targets.length) result.targets=targets;
   return result;
 }
 
@@ -139,8 +149,16 @@ export function Editor({data:d,intent,period,close,saved}:Props) {
           {permits.map(g=><option key={g.id} value={g.id}>{g.contract_ref} {t("· Revision")} {g.revision}</option>)}
         </select></label>
         <fieldset key={permitId}><legend>{t("Included limits")}</legend>
-          {selected?.scope?.map(label=><label key={label} className="activeField"><input type="checkbox" name="limits" value={label}
-            defaultChecked={d.scope ? d.scope.limits.includes(label) : selected.scope?.length===1}/>{label}</label>)}
+          {selected?.scope?.map(label=><div key={label}><label className="activeField"><input type="checkbox" name="limits" value={label}
+            defaultChecked={d.scope ? d.scope.limits.includes(label) : selected.scope?.length===1}/>{label}</label>
+          <details open={permitId===d.scope?.authorization_id&&d.scope?.targets?.some(item=>item.limit===label)}>
+            <summary>{t("Authorized IP addresses and ports")} · <bdi>{label}</bdi></summary>
+            <label>{t("Optional · one IP or CIDR per line followed by comma-separated ports")}
+              <textarea dir="ltr" name={"targets:"+label} placeholder="192.0.2.0/24 80,443"
+                defaultValue={permitId===d.scope?.authorization_id?d.scope?.targets?.filter(item=>item.limit===label)
+                  .map(item=>item.address+" "+item.ports.join(",")).join("\n"):""}/>
+            </label>
+          </details></div>)}
         </fieldset>
         <label>{t("Exclusions · one per line")}<textarea name="exclusions" defaultValue={d.scope?.exclusions.join("\n")}/></label>
       </>}

@@ -1,9 +1,12 @@
 """Client and engagement decisions. All writes run inside the audited request transaction."""
+from dataclasses import asdict
+
 from django.db.models import Case, Exists, When, F, Max, OuterRef, Q, Subquery
 from django.utils import timezone
 
 from knowledge.models import DictionaryVersion
 from .models import Account, Assignment, Authorization, Client, Engagement, ScopeVersion
+from .scope_targets import ScopeTarget
 from .services import Denied, require_version
 
 
@@ -99,10 +102,16 @@ def pin_scope(row, user, data):
     limits = set(data["limits"])
     require(limits <= set(permit.scope["items"]), "limits")
     require(not limits.intersection(data["exclusions"]), "exclusions")
+    # Validate the entire set before inserting the immutable revision or moving its pointer.
+    try:
+        targets = [asdict(ScopeTarget.parse(item, limits, data["exclusions"]))
+                   for item in data.get("targets", [])]
+    except ValueError:
+        raise Denied("invalid", 422, field="targets") from None
     scope = ScopeVersion.objects.create(
         engagement=row, client=row.client, authorization=permit, created_by=user, effective_at=now,
         revision=row.scope_version.revision+1 if row.scope_version_id else 1,
-        limits={"items":data["limits"]}, exclusions={"items":data["exclusions"]})
+        limits={"items":data["limits"]}, exclusions={"items":data["exclusions"]}, targets=targets)
     bump(row, scope_version=scope)
     return scope
 

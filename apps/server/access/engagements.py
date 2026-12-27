@@ -61,6 +61,9 @@ class ScopeVersion(Record):
     revision = models.IntegerField()
     limits = models.JSONField()
     exclusions = models.JSONField()
+    # Store ScopeTarget values on the guarded row. A separate child collection
+    # could still accept new inserts after the version had been pinned.
+    targets = models.JSONField(default=list, db_default=[])
     effective_at = models.DateTimeField()
     created_by = reference("access.Account")
 

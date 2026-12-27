@@ -26949,6 +26949,40 @@
         ],
         "additionalProperties": false
       },
+      "ScopeTarget": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 49,
+            "pattern": "\\S"
+          },
+          "ports": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "minItems": 1,
+            "maxItems": 500,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "limit",
+          "address",
+          "ports"
+        ],
+        "additionalProperties": false
+      },
       "Scope": {
         "type": "object",
         "properties": {
@@ -26991,6 +27025,14 @@
             "type": "string",
             "format": "date-time",
             "pattern": "Z$"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeTarget"
+            },
+            "minItems": 0,
+            "maxItems": 500
           }
         },
         "required": [
@@ -27451,6 +27493,14 @@
               "minLength": 1,
               "maxLength": 240,
               "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScopeTarget"
             },
             "minItems": 0,
             "maxItems": 500

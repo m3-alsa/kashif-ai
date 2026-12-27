@@ -85,6 +85,9 @@ def payload(request, action, schema=None):
         if isinstance(field, serializers.ListField):
             if not isinstance(value, list) or len(value) > 500:
                 raise Denied("invalid", 422, field=name)
+            if isinstance(field.child, serializers.DictField):
+                # Nested objects retain their JSON types for domain validation.
+                continue
             try:
                 if any(not isinstance(item, str) or "\x00" in item or not item.encode("utf8") for item in value):
                     raise Denied("invalid", 422, field=name)

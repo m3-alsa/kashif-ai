@@ -88,7 +88,8 @@ Account id:uid login:150 display_name:180 phone:phone email:email digital_addres
 Client id:uid name:240 reference:48 active:flag version:pos
 Grant id:uid contract_ref:128 revision:pos purpose:assessment|delivery|followup|risk starts_at:time ends_at:time revoked_at:time? recipient_ref:180? version:pos
 Assignment id:uid account_id:uid role:analyst|reviewer starts_at:time ends_at:time? version:pos
-Scope id:uid revision:pos authorization_id:uid limits:+240 exclusions:*240 effective_at:time
+ScopeTarget limit:240 address:49 ports:+port
+Scope id:uid revision:pos authorization_id:uid limits:+240 exclusions:*240 effective_at:time targets?:*ScopeTarget
 Engagement id:uid reference:48 client_id:uid name:240 status:draft|active|closed|cancelled starts_at:time? ends_at:time? scope_id:uid? dictionary_version_id:uid? period_id:uid version:pos client_name:240
 Result id:uid version?:pos
 Accepted job_id:uid state:queued|waiting
@@ -98,7 +99,7 @@ Reason reason:text
 AssignmentInput account_id:uid role:analyst|reviewer reason:text
 GrantInput contract_ref:128 grantor:160 purpose:assessment|delivery|followup|risk scope:+240 recipient_ref?:180 starts_at:time ends_at:time
 EngagementInput name:240 reference:48 starts_at?:time ends_at?:time dictionary_version_id?:uid
-ScopeInput authorization_id:uid limits:+240 exclusions:*240
+ScopeInput authorization_id:uid limits:+240 exclusions:*240 targets?:*ScopeTarget
 Job id:uid version:pos state:queued|leased|waiting|done|cancelled|failed|reconcile last_seq:num result_ref?:uid
 Progress done:num? total:num? unit:32? percent:pct?
 EventData state:48 progress?:Progress output_id?:uid reason_code?:80 attempt_id?:uid
@@ -345,6 +346,7 @@ models["DeliveryGrant"] = dict(models["Grant"], properties={
 models["DeliveryPreview"]["properties"]["grants"]["items"] = kind("DeliveryGrant")
 # Manager-only projections. Never include contract limits in delivery previews.
 models["Grant"]["properties"].update(grantor=kind("160"), scope=kind("+240"))
+models["ScopeTarget"]["properties"]["ports"]["uniqueItems"] = True
 condition("ImportRow", "disposition", ["reject"], ["reason"])
 models["ImportRow"]["allOf"][0]["then"]["properties"] = {"reason":kind("text")}
 condition("Review", "accepted", [False], ["reason"], ["notes"])
