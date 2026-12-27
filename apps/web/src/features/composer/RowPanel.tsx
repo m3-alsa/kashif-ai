@@ -1,7 +1,7 @@
 import {useText} from "../../locale";
 import {GitBranch,LockKeyhole,RotateCcw,SlidersHorizontal} from "lucide-react";
 import type {Row,TaskInput} from "../../../../../docs/api/contracts";
-import {label,sources,type Source} from "../readers/library";
+import {label,sources,readerSources,type Source} from "../readers/library";
 import {dependents,inputMode,samples,type Mode,type CaseData} from "./data";
 import {EvidenceInput,type EvidenceActions} from "./EvidenceInput";
 
@@ -34,7 +34,9 @@ export function RowPanel({data,row,value,change,locked,mode,switchSource,blocker
       <label>{t("Source")}<select name="source" disabled={locked} value={source??""}
         onChange={e=>switchSource(e.target.value as Source)}>
         {!source&&<option value="">{t("Select a source")}</option>}
-        <option value="nmap">Nmap</option><option value="nuclei">Nuclei</option>{(mode==="evidence"||source==="csv")&&<option value="csv">{"CSV"}</option>}</select></label>
+        {readerSources.filter(key=>mode==="evidence"||key in samples||key===source).map(key=>
+          <option key={key} value={key}>{key==="csv"?"CSV":key in samples?sources[key].name:
+            t("Mapped findings")+" · "+sources[key].format}</option>)}</select></label>
       <label>{t("Reader revision")}<select name="reader" disabled={locked||!source} value={row.profile_version_id??""}
         onChange={e=>update({profile_version_id:e.target.value||undefined,overrides:[]})}>
         <option value="">{t("Select a revision")}</option>
@@ -47,7 +49,7 @@ export function RowPanel({data,row,value,change,locked,mode,switchSource,blocker
     {blocker&&<p className="cWarn" role="alert" data-row-blocker>{t("Last review ·")} {blocker} {t("Recheck rows after resolving.")}</p>}
     {inputMode(row)&&inputMode(row)!==mode&&<div role="alert">{t("This")} {inputMode(row)==="training"?t("training sample"):t("receipt")} {t("cannot be used in this mode.")}
       {!locked&&<button type="button" onClick={()=>attach()}>{t("Clear incompatible input")}</button>}</div>}
-    {source&&source!=="csv"&&mode==="training"&&<label>{t("Training sample")}<select name="sample" disabled={locked} value={row.inputs?.[0]?.receipt_id??""}
+    {(source==="nmap"||source==="nuclei")&&mode==="training"&&<label>{t("Training sample")}<select name="sample" disabled={locked} value={row.inputs?.[0]?.receipt_id??""}
       onChange={e=>attach(e.target.value)}>
       <option value="">{t("Choose a synthetic sample")}</option>
       <option data-sample="" value={samples[source].id}>{samples[source].name} {t("· Synthetic")}</option>

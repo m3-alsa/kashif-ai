@@ -6,11 +6,12 @@ import subprocess
 from uuid import uuid4
 
 from .reader import failure, MAX_ISSUES, MAX_ROWS, TYPES, text
+from . import mapped
 
 IMAGE = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
 
 
-def checked(result, source):
+def checked(result, source, options=None):
     """Treat container output as untrusted, including field names and locations."""
     rows, issues, state = result["rows"], result["issues"], result["state"]
     if not isinstance(rows, list) or not isinstance(issues, list) or len(rows)>MAX_ROWS[source] or len(issues)>MAX_ISSUES:
@@ -22,6 +23,21 @@ def checked(result, source):
     for row in rows:
         text(row["locator"])
         keys = row["fields"].keys()
+        if source in mapped.MEDIA:
+            if (row["kind"]!="result" or state!="complete" or not set((*mapped.REQUIRED,"tool"))<=keys
+                    or not keys<=set((*mapped.FIELDS,"tool")) or keys!=row["paths"].keys()
+                    or keys!=row["raw"].keys()):
+                raise ValueError
+            for key in keys:
+                text(row["fields"][key])
+                text(row["paths"][key])
+                if options is not None:
+                    if key=="tool":
+                        if row["fields"][key]!=options["tool"] or row["raw"][key]!=options["tool"]:
+                            raise ValueError
+                    elif not options.get(key) or mapped.convert(key,row["raw"][key],options)!=row["fields"][key]:
+                        raise ValueError
+            continue
         if not keys or keys != row["paths"].keys() or not keys <= allowed[row["kind"]]:
             raise ValueError
         for key in keys:
@@ -44,13 +60,14 @@ def run(source, data, options):
             "--security-opt=no-new-privileges", "--pids-limit=12", "--memory=192m",
             "--memory-swap=192m", "--cpus=1", "--ulimit=cpu=10:12", "--log-driver=none",
             "--mount", f"type=bind,source={Path(__file__).with_name('reader.py').resolve()},target=/reader.py,readonly",
+            "--mount", f"type=bind,source={Path(__file__).with_name('mapped.py').resolve()},target=/mapped.py,readonly",
             IMAGE.split("@")[1] if os.getenv("KASHIF_ENV") == "demo" else IMAGE, "python", "-I", "-B", "/reader.py", source]
     try:
         response = subprocess.run(args, input=json.dumps(options).encode()+b"\n"+data, timeout=40,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)
         if len(response.stdout) > 16 * 1024 * 1024:
             return failure("output_limit")
-        return checked(json.loads(response.stdout), source)
+        return checked(json.loads(response.stdout), source, options)
     except subprocess.TimeoutExpired:
         try:
             subprocess.run(["docker", "kill", name], timeout=8, capture_output=True)

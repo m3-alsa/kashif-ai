@@ -3,8 +3,34 @@ import type {Profile,Reader,ProfileInput,Session} from "../../../../../docs/api/
 import {api} from "../access/api";
 
 export type Source = keyof typeof registry;
+const mappedInfo={name:"Mapped findings",title:"Field mapping",description:"Read saved findings using the original tool name, field paths and severity labels."};
+export const isMapped=(source?:string)=>source?.startsWith("mapped_")===true;
+export const resultKeys=["tool","address","identifier","name","severity","port","description","recommendation","cve","evidence"];
+export const levelKeys=["critical","high","medium","low","info","unknown"].map(level=>"level_"+level);
+export function validResult(source:Source,defaults:ProfileInput["defaults"]){
+  const entries=Object.fromEntries(defaults.map(({key,value})=>[key,value]));
+  const allowed=[...resultKeys,...levelKeys,"index_rejected",...(source==="mapped_json"?["records"]:[])];
+  const literal=/^[\p{L}\p{N}_ .-]{1,80}$/u;
+  const segment=/^[\p{L}\p{N}_ -]{1,80}(?:\[[0-9]{1,4}\])?$/u;
+  if(Object.keys(entries).length!==defaults.length||!["tool","address","identifier","name","severity"].every(key=>entries[key]))return false;
+  for(const {key,value} of defaults){
+    if(!allowed.includes(key)||typeof value!=="string"||!value||value.trim()!==value||value.length>96)return false;
+    if(key==="tool"||key==="index_rejected"||source==="mapped_csv"||levelKeys.includes(key)){
+      if(!literal.test(value))return false;
+    }else if(value.split(".").length>8||value.split(".").some(part=>part.trim()!==part||!segment.test(part)))return false;
+  }
+  for(const group of [resultKeys.slice(1),levelKeys]){
+    const values=group.map(k=>entries[k]?.toLowerCase()).filter(Boolean);
+    if(new Set(values).size!==values.length)return false;
+  }
+  return levelKeys.every(key=>!entries[key]||(!entries[key].includes(".")&&
+    !levelKeys.some(other=>other!==key&&other.slice(6)===entries[key].toLowerCase())));
+}
 export type {Profile,Reader,ProfileInput,Session};
 export const sources = {
+  mapped_csv:{...mappedInfo,extension:".csv",media:"text/csv",format:"CSV"},
+  mapped_json:{...mappedInfo,extension:".json",media:"application/json",format:"JSON"},
+  mapped_jsonl:{...mappedInfo,extension:".jsonl",media:"application/x-ndjson",format:"JSONL"},
   csv:{extension:".csv",media:"text/csv",name:"Inventory",title:"Reading profiles",format:"CSV",description:"Read IP addresses and status from CSV. Commas and semicolons are detected automatically."},
   nmap:{extension:".xml",media:"application/xml",name:"Nmap",title:"Reading profiles",format:"XML",description:"Choose host and service sections and how to handle incomplete records."},
   nuclei:{extension:".jsonl",media:"application/x-ndjson",name:"Nuclei",title:"Reading profiles",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
@@ -13,6 +39,8 @@ export const sources = {
 export const readerSources=Object.keys(registry) as Source[];
 export const isSource=(key?:string):key is Source=>!!key&&Object.hasOwn(registry,key);
 export const readerFor=(media:string)=>readerSources.find(key=>sources[key].media===media);
+export const sourceForRelease=(media:string,release:string)=>readerSources.find(key=>
+  sources[key].media===media&&registry[key].reader_release===release)??readerFor(media);
 export const packages = registry as Record<Source,ProfileInput>;
 export const columnKeys=["address_column","status_column"] as const;
 export const isColumn=(key:string)=>columnKeys.some(k=>k===key);
@@ -79,7 +107,7 @@ export async function load(source:Source|undefined,readerId:string|null,revision
 /** Verify the static catalog at the UI boundary too. The server repeats all checks. */
 export function compatible(source:Source,p:ProfileInput|Profile) {
   const pkg=packages[source], spec=p.input_spec;
-  return (source!=="csv"||validColumns(p.defaults)) &&
+  return (!isMapped(source)||validResult(source,p.defaults)) && (source!=="csv"||validColumns(p.defaults)) &&
     pkg.reader_release===p.reader_release && pkg.contract_version===p.contract_version &&
     pkg.format===p.format && Number.isSafeInteger(spec.max_bytes) && spec.max_bytes>0 &&
     spec.max_bytes<=pkg.input_spec.max_bytes &&

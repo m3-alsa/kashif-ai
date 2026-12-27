@@ -32,6 +32,11 @@ class VaultTests(unittest.TestCase):
         self.assertEqual(classify("a.xml", b"<nmaprun/>"), "application/xml")
         self.assertEqual(classify("a.csv", b"x,y\n1,2\n"), "text/csv")
         self.assertEqual(classify("a.jsonl", b'{"ok":true}\n'), "application/x-ndjson")
+        self.assertEqual(classify("a.json", b'[{"title":"A"}]'), "application/json")
+        with self.assertRaises(ValueError):
+            classify("profile.json", b'{"input_spec":{},"package_digest":"abc","defaults":[]}')
+        with self.assertRaises(ValueError):
+            classify("ambiguous.json", b'{"title":"A","title":"B"}')
         for name, data in [("../a.csv",b"x,y"),("x.xml", b"<!DOCTYPE x><x/>"),
                            ("a.jsonl",b"[]"),("x.xml",b"<broken>"),("a.csv",b"\x00"),
                            ("a.jsonl",b""),("a.exe",b"a,b")]:

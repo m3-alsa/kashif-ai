@@ -12,6 +12,7 @@ from workflow.jobs import now
 from workflow.models import Job, Operation
 from . import custody, isolation
 from .contracts import PACKAGES
+from .mapped import MEDIA
 from .models import Observation, ProfileVersion, Reading, ReadingIssue, WorkingCopy
 from .reader import MAX_ROWS, failure
 from .readings import eligible
@@ -69,7 +70,8 @@ def consume(source):
     observations = [
         Observation(reading=row, engagement_id=row.engagement_id, batch_id=row.batch_id,
             ordinal=i, kind=item["kind"], locator={"path":item["locator"],"fields":item["paths"]},
-            raw_value=item["fields"], normalized=item["fields"], observed_at=row.batch.observed_at)
+            raw_value=item["raw"] if source in MEDIA else item["fields"],
+            normalized=item["fields"], observed_at=row.batch.observed_at)
         for i,item in enumerate(result["rows"], 1)]
     Observation.objects.bulk_create(observations, batch_size=200)
     ReadingIssue.objects.bulk_create([

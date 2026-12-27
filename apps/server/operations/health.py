@@ -44,6 +44,7 @@ def self_test(row, source):
         if (package["reader_release"], package["contract_version"]) != (row.release, row.contract_version):
             return "degraded"
         name, data = {"csv": ("check.csv", b"address,status\n"), "xml": ("check.xml", b"<nmaprun/>"),
+                      "json": ("check.json", b'[{}]'),
                       "jsonl": ("check.jsonl", b'{"type":"check"}')}[package["format"]]
         classify(name, data)
         return "ready"

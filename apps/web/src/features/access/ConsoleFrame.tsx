@@ -104,7 +104,8 @@ function UnifiedShell({session,signOut,children}:ShellProps){
     }
     if(parent==="/integrations")return readerSources.map(source=>{
       const to=parent+"/"+source;
-      return {name:source==="nmap"?"Nmap XML":source==="csv"?"CSV":"Nuclei JSONL",to,current:pathname===to};
+      return {name:source==="nmap"?"Nmap XML":source==="csv"?"CSV":source==="nuclei"?"Nuclei JSONL":
+        "Findings · "+source.slice(7).toUpperCase(),to,current:pathname===to};
     });
     if(parent==="/accounts")return ["manager","analyst","reviewer"].map(role=>({
       name:role[0].toUpperCase()+role.slice(1)+"s",to:parent+"?role="+role,

@@ -4,7 +4,7 @@ import {Link,useSearchParams} from "react-router";
 import {BookOpenCheck,CheckCircle2,GitCompare,History,RefreshCw} from "lucide-react";
 import type {Comparison,ObservationPage,Reading,Receipt} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
-import {readerFor,label,time,type Source} from "../readers/library";
+import {readerFor,sourceForRelease,isMapped,label,time,type Source} from "../readers/library";
 import {Changes} from "./Changes";
 import {ReadAction} from "./ReadAction";
 import {selectReading} from "../workspace/navigation";
@@ -114,7 +114,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
     <div className="fileBar"><h3 ref={heading} tabIndex={-1}>{t(label(row.state))} · {row.count??"—"} {row.count===1?t("observation"):t("observations")}</h3>
       {row.applied?<><strong className="readApplied" data-applied=""><CheckCircle2/> {t("Current reading")}</strong>
           <Link data-assets-link to={"/assets?"+new URLSearchParams({case:params.get("case")??"",period})}>{t("View assets")}</Link>
-          {source==="nuclei"&&<Link data-findings-link to={"/findings?"+new URLSearchParams({case:params.get("case")??"",period,reading_id:row.id})}>{t("View findings")}</Link>}</>:
+          {(source==="nuclei"||isMapped(source))&&<Link data-findings-link to={"/findings?"+new URLSearchParams({case:params.get("case")??"",period,reading_id:row.id})}>{t("View findings")}</Link>}</>:
         !comp&&(partial||row.state==="complete")&&<button data-compare="" disabled={busy} onClick={decide}><GitCompare/> {t("Compare with current")}</button>}
     </div>
     <small>{t("Reading")} {row.id.slice(0,8)} · {row.attempt_id?t("Attempt")+" "+row.attempt_id.slice(0,8):t("Independent reading")} {t("· Context")} {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {t(time(row.started_at))}</small>
@@ -218,7 +218,7 @@ export function Readings({receipt,period,analyst,original,verified,copying,lock,
           <small>{t(time(item.started_at))}</small>{item.applied&&<small className="readApplied">{t("Current")}</small>}
         </Link>)}
       </div>
-      {row&&<Review source={source} key={row.id+row.context_version+row.state} row={row} analyst={analyst} period={period} refresh={update}/>}
+      {row&&<Review source={sourceForRelease(receipt.media_type,row.reader_release)} key={row.id+row.context_version+row.state} row={row} analyst={analyst} period={period} refresh={update}/>}
     </div>}
   </section>;
 }

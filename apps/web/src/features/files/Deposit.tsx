@@ -6,7 +6,7 @@ import {api,Fault,explain} from "../access/api";
 
 export type DepositResult={batch?:string;receipt?:string;job?:string};
 type Props={mode:"batch"|"upload"|"copy"; engagement:string; period:string; batch?:Batch; receipt?:Receipt;
-  embedded?:boolean;uploadNext?:boolean;accept?:".xml"|".jsonl"|".csv";close:()=>void;
+  embedded?:boolean;uploadNext?:boolean;accept?:".xml"|".jsonl"|".csv"|".json";close:()=>void;
   saved:(result:DepositResult,details?:{batch?:Batch;receipt?:Receipt})=>void};
 
 // React Router allows one blocker. A containing draft owns its own navigation guard.
@@ -27,6 +27,17 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
   const modal=useRef<HTMLDialogElement>(null);
   const [precision,setPrecision]=useState("unknown");
   const [file,choose]=useState<File>();
+  const [checkedJson,checked]=useState<File>();
+  useEffect(()=>{
+    if(!file?.name.toLowerCase().endsWith(".json")||file.size>16777216)return;
+    let stale=false;
+    void file.text().then(raw=>{
+      const value=JSON.parse(raw);
+      if(!stale&&value&&typeof value==="object"&&
+          !("input_spec" in value&&"package_digest" in value&&"defaults" in value))checked(file);
+    }).catch(()=>{ /* The server repeats structural and duplicate-key checks. */ });
+    return ()=>{stale=true;};
+  },[file]);
   const [dirty,mark]=useState(false), [busy,wait]=useState(false), [error,fail]=useState("");
   const key=useRef(crypto.randomUUID());
   const [uncertain,freeze]=useState(false);
@@ -41,9 +52,10 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
   function cancel(){if(!busy&&(!dirty||window.confirm(t(uncertain?
     "The request may have succeeded. Close and check existing records before trying again?" :"Discard unsaved changes?"))))close();}
   const invalid=file&&(!file.size||file.size>16777216||
-    !(accept?[accept]:[".xml",".jsonl",".csv"]).some(ext=>file.name.toLowerCase().endsWith(ext)));
+    (file.name.toLowerCase().endsWith(".json")&&file!==checkedJson)||
+    !(accept?[accept]:[".xml",".jsonl",".json",".csv"]).some(ext=>file.name.toLowerCase().endsWith(ext)));
   const hint=file?.name.toLowerCase().endsWith(".xml")?"Nmap XML":
-    file?.name.toLowerCase().endsWith(".jsonl")?"Nuclei JSONL":"CSV";
+    file?.name.toLowerCase().endsWith(".jsonl")?"JSONL":file?.name.toLowerCase().endsWith(".json")?"JSON":"CSV";
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     if(busy||invalid)return;
@@ -101,10 +113,11 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
           <label>{t("Until (UTC, optional)")}<input name="observed_until" type="datetime-local" step="1"/></label>
           <label>{t("Source time zone")}<input name="observed_zone" required maxLength={64} defaultValue="UTC"/></label></>}
       </>:mode==="upload"?<>
-        <p>{t("Batch")} <strong>{batch?.reference}</strong> · {accept??t("XML, JSONL or CSV")} {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
-        <label>{t("Choose one file")}<input required type="file" accept={accept??".xml,.jsonl,.csv"} name="file"
+        <p>{t("Batch")} <strong>{batch?.reference}</strong> · {accept??t("XML, JSON, JSONL or CSV")} {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
+        <label>{t("Choose one file")}<input required type="file" accept={accept??".xml,.jsonl,.json,.csv"} name="file"
           onChange={e=>choose(e.target.files?.[0])}/></label>
         {file&&!invalid&&hint==="CSV"&&<p>{t("Asset CSV · use address and status or the headers in your custom profile. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
+        {file&&!invalid&&hint!=="Nmap XML"&&<p>{t("For findings, choose the published mapping that matches the original tool.")}</p>}
         {file&&<p role={invalid?"alert":"status"}>{file.name} · {formatCount(file.size)} {t("bytes")}
           {invalid?t("· Check the extension and choose a non-empty file within the size limit."):` · ${t("Expected")} ${t(hint)}. ${t("Contents will be checked on upload.")}`}</p>}
       </>:<>

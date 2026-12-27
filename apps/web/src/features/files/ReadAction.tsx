@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {Play} from "lucide-react";
 import type {Accepted,Job,Profile,Reader,Reading,Receipt} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
-import {compatible,label,pages,sources,type Source} from "../readers/library";
+import {compatible,isSource,label,pages,sources,type Source} from "../readers/library";
 
 type Choice={profile:Profile;name:string};
 type Props={receipt:Receipt;period:string;row?:Reading;source:Source;verified:boolean;
@@ -11,10 +11,10 @@ type Props={receipt:Receipt;period:string;row?:Reading;source:Source;verified:bo
 type Intent={copyKey?:string;copyJob?:string;readKey:string;body:{profile_version_id:string;reason:string;context_id?:string}};
 
 async function available(source:Source,size:number){
-  const readers=(await pages<Reader>("readers")).filter(r=>r.active&&r.source===source);
+  const readers=(await pages<Reader>("readers")).filter(r=>r.active&&isSource(r.source)&&sources[r.source].media===sources[source].media);
   const options=await Promise.all(readers.map(async r=>
     (await pages<Profile>("readers/"+r.id+"/versions"))
-      .filter(p=>p.state==="published"&&compatible(source,p)&&p.input_spec.max_bytes>=size)
+      .filter(p=>p.state==="published"&&compatible(r.source as Source,p)&&p.input_spec.max_bytes>=size)
       .map(profile=>({name:r.name,profile}))));
   return options.flat();
 }
@@ -102,12 +102,13 @@ export function ReadAction({receipt,source,period,row,verified,blocked,queued,re
   const info=sources[source];
   return <div className="readAction">
     {profiles?.length?<div className="readForm">
-      <label>{t(info.name)} · {info.format} {t("reader")}<select data-profile-choice="" disabled={!!intent||!!status}
+      <label>{info.format} {t("reader")}<select data-profile-choice="" disabled={!!intent||!!status}
         value={choice} onChange={e=>choose(e.target.value)}>
         <option value="">{t("Choose a published reader")}</option>
         {profiles.map(({name,profile:p})=>{
           const sections=p.defaults.find(item=>item.key==="sections")?.value;
-          return <option key={p.id} value={p.id}>{name} · r{p.revision}{sections?" · "+t(label(sections)):""} · {p.reader_release}</option>;
+          const tool=p.defaults.find(item=>item.key==="tool")?.value;
+          return <option key={p.id} value={p.id}>{name} · r{p.revision}{sections?" · "+t(label(sections)):""} · {tool?tool+" · "+t("Findings"):p.reader_release}</option>;
         })}
       </select></label>
       <label>{t("Reason")}<input data-read-reason="" placeholder={t("Why read this file?")} maxLength={4000}

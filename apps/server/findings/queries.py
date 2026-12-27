@@ -1,7 +1,7 @@
 """API02 J5. Filter the current citations before counting, paging or restoring a detail."""
 from uuid import UUID
 
-from django.db.models import Case, F, OuterRef, Prefetch, Q, Subquery, UUIDField, Value, When
+from django.db.models import Case, F, OuterRef, Prefetch, Q, Subquery, TextField, UUIDField, Value, When
 from django.db.models.fields.json import KeyTextTransform
 from django.db.models.functions import Coalesce, Lower
 
@@ -10,6 +10,7 @@ from access.mandates import found, visible
 from access.models import Account
 from access.services import Denied
 from evidence.models import Reading, Receipt
+from evidence.mapped import MEDIA
 from workflow.models import Attempt
 from knowledge import priority
 from .models import FieldSource, Finding, Occurrence, AssetSource, FindingDecision, MatchDecision
@@ -94,18 +95,20 @@ def candidates(case, params):
                                   pk__in=facts.values("owner"))
     # Use one current record for both source values. Metadata from a retired
     # interpretation or a later window must never fill missing fields here.
-    records = facts.filter(field="matched-at", owner=OuterRef("pk")).order_by(
+    records = facts.filter(field__in=("matched-at","address"), owner=OuterRef("pk")).order_by(
         # Prefer the primary label when both records survive the requested filters.
         Case(When(occurrence__finding_id=F("owner"), then=Value(0)), default=Value(1)),
         F("observation__observed_at").desc(nulls_last=True), "-created_at", "pk")
     rows = rows.alias(latest=Subquery(records.values("observation__normalized")[:1])).annotate(
         importance=F("asset__criticality"),
         asset_label=F("asset__display_name"),
-        reader_source=Subquery(records.values("observation__reading__profile_version__profile__source")[:1]),
+        reader_source=Coalesce(KeyTextTransform("tool","latest"),
+            Subquery(records.values("observation__reading__profile_version__profile__source")[:1]),output_field=TextField()),
         last_observed=Subquery(records.order_by(F("observation__observed_at").desc(nulls_last=True))
                                .values("observation__observed_at")[:1]),
-        display_title=Coalesce(KeyTextTransform("info.name", "latest"), KeyTextTransform("template-id", "latest")),
-        reported=Lower(KeyTextTransform("info.severity", "latest")))
+        display_title=Coalesce(KeyTextTransform("name","latest"),KeyTextTransform("info.name", "latest"),
+                               KeyTextTransform("template-id", "latest")),
+        reported=Lower(Coalesce(KeyTextTransform("severity","latest"),KeyTextTransform("info.severity", "latest"))))
     for field, choices in (("severity", LEVELS), ("verdict", VERDICTS)):
         if field in params:
             if params[field] not in choices:
@@ -148,14 +151,14 @@ def occurrence_view(row):
 
 
 def first_review_options(case):
-    """Newest usable Nuclei reading per unapproved context, never a replacement.
+    """Newest usable results reading per unapproved context, never a replacement.
 
     Scope before ranking. Keep the response bounded and omit file names, issues
     and raw observations. The evidence view rechecks access before comparison.
     """
     candidates = Reading.objects.filter(
         engagement=case, context__engagement=case, receipt__engagement=case,
-        context__current_reading_id__isnull=True, source="nuclei",
+        context__current_reading_id__isnull=True, source__in=("nuclei",*MEDIA),
         state__in=("complete", "partial"), counts__observations__gt=0,
     )
     latest = candidates.order_by("context_id", "-started_at", "-pk").distinct("context_id")

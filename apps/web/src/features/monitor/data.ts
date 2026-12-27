@@ -24,7 +24,8 @@ export function group(r:Row){
 }
 export const stamp=(date:string)=>new Date(date).toLocaleTimeString(document.documentElement.lang==="ar"?"ar-EG":"en-GB");
 export const title=(s:string)=>s.replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
-export const name=(r:Pick<Row,"source">)=>r.source==="nmap"?"Nmap XML":r.source==="csv"?"CSV":r.source==="nuclei"?"Nuclei JSONL":"Unassigned";
+export const name=(r:Pick<Row,"source">)=>r.source==="nmap"?"Nmap XML":r.source==="csv"?"CSV":r.source==="nuclei"?"Nuclei JSONL":
+  r.source?.startsWith("mapped_")?"Findings · "+r.source.slice(7).toUpperCase():"Unassigned";
 const reasons:Record<string,string>={
   cancel_requested:"Cancellation requested",dependency_lost:"Required predecessor was cancelled or skipped",
   authority_or_reader:"Check assignment and reader availability",

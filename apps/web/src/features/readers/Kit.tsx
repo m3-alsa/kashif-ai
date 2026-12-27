@@ -2,10 +2,13 @@ import {useText} from "../../locale";
 import {Download} from "lucide-react";
 import inventory from "../../../../../tests/fixtures/d07-1-inventory.xml?raw";
 import findings from "../../../../../tests/fixtures/d08-1-e07.jsonl?raw";
-import {packages,sources,type Source,type ProfileInput,compatible,columnKeys} from "./library";
+import {packages,sources,type Source,type ProfileInput,compatible,columnKeys,isMapped} from "./library";
 import "./kit.css";
 
-export const samples={csv:"address,status\n192.0.2.10,up\n192.0.2.11,down\n",nmap:inventory,nuclei:findings};
+const example={host:"192.0.2.10",id:"EX-1",title:"Review configuration",risk:"medium"};
+export const samples={csv:"address,status\n192.0.2.10,up\n192.0.2.11,down\n",nmap:inventory,nuclei:findings,
+  mapped_csv:"host,id,title,risk\n"+Object.values(example).join(",")+"\n",
+  mapped_json:JSON.stringify([example]),mapped_jsonl:JSON.stringify(example)+"\n"};
 export function starter(source:Source):ProfileInput{
   const pkg=packages[source];
   return {...pkg,defaults:pkg.defaults.map(pair=>({...pair,value:pair.key==="missing_fields"?"reject":
@@ -18,7 +21,10 @@ export function readSettings(source:Source,raw:string):ProfileInput{
   const reject=():never=>{throw Error("Invalid profile");};
   if(!file||!Array.isArray(file.defaults)||!Array.isArray(file.allowed_changes))return reject();
   const limit=file.input_spec?.max_bytes;
-  const defaults=pkg.defaults.map(({key})=>{
+  const defaults:ProfileInput["defaults"]=isMapped(source)?file.defaults.map((item:{key:string;value:string})=>{
+    if(!item||typeof item.key!=="string"||typeof item.value!=="string")return reject();
+    return {key:item.key,value:item.value};
+  }):pkg.defaults.map(({key})=>{
     const value=file.defaults.find((pair:{key:string})=>pair?.key===key)?.value;
     if(typeof value!=="string")return reject();
     return {key,value};
@@ -44,7 +50,7 @@ export function SampleLink({source,profile=false}:{source:Source;profile?:boolea
   const raw=profile?JSON.stringify(starter(source),null,2):samples[source].replace(/\r\n/g,"\n");
   const ext=profile?"json":packages[source].format;
   return <a className="kitDownload" href={"data:application/octet-stream;charset=utf-8,"+encodeURIComponent(raw)}
-    download={profile?source+".json":"office."+ext}>
+    download={profile?source+".json":(isMapped(source)?"results.":"office.")+ext}>
     <Download/><span>{profile?t("Download "):""}<bdi dir="ltr">{profile?source+".json":sources[source].name+" "+sources[source].format}</bdi></span></a>;
 }
 export function ReaderKit({manager}:{manager:boolean}){

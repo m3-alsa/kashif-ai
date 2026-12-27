@@ -169,5 +169,167 @@
     "allowed_changes": [
       "delimiter"
     ]
+  },
+  "mapped_csv": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "csv",
+    "reader_release": "mapped-csv-1.0",
+    "contract_version": 1,
+    "package_digest": "6f9d461171ea3c8705f61225212c05622c3891713247f2a94758f30521c2f62c",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      }
+    ],
+    "allowed_changes": []
+  },
+  "mapped_json": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "json",
+    "reader_release": "mapped-json-1.0",
+    "contract_version": 1,
+    "package_digest": "7c13902ffa583ecf4be25317f06ef221a6ccfc67538d02847d27023ac4db3090",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      }
+    ],
+    "allowed_changes": []
+  },
+  "mapped_jsonl": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "jsonl",
+    "reader_release": "mapped-jsonl-1.0",
+    "contract_version": 1,
+    "package_digest": "32b29c0eaa384fd73320d9b78f03bf1287cfc41c6063ef0687e0c886a11b6322",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      }
+    ],
+    "allowed_changes": []
   }
 }

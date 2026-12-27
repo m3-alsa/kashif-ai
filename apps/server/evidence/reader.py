@@ -6,9 +6,17 @@ from ipaddress import ip_address
 import json
 import re
 import sys
+from pathlib import Path
 from types import MappingProxyType
 from typing import Callable
 from xml.etree import ElementTree as ET
+
+if __package__:
+    from . import mapped
+else:
+    # Isolated Python ignores PYTHONPATH. Only the trusted sibling module is mounted.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import mapped
 
 MAX_ISSUES = 200
 LIMIT = 16 * 1024 * 1024
@@ -170,6 +178,7 @@ ENGINES = registry(
     Engine("nmap", "application/xml", 10_000, xml_items, ("missing_fields", "flag"), allow_empty=True),
     Engine("nuclei", "application/x-ndjson", 5_000, line_items, ("invalid_lines", "partial_review")),
     Engine("csv", "text/csv", 5_000, csv_items),
+    *(Engine(key, media, mapped.LIMIT, mapped.records) for key,media in mapped.MEDIA.items()),
 )
 MAX_ROWS = {key:engine.max_rows for key,engine in ENGINES.items()}
 TYPES = {key:engine.media for key,engine in ENGINES.items()}
@@ -190,6 +199,13 @@ def parse(source, data, options):
     partial = rule is not None and options.get(rule[0]) == rule[1]
     rows, issues = [], []
     try:
+        if source in mapped.MEDIA:
+            mapped.validate(source,options)
+            for row in engine.items(source,data.decode("utf-8-sig"),options):
+                if len(rows)>=engine.max_rows:
+                    return failure("row_limit",row["locator"])
+                rows.append(row)
+            return dict(state="complete",rows=rows,issues=[]) if rows else failure("empty_input")
         for loc, item in engine.items(data.decode("utf-8-sig"), options):
             if not item:
                 if not partial:
@@ -202,6 +218,8 @@ def parse(source, data, options):
                     return failure("row_limit", loc)
                 kind, fields, paths = item
                 rows.append(dict(kind=kind, locator=loc, fields=fields, paths=paths))
+    except mapped.BadField as error:
+        return failure("invalid_record",str(error))
     except (ET.ParseError, ValueError, KeyError, csv.Error, RecursionError):
         return failure()
     if not rows and (issues or not engine.allow_empty):
@@ -210,6 +228,6 @@ def parse(source, data, options):
 
 
 if __name__ == "__main__":
-    options = json.loads(sys.stdin.buffer.readline(4096))
+    options = json.loads(sys.stdin.buffer.readline(32768))
     output = parse(sys.argv[1], sys.stdin.buffer.read(LIMIT + 1), options)
     print(json.dumps(output, ensure_ascii=False, separators=(",", ":")))

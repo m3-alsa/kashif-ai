@@ -37,6 +37,13 @@ def classify(name, data):
                 if line.strip() and not isinstance(json.loads(line, parse_constant=reject), dict):
                     reject()
             return "application/x-ndjson"
+        if suffix == ".json":
+            from .mapped import document
+            obj = document(text)
+            if isinstance(obj,dict) and {"input_spec","package_digest","defaults"} <= obj.keys():
+                reject()
+            if isinstance(obj,(dict,list)):
+                return "application/json"
         if suffix == ".csv":
             header = text.partition("\n")[0]
             rows = csv.reader(StringIO(text, newline=""), delimiter=";" if ";" in header and "," not in header else ",", strict=True)

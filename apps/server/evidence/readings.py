@@ -10,6 +10,8 @@ from rest_framework import serializers as s
 from findings.projection_v1 import materialize
 from findings.results_v1 import project
 from findings.anchors_v1 import align
+from findings import mapped_results
+from .mapped import MEDIA
 
 from access.api.inputs import identifier, number, payload
 from access.mandates import bump, found, require, visible
@@ -143,9 +145,12 @@ def select(request, live, row, authority, body, version):
     decision = ApplicationDecision.objects.create(context=context, revision=context.version+1,
         previous_id=context.current_reading_id, selected=row, engagement_id=row.engagement_id,
         authority=authority, decided_at=now(), reason=body.get("reason","Complete reading approved"))
-    materialize(apps, row, authority.client_id)
-    project(apps, row, authority.client_id)
-    align(apps, row.engagement_id, row.pk)
+    if row.source in MEDIA:
+        mapped_results.project(row,authority.client_id)
+    else:
+        materialize(apps, row, authority.client_id)
+        project(apps, row, authority.client_id)
+        align(apps, row.engagement_id, row.pk)
     bump(context, current_reading=row)
     return decision
 

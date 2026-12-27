@@ -175,6 +175,7 @@ def main():
     parser.add_argument("--once", action="store_true", help="One publisher or worker iteration")
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
     parser.add_argument("--fleet-file", type=Path, help="Run the disposable R3 approval probe with the known fleet sample")
+    parser.add_argument("--mapped-only", action="store_true", help="Only test mapped evidence in a disposable engagement")
     parser.add_argument("--pressure-only", action="store_true", help="Exercise S18 in the disposable project")
     parser.add_argument("--authority-races", action="store_true", help="Exercise S28 against a disposable database")
     parser.add_argument("--handoff", action="store_true", help="Run isolated assignment transfer journey")
@@ -187,6 +188,8 @@ def main():
         parser.error("The standalone console only runs in demo")
     if args.archive_only and (args.action!="verify" or args.browser):
         parser.error("--archive-only is exclusive to test verify")
+    if args.mapped_only and (args.fleet_file or args.action != "verify" or args.browser or args.archive_only or args.authority_races or args.pressure_only):
+        parser.error("--mapped-only is exclusive to test verify")
     if args.fleet_file and (args.action != "verify" or args.browser or args.archive_only or args.authority_races or args.pressure_only):
         parser.error("--fleet-file is exclusive to test verify")
     if args.pressure_only and (args.action != "verify" or args.browser or args.archive_only or args.authority_races):
@@ -320,7 +323,7 @@ def main():
 
         manage("check")
         manage("makemigrations", "--check", "--dry-run")
-        if test and not args.ui_only and not args.archive_only and not args.authority_races and not args.pressure_only and not args.fleet_file:
+        if test and not args.ui_only and not args.archive_only and not args.authority_races and not args.pressure_only and not args.fleet_file and not args.mapped_only:
             manage("sqlmigrate", "access", "0001")
             manage("migrate", "access", "0001", "--noinput")
             probe = ROOT / "tests/integration/schema_probe.py"
@@ -513,6 +516,11 @@ def main():
                         process.wait(timeout=20)
             return
         if test:
+            if args.mapped_only:
+                mq = broker_settings()
+                run("runtime", ROOT / "tests/integration/dictionary_probe.py")
+                sample_probe("engagement_probe.py", "--mapped-only")
+                return
             if args.fleet_file:
                 mq = broker_settings()
                 run("runtime", ROOT / "tests/integration/dictionary_probe.py")

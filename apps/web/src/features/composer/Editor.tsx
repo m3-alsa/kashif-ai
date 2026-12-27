@@ -98,7 +98,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
       setPins(choices);needed.forEach(s=>loaded.current.add(s));
       const next=targets.map(row=>{
         const source=row.source as Source;
-        if(!source||source==="csv")return row;
+        if(source!=="nmap"&&source!=="nuclei")return row;
         const available=choices.filter(p=>p.available&&p.reader.source===source);
         return {...row,profile_version_id:row.profile_version_id??(available.length===1?available[0].profile.id:undefined),
           inputs:[{role:"primary" as const,receipt_id:samples[source].id}]};
@@ -158,11 +158,11 @@ export function Editor({data:initial,editable,base,denied}:Props){
     <div className="cMode box" data-mode={mode}>
       <label>{t("Input mode")}<select name="input-mode" disabled={locked||!!linked||!!conflict} value={mode}
         onChange={e=>{review(undefined);choose(e.target.value as Mode);}}>
-        <option value="evidence">{t("Upload or use saved results")}</option><option value="training" disabled={rows.some(r=>r.source==="csv")}>{t("Training")}</option>
+        <option value="evidence">{t("Upload or use saved results")}</option><option value="training" disabled={rows.some(r=>r.source&&!(r.source in samples))}>{t("Training")}</option>
       </select></label>
       <div className="kitTools">
         {editable&&!originals.length&&rows.length<=50&&(!rows.length||rows.some(r=>!r.inputs?.length))&&
-          <button type="button" data-quick-training disabled={locked||rows.some(r=>r.source==="csv")} onClick={train}>{t("Use training samples")}</button>}
+          <button type="button" data-quick-training disabled={locked||rows.some(r=>r.source&&!(r.source in samples))} onClick={train}>{t("Use training samples")}</button>}
         {demo&&editable&&linked&&<button type="button" disabled={locked} onClick={()=>{
           choose("evidence");change({rows:rows.map(row=>({...row,inputs:[]}))});
         }}>{t("Clear training samples")}</button>}
@@ -195,7 +195,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
         <div className="cBar"><h2>{t("Operations ·")} {rows.length}</h2><small aria-live="polite">
           {missing?missing+(missing===1?t(" needs review"):t(" need review")):rows.length?t("All inputs linked"):t("No inputs")}</small></div>
         {!!rows.length&&<progress className="k-progress" max={rows.length} value={rows.length-missing} aria-label={t("Linked inputs")}/>}
-        {editable&&<div className="cAdd">{readerSources.filter(s=>!demo||s!=="csv").map(source=>
+        {editable&&<div className="cAdd">{readerSources.filter(s=>!demo||s in samples).map(source=>
           <button type="button" data-add={source} key={source} onClick={()=>addSource(source)} disabled={locked||rows.length>=500}>
             {source==="nmap"?<FileCode2/>:<FileJson2/>} + {t(sources[source].name)} <small>{sources[source].format}</small>
           </button>)}</div>}

@@ -1,0 +1,70 @@
+// Exercise the manager's field mapping and exact saved revision without touching real evidence.
+const assert=require("node:assert/strict");
+const puppeteer=require("puppeteer");
+const base=process.env.WEB_ORIGIN||"http://127.0.0.1:4174";
+const id="00000000-0000-4000-8000-000000000067";
+const list=items=>({items,total:items.length,next_cursor:null});
+async function run(){
+  const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH});
+  try{
+    const page=await browser.newPage(),errors=[];
+    page.setDefaultTimeout(6000);
+    page.on("pageerror",err=>errors.push(err.message));
+    let source,draft;
+    await page.setRequestInterception(true);
+    page.on("request",req=>{
+      const path=new URL(req.url()).pathname;
+      if(!path.startsWith("/api/v1/"))return req.continue();
+      const reader={id,source,code:"lab",name:"Review",version:1,active:true,health:{stale:true,readiness:"unknown"}};
+      const route="readers/"+id+"/versions";
+      const data={"auth/session":{user:{display_name:"Manager",role:"manager"},period_id:id},
+        "auth/csrf":{csrf_token:"test"},readers:list([reader]),[route]:list(draft?[draft]:[]),["profiles/"+id]:draft};
+      if(req.method()==="POST"&&path.slice(8)===route){
+        draft={...JSON.parse(req.postData()),id,profile_id:id,revision:1,state:"draft",version:1};
+        data[route]=draft;
+      }
+      return req.respond({status:200,contentType:"application/json",body:JSON.stringify(data[path.slice(8)]||list([]))});
+    });
+    const field=key=>'[data-map-field="'+key+'"]';
+    async function edit(key,value){
+      const node=await page.waitForSelector(field(key));
+      await node.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+      await node.click({clickCount:3});
+      await page.keyboard.press("Backspace");
+      await page.keyboard.sendCharacter(value);
+      assert.equal(await node.evaluate(el=>el.value),value,key);
+    }
+    for(const fmt of ["csv","json","jsonl"]){
+      source="mapped_"+fmt; draft=undefined;
+      await page.goto(base+"/integrations/"+source+"?reader="+id+"&view=new");
+      await page.waitForSelector(field("tool"));
+      await edit("tool","Review App");
+      await edit("address",fmt==="csv"?"Device IP":"hosts[0].address");
+      if(fmt==="json")await edit("records","data.events");
+      await edit("level_high","Urgent");
+      await edit("severity","title");
+      assert.ok(await page.$eval("[data-save-profile]",el=>el.disabled));
+      await edit("severity","risk");
+      assert.equal(await page.$eval("[data-save-profile]",el=>el.disabled),false,fmt+" valid");
+      await page.select(".appBar [data-language]","ar");
+      await page.waitForSelector("html[lang=ar]");
+      await page.setViewport({width:390,height:850});
+      assert.ok(await page.$eval("[data-result-map]",el=>el.scrollWidth<=el.clientWidth+1));
+      await page.click("[data-save-profile]");
+      await page.waitForSelector("[data-profile-state=draft]").catch(async err=>{
+        console.log(fmt,!!draft,errors,await page.evaluate(()=>document.body.innerText.slice(-500)));
+        throw err;
+      });
+      assert.equal(draft.format,fmt);
+      assert.deepEqual(draft.allowed_changes,[]);
+      assert.ok(draft.defaults.some(o=>o.key==="level_high"&&o.value==="Urgent"));
+      await page.click("[data-edit-profile]");
+      await page.waitForSelector(field("tool"));
+      assert.equal(await page.$eval(field("tool"),el=>el.value),"Review App");
+      await page.setViewport({width:1366,height:900});
+    }
+    assert.deepEqual(errors,[]);
+    console.log("Mapped results: three formats, invalid mapping, Arabic mobile, draft persistence OK");
+  }finally{await browser.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1;});

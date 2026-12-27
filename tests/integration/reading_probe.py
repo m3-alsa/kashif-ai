@@ -12,7 +12,7 @@ from evidence.contracts import PACKAGES
 from evidence.isolation import run
 
 
-def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
+def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mapped_only=False):
     csv = (Path(__file__).parents[1]/"fixtures/e08-availability.csv").read_bytes()
     check(len(run("csv", csv, {})["rows"])==2, "CSV sandbox unavailable")
     batch = api(analyst, case+"/batches", dict(reference="Readings", source="Saved reports",
@@ -63,6 +63,43 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None):
                 return row
             sleep(.5)
         raise AssertionError("reader did not settle")
+
+    if mapped_only:
+        from evidence.models import Observation
+        samples = [
+            ("csv",b"host,id,title,risk,extra\nhost.test,F01,Sample,Urgent,private\n"),
+            ("json",b'{"events":[{"node":{"host":"host.test"},"id":"F01","title":"Sample","risk":"Urgent"}]}'),
+            ("jsonl",b'{"host":"host.test","id":"F01","title":"Sample","risk":"Urgent"}\n'),
+        ]
+        for n,(fmt,raw) in enumerate(samples,1):
+            source = "mapped_"+fmt
+            reader = write("readers",dict(code="mapped."+fmt,name="Review "+fmt,source=source))
+            tool = "Tool "+str(n)
+            options = dict(index_rejected="true",tool=tool,identifier="id",name="title",
+                           address="host",severity="risk",level_high="Urgent")
+            if fmt=="json":
+                options.update(records="events",address="node.host")
+            spec = dict(PACKAGES[source],defaults=[dict(key=k,value=v) for k,v in options.items()])
+            versions = "readers/"+reader["id"]+"/versions"
+            write(versions,dict(spec,defaults=spec["defaults"][1:]),422,reader["version"])
+            draft = write(versions,spec,version=reader["version"])
+            profile = write("profiles/"+draft["id"]+"/transition",dict(reason="QA",state="published"),200,draft["version"])
+            ref = deposit("mapped."+fmt,raw,n)
+            row = wait(ref,submit(ref,profile),"complete")
+            url = "readings/"+row["id"]
+            obs = Observation.objects.get(reading_id=row["id"])
+            check(obs.raw_value["severity"]=="Urgent" and obs.normalized["severity"]=="high" and
+                  "private" not in str(obs.raw_value),"lost or excessive raw evidence")
+            check(api(reviewer,case+"/findings")["total"]==n-1,"unapproved result exposed")
+            comparison = api(analyst,url+"/comparison",period=period)
+            api(analyst,url+"/apply",dict(comparison_id=comparison["comparison_id"],accept_partial=False),
+                version=1,period=period,key=uuid4())
+            results = api(reviewer,case+"/findings?severity=high")
+            check(results["total"]==n and any(item["source"]==tool and item["title"]=="Sample"
+                for item in results["items"]), "mapped result attribution or identity")
+            api(other,"observations/"+str(obs.id),expected=404)
+        print("R04/R05: published CSV, JSON, JSONL, raw evidence, human approval and tool identities OK",flush=True)
+        return
 
     xml = publish("nmap","qa.xml")
     if fleet:

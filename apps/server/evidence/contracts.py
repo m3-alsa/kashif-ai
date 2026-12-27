@@ -5,6 +5,7 @@ from pathlib import Path
 
 from access.services import Denied
 from .reader import CSV_COLUMNS, column_mapping
+from . import mapped
 
 PACKAGES = json.loads((Path(__file__).resolve().parents[3] / "packages/reader-contracts.json")
                       .read_text(encoding="utf-8"))
@@ -45,6 +46,9 @@ def validate(source, data):
         expect(isinstance(pair, dict) and pair.keys() == {"key","value"}, "defaults")
         key, value = pair["key"], pair["value"]
         expect(isinstance(key, str) and key not in values, "defaults")
+        if source in mapped.MEDIA:
+            values[key] = value
+            continue
         if source == "csv" and key in CSV_COLUMNS:
             values[key] = value
             continue
@@ -54,6 +58,11 @@ def validate(source, data):
         expect(value in choices, "defaults")
         values[key] = value
     expect(options.keys() <= values.keys(), "defaults")
+    if source in mapped.MEDIA:
+        try:
+            mapped.validate(source,values)
+        except ValueError:
+            raise Denied("invalid",422,field="defaults") from None
     if source == "csv":
         try:
             column_mapping(values)

@@ -3,7 +3,7 @@ import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useNavigate,useParams,useSearchParams} from "react-router";
 import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck,Upload} from "lucide-react";
-import {readerSources,isSource,isColumn,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
+import {readerSources,isSource,isMapped,isColumn,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
 import {ReaderKit,SampleLink} from "./Kit";
@@ -48,7 +48,8 @@ function Compare({row,other}:{row:Profile;other?:Profile}){
     ["Required",p=>p.input_spec.required_fields.join(", ")],["Attachments",p=>p.input_spec.roles.map(role=>t(role)).join(", ")],
   ];
   const keys=new Set([...row.defaults,...(other?.defaults??[])].map(x=>x.key));
-  for(const key of keys)items.push([label(key),p=>(isColumn(key)?value(p,key):t(label(value(p,key))))+" · "+t(access(p,key))]);
+  for(const key of keys)items.push([label(key),p=>(isColumn(key)||p.reader_release.startsWith("mapped-")?
+    value(p,key):t(label(value(p,key))))+" · "+t(access(p,key))]);
   const [only,filter]=useState(false);
   const differences=items.filter(([,read])=>other&&read(row)!==read(other));
   return <>{other&&<div className="revisionFilter">
@@ -146,7 +147,8 @@ export function ReadingLibrary({session}:{session:Session}){
   return <section className={"readerUI "+source}>
     <Link className="rBack" to="/integrations"><ChevronLeft/>{t("File readers")}</Link>
     <div className="heading">
-      <div><SectionTitle area="readers">{t(info.name)} · {t(info.title)}</SectionTitle><p>{t((manager?"Configure how analysts read ":"Reading settings for ")+info.format+" results")}</p></div>
+      <div><SectionTitle area="readers">{t(info.name)} · {isMapped(source)?info.format:t(info.title)}</SectionTitle>
+        <p>{isMapped(source)?t(info.description):t((manager?"Configure how analysts read ":"Reading settings for ")+info.format+" results")}</p></div>
       {!editor&&<div className="actions">
         <button aria-label={t("Refresh library")} onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
         {manager&&<button data-register onClick={()=>ask("register")}><Plus/>{t("Register reader")}</button>}
@@ -178,7 +180,7 @@ export function ReadingLibrary({session}:{session:Session}){
             <Health reader={reader}/>
             {!editor&&(manager?<div className="kitTools profileEntry">
               <div><strong>{t("Reader settings ·")} {source}{t(".json · up to 64 KiB")}</strong>
-                <small>{t("Use the Kashif template below.")} {source==="csv"?t("CSV reports"):source==="nmap"?t("Zenmap profiles and XML reports"):t("Nuclei YAML templates and JSONL reports")} {t("are not accepted here.")}</small></div>
+                <small>{t("Use the Kashif template below.")} {isMapped(source)?t("Evidence files"):source==="csv"?t("CSV reports"):source==="nmap"?t("Zenmap profiles and XML reports"):t("Nuclei YAML templates and JSONL reports")} {t("are not accepted here.")}</small></div>
               <Link className="button primary" data-import-profile state={{focusImport:true}}
                 to={link(source,reader.id,draft?.id,draft?"edit":"new")}><Upload/>{t("Import profile JSON")}</Link>
               <SampleLink source={source} profile/>

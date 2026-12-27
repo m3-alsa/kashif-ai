@@ -120,6 +120,9 @@ def main():
     check(api(analyst,path)["period_id"]==first["id"], "wrong period")
     if len(sys.argv) == 2:
         import reading_probe
+        if sys.argv[1]=="--mapped-only":
+            reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], mapped_only=True)
+            return
         reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], fleet=sys.argv[1])
         return
     import evidence_probe
@@ -202,6 +205,16 @@ def main():
     write("authorizations/"+new["id"]+"/revoke",reason,200,1)
     write(path, body, 409, snapshot, "put")
     print("D03.3: isolation, scope, activation, handoff, revocation and history OK",flush=True)
+    # A separate engagement keeps generic result samples out of the historical journey.
+    grant3 = write(grants, dict(grant,contract_ref="R04"))
+    draft = write(client+"/engagements", dict(body,reference="R04"))
+    path = "engagements/"+draft["id"]
+    pinned = write(path+"/scopes",dict(scope,authorization_id=grant3["id"]),version=1)
+    roster = path+"/assignments"
+    first, second = assign(analyst), assign(reviewer)
+    write(path+"/activate",dict(scope_id=pinned["id"], dictionary_version_id=latest["id"],
+        analyst_assignment_id=first["id"],reviewer_assignment_id=second["id"]),200,current())
+    reading_probe.exercise(write,analyst,reviewer,other,path,first["id"],mapped_only=True)
 
 
 if __name__ == "__main__":

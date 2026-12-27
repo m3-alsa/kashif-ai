@@ -1,4 +1,5 @@
 import {InventoryColumns} from "./InventoryColumns";
+import {ResultMapping} from "./ResultMapping";
 import {useText} from "../../locale";
 import {readSettings,SampleLink} from "./Kit";
 import {useEffect,useRef,useState,type FormEvent} from "react";
@@ -6,7 +7,7 @@ import {useBlocker} from "react-router";
 import {CheckCircle2,FileSearch,Save,Upload,X} from "lucide-react";
 import type {Outcome} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
-import {packages,label,compatible,sources,type Profile,type Reader,type ProfileInput,type Source} from "./library";
+import {packages,label,compatible,sources,isMapped,type Profile,type Reader,type ProfileInput,type Source} from "./library";
 
 export type DialogAction="register"|"toggle"|"published"|"retired"|"revoked";
 type WriteProps={period:string;saved:(id:string)=>void};
@@ -53,6 +54,12 @@ function useSave({period,saved}:WriteProps) {
 export function Sample({source,value}:{source:Source;value:ProfileInput|Profile}) {
   const t=useText();
   const option=(name:string)=>value.defaults.find(pair=>pair.key===name)?.value;
+  if(isMapped(source))return <section className="samplePreview">
+    <h3><FileSearch/>{t("Field mapping")} · <bdi>{option("tool")}</bdi></h3>
+    <dl>{value.defaults.filter(item=>!["tool","index_rejected"].includes(item.key)).map(item=>
+      <div key={item.key}><dt>{t(label(item.key))}</dt><dd><bdi>{item.value}</bdi></dd></div>)}</dl>
+    <small>{t("Example only · No file was processed")}</small>
+  </section>;
   if(source==="csv")return <section className="samplePreview k-terminal">
     <h3><FileSearch/> {t("Synthetic preview")}</h3>
     <code className="k-terminal__highlight" dir="ltr">{[option("address_column")??"address",option("status_column")??"status"].join(option("delimiter")===";"?";":",")}</code>
@@ -144,6 +151,7 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
         onChange={e=>set({...value,input_spec:{...value.input_spec,max_bytes:Number(e.target.value)}})}/>
     </label>
     {source==="csv"&&<InventoryColumns value={value} set={set} disabled={reading||disabled}/>}
+    {isMapped(source)&&<ResultMapping source={source} value={value} set={set} disabled={reading||disabled}/>}
     <p>{t("Primary attachment · Required fields:")} {value.input_spec.required_fields.map(key=>
       value.defaults.find(pair=>pair.key===key+"_column")?.value??key).join(", ")}</p>
     <h3>{t("Reading options")}</h3>
