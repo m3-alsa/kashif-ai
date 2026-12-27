@@ -3,6 +3,7 @@ import {useLayoutEffect, useMemo, useRef, type MouseEvent} from "react";
 import {Link, useLocation, useSearchParams} from "react-router";
 import {ChevronLeft, ChevronRight} from "lucide-react";
 import {destination, reset} from "./data";
+import {RowLimit} from "../tables/Paging";
 
 export type Position={finding?:string; source?:string; listTop:number; detailTop:number};
 /** View preferences share the lifetime of this authorized desk, not the browser profile. */
@@ -61,16 +62,17 @@ export function useCitationPosition(saved:Position|undefined,ready:boolean){
   return ref;
 }
 
-export const pageSize=20;
-export function Pager({page,total}:{page:number;total:number}){
+export function Pager({page,total,pageSize,onSize}:{page:number;total:number;pageSize:number;onSize:(size:number)=>void}){
   const t=useText();
   const [query]=useSearchParams();
   const last=Math.ceil(total/pageSize);
-  if(last<2)return null;
+  if(!total)return null;
   const first=Math.max(1,Math.min(page-2,last-4));
   const to=(n:number)=>destination(query,{...reset,page:String(n)});
   return <nav className="frPager" aria-label={t("Findings pages")}>
-    <span>{(page-1)*pageSize+1}–{Math.min(page*pageSize,total)} {t("of")} {total}</span>
+    <RowLimit size={pageSize} onChange={onSize}/>
+    <span aria-live="polite"><bdi>{(page-1)*pageSize+1}–{Math.min(page*pageSize,total)}</bdi> {t("of")} {total}</span>
+    {last>1&&<>
     {page>1?<Link aria-label={t("Previous findings page")} to={to(page-1)} preventScrollReset><ChevronLeft/></Link>:
       <button aria-label={t("Previous findings page")} disabled><ChevronLeft/></button>}
     {Array.from({length:Math.min(5,last)},(_,i)=>i+first).map(n=>
@@ -78,5 +80,6 @@ export function Pager({page,total}:{page:number;total:number}){
         to={to(n)} preventScrollReset>{n}</Link>)}
     {page<last?<Link aria-label={t("Next findings page")} to={to(page+1)} preventScrollReset><ChevronRight/></Link>:
       <button aria-label={t("Next findings page")} disabled><ChevronRight/></button>}
+    </>}
   </nav>;
 }

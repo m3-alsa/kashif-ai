@@ -103,7 +103,55 @@ async function run(){
     await wait("html[data-theme=light] .frEmpty");
     assert.ok(await page.$eval(".rg .frList",el=>Number(getComputedStyle(el).backgroundColor.match(/\d+/)[0])>200));
     await click("[data-theme-toggle]");
-    items.push(...records);
+    // A size change must retain the selected identity and query, even across a partial last page.
+    const large=Array.from({length:257},(_,i)=>({...records[1],id:id(i+1000),title:"Window "+i}));
+    items.push(...large,{...large[0],id:id(1800),verdict:"confirmed"},records[1]);
+    const scoped=start+"&q=window&verdict=pending";
+    await page.goto(scoped+"&page=3");
+    await wait("[data-finding]");
+    const picker="[data-page-size]";
+    const visibleIds=()=>page.$$eval("[data-finding]",links=>links.map(a=>a.dataset.finding));
+    assert.ok(await page.$(picker),"missing page size control");
+    assert.deepEqual(await page.$$eval(picker+" option",os=>os.map(o=>Number(o.value))),[10,20,25,50,100,250]);
+    assert.equal(await page.$eval(picker,el=>el.value),"20");
+    assert.deepEqual(await visibleIds(),large.slice(40,60).map(x=>x.id));
+    const chosen='[data-finding="'+large[54].id+'"]';
+    await click(chosen);
+    await wait("[data-source]");
+    for(const size of [10,25,50,100,250]){
+      await page.select(picker,String(size));
+      await page.waitForFunction(n=>document.querySelectorAll("[data-finding]").length===n,{},size);
+      const first=Math.floor(54/size)*size;
+      assert.deepEqual(await visibleIds(),large.slice(first,first+size).map(x=>x.id));
+      assert.ok(await page.$('tr[aria-selected=true] '+chosen));
+      const params=new URL(page.url()).searchParams;
+      assert.equal(params.get("q"),"window");
+      assert.equal(params.get("verdict"),"pending");
+      assert.equal(params.get("page"),String(first/size+1));
+    }
+    await click(".rgClose");
+    await wait(".frSplit[data-expanded=false]");
+    const firstPage=await visibleIds();
+    await click('[data-page="2"]');
+    await wait('[data-page="2"][aria-current=page]');
+    assert.deepEqual(firstPage.concat(await visibleIds()),large.map(x=>x.id));
+    await page.select(picker,"10");
+    await wait('[data-page="26"][aria-current=page]');
+    assert.deepEqual(await visibleIds(),large.slice(250).map(x=>x.id));
+    await click("[data-finding]");
+    await wait("[data-source]");
+    await page.goBack();
+    await wait('[data-page="26"][aria-current=page]');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.finding),large[250].id);
+    await page.goto(scoped+"&rows=9999&page=-1");
+    await wait("[data-finding]");
+    assert.deepEqual(await visibleIds(),large.slice(0,20).map(x=>x.id));
+    items.splice(0,items.length,...records);
+    if(process.env.PAGING_ONLY){
+      assert.deepEqual(errors,[]);
+      console.log("T01: all six sizes, filtered 257 rows, selection, back navigation, malformed URL OK");
+      return;
+    }
     for(const [width,height] of [[1366,768],[1280,720],[1536,864]]){
       await page.setViewport({width,height});
       await page.goto(start);

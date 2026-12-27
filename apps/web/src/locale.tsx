@@ -2216,6 +2216,7 @@ const ar:Record<string,string>={
   "Partial evidence":"أدلة جزئية",
   "Applied evidence":"أدلة معتمدة",
   "Findings pages":"صفحات النتائج",
+  "Rows per page":"صفوف الصفحة",
   "Previous findings page":"صفحة النتائج السابقة",
   "Next findings page":"صفحة النتائج التالية",
   "Baseline":"الدفعة الأساسية",

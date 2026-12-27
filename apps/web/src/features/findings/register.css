@@ -66,7 +66,8 @@
 .rgStatus:before{content:"";width:7px;height:7px;border-radius:50%;background:#e6b637;flex:none}
 .rgStatus[data-state=confirmed]:before{background:#68cfa1}
 .rgStatus[data-state=false_positive]:before{background:#9cacc7}
-.rg .frPager{border-color:var(--edge);padding:8px 14px}
+.rg .frPager{border-color:var(--edge);padding:6px 12px;flex-wrap:wrap}
+.rg .frPager span{margin:0;margin-inline-end:auto;padding-inline:6px}
 .rg .frPager :is(a,span){color:#bed0e8}
 .rg .frPager a:hover,.rg .frPager a[aria-current=page]{background:#263e59;color:var(--accent)}
 .rg .frTotals{background:transparent;gap:14px;padding:0;color:var(--faint);font-size:12px}

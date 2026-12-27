@@ -8,7 +8,8 @@ import {ArrowDown,ArrowUp,ArrowUpDown,Bookmark,CircleAlert,CircleCheck,CircleX,C
 import type {Engagement,Finding,Summary} from "../../../../../docs/api/contracts";
 import {Metric} from "../shell/RecordControls";
 import {destination,filters,levels,reset,short,type Change} from "./data";
-import {Pager,pageSize,usePosition,type Positions,type Position} from "./navigation";
+import {Pager,usePosition,type Positions,type Position} from "./navigation";
+import {pageWindow,rowLimit} from "../tables/Paging";
 import "./register.css";
 
 const icons={critical:CircleX,high:TriangleAlert,medium:CircleAlert,low:CircleCheck,info:Info,unknown:CircleAlert};
@@ -126,11 +127,9 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
     }).filter(({key,items})=>key!=="unknown"||items.length||key===level);
   },[scoped,level]);
   const index=selected?filtered.findIndex(item=>item.id===selected):-1;
-  const requested=Number(query.get("page"));
-  const last=Math.ceil(filtered.length/pageSize);
-  const page=index>=0?Math.floor(index/pageSize)+1:
-    Number.isSafeInteger(requested)&&requested>0?Math.min(requested,last||1):1;
-  const visible=filtered.slice((page-1)*pageSize,page*pageSize);
+  const size=rowLimit(query.get("rows"));
+  const {page,start,end,resize}=pageWindow(filtered.length,size,Number(query.get("page")),index);
+  const visible=filtered.slice(start,end);
   const target=selected?filtered[index]:undefined;
   const expanded=!!target||!!selected;
   const shown=columns.filter(c=>!hidden.includes(c));
@@ -236,7 +235,8 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
               pin(next);
             }}><Bookmark/></button></td>
           </tr>)}</tbody></table></div>}
-        <Pager page={page} total={filtered.length}/>
+        <Pager page={page} total={filtered.length} pageSize={size}
+          onSize={next=>change({rows:String(next),page:String(resize(next))})}/>
       </section>
       {expanded&&<aside className="frDetail">
         <button className="rgClose" aria-label={t("Close finding")} onClick={()=>change({finding:"",occurrence:"",observation:"",field:""})}><X/>{t("All findings")}</button>
