@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
@@ -88,7 +89,7 @@ function Desk({scope,analyst}:Props & {scope:Reference}){
     <section className="frDesk" hidden={masked||!value} inert={masked||!value}>
     {job&&compare&&!masked&&<WorkspacePanel job={job}/>}
     {job&&compare&&<div className="frLine frTop">
-      <h1>{t("Findings")}</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
+      <SectionTitle area="findings">{t("Findings")}</SectionTitle><span>{job.client_name} / {job.reference} · {job.name}</span>
       <button onClick={()=>go(query,{replace:true,state:{refresh:true}})} aria-label={t("Refresh findings")}><RefreshCw/></button>
     </div>}
     {(compare||opened)&&<Compare active={!!value&&compare} path={"engagements/"+caseId}

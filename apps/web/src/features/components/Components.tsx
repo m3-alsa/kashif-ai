@@ -1,7 +1,8 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useNavigationType,useSearchParams} from "react-router";
-import {Activity,ArrowLeft,ChevronRight,Cpu,FileCode2,FileJson2,Layers3,RefreshCw,Search,Server} from "lucide-react";
+import {ListTodo,TimerOff,MailQuestion,CheckCheck,Activity,ArrowLeft,ChevronRight,Cpu,FileCode2,FileJson2,Layers3,RefreshCw,Search,Server} from "lucide-react";
 import type {Component,Diagnostics,Session} from "../../../../../docs/api/contracts";
 import {api,explain} from "../access/api";
 import {label,pages,time} from "../readers/library";
@@ -34,9 +35,9 @@ function Summary({stats:s}:{stats:Diagnostics}){
   const t=useText();
   return <div className="cpSummary">
     <div><span><Activity/> {t("Workflow snapshot")}</span><small>{time(s.measured_at)}</small></div>
-    {([["Queued jobs",s.pending],["Expired leases",s.stale_leases],["Unconfirmed events",s.unconfirmed],
-      ["Committed effects",s.committed_effects]] as const).map(([title,n])=>
-      <div key={title}><small>{t(title)}</small><strong>{formatCount(n)}</strong></div>)}
+    {([["Queued jobs",s.pending,ListTodo],["Expired leases",s.stale_leases,TimerOff],["Unconfirmed events",s.unconfirmed,MailQuestion],
+      ["Committed effects",s.committed_effects,CheckCheck]] as const).map(([title,n,Icon])=>
+      <div key={title}><Icon/><small>{t(title)}</small><strong>{formatCount(n)}</strong></div>)}
   </div>;
 }
 
@@ -85,7 +86,7 @@ export function Components({session}:{session:Session}){
   const visible=rows.filter(r=>(!filter||(filter==="disabled"?!r.active:filter==="stale"?r.stale:state(r)===filter))&&
     [r.reader_name??t(nameOf(r)),nameOf(r),r.code,r.source,r.kind,r.release].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   return <section className="cp" data-components="">
-    <div className="cpLine"><div><h1>{t("Components")}</h1><p>{t("Availability, readiness and resource measurements")}</p></div>{retry}</div>
+    <div className="cpLine"><div><SectionTitle area="components">{t("Components")}</SectionTitle><p>{t("Availability, readiness and resource measurements")}</p></div>{retry}</div>
     <Summary stats={stats}/>
     <Capacity stats={stats}/>
     <section className="box cpTable">
@@ -98,7 +99,7 @@ export function Components({session}:{session:Session}){
           </select>
         </div>
       </div>
-      <div className="cpScroll"><table><thead><tr><th>{t("Component")}</th><th>{t("Availability")}</th><th>{t("Readiness")}</th><th>{t("Last sample")}</th><th>{t("Release")}</th><th>{t("Contract")}</th><th>{t("Linked")}</th><th/></tr></thead>
+      <div className="cpScroll"><table className="k-table"><thead><tr><th>{t("Component")}</th><th>{t("Availability")}</th><th>{t("Readiness")}</th><th>{t("Last sample")}</th><th>{t("Release")}</th><th>{t("Contract")}</th><th>{t("Linked")}</th><th/></tr></thead>
         <tbody>{visible.map(r=>{
           const p=new URLSearchParams(params);p.set("id",r.id);
           const Icon=r.kind==="broker"?Server:r.kind==="worker"?Cpu:r.source==="nmap"?FileCode2:FileJson2;

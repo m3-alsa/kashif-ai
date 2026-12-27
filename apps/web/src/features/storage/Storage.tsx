@@ -1,3 +1,4 @@
+import {RecordTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -8,7 +9,7 @@ import {all} from "../assets/data";
 import {stamp,useResult} from "../findings/data";
 import {useLeaveGuard} from "../reviews/ReviewPanel";
 import "../reviews/submissions.css";
-import {Metric,RecordHeading,State} from "../shell/RecordControls";
+import {Metric,State} from "../shell/RecordControls";
 import "./storage.css";
 
 const tabs=["Backups","Schedules","Retention","Recovery"];
@@ -77,11 +78,11 @@ function Desk({period,tab}:View){
   const initial=editing?.settings;
   const retention=tab==="Retention";
   return <section className="rvDesk archiveDesk">
-    <RecordHeading title={t("Backup & recovery")} count={value?.bundles.length}>
+    <RecordTitle area="storage" title={t("Backup & recovery")} count={value?.bundles.length}>
       <div className="storageTools"><State value={dest?.available?"Online":dest?"Offline":"Checking"}/>
         <button disabled={busy||dirty} onClick={()=>{pick(undefined);refresh(n=>n+1);}}><RefreshCw/>{t("Refresh")}</button>
       </div>
-    </RecordHeading>
+    </RecordTitle>
     {value&&<div className="stats adminStats" aria-label={t("Storage sections")}>
       {([
         ["Backups",DatabaseBackup,"Low",value.bundles.length,"verified copies"],

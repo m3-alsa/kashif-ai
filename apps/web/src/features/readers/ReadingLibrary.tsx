@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useNavigate,useParams,useSearchParams} from "react-router";
@@ -10,7 +11,7 @@ import {ReaderKit,SampleLink} from "./Kit";
 function Cards({readers,manager}:{readers:Reader[];manager:boolean}) {
   const t=useText();
   return <section data-library>
-    <div className="heading"><div><h1>{t("File readers")}</h1><p>{t("Reading profiles for saved evidence files")}</p></div>
+    <div className="heading"><div><SectionTitle area="readers">{t("File readers")}</SectionTitle><p>{t("Reading profiles for saved evidence files")}</p></div>
       <span className="readOnly"><ShieldCheck/>{t("Reading only")}</span></div>
     <ReaderKit manager={manager}/>
     <div className="readerCards">{readerSources.map(source=>{
@@ -48,16 +49,22 @@ function Compare({row,other}:{row:Profile;other?:Profile}){
   ];
   const keys=new Set([...row.defaults,...(other?.defaults??[])].map(x=>x.key));
   for(const key of keys)items.push([label(key),p=>t(label(value(p,key)))+" · "+t(access(p,key))]);
-  return <section className={"rCompare"+(other?" paired":"")}>
+  const [only,filter]=useState(false);
+  const differences=items.filter(([,read])=>other&&read(row)!==read(other));
+  return <>{other&&<div className="revisionFilter">
+    <button type="button" aria-pressed={only} onClick={()=>filter(!only)}>{t("Changed settings only")} · {differences.length}</button>
+    {!differences.length&&<small>{t("No settings changed")}</small>}
+  </div>}
+  <section className={"rCompare"+(other?" paired":"")}>
     <div><strong>{t("Setting")}</strong>{other&&<strong>{t("Before ·")} {other.revision}</strong>}<strong>{other?t("After"):t("Revision")} · {row.revision}</strong></div>
-    {items.map(([title,read])=>{
+    {(only&&other?differences:items).map(([title,read])=>{
       const changed=other&&read(row)!==read(other);
       return <div key={title} className={changed?"changed":""}>
         <strong>{t(title)}{changed&&<small>{t("Changed")}</small>}</strong>
-        {other&&<span>{read(other)}</span>}<span>{read(row)}</span>
+        {other&&<span>{changed?<del>{read(other)}</del>:read(other)}</span>}<span>{changed?<ins>{read(row)}</ins>:read(row)}</span>
       </div>;
     })}
-  </section>;
+  </section></>;
 }
 
 function Review({source,reader,row,versions,manage,ask}:{source:Source;reader:Reader;row:Profile;versions:Profile[];
@@ -139,7 +146,7 @@ export function ReadingLibrary({session}:{session:Session}){
   return <section className={"readerUI "+source}>
     <Link className="rBack" to="/integrations"><ChevronLeft/>{t("File readers")}</Link>
     <div className="heading">
-      <div><h1>{t(info.name)} · {t(info.title)}</h1><p>{t((manager?"Configure how analysts read ":"Reading settings for ")+info.format+" results")}</p></div>
+      <div><SectionTitle area="readers">{t(info.name)} · {t(info.title)}</SectionTitle><p>{t((manager?"Configure how analysts read ":"Reading settings for ")+info.format+" results")}</p></div>
       {!editor&&<div className="actions">
         <button aria-label={t("Refresh library")} onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
         {manager&&<button data-register onClick={()=>ask("register")}><Plus/>{t("Register reader")}</button>}

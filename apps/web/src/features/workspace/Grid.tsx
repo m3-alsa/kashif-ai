@@ -32,7 +32,7 @@ export function Grid({board,rows,layout,pins,toggle,sort,desc,order,focus,clear}
   return <>
     {changed&&<button onClick={()=>hold(sorted.map(r=>r.id))}>{t("Order changed · Apply new order")}</button>}
     <div className="wScroll" tabIndex={0} role="region" aria-label={t("Operations table")}>
-      <table style={{width:widths.reduce((a,b)=>a+b,0)}}>
+      <table className="k-table" style={{width:widths.reduce((a,b)=>a+b,0)}}>
         <colgroup>{columns.map((c,i)=><col key={c} style={{width:widths[i]}}/>)}</colgroup>
         <thead><tr>{columns.map(c=>{
           const Icon=sort!==c?ArrowUpDown:desc?ArrowDown:ArrowUp;
@@ -61,7 +61,7 @@ export function Grid({board,rows,layout,pins,toggle,sort,desc,order,focus,clear}
                 case:board.id,period:board.period_id,task:r.task_id,panes:r.id+".status."+last.id,inspect:"1"
               })}>{t("Attempt")} {last.number}</FollowLink>:
               c==="progress"&&cell.progress!==null?<><small><bdi dir="ltr">{r.done} / {r.total}</bdi> {r.sample?t("blocks"):t("files")}</small>
-                <progress value={Number(cell.progress)} max={1} aria-label={t("Progress")+" "+tag(r)}/></>:
+                <progress className="k-progress" value={Number(cell.progress)} max={1} aria-label={t("Progress")+" "+tag(r)}/></>:
               c==="next"?<FollowLink id={"next-"+r.id} to={destination(board,r)}>{t(String(cell.next))}</FollowLink>:
               renderCell(c,cell[c],t)??<small>{c==="reason"?"—":t("Unknown")}</small>}
             </td>)}

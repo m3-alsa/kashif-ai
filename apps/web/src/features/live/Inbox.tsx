@@ -104,7 +104,7 @@ export function Inbox({session}:{session:Session}){
       {status==="Live"?<Wifi/>:<WifiOff/>}{status==="Live"?t("Live"):t(status)+" · REST"}</span>
     <button ref={bell} className="liveBell" data-bell aria-label={t("Notifications")+", "+(feed?unread.length+" "+t("Unread"):t("Checking"))}
       onClick={()=>{switchTab("Latest");void refresh();dialog.current?.showModal();}}>
-      <Bell/>{feed?unread.length:"–"}{critical.length>0&&<i/>}
+      <Bell/><span className="bellCount">{feed?unread.length:"–"}</span>{critical.length>0&&<i/>}
     </button>
     <dialog className="liveInbox" ref={dialog} aria-label={t("Notification center")}
       onClose={()=>{switchTab("Latest");bell.current?.focus();}}>

@@ -4,6 +4,17 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "characters":"حرف",
+  "Focus mode":"وضع التركيز",
+  "No matching batches":"لا توجد دفعات مطابقة",
+  "Filter by state":"تصفية حسب الحالة",
+  "Live draft":"معاينة فورية للمسودة",
+  "Not issued":"غير صادر",
+  "Changed settings only":"الإعدادات المعدّلة فقط",
+  "No settings changed":"لم تتغير الإعدادات",
+  "Linked inputs":"المدخلات المرتبطة",
+  "Search batches":"بحث في الدفعات",
+  "Collect evidence, review findings and prepare reports in one workspace.":"اجمع الأدلة وراجع النتائج وأعدّ التقارير في مساحة عمل واحدة.",
   "dependency":"تبعية",
   "service":"خدمة",
   "result":"نتيجة",

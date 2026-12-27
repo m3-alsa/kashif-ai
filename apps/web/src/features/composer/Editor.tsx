@@ -194,6 +194,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
       <section className="box cList">
         <div className="cBar"><h2>{t("Operations ·")} {rows.length}</h2><small aria-live="polite">
           {missing?missing+(missing===1?t(" needs review"):t(" need review")):rows.length?t("All inputs linked"):t("No inputs")}</small></div>
+        {!!rows.length&&<progress className="k-progress" max={rows.length} value={rows.length-missing} aria-label={t("Linked inputs")}/>}
         {editable&&<div className="cAdd">{readerSources.filter(s=>!demo||s!=="csv").map(source=>
           <button type="button" data-add={source} key={source} onClick={()=>addSource(source)} disabled={locked||rows.length>=500}>
             {source==="nmap"?<FileCode2/>:<FileJson2/>} + {t(sources[source].name)} <small>{sources[source].format}</small>
@@ -203,7 +204,7 @@ export function Editor({data:initial,editable,base,denied}:Props){
           const pin=data.pins.find(p=>p.profile.id===r.profile_version_id);
           const issue=inputMode(r)&&inputMode(r)!==mode?"Mixed input · replace or remove":problem(r,data.pins);
           const parents=dependencies.filter(e=>e.consumer===r.row_id).map(e=>rows.findIndex(o=>o.row_id===e.provider)+1);
-          return <div key={r.row_id} className={"cRow"+(r.row_id===active?" chosen":"")} data-row={r.row_id}>
+          return <div key={r.row_id} className={"cRow"+(r.row_id===active?" chosen":"")} data-row={r.row_id} data-review={!!issue}>
             <button className="cPick" type="button" aria-pressed={active===r.row_id} onClick={()=>select(r.row_id)}>
               <span className="cIndex">{String(i+1).padStart(2,"0")}</span>
               <span><strong>{r.source?t(sources[r.source as Source].name):t("Select source")} {pin&&t("· r")+pin.profile.revision}</strong>

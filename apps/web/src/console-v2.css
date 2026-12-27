@@ -1,0 +1,297 @@
+/* Console layout. Limit these rules to the authenticated app and its entry point. */
+html[data-theme] .access.entry .identity{
+ background:radial-gradient(ellipse at 50% 48%,#0a2a43 0%,#091629 45%,#060b14 85%);
+ padding:clamp(24px,4vw,64px);gap:16px;border-inline-end:1px solid var(--rule)
+}
+html .entry .identity svg.topology{width:100%;height:auto;max-height:53vh;align-self:center}
+.entry .identity .identityCopy strong{display:block;font-size:clamp(1.45rem,2.2vw,2.5rem);line-height:1.2;color:white;text-wrap:balance}
+.entry .identity .identityCopy p{color:#a8bed5;margin-top:12px;max-width:46ch}
+html[data-theme] .entry .credentials .authIcon{background:var(--tint);color:var(--accent)}
+.entry .loginBox{position:relative}
+.loginBox .entryDisplay{position:absolute;top:clamp(18px,3vw,34px);inset-inline-end:clamp(14px,3vw,30px)}
+.entry .loginBox:has([role=status]) .entryDisplay{position:static}
+.entry .loginBox .credentials h1{font-size:1.8rem}
+.entry .loginSecret{display:grid;gap:8px;position:relative}
+.entry .loginSecret button{position:absolute;bottom:3px;inset-inline-end:3px;width:38px;height:38px;min-height:0;background:none;border:0;color:var(--muted)}
+html[data-theme] .entry .loginBox .credentials input{padding-inline-end:48px;background:var(--soft);border:1px solid var(--control);border-radius:11px}
+@media(min-width:801px){.access.entry{grid-template-columns:1fr 1fr}.access.entry main{width:min(100%,520px);padding:24px}}
+@media(max-width:800px){
+ .access.entry{grid-template-columns:100%;grid-template-rows:auto 1fr}
+ .identity :is(.topology,.identityCopy){display:none}
+ .access.entry .identity .kWordmark span{display:inline-block}
+ .access.entry main{padding:16px}
+}
+.console .routeSearch kbd{position:absolute;inset-inline-end:12px;top:50%;transform:translateY(-50%);padding:1px 6px;border:1px solid var(--control);border-radius:5px;color:var(--muted)}
+.console .routeSearch a{display:flex;align-items:center;gap:10px}
+.console .routeSearch a:focus{background:var(--hover)}
+.console .routeSearch a svg{color:var(--accent)}
+.console .appFrame nav a.railContext{display:flex;align-items:center;gap:9px;margin-top:14px;border:1px solid var(--rule);background:var(--soft);padding:12px}
+.railContext svg:first-child{color:var(--accent)}
+.railContext span{flex:1}
+.railContext small{display:block;color:var(--muted);font-size:.72rem;margin-top:3px}
+.appCompact .appSide .railContext{display:none}
+@media(max-width:1100px){.console .appSide nav a.railContext{display:none}}
+@media(min-width:1200px){
+ .console .appBar>div.appPath{display:none}
+ .console .appFrame .appBar{gap:10px}
+ .console .appFrame .appBar .routeSearch{max-width:560px}
+}
+html[data-theme] .appBar .accountBadge .accountInitials{background:linear-gradient(135deg,#0891b2,#0369a1);color:white;border-radius:10px}
+.console .appFrame .appBar .accountBadge{border:1px solid var(--rule);padding:5px 10px}
+.console .home{gap:22px}
+.console .homeHeading h1{font-size:clamp(1.55rem,2.3vw,2.05rem);line-height:1.2}
+.roleLine,.roleLine b{display:flex;align-items:center;gap:10px}
+.roleLine{margin-bottom:8px}
+.roleLine small,.caseTime,.homeTask code{font:500 .76rem var(--k-mono)}
+.roleLine b{color:var(--accent);background:var(--hover);border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);border-radius:20px;padding:4px 10px;gap:6px;text-transform:uppercase;font-size:.72rem}
+.roleLine b svg{width:14px;height:14px}
+html[data-theme] .console .home .homeOverview .homeMetrics button[aria-pressed=true]{background:var(--card);border-color:color-mix(in srgb,var(--accent) 60%,var(--rule))}
+html[data-theme] .console .home .homeOverview .homeMetrics button svg{grid-area:1/1;justify-self:start;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 25%,transparent)}
+.home .homeOverview .homeMetrics button small{grid-area:1/2;align-self:start;padding:4px 8px;border-radius:8px;font-size:.74rem;background:var(--soft);color:var(--muted)}
+html[data-theme] .console .home .homeOverview .homeMetrics button strong{grid-area:2/1/3/3;font-size:2rem;margin-top:6px}
+html[data-theme] .console .home .homeOverview .homeMetrics button span{grid-area:3/1/4/3;color:var(--muted);font-size:.82rem}
+.console .home .homeDistribution{height:4px;margin:10px 0 0}
+.console .home .homePanel{max-height:none;overflow:visible}
+.console .home .homePanel .homeHead{position:static;background:transparent}
+.console .home .caseDeck{display:flex;flex-direction:column;align-self:stretch;padding:0 18px 18px;gap:12px}
+.console .caseDeck .homeHead{padding:18px 0 4px;border:0}
+.console .home .caseDeck .homeCase{padding:16px;gap:10px;justify-content:flex-start;flex-wrap:wrap;background:var(--soft);border:1px solid var(--rule);border-radius:13px}
+.console .homeCase [data-home-case]{flex:1 0 100%;gap:10px}
+.console .homeCase [data-home-case]>small:first-child{color:var(--accent);font:500 .8rem var(--k-mono)}
+.console .homeCase [data-home-case] b{font-size:1.1rem}
+.console .homeCase .caseTime{margin:0 0 6px}
+.console .homeCase .homeMeta{justify-content:space-between}
+.console .home .homePanel .homeAdmin{margin-top:auto;gap:8px;background:transparent;border:none;box-shadow:none;border-radius:0;border-top:1px solid var(--rule);padding:15px 0 0}
+.home .homeAdmin h2{flex-basis:100%;font-size:.84rem;color:var(--muted)}
+.home .homeAdmin a{font-size:.76rem;color:var(--copy);padding:8px;background:var(--soft);border:1px solid var(--rule);border-radius:9px}
+.home .homeAdmin a:hover{border-color:var(--accent)}
+.home .homeAdmin svg,.home .taskActivity svg.lucide{color:var(--accent)}
+.home .homePanel .homeTask{margin:9px 16px;padding:12px;gap:12px;background:var(--soft);border:1px solid var(--rule);border-radius:12px}
+.home .homeTask code{background:var(--tint);color:var(--accent);padding:6px;border-radius:8px}
+.home .homePanel .homeTask:hover{border-color:var(--accent)}
+.home .homeTask div{gap:3px}
+html[data-theme] .console .home [data-state]{--state:var(--muted);color:var(--state);background:color-mix(in srgb,var(--state) 12%,transparent);border:1px solid color-mix(in srgb,var(--state) 22%,transparent);border-radius:20px;padding:4px 9px}
+html[data-theme] .console .home :is([data-state=active],[data-state=completed]){--state:#037354}
+html[data-theme=dark] .console .home :is([data-state=active],[data-state=completed]){--state:#34d399}
+html[data-theme] .console .home [data-state=running]{--state:var(--accent)}
+html[data-theme] .console .home :is([data-state=waiting],[data-state=partial]){--state:var(--medium)}
+html[data-theme] .console .home [data-state=failed]{--state:var(--critical)}
+.trendEmpty{display:grid;justify-items:center;align-content:center;gap:10px;min-height:145px;background:repeating-linear-gradient(0deg,var(--rule) 0 1px,transparent 1px 34px)}
+.trendEmpty svg{width:38px;height:38px}
+@media(max-width:700px){
+ .console .home{gap:15px}
+ .console .home .homeHeading{position:relative}
+ .home .homeHeading .homeUpdate{position:absolute;top:0;inset-inline-end:0}
+ .home .homeHeading .homeUpdate button{min-height:30px;font-size:0;padding:5px;gap:0}
+ .console .home .caseDeck{padding:0 10px 10px}
+ .console .home .homeTask{margin:8px;padding:10px;gap:6px;flex-wrap:wrap}
+ .console .home .homeTask>div{min-width:90px}
+ html[data-theme] .console .home .homeOverview .homeMetrics button strong{font-size:1.5rem;margin-top:0}
+}
+
+/* Records, source locations and comparisons */
+html[data-theme] .console .appBody .k-terminal,
+html[data-theme] .console .appBody .frDetail .frRecord small{
+ color:#a8c5e6;background:#050b16;border-color:#22344b;font:400 .8rem/1.6 var(--k-mono);overflow-wrap:anywhere
+}
+html[data-theme] .console .appBody .frDetail .frRecord small{background:#0e1d32;border-bottom:1px solid #22344b}
+html[data-theme] .console .appBody .k-terminal :is(small,code,bdi,dt,dd){color:#a8c5e6;background:transparent}
+html[data-theme] .console .appBody .k-terminal a[data-source]{color:#67e8f9;background:transparent;border-color:#18273c;gap:7px;flex-wrap:wrap;text-align:start}
+html[data-theme] .console .appBody .k-terminal a[data-source] code{margin:0;margin-inline-start:auto}
+html[data-theme] :is(.console .appBody,[data-sample-shell]) .k-terminal :is(.k-terminal__highlight,a[data-source]:hover,a[data-source]:focus-visible,.readField:hover){
+ display:block;color:#67e8f9;background:#22d3ee14;border-inline-start:3px solid #22d3ee;padding:6px 10px
+}
+html[data-theme] .console .appBody .k-terminal a[data-source]:is(:hover,:focus-visible){display:flex;background:#22d3ee14}
+html[data-theme] .console .appBody .readingFields .readField{display:grid;padding:8px 12px;border-color:#22344b;border-inline-start:3px solid transparent}
+html[data-theme] .console .appBody .readingFields .readField:hover{background:#22d3ee14;border-inline-start-color:#22d3ee}
+.readingFields{border-radius:10px;overflow:hidden}
+.readingFields strong{color:#67e8f9}
+.rgStats .stat .severityShare{position:absolute;bottom:0;inset-inline:0;height:3px;background:var(--rule)}
+.severityShare i{height:100%;background:var(--hue)}
+.console .rgStats .stat .rgTrend{right:auto;inset-inline-end:12px}
+.console .rgStats .stat>span:first-child svg{padding:4px;box-sizing:content-box;border-radius:8px;background:color-mix(in srgb,var(--hue) 13%,transparent)}
+.console .frList .k-table th,.console .wScroll .k-table th{background:var(--soft);font-weight:600}
+.console .k-table tr[aria-selected=true] td:first-child{box-shadow:inset 3px 0 var(--accent)}
+[dir=rtl] .console .k-table tr[aria-selected=true] td:first-child{box-shadow:inset -3px 0 var(--accent)}
+.console .revisionFilter{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+html[data-theme] .console .revisionFilter [aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+html[data-theme] .readerUI .rCompare .changed{background:var(--soft)}
+.rCompare .changed :is(ins,del){display:block;border-radius:6px;padding:5px 8px;overflow-wrap:anywhere}
+.rCompare .changed del{background:#f43f5e14;color:var(--critical)}
+.rCompare .changed ins{background:#10b98118;color:#03674f;text-decoration:none}
+[data-theme=dark] .rCompare .changed ins{color:#6ee7b7}
+.console .readerUI .readerCard{position:relative;overflow:hidden}
+.console .readerCard .formatIcon{color:var(--accent);border:1px solid var(--control);background:var(--tint)}
+.console .readerUI .readerCards .readerCard:hover{border-color:var(--accent);transform:translateY(-2px)}
+
+/* A/B operation comparisons and staged operations */
+.console .wDesk .wMetrics button{padding:10px 12px 13px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;border-radius:12px;overflow:hidden}
+.wDesk .wMetrics button:after{display:none}
+.wDesk .wMetrics button svg{color:var(--dot,var(--accent));background:color-mix(in srgb,currentColor 14%,transparent);padding:4px;box-sizing:content-box;border-radius:7px}
+.wDesk .wMetrics button span{grid-column:1/-1;white-space:normal;line-height:1.3}
+.wDesk .wMetrics button progress{position:absolute;inset-inline:0;bottom:0;width:100%;height:4px}
+.wDesk .wMetrics button progress::-webkit-progress-value{background:var(--dot,var(--accent))}
+html[data-theme] .console .appBody .wMetrics button[aria-pressed=true]{background:var(--tint);color:var(--ink);border-color:var(--accent)}
+html[data-theme] .console .wMetrics button[aria-pressed=true] strong{color:var(--ink)}
+.console .wPanel>.wLine:first-child{background:var(--soft)}
+.console .wPanel .wLetter{width:32px;height:32px;font:700 .94rem var(--k-mono);border-radius:10px}
+.console .wPanel .wTabs{border-block:1px solid var(--rule);gap:6px}
+.console .k-progress{display:block;width:100%;margin-block:4px}
+.console .composer .cList .cRow{position:relative;border-radius:12px;background:var(--soft);padding:10px;gap:8px}
+.console .composer .cList .cRow+.cRow:before{content:"";position:absolute;inset-inline-start:26px;bottom:100%;height:14px;border-inline-start:2px dashed var(--control)}
+html[data-theme] .console .composer .cList .cRow.chosen{background:var(--hover);border-color:var(--accent)}
+html[data-theme] .composer .cRow .cPick .cIndex,.stepPosition{font:600 .78rem var(--k-mono);border-radius:9px;color:var(--accent);background:var(--tint);padding:7px}
+html[data-theme] .composer .cRow[data-review=true] .cPick .cIndex{background:#f59e0b19;color:var(--medium)}
+.console .composer .cList .cTools{border-inline-start:1px solid var(--rule);padding-inline-start:6px}
+.console .composer .cPanel>.cBar:first-child{padding-bottom:10px;border-bottom:1px solid var(--rule)}
+@media(min-width:1100px) and (max-height:875px){
+ .console .wDesk .wMetrics button{display:flex;gap:6px;padding:6px 8px 10px}
+ .wDesk .wMetrics button span{font-size:.72rem}
+}
+@media(max-width:600px){.console .wDesk .wMetrics button{gap:5px;padding:8px 7px 12px}}
+
+/* The live draft never issues a publication or enables exports. */
+@media(min-width:1100px){
+ .console .rvDesk .rvGrid.rvWriter[data-proof=true]{grid-template-columns:minmax(310px,4fr) minmax(0,8fr)}
+}
+.console .liveProof>.rvScroll{background:var(--page);padding:clamp(10px,2vw,28px)}
+.console .liveProof>.rvScroll>section{padding:clamp(16px,3vw,42px);border-radius:8px;border:1px solid var(--rule);box-shadow:var(--drop);background:var(--card)}
+.console .liveProof h3{margin-block:24px 10px;padding-bottom:10px;border-bottom:1px solid var(--rule);font-size:1.12rem}
+.console .liveProof p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--copy);margin-block:10px}
+.console .liveProof section button{white-space:normal;text-align:start;overflow-wrap:anywhere}
+.console .rvDesk .rvWriter .rvCard>h2{background:var(--soft);border-bottom:1px solid var(--rule)}
+.console .rvDesk .rvWriter .rvCard textarea{font-size:.96rem;line-height:1.6}
+.console .reportPaper .rvScroll>details{border-inline-start:3px solid var(--rule);padding-inline-start:12px}
+.console .reportPaper .rvScroll>details[open]{border-color:var(--accent)}
+html[data-theme] .console .rvDesk [data-live-proof][aria-pressed=true]{color:var(--accent);background:var(--tint)}
+@media(min-width:761px){html[data-theme] .console .appFrame .appBar{height:64px;padding-block:6px}}
+
+/* A user may temporarily reclaim the navigation space without unmounting any editor. */
+@media(min-width:761px){
+ html[data-theme] .console .appFrame[data-focus=true]{--nav-size:0px}
+ .console .appFrame[data-focus=true] :is(.appSide,.appToggle,.caseTabs){display:none}
+ .console .appFrame[data-focus=true] #app-main{max-width:none}
+}
+@media(max-width:760px){.console .appBar .focusMode{display:none}}
+.console .appBody h1.sectionTitle{display:flex;align-items:center;gap:10px;line-height:1.22;letter-spacing:-.024em;margin-block:0;text-align:start}
+html[dir=rtl] .console .appBody h1{letter-spacing:normal}
+.console .appBody h1.sectionTitle>svg,.diagnosticMark svg,.console .rgLab article>svg{
+ width:19px;height:19px;box-sizing:content-box;padding:8px;border-radius:11px;color:var(--accent);background:var(--hover);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);flex-shrink:0
+}
+.console .appBody h1.sectionTitle>span{min-width:0;overflow-wrap:anywhere}
+.console .appBody div:has(>h1.sectionTitle)>p{margin-block-start:5px}
+.console .appBody .heading .title .total{border-radius:9px;font:600 .86rem var(--k-mono);padding:5px 8px;color:var(--accent);background:var(--tint)}
+html[data-theme] .console .caseTabs{background:var(--soft);border:1px solid var(--rule);border-radius:12px;padding:4px;gap:3px}
+html[data-theme] .console .caseTabs a{border:0;border-radius:9px;padding:8px 10px;color:var(--muted);justify-content:center;flex:1}
+html[data-theme] .console .caseTabs a:hover{background:var(--hover)}
+html[data-theme] .console .caseTabs a[aria-current]{background:var(--tint);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent)}
+@media(max-width:990px){
+ .console .appBody .caseTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ html[data-theme] .console .caseTabs a{padding:6px 2px;font-size:.76rem;text-align:center}
+}
+.console .cases .caseList a[data-record]{display:grid;grid-template-columns:32px 1fr;align-items:center;gap:3px 10px}
+.directoryMark{grid-row:1/3;display:grid;place-items:center;width:32px;height:32px;font-size:1rem;color:var(--muted);background:var(--soft);border:1px solid var(--rule);border-radius:10px}
+.caseList [aria-current] .directoryMark{color:var(--accent);background:var(--tint)}
+.caseList .directorySearch{position:sticky;top:0;z-index:1;background:var(--card)}
+.caseWindow{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;background:var(--soft);border:1px solid var(--rule);border-radius:12px}
+.caseWindow label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
+.caseWindow progress{width:110px}
+.console .cases .caseBlock h2 svg,.console .caseGrid h2 svg,.console .auditAction svg{color:var(--accent)}
+.console .auditAction{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
+.console .auditAction svg{flex:none}
+html[data-theme] .console .appBody .adminStats .stat{position:relative;text-align:start;overflow:hidden;border-radius:14px}
+.console .adminStats .stat span svg{padding:5px;background:color-mix(in srgb,currentColor 12%,transparent);border-radius:8px;box-sizing:content-box}
+.console .appBody :is(.adminStats,.mMetrics) button progress{position:absolute;bottom:0;inset-inline:0;width:100%;height:4px}
+.console .appBody :is(.adminStats,.mMetrics) progress::-webkit-progress-value{background:var(--chart,var(--tone,var(--accent)))}
+.console .monitor .mMetrics{border:none;box-shadow:none;gap:9px}
+html[data-theme] .console .monitor .mMetrics button{border-radius:12px;position:relative;overflow:hidden;border:1px solid var(--rule);color:var(--copy);background:var(--card)}
+html[data-theme] .console .monitor .mMetrics button[aria-pressed=true]{border-color:var(--accent);background:var(--tint);color:var(--accent)}
+.console .rvDesk .cycleFilter{margin:10px;max-width:calc(100% - 20px)}
+.console .rvDesk .selectedItems{margin-inline:16px;width:calc(100% - 32px)}
+.console .appBody .batchFilter{padding:10px 12px;background:var(--soft);border-radius:10px;border:1px solid var(--control);color:var(--ink);width:100%;min-width:0}
+.console .termTotals,.diagnosticMark,.termTotals span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.termTotals{margin-top:8px;font-size:.82rem;color:var(--muted)}
+.termTotals span{border-inline-end:1px solid var(--rule);padding-inline-end:10px}
+.termTotals span:last-child{border:none}
+.termTotals b{font:600 .88rem var(--k-mono);color:var(--accent)}
+html[data-theme] .console .appBody .cp[data-components] .cpSummary,
+html[data-theme] .console .appBody .atStats{background:transparent;padding:0;gap:10px;box-shadow:none;border:none;align-items:stretch}
+html[data-theme] .console .cpSummary>div,html[data-theme] .console .atStats>:is(strong,span,a){background:var(--card);border:1px solid var(--rule);border-radius:12px;color:var(--copy);padding:12px 14px;position:relative;flex:auto}
+html[data-theme] .console .cpSummary>div:first-child{align-content:center;background:var(--tint);color:var(--accent)}
+html[data-theme] .console .cpSummary>div :is(svg,strong),html[data-theme] .console .atStats :is(a,svg){color:var(--accent)}
+.console .cpSummary>div>svg{position:absolute;bottom:13px;inset-inline-end:14px}
+html[data-theme] .console .cpSummary>div small{color:var(--muted)}
+.console .atStats>:is(strong,span,a){display:flex;align-items:center;gap:8px}
+.console .settingsGrid[data-settings-index] section:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}
+.console .settingsGrid[data-settings-index] section:first-child h2{grid-column:1/-1}
+.console .settingsGrid[data-settings-index] section:first-child a{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:76px;position:relative;padding:12px;border:1px solid var(--rule);background:var(--soft);border-radius:12px}
+.console .settingsGrid[data-settings-index] section:first-child a svg:last-child{position:absolute;top:14px;inset-inline-end:10px;width:14px}
+.console .settingsGrid[data-settings-index] section:first-child a:hover{background:var(--tint);border-color:var(--accent)}
+.console .kbDesk>header,.console .atTools,.console .axGrid aside label{padding:10px 14px;border:1px solid var(--rule);border-radius:12px;background:var(--card)}
+.console .kbDesk>header button[aria-pressed=true]{background:var(--tint);color:var(--accent);border-radius:9px}
+html[data-theme] .console .rgLab{--surface:var(--card);--edge:var(--rule);--fg:var(--ink);--faint:var(--muted);--accent:var(--k-accent)}
+html[data-theme] .console .rgLab p{color:var(--muted)}
+.console .rgLab article>svg{width:26px;height:26px;padding:10px}
+.diagnosticMark[data-status=unavailable] svg{color:var(--critical)}
+@media(max-height:800px){
+ .console .appBody h1.sectionTitle>svg{width:17px;height:17px;padding:6px}
+ html[data-theme] .console .caseTabs a{padding-block:5px}
+ html[data-theme] .console .cpSummary>div,html[data-theme] .console .atStats>:is(strong,span,a){padding:8px 10px}
+}
+@media(max-width:850px){
+ .console .rgLab>div{grid-template-columns:minmax(0,1fr)}
+ .console .appBody .sectionTitle>svg{padding:5px}
+}
+
+/* Font and state tokens must reach nested legacy controls, especially RTL content. */
+html[lang=ar] .access.light{font-family:"IBM Plex Sans Arabic","Inter Variable",sans-serif}
+html[data-theme=dark] .console .readerUI{--family:#67e8f9;--wash:#0c2b40}
+html[data-theme=dark] .console :is(.readerUI .nuclei,.readerUI.nuclei){--family:#c4b5fd;--wash:#211e40}
+html[data-theme=dark] .console .readerUI .kitPanel{background:var(--soft);border-color:var(--rule)}
+html[data-theme=dark] .console .readerUI .kitPanel small{color:var(--muted)}
+html[data-theme=dark] .console .readerUI .kitDownload:hover{background:var(--hover)}
+html[data-theme=dark] .console .readerUI :is(.kitLoaded,.rGood,.readOnly){color:#6ee7b7}
+html[data-theme=dark] .console .readerUI .kitRejected{color:var(--critical)}
+html[data-theme=dark] .console .appBody :is(.rBadge,.staffRole,.staffName>span){
+ color:var(--label,var(--accent));background:color-mix(in srgb,var(--label,var(--accent)) 12%,transparent);
+ border:1px solid color-mix(in srgb,var(--label,var(--accent)) 25%,transparent)
+}
+:is(.staffRole,.staffName>span).manager{--label:#c4b5fd}
+:is(.staffRole,.staffName>span).reviewer,.rBadge.published{--label:#6ee7b7}
+.rBadge.revoked{--label:var(--critical)}
+.rBadge.draft{--label:var(--medium)}
+html[data-theme] .console .frReviewTabs button[aria-pressed=true]{color:var(--accent);background:var(--tint);box-shadow:inset 0 -2px var(--accent)}
+.console .appBar [data-bell]{padding:8px;position:relative}
+.console .bellCount{position:absolute;top:-6px;inset-inline-end:-5px;min-width:16px;padding:1px 4px;font:700 .68rem var(--k-mono);border-radius:10px;background:var(--accent);color:var(--soft)}
+.console .liveStatus[data-link=Live]{border-radius:10px;padding:6px 9px;background:#10b98114;border:1px solid #10b98142}
+.console .studioCount{font-size:.8rem;color:var(--muted);margin-inline-start:auto}
+.console .rvStudio [data-template-preview]{padding:14px;line-height:1.6;background:var(--soft);border-inline-start:3px solid var(--accent)}
+.console .taskActivity{--seriesDraft:#7057c9;--seriesDone:#047857}
+[data-theme=dark] .console .taskActivity{--seriesDraft:#a78bfa;--seriesDone:#34d399}
+.trendHeading,.trendLegend,.trendLegend span{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.trendHeading{justify-content:space-between}
+.trendLegend{color:var(--muted);font-size:.74rem}
+.trendLegend span{gap:5px}
+.trendLegend span:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.trendLegend span:nth-child(2):before{background:var(--seriesDraft)}
+.trendLegend span:last-child:before{background:var(--seriesDone)}
+.home .caseDeck .homeEmpty{border:1px dashed var(--control);background:var(--soft);border-radius:12px;gap:12px}
+html[data-theme] .home .homeEmpty>svg{color:var(--accent);background:var(--tint)}
+@media(max-width:760px){
+ .console .appFrame .appBar .accountBadge{display:flex;align-items:center;border:0;padding:0;background:transparent;margin-inline-start:auto;flex-basis:auto;max-width:48%}
+ .console .appFrame .appBar .accountBadge bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:24vw}
+ .console .appFrame .appBar .accountBadge small{display:none}
+ .console .appFrame .appBar{gap:8px}
+}
+/* Keep the previous SVG inside its grid cell until ResizeObserver publishes the new width. */
+.console .taskActivity .recharts-responsive-container{min-width:0;overflow:clip}
+html[data-theme=dark] .console .appBody :is(.hv nav a,.fu nav a,.fuTabs a,.rvDesk .rvBar a,.rvActions strong,.editions a,.fileLayout aside a){color:var(--copy);border-color:var(--rule)}
+html[data-theme=dark] .console .appBody :is(.hv nav a[aria-current],.fu nav a[aria-current],.hvButton,.rvRow:has(:checked),.editions a[aria-current],.rvDesk [data-corrections] .hvButton,.fileLayout aside a[aria-current],.fuTabs a[aria-current]){
+ background:var(--tint);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 48%,transparent)
+}
+html[data-theme=dark] .console .appBody :is(.hv code,.rvStats div,.rvAssistant .rvModel,.labels>span,.sealed,.revisionStatus,.termIcon){background:var(--soft);color:var(--copy);border-color:var(--rule)}
+html[data-theme=dark] .console .appBody :is(.termIcon,.rvStats b,.rvDesk .rvBar a,.rvActions strong){color:var(--accent)}
+html[data-theme=dark] .console .appBody :is(.revisionStatus.published,.fu [data-acceptance=active]){color:#6ee7b7}
+html[data-theme=dark] .console .appBody .revisionStatus.draft{color:var(--medium)}
+html[data-theme=dark] .console .appBody .termIcon.alias{color:#c4b5fd}
+html[data-theme] .console .appBody .homeRisk{border:1px solid var(--rule);border-radius:11px;background:var(--soft)}

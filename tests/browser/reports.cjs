@@ -162,6 +162,11 @@ async function run(){
     await wait("[data-preview-report]:enabled");
     assert.ok(await fits());
     if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/d101-editor.png"});
+    await click("[data-live-proof]");
+    assert.equal(await page.$eval("[data-proof-text]",el=>el.textContent),await page.$eval("[data-report-text]",el=>el.value));
+    assert.equal(await page.$("[data-issue-report]"),null);
+    if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/live-proof.png"});
+    await click("[data-live-proof]");
     await click("[data-preview-report]");
     await wait("[data-issue-report]");
     await page.evaluate(()=>{

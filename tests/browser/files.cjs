@@ -26,7 +26,12 @@ module.exports=async function files(page){
     await wait('[data-selected="'+number+'"]');
     await wait('[data-outcome="verified"]');
   }
-  await click('[data-receipt="1"] a');
+  // The selected reading mounts above the receipt list after the upload. Wait
+  // for the native link to settle before clicking and verify the actual target.
+  const first='[data-receipt="1"] a';
+  await page.$eval(first,link=>link.scrollIntoView({block:"center"}));
+  await page.locator(first).setTimeout(14000).click();
+  await page.waitForFunction(selector=>document.querySelector(selector)?.href===location.href,{},first);
   await wait('[data-selected="1"]');
   await page.goBack();
   await wait('[data-selected="2"]');

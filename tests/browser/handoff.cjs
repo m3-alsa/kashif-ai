@@ -10,6 +10,20 @@ const wait = (page, selector) => page.waitForSelector(selector, {visible:true});
 const scope = "?case="+data.case+"&period="+data.period;
 const job = "/api/v1/engagements/"+data.case;
 
+// Screenshots are opt-in and limited to this disposable project. Restore the
+// language and viewport before testing English accessible names and history.
+async function captureConsole(page, name) {
+  if(process.env.CAPTURE_CONSOLE!=="1")return;
+  await page.setViewport({width:1440,height:980});
+  await page.select(".appBar [data-language]","ar");
+  await wait(page,"html[dir=rtl] .appBar");
+  await page.evaluate(async()=>{document.activeElement.blur();await document.fonts.ready;});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.screenshot({path:".local/console-"+name+"-ar.png"});
+  await page.select(".appBar [data-language]","en");
+  await page.setViewport({width:1366,height:768});
+}
+
 async function login(browser, account) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
@@ -39,6 +53,7 @@ async function history(page) {
   await page.goto(list);
   console.log("S27: opened the register");
   await wait(page,'[data-page="3"][aria-current="page"]');
+  await captureConsole(page,"findings");
   const ids = await page.$$eval("a[data-finding]",rows=>rows.map(el=>el.dataset.finding));
   assert.equal(ids.length,8);
   const id = ids.at(-1);
@@ -47,6 +62,8 @@ async function history(page) {
   await page.$eval("a[data-source]",el=>el.scrollIntoView({block:"center"}));
   await click(page,"a[data-source]");
   await wait(page,"[data-origin] .frValue");
+  await wait(page,"[data-origin] .k-terminal__highlight");
+  await captureConsole(page,"source");
   const link = page.url();
   await page.goBack();
   await page.waitForFunction(()=>document.activeElement?.hasAttribute("data-source"));
@@ -170,6 +187,12 @@ async function run() {
     args:["--disable-background-networking","--no-first-run","--disable-sync"]});
   try {
     const manager = await login(browser,data.manager);
+    if(process.env.CAPTURE_CONSOLE==="1"){
+      await wait(manager,"[data-home-summary]");
+      await click(manager,"[data-home-summary]");
+      await wait(manager,"[data-case-totals]");
+      await captureConsole(manager,"manager");
+    }
     const staff = await login(browser,data.analyst);
     let source, historyError;
     try {

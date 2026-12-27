@@ -47,6 +47,13 @@ async function run(){
       if(role==="manager"){
         await wait("[data-platform-settings]");
         await page.select(".appBar [data-language]","ar");
+        await page.type("[data-settings-index] input[type=search]","Nmap");
+        assert.equal(await page.$("[data-setting-id=ai]"),null);
+        assert.ok(await page.$("[data-setting-id=xml]"));
+        await page.focus("[data-settings-index] input[type=search]");
+        await page.keyboard.press("Escape");
+        await wait("[data-setting-id=ai]");
+        if(process.env.CAPTURE_THEME)await page.screenshot({path:".local/settings-ar.png"});
         await page.click("[data-setting-id=ai]");
         await wait("[data-enable]");
         assert.match(await page.$eval(".cpPolicy",e=>e.innerText),/النموذج المحلي/);

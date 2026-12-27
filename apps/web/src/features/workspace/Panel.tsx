@@ -46,7 +46,8 @@ export function Panel({board,row,pin,index,change,outside}:Props){
     <div className="wBody">
       {tab==="status"&&<><dl><dt>{t("Operation")}</dt><dd>{t(String(cells.state))}</dd><dt>{t("Selected attempt")}</dt><dd>{status?t(title(status)):t("Not started")}</dd>
         <dt>{t("Profile")}</dt><dd>{row.profile?"v"+row.profile:t("Unknown")} · {row.release??t("Unknown reader")}</dd>
-        <dt>{t("Operation progress")}</dt><dd>{row.total&&row.done!==null?<><bdi dir="ltr">{row.done} / {row.total}</bdi> {t(row.sample?"blocks":"files")}</>:t("Not measured")}</dd>
+        <dt>{t("Operation progress")}</dt><dd>{row.total&&row.done!==null?<><progress className="k-progress" max={row.total} value={row.done} aria-label={t("Operation progress")}/>
+          <bdi dir="ltr">{row.done} / {row.total}</bdi> {t(row.sample?"blocks":"files")}</>:t("Not measured")}</dd>
         <dt>{t("Last event")}</dt><dd>{t(when(a?.updated))}</dd>
         <dt>{t("Attempt reason")}</dt><dd>{a?.reason?<bdi>{a.reason}</bdi>:"—"}</dd>
         <dt>{t("Next step")}</dt><dd>{t(String(cells.next))}</dd></dl></>}

@@ -1,8 +1,9 @@
+import {Identity} from "./Identity";
 import {KashifLogo} from "../../Brand";
 import {Language,ThemeToggle,useText} from "../../locale";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
-import { ArrowRight, Fingerprint, FlaskConical, KeyRound, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowRight, Fingerprint, FlaskConical, KeyRound, LogOut, Eye, EyeOff } from "lucide-react";
 import type { Session } from "../../../../../docs/api/contracts";
 import { api, explain, Fault } from "./api";
 import { Directory } from "./Directory";
@@ -34,6 +35,7 @@ import {Live} from "../live/channel";
 function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Session|null)=>void}) {
   const t=useText();
   const [error,setError] = useState("");
+  const [visible,reveal]=useState(false);
   const [busy,setBusy] = useState(false);
   async function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -63,7 +65,11 @@ function Credentials({session, onSuccess}:{session?:Session; onSuccess:(s:Sessio
       <label>{t("Confirm password")}<input name="confirm" type="password" autoComplete="new-password" minLength={15} maxLength={512} required/></label>
     </> : <>
       <label>{t("Login")}<input name="login" autoComplete="username" maxLength={150} required autoFocus/></label>
-      <label>{t("Password")}<input name="password" type="password" autoComplete="current-password" maxLength={512} required/></label>
+      <div className="loginSecret"><label htmlFor="login-password">{t("Password")}</label>
+        <input id="login-password" name="password" type={visible?"text":"password"} autoComplete="current-password" maxLength={512} required/>
+        <button type="button" aria-label={visible?t("Hide password"):t("Show password")} onClick={()=>reveal(!visible)}>
+          {visible?<EyeOff/>:<Eye/>}</button>
+      </div>
     </>}
     {error && <p role="alert">{t(error)}</p>}
     <button type="submit" className="primary" disabled={busy}>{busy?t("Please wait…"):session?t("Change password"):t("Sign in")}<ArrowRight/></button>
@@ -182,11 +188,7 @@ export function Access() {
   if (session===undefined) return gate;
   if (!session || session.user.must_change_password || pathname==="/password") {
     return <>{gate}<div className="light access entry" hidden={masked} inert={masked}>
-      <section className="identity">
-        <KashifLogo collapsed={false} subtitle={t("Network Security Assessment")}/>
-        <div className="emblem" aria-hidden="true"><ShieldCheck/></div>
-        <span>{t("Network Security Assessment Platform")}</span>
-      </section>
+      <Identity/>
       <main>
         <div className="loginBox">
           <div className="entryDisplay"><Language/><ThemeToggle/></div>

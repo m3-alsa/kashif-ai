@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText,formatCount,formatTimestamp as date} from "../../locale";
 import {useEffect,useState} from "react";
@@ -54,6 +55,7 @@ function EvidenceWorkspace({session}:{session:Session}){
   // Pin both identity and expected version for the full lifetime of the form.
   // A background refresh must never redirect an upload to a newer batch.
   const [next,open]=useState<{batch?:string;receipt?:string}>();
+  const [batchFilter,filterBatches]=useState("");
   const [reading,lockReading]=useState(false);
   const [job,track]=useState(""),[busy,wait]=useState(false);
   const refresh=()=>tick(n=>n+1);
@@ -105,11 +107,12 @@ function EvidenceWorkspace({session}:{session:Session}){
   const url=(batch:string,receipt?:string)=>"?case="+id+"&period="+period+"&batch="+batch+(receipt?"&receipt="+receipt:"");
   const selected=(!b||batch?.id===b)&&(!r||receipt?.id===r);
   const original=checks.find(x=>x.copy_kind==="original");
+  const visibleBatches=batches.filter(x=>batches.length<=1||[x.reference,x.source].join(" ").toLowerCase().includes(batchFilter.trim().toLowerCase()));
   return <section className="evidence" data-evidence>
     <WorkspacePanel job={e} to={parent}>{batches.length>0&&batches.slice(0,3).map(x=>
       <Link key={x.id} to={url(x.id)} aria-current={(x.id===batch?.id)||undefined}><FolderOpen/><span><bdi>{x.reference}</bdi></span></Link>)}</WorkspacePanel>
     <Link to={parent}><ArrowLeft/> {e.client_name} / {e.name}</Link>
-    <div className="fileBar"><h1>{t("Evidence files")}</h1><div>
+    <div className="fileBar"><SectionTitle area="evidence">{t("Evidence files")}</SectionTitle><div>
       <button onClick={refresh}><RefreshCw/> {t("Refresh")}</button>
       {analyst&&<button data-batch-new disabled={reading||!selected} onClick={()=>show({mode:"batch",source:snapshot})}><Plus/> {t("New batch")}</button>}
       {analyst&&<button className="primary" data-upload disabled={reading||!selected}
@@ -124,7 +127,10 @@ function EvidenceWorkspace({session}:{session:Session}){
       copying={!!job} lock={lockReading} refresh={refresh}/>}
     <div className="fileLayout">
       <aside className="box"><h2>{t("Batches ·")} {batches.length}</h2>
-        {batches.map(x=><Link key={x.id} to={url(x.id)} aria-current={x.id===batch?.id?"page":undefined}>
+        {batches.length>1&&<input className="batchFilter" type="search" value={batchFilter} onChange={e=>filterBatches(e.target.value)}
+          aria-label={t("Search batches")} placeholder={t("Search batches")}/>}
+        {batches.length>1&&!visibleBatches.length&&<p role="status">{t("No matching batches")}</p>}
+        {visibleBatches.map(x=><Link key={x.id} to={url(x.id)} aria-current={x.id===batch?.id?"page":undefined}>
           <FolderOpen/><span><strong>{x.reference}</strong><small>{x.source}</small></span></Link>)}
         {!batch&&<p>{t("No batches yet.")}</p>}</aside>
       <div className="fileBody">
@@ -132,7 +138,7 @@ function EvidenceWorkspace({session}:{session:Session}){
         <section className="box">
           <div className="fileBar"><h2>{batch.reference} · {rows.length} {t("receipts")}</h2><small>{t("Coverage ·")} {batch.completeness}</small></div>
           <p>{t("Observed")} {batch.observed_at?date(batch.observed_at):t("time unknown ·")+" "+batch.missing_reason}</p>
-          {rows.length?<div className="fileTable" tabIndex={0}><table><thead><tr><th>{t("Receipt / original")}</th><th>{t("Received")}</th><th>{t("Bytes")}</th><th>SHA-256</th></tr></thead>
+          {rows.length?<div className="fileTable" tabIndex={0}><table className="k-table"><thead><tr><th>{t("Receipt / original")}</th><th>{t("Received")}</th><th>{t("Bytes")}</th><th>SHA-256</th></tr></thead>
             <tbody>{rows.map(x=><tr key={x.id} data-receipt={x.number} className={receipt?.id===x.id?"chosen":""}>
             <td><Link to={url(batch.id,x.id)}>#{x.number} · <bdi>{x.original_name}</bdi></Link></td>
             <td>{date(x.received_at)}</td><td>{formatCount(x.size_bytes)}</td><td><code>{x.sha256.slice(0,12)}…</code></td>

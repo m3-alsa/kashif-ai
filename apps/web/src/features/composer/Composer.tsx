@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useSearchParams} from "react-router";
@@ -76,7 +77,7 @@ function Workspace({session,query}:{session:Session;query:URLSearchParams}){
     </div>
     <div className="cBar">
       {selected&&<Link className="cReturn" to={base}><ArrowLeft/>{t("All tasks")}</Link>}
-      <h1>{task?t("Task #")+task.number:selected?t("New staged task"):t("Staged tasks")}</h1>
+      <SectionTitle area="tasks">{task?t("Task #")+task.number:selected?t("New staged task"):t("Staged tasks")}</SectionTitle>
       {!selected&&<Link className="button" data-workspace to={base.replace("/composer","/workspace")}>{t("Operations workspace")}</Link>}
       {!selected&&analyst&&<Link className="button primary" data-new-task to={base+"&task=new"}><Plus/> {t("New task")}</Link>}
       {selected&&<span className="cBadge"><Layers3/> {analyst&&(!task||task.state==="draft")?t("Draft editor"):t("Read only")}</span>}

@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -63,7 +64,7 @@ export function Explorer(){
       {expand&&<Fields model={name?models[name]??schema:schema}/>}</div>;
   });
   return <section className="ax">
-    <header><h1>{t("API explorer")}</h1><small>OpenAPI {spec.openapi} · {spec.info.version} {t("· Read only")}</small>
+    <header><SectionTitle area="schema">{t("API explorer")}</SectionTitle><small>OpenAPI {spec.openapi} · {spec.info.version} {t("· Read only")}</small>
       <a href="/api/v1/schema" download="kashif-openapi.json"><Download size={16}/> OpenAPI JSON</a></header>
     <div className="axGrid"><aside>
       <label><Search size={16}/><input type="search" data-api-search aria-label={t("Search API")} placeholder={t("Path, action or model")} value={term} onChange={e=>search(e.target.value)}/></label>
@@ -73,8 +74,8 @@ export function Explorer(){
       <nav><b>{t("Operations ·")} {rows.length} / {all.length}</b>
         {rows.map(({path,method,o})=><Link key={o.operationId} data-operation={o.operationId}
           aria-current={!model&&o===selected?.o?"page":undefined} to={"?op="+encodeURIComponent(o.operationId)}>
-          <strong data-method={method}>{method}</strong><code>{path}</code></Link>)}
-        {!verb&&!tag&&<><b>{t("Data models")}</b>{Object.keys(models).filter(matches).sort().map(name=>
+          <strong data-method={method}>{method}</strong><code dir="ltr">{path}</code></Link>)}
+        {!verb&&!tag&&<><b>{t("Data models")} · {Object.keys(models).filter(matches).length}</b>{Object.keys(models).filter(matches).sort().map(name=>
           <Link key={name} aria-current={name===model?"page":undefined} to={"?model="+encodeURIComponent(name)}>{name}</Link>)}</>}
       </nav>
     </aside>

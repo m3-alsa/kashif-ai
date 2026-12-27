@@ -1,9 +1,10 @@
+import {RecordTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronLeft, ChevronRight, ClipboardCheck, Eye, EyeOff, History, Pencil, RefreshCw, Search,
   ShieldCheck, UserPlus, Users, X } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import { Metric, RecordHeading, State } from "../shell/RecordControls";
+import { Metric, State } from "../shell/RecordControls";
 import { useLeaveGuard } from "../reviews/ReviewPanel";
 import "./directory.css";
 import type { Account, AccountPage, AuditPage, Outcome, Session } from "../../../../../docs/api/contracts";
@@ -173,19 +174,20 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
   },[cursor,request,audit]);
 
   return <div className="adminDesk">
-    <RecordHeading title={audit?t("Audit log"):t("Employees")} count={result?.total}>
+    <RecordTitle area={audit?"audit":"accounts"} title={audit?t("Audit log"):t("Employees")} count={result?.total}>
       <div className="actions">
         {audit?<Link className="button" to="/accounts"><Users/>{t("Employees")}</Link>:<>
           <Link className="button" to="/audit"><History/>{t("Audit log")}</Link>
           <button className="primary" data-create onClick={()=>edit(null)}><UserPlus/>{t("New employee")}</button>
         </>}
       </div>
-    </RecordHeading>
+    </RecordTitle>
     {!audit&&<div className="stats adminStats" aria-label={t("Directory totals by role")}>
       {roles.map(([key,label,icon,tone])=>{
         const value=key==="total"?"":key;
         return <Metric key={key} icon={icon} label={t(label)} tone={tone} value={counts?.[key]??"—"}
           selected={(filters.get("role")||"")===value} onClick={()=>change("role",value)}>
+          {counts&&counts.total>0&&<progress aria-label={t(label)} max={counts.total} value={counts[key]}/>}
           {key==="total"&&counts&&<small>{counts.active} {t("active ·")} {counts.disabled} {t("disabled")}</small>}
         </Metric>;
       })}
@@ -209,11 +211,11 @@ function Records({session,audit,recheck,filters,change,term,search,apply,reset,n
       </form>}
       {error ? <div className="empty"><p role="alert">{t(error)}</p><button onClick={()=>refresh()}>{t("Reload")}</button></div> :
        !result ? <div className="empty" role="status">{t("Loading…")}</div> : <>
-        <div className="scroll"><table aria-label={audit?t("Audit events"):t("Employees")}>
+        <div className="scroll"><table className="k-table" aria-label={audit?t("Audit events"):t("Employees")}>
           <thead><tr>{(audit?["Action","Time (UTC)","Performed by","Result","Reason"]:["Employee","Contact","Role","Status","Actions"])
             .map(label=><th key={label}>{t(label)}</th>)}</tr></thead>
           <tbody>{result.items.map(row=>"action" in row?
-            <tr key={row.id}><td><strong>{row.action}</strong>
+            <tr key={row.id}><td><strong className="auditAction"><History/>{row.action}</strong>
               {row.account_ref&&<small>{t("Account ·")} {row.account_ref}</small>}</td>
               <td><time dateTime={row.occurred_at}>{row.occurred_at.slice(0,19).replace("T"," ")}</time></td>
               <td><bdi>{row.actor_name||"—"}</bdi>{row.actor_id&&<small>{row.actor_id}</small>}</td>

@@ -1,7 +1,8 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useRef,useState} from "react";
 import {useSearchParams} from "react-router";
-import {Play,FlaskConical} from "lucide-react";
+import {Play,Layers3,Copy,FileWarning} from "lucide-react";
 import type {TrainingResults} from "../../../../../docs/api/contracts";
 import {api} from "../access/api";
 import {destination,useResult,type Change} from "./data";
@@ -21,11 +22,13 @@ export function Training(){
   const [run,restart]=useState(0);
   return <section className="frDesk">
     {!chosen?<section className="rgLab">
-      <FlaskConical/><h1>{t("Training lab")}</h1><p>{t("Run the file reader on built-in records. Nothing is added to engagements or reports.")}</p>
-      <div>{exercises.map(([id,title,size,summary],i)=><article key={id}>
+      <SectionTitle area="training">{t("Training lab")}</SectionTitle><p>{t("Run the file reader on built-in records. Nothing is added to engagements or reports.")}</p>
+      <div>{exercises.map(([id,title,size,summary],i)=>{
+        const Glyph=[Layers3,Copy,FileWarning][i];
+        return <article key={id}><Glyph aria-hidden="true"/>
         <small>0{i+1} / {t(size)}</small><h2>{t(title)}</h2><p>{t(summary)}</p>
         <button data-exercise={id} onClick={()=>go({exercise:id})}><Play/>{t("Run exercise")}</button>
-      </article>)}</div>
+      </article>;})}</div>
     </section>:<Exercise key={chosen[0]+run} id={chosen[0]} title={chosen[1]} rerun={()=>{go({exercise:chosen[0]},{replace:true});restart(n=>n+1);}}/>}
   </section>;
 }

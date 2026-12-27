@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
@@ -128,7 +129,7 @@ function AssetPanel({asset,matches,select,scope,service,change,reload}:PanelProp
 function Context({job,reload}:{job:Engagement;reload:()=>void}){
   const t=useText();
   return <div className="atHead"><div><small>{job.client_name} / {job.reference} · {job.name}</small>
-    <h1>{t("Assets & services")}</h1></div>
+    <SectionTitle area="assets">{t("Assets & services")}</SectionTitle></div>
     <button onClick={reload}><RefreshCw/>{t("Refresh")}</button>
   </div>;
 }
@@ -200,9 +201,9 @@ function InventoryPage(scope:Reference){
       <Link to={"?"+new URLSearchParams({...Object.fromEntries(query),view:"map"})} aria-current={(!table)||undefined}><Network/><span>{t("Map")}</span></Link>
     </>}</WorkspacePanel>
     <Context job={job} reload={reload}/>
-    <div className="atStats"><strong>{countLabel(assets.length,"asset")}</strong>
-      <span>{countLabel(edges.filter(e=>e.state==="observed").length,"observed link")}</span>
-      <span>{countLabel(edges.filter(e=>e.state==="inferred").length,"inferred link")}</span>
+    <div className="atStats"><strong><Server/>{countLabel(assets.length,"asset")}</strong>
+      <span><Network/>{countLabel(edges.filter(e=>e.state==="observed").length,"observed link")}</span>
+      <span><Network strokeDasharray="3 3"/>{countLabel(edges.filter(e=>e.state==="inferred").length,"inferred link")}</span>
       <Link to={evidence}>{t("Applied readings")} <ArrowRight/></Link></div>
     {!assets.length?<div className="atBlank"><Server/><h2>{t("No assets yet")}</h2>
       <p>{t("Open Evidence and review a saved reading. Only applied readings contribute to this inventory.")}</p>

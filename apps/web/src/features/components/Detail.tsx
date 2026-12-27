@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useBlocker} from "react-router";
@@ -128,7 +129,7 @@ export function Detail({row,period,reload}:Props){
   }
   const mismatch=data&&row.version!==data.settings.version;
   return <>
-    <div className="cpLine"><div><h1>{row.reader_name??t(nameOf(row))}</h1>
+    <div className="cpLine"><div><SectionTitle area="components">{row.reader_name??t(nameOf(row))}</SectionTitle>
       <p>{row.source?.toUpperCase()} {t(label(row.kind))} · {row.release} {t("· Contract v")}{row.contract_version}</p></div>
       <div className="cpActions">{row.reader_id&&<Link className="button" to={"/integrations/"+row.source+"?reader="+row.reader_id}>{t("Reading library")}</Link>}
         <button disabled={busy} onClick={()=>{if(!data||(!row.reader_id&&row.kind!=="local_model")||window.confirm(t("Reload this view and discard any unsaved changes?"))){notify("");reset();}}}><RefreshCw/> {t("Reload")}</button></div></div>

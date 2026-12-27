@@ -4,7 +4,7 @@ import {WorkspaceSlot} from "../shell/WorkspacePanel";
 import {DisplaySettings,Language,ThemeToggle,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
-import {Search,Settings2,ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
+import {Maximize2,Minimize2,Search,Settings2,ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
   KeyRound,LayoutDashboard,Library,Database,Menu,Network,ShieldAlert,PanelLeftClose,PanelLeftOpen,ShieldCheck,Users,X,type LucideIcon} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
 import {Inbox} from "../live/Inbox";
@@ -56,9 +56,11 @@ function UnifiedShell({session,signOut,children}:ShellProps){
   const [context,publish]=useState<CaseRef>();
   const [expanded,toggle]=useState<Record<string,boolean>>({});
   const [slot,setSlot]=useState<HTMLDivElement|null>(null);
+  const [focused,focus]=useState(false);
   const [narrow,collapse]=useState(false);
   const drawer=useRef<HTMLDialogElement>(null);
   const [mobile,open]=useState(false);
+  useEffect(()=>focus(false),[pathname]);
   const active=inCase?"/engagements":pathname.startsWith("/integrations")?"/integrations":pathname;
   const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness],["/followups","Follow-ups",ClipboardList]];
   const resources:Destination[]=[["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library],["/knowledge","Knowledge",Database]];
@@ -144,6 +146,8 @@ function UnifiedShell({session,signOut,children}:ShellProps){
       {compact&&<button className="icon" aria-label={t("Close navigation")} onClick={()=>drawer.current?.close()}><X/></button>}</div>
     <nav data-app-nav aria-label={t("Platform")}>
       {!compact&&<div className="workspaceSlot" ref={setSlot}/>}
+      {!context&&<Link className="railContext" to="/engagements" title={t("Directory")}>
+        <BriefcaseBusiness/><span>{t("Engagements")}<small>{t("Directory")}</small></span><ChevronRight/></Link>}
       {group("Workspace",work)}
       {group("Resources",resources)}
       {manager&&group("Administration",admin)}
@@ -155,7 +159,7 @@ function UnifiedShell({session,signOut,children}:ShellProps){
       {signOut}
     </div>
   </>;
-  return <div className={"appFrame"+(narrow?" appCompact":"")}>
+  return <div className={"appFrame"+(narrow?" appCompact":"")} data-focus={focused}>
     <a className="skip" href="#app-main">{t("Skip to content")}</a>
     <aside className="appSide">{menu(false)}</aside>
     <dialog className="appDrawer" ref={drawer} aria-label={t("Mobile navigation")} onClose={()=>open(false)}>
@@ -171,7 +175,9 @@ function UnifiedShell({session,signOut,children}:ShellProps){
           {inCase&&id&&period&&<><Link to={"/engagements?"+new URLSearchParams({case:id,period})}>{t("Engagement")}</Link><ChevronRight/></>}
           <b>{t(title)}</b>
         </div>
-        <RouteSearch key={location.key} pages={[...work,...resources,...(manager?admin:[]),["/training","Training lab",FlaskConical]]}/>
+        <RouteSearch key={location.key} pages={[...work,...childrenFor("/engagements").filter(item=>item.icon).map(({to,name,icon}):Destination=>[to,name,icon!]),...resources,...(manager?admin:[]),["/training","Training lab",FlaskConical]]}/>
+        <button className="icon focusMode" aria-label={t("Focus mode")} aria-pressed={focused} title={t("Focus mode")} onClick={()=>focus(!focused)}>
+          {focused?<Minimize2/>:<Maximize2/>}</button>
         <Language/><ThemeToggle/><DisplaySettings/>
         <Inbox session={session}/>
         <div className="accountBadge">
@@ -193,14 +199,32 @@ function UnifiedShell({session,signOut,children}:ShellProps){
 function RouteSearch({pages}:{pages:Destination[]}){
   const t=useText();
   const [term,search]=useState("");
+  const [open,setOpen]=useState(false);
+  const input=useRef<HTMLInputElement>(null);
+  const {pathname}=useLocation();
+  useEffect(()=>{
+    function shortcut(event:KeyboardEvent){
+      if(event.defaultPrevented||event.altKey||event.metaKey||event.ctrlKey||event.key!=="/"||
+        pathname==="/findings"||document.querySelector("dialog[open]")||!input.current?.offsetWidth||
+        (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable]")))return;
+      event.preventDefault();
+      input.current.focus();
+    }
+    window.addEventListener("keydown",shortcut);
+    return ()=>window.removeEventListener("keydown",shortcut);
+  },[pathname]);
   const matches=pages.filter(([,name])=>t(name).toLowerCase().includes(term.trim().toLowerCase()));
   return <div className="routeSearch" role="search"
-    onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))search("");}}
-    onKeyDown={e=>{if(e.key==="Escape")search("");}}>
+    onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget)){search("");setOpen(false);}}}
+    onKeyDown={e=>{if(e.key==="Escape"){search("");setOpen(false);input.current?.blur();}
+      if(e.key==="ArrowDown"&&e.target===input.current)e.currentTarget.querySelector("a")?.focus();
+      if(e.key==="Enter"&&e.target===input.current)e.currentTarget.querySelector("a")?.click();}}>
     <Search/>
     <input type="search" aria-label={t("Search pages")} placeholder={t("Search pages")}
-      value={term} onChange={e=>search(e.target.value)}/>
-    {term.trim()&&<div>{matches.length?matches.map(([to,name])=>
-      <Link key={to} to={to}>{t(name)}</Link>):<p role="status">{t("No matching pages")}</p>}</div>}
+      ref={input} value={term} aria-controls={open?"search-pages":undefined}
+      onFocus={()=>setOpen(true)} onChange={e=>{search(e.target.value);setOpen(true);}}/>
+    {!term&&pathname!=="/findings"&&<kbd>/</kbd>}
+    {open&&<div id="search-pages">{matches.length?matches.map(([to,name,Icon])=>
+      <Link key={to} to={to}><Icon/>{t(name)}</Link>):<p role="status">{t("No matching pages")}</p>}</div>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {valueLabel} from "./findingLabels";
 import {useText} from "../../locale";
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -72,7 +73,7 @@ function Desk({id,period,role}:Scope){
   const canDeliver=role==="manager"&&row&&edition;
   const delivering=canDeliver&&params.has("stage");
   return <section className="rvDesk">
-    <div className="rvBar"><FileText/><h1>{t("Reports")}</h1><span>{engagement.client_name} / {engagement.reference} · {row?.reference??engagement.name}</span>
+    <div className="rvBar"><SectionTitle area="reports">{t("Reports")}</SectionTitle><span>{engagement.client_name} / {engagement.reference} · {row?.reference??engagement.name}</span>
       {correcting&&work&&<Link to={reportUrl}>{t("Current Word report")}</Link>}
       {canDeliver&&<Link data-handover className="hvButton" to={delivering?reportUrl:reportUrl+"&stage=receipt"}>{delivering?t("Word report"):t("Delivery & closure")}</Link>}
       {engagement.status!=="closed"&&<Link to={back}>{t("Submissions")}</Link>}</div>
@@ -187,6 +188,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
     saved.recommendations.some(r=>notes[r.item_id]?.trim()!==r.body);
   const blocked=busy||!!job;
   const [pending,guard]=useState(false);
+  const [proof,showProof]=useState(false);
   const [libraries,setLibraries]=useState<{summary:TemplateFile[];action:TemplateFile[]}>({summary:[],action:[]});
   const [studio,openStudio]=useState<"summary"|"action">();
   useLeaveGuard(busy,changed||pending||!!studio);
@@ -279,10 +281,12 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         if(studio==="summary")write(value);else annotate({...notes,[item.item_id]:value});
         openStudio(undefined);
       }}/>}
-    <div className="rvGrid rvWriter">
+    <div className="rvGrid rvWriter" data-proof={proof&&!preview&&!assisting}>
       <article className="rvCard">
         <h2>{saved.correction_id?t("Replacement draft"):t("Report editor")} <small>{busy?t("Checking…"):changed?t("Unsaved"):t("Revision")+" "+saved.version}</small></h2>
         <div className="rvScroll rvEdit">
+          {!preview&&!assisting&&<button data-live-proof aria-pressed={proof} onClick={()=>showProof(!proof)}>
+            <Eye/>{proof?t("Recommendations"):t("Live draft")}</button>}
           {!preview&&!assisting&&<button data-open-studio="summary" disabled={blocked} onClick={()=>openStudio("summary")}><FileText/>{t("Templates and expanded editor")}</button>}
           <label>{t("Executive summary")}
             <textarea ref={summaryBox} data-report-text rows={7} maxLength={50000} disabled={blocked||!!preview||assisting} value={text}
@@ -295,7 +299,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         <div className="rvActions">{preview?
           <button disabled={blocked} onClick={()=>show(undefined)}>{t("Return to editor")}</button>:<>
           <button data-save-report disabled={blocked||!changed||!text.trim()} onClick={()=>perform("save")}><Save/>{t("Save now")}</button>
-          <button data-preview-report className="rvPrimary" disabled={blocked||assisting||changed||!text.trim()} onClick={()=>perform("preview")}><Eye/>{t("Preview report")}</button>
+          <button data-preview-report className="rvPrimary" disabled={blocked||assisting||changed||!text.trim()} onClick={()=>{showProof(false);perform("preview");}}><Eye/>{t("Preview report")}</button>
         </>}</div>
       </article>
       {preview?<article className="rvCard reportPaper">
@@ -336,7 +340,24 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
           <button data-issue-report className="rvPrimary" disabled={blocked||!!preview.issues.length}
             onClick={()=>perform("issue")}><CheckCircle2/>{saved.correction_id?t("Issue replacement"):t("Issue Word report")}</button>
         </>}</div>
-      </article>:assisting?<Assistance report={row} period={period} editor={saved} items={items}
+      </article>:proof&&!assisting?
+        <article className="rvCard liveProof">
+          <h2><FileText/>{t("Live draft")} <small>{t("Not issued")}</small></h2>
+          <div className="rvScroll"><section>
+            <small><bdi>{row.reference}</bdi> · {t("Revision")} {saved.version}</small>
+            <h3>{t("Executive summary")}</h3>
+            <p dir="auto" data-proof-text>{text||"—"}</p>
+            <h3>{t("Scope and Coverage")}</h3>
+            <p>{t("Included ·")} {overview.scope.limits.join(" · ")}</p>
+            <p>{t("Excluded ·")} {overview.scope.exclusions.join(" · ")||t("None")}</p>
+            <h3>{t("Recommendations")} · {recommendations.length} / {items.length}</h3>
+            {items.map((entry,i)=><section key={entry.item_id}>
+              <button onClick={()=>{choose(i);showProof(false);}}><bdi>{findingCode(i)}</bdi> · <bdi>{entry.title}</bdi></button>
+              <p dir="auto">{notes[entry.item_id]||"—"}</p>
+            </section>)}
+          </section></div>
+          <div className="rvActions"><button onClick={()=>showProof(false)}>{t("Return to editor")}</button></div>
+        </article>:assisting?<Assistance report={row} period={period} editor={saved} items={items}
         initial={index} guard={guard} back={()=>{assist(false);guard(false);}} update={next=>{
           commit(next);write(next.working_text??"");
           annotate(Object.fromEntries(next.recommendations.map(r=>[r.item_id,r.body])));
@@ -345,6 +366,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
           <button data-next-missing disabled={missing<0||blocked}
             onClick={()=>choose((index+1+missing)%items.length)}>{t("Next unwritten")}</button></h2>
         <div className="rvScroll rvEdit">
+          {!!items.length&&<progress className="k-progress" aria-label={t("Recommendations")} value={recommendations.length} max={items.length}/>}
           <label>{t("Accepted finding")}
             <select aria-label={t("Accepted finding")} value={index} onChange={e=>choose(Number(e.target.value))}>
               {items.map((r,i)=><option key={r.item_id} value={i}>{notes[r.item_id]?.trim()?"✓ ":""}{findingCode(i)} · {r.title}</option>)}

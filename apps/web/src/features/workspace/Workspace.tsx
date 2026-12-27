@@ -1,7 +1,7 @@
 import {useText,useTheme} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
-import {ArrowLeft,Columns3,FlaskConical,Save,Search} from "lucide-react";
+import {Layers3,Activity,Clock3,CheckCircle2,AlertTriangle,FilePenLine,ArrowLeft,Columns3,FlaskConical,Save,Search} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {decode,encode,group,labels,makePin,preferences,tag,matchesQuery,type Board,type Item,type Layout,type Pin} from "./data";
@@ -10,6 +10,7 @@ import {Columns} from "./Columns";
 import {Grid} from "./Grid";
 import "./workspace.css";
 
+const metricIcons=[Layers3,Activity,Clock3,CheckCircle2,AlertTriangle,FilePenLine];
 const metrics=[["all","Operations"],["active","In progress"],["waiting","Waiting / paused"],
   ["done","Completed"],["gap","Needs review"],["draft","Drafts"]];
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -169,9 +170,13 @@ function Desk({board:b,layout,edit,session,deny}:Props){
             onClick={()=>{if(mode!==key){choose(undefined);change({mode:key,task:"",q:"",status:"",axis:"",sort:"",dir:"",panes:"",pane:""});}}}>{t(label)}</button>)}
         <small>{training?t("Sample operations only. No files are processed."):t("Saved files and drafts. Training runs are excluded.")}</small>
       </div>
-      <div className="wMetrics">{metrics.map(([key,label])=><button key={key} className={key}
+      <div className="wMetrics">{metrics.map(([key,label],index)=>{
+        const Glyph=metricIcons[index];
+        const count=matches.filter(r=>key==="all"||group(r)===key).length;
+        return <button key={key} className={key}
         aria-pressed={key===filter} onClick={()=>change({status:key})}>
-        <strong>{matches.filter(r=>key==="all"||group(r)===key).length}</strong>{t(label)}</button>)}</div>
+        <Glyph/><strong>{count}</strong><span>{t(label)}</span>
+        {matches.length>0&&<progress aria-label={t(label)} value={count} max={matches.length}/>}</button>;})}</div>
       <div className="wCard">
         <div className="wLine wTools">
           {training&&<div className="wTabs">{[["operation","Operations"],["host","Hosts*"],["service","Services*"]].map(([k,label])=>

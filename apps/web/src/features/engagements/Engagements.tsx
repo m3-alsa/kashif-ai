@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
@@ -73,6 +74,8 @@ export function Engagements({session}:{session:Session}) {
   const {client:c,job:j,scope:s}=data;
   const {checks,ready,grant,valid}=readiness(data,now);
   const draft=j?.status==="draft", active=j?.status==="active";
+  const start=Date.parse(j?.starts_at??""),end=Date.parse(j?.ends_at??"");
+  const elapsed=end>start?Math.min(100,Math.max(0,Math.round(100*(now-start)/(end-start)))):null;
   const matches=(value:string)=>value.toLowerCase().includes(search.trim().toLowerCase());
   const jobs=data.jobs.filter(x=>manager?x.client_id===c?.id:matches(x.reference+" "+x.name+" "+x.client_name));
   const suspended=!!j && ((manager&&(!c?.active || (!!s&&!valid))) || (active && Date.parse(j.ends_at??"")<=now));
@@ -83,7 +86,7 @@ export function Engagements({session}:{session:Session}) {
   }
   return <section data-loaded className="cases">
     <div className="heading">
-      <div><h1>{manager?t("Clients & engagements"):t("My engagements")}</h1>
+      <div><SectionTitle area="cases">{manager?t("Clients & engagements"):t("My engagements")}</SectionTitle>
         <p>{manager?t("Manage authorizations, scope and team access."):t("Current assignments within the authorized period.")}</p></div>
       <div className="actions"><button aria-label={t("Reload engagements")} onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
         {manager&&button("createClient",false,"primary")}</div>
@@ -91,13 +94,15 @@ export function Engagements({session}:{session:Session}) {
     <div className="caseGrid">
       <aside className="box caseList" ref={directory}>
         <h2>{manager?<><Building2/>{t("Clients")}</>:<><ClipboardList/>{t("Engagements")}</>}</h2>
-        <input type="search" aria-label={t("Search directory")} placeholder={manager?t("Client name or reference"):t("Name or reference")} maxLength={120} value={search} onChange={e=>filter(e.target.value)}/>
+        <div className="directorySearch"><input type="search" aria-label={t("Search directory")} placeholder={manager?t("Client name or reference"):t("Name or reference")} maxLength={120} value={search} onChange={e=>filter(e.target.value)}/></div>
         {manager&&data.clients.filter(x=>matches(x.name+" "+x.reference)).map(x=>
           <Link key={x.id} data-record={x.id} to={"?client="+x.id+keep} aria-current={c?.id===x.id?"page":undefined}>
+            <span aria-hidden="true" className="directoryMark">{Array.from(x.name.trim())[0]?.toUpperCase()}</span>
             <strong><bdi>{x.name}</bdi></strong><small>{x.reference}{!x.active&&" · "+t("Inactive")}</small></Link>)}
         {manager&&search&&!data.clients.some(x=>matches(x.name+" "+x.reference))&&<p>{t("No matching clients.")}</p>}
         {manager&&c&&<h2><ClipboardList/>{t("Engagements")}</h2>}
         {jobs.map(x=><Link key={x.id} data-record={x.id} aria-current={x.id===id?"page":undefined} to={"?case="+x.id+(manager?"":"&period="+x.period_id)+keep}>
+          <span aria-hidden="true" className="directoryMark"><ClipboardList/></span>
           <strong><bdi>{x.name}</bdi></strong><small>{!manager&&x.client_name+" · "}{x.reference} · {t(x.status)}</small></Link>)}
         {!jobs.length&&<p>{!manager&&search?t("No matching engagements."):t("No engagements to show.")}</p>}
         {manager&&c&&button("createEngagement",!c.active)}
@@ -120,7 +125,9 @@ export function Engagements({session}:{session:Session}) {
           <div className="caseRow"><div><small>{j.client_name} / {j.reference}</small>
             <h2><bdi>{j.name}</bdi> <span className={"caseTag "+j.status}>{t(j.status)}</span></h2></div>
             {manager&&draft&&button("editEngagement",suspended)}</div>
-          <p className="caseDates">{date(j.starts_at)} – {date(j.ends_at)}</p>
+          <div className="caseWindow"><p className="caseDates">{date(j.starts_at)} – {date(j.ends_at)}</p>
+            {active&&elapsed!==null&&<label>{t("Time elapsed")} · {elapsed}%<progress max={100} value={elapsed}/></label>}
+          </div>
           {active&&session.user.role==="analyst"&&!suspended&&<div>
             <Link className="button primary" data-case-new to={"/composer?case="+j.id+"&period="+j.period_id+"&task=new"}><Plus/> {t("New task")}</Link>
           </div>}

@@ -43,10 +43,21 @@ async function run(){
       await page.waitForSelector("[data-home-case]",{timeout:4500});
       assert.equal(!!await page.$("[data-home-create]"),role==="analyst");
       await page.waitForSelector(".taskActivity .recharts-area-curve");
+      assert.equal(await page.$$eval(".taskActivity .recharts-area-curve",curves=>curves.length),3);
       assert.ok(await page.$(".caseTime progress"));
+      // Keyboard navigation and the pinned tools must respect the same role boundary as the rail.
+      await page.click(".focusMode");
+      assert.equal(await page.$eval(".appSide",el=>el.offsetWidth),0);
+      await page.click(".focusMode");
+      assert.ok(await page.$eval(".appSide",el=>el.offsetWidth)>0);
+      await page.keyboard.press("/");
+      assert.equal(await page.evaluate(()=>document.activeElement.matches(".routeSearch input")),true);
+      assert.equal(!!await page.$('.homePanel .homeAdmin a[href="/accounts"]'),role==="manager");
+      assert.ok((await page.$eval('.homeCase a[href^="/findings?"]',a=>a.getAttribute("href"))).includes("period="+id));
       await page.type(".routeSearch input","Employees");
       assert.equal(!!await page.$('.routeSearch a[href="/accounts"]'),role==="manager");
       await page.keyboard.press("Escape");
+      await page.evaluate(()=>document.activeElement.blur());
       await page.setViewport({width:1366,height:768});
       const distribution=await page.$$eval(".homeDistribution span",nodes=>nodes.map(node=>node.getBoundingClientRect().width));
       assert.equal(distribution.length,4);
@@ -62,7 +73,17 @@ async function run(){
       assert.equal(!!await page.$("[data-home-review]"),role==="reviewer");
       await page.select(".appBar [data-language]","ar");
       await page.waitForSelector("html[lang=ar] [data-case-totals]");
-      if(process.env.CAPTURE_ROLES==="1")await page.screenshot({path:".local/"+role+"-ar.png"});
+      for(const [width,height] of [[1440,1080],[390,844],[1366,768]]){
+        await page.setViewport({width,height});
+        // ResponsiveContainer measures the new element after the viewport changes.
+        await page.waitForFunction(()=>{
+          const chart=document.querySelector(".taskActivity .recharts-wrapper");
+          return chart&&chart.offsetWidth>0&&Math.abs(chart.offsetWidth-chart.closest(".recharts-responsive-container").clientWidth)<=1;
+        },{timeout:4000});
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),role+" RTL overflow "+width);
+        if(process.env.CAPTURE_ROLES==="1"&&width!==1366)
+          await page.screenshot({path:".local/"+role+(width===390?"-phone":"")+"-ar.png"});
+      }
       assert.match(await page.$eval(".homeHeading h1",el=>el.textContent),/[ء-ي]/);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.select(".appBar [data-language]","en");
@@ -94,6 +115,7 @@ async function run(){
         await page.waitForSelector("[data-case-state=active]",{timeout:5000});
         await page.select(".appBar [data-language]","ar");
         assert.match(await page.$eval(".cases .heading",e=>e.innerText),/[ء-ي]/);
+        if(process.env.CAPTURE_ROLES==="1")await page.screenshot({path:".local/"+role+"-engagement-ar.png"});
         assert.match(await page.$eval(".caseTag",e=>e.textContent),/[ء-ي]/);
         assert.match(await page.$eval(".caseDates",e=>e.textContent),/٢٠٣٢/);
         assert.equal(!!await page.$("[data-case-new]"),role==="analyst");

@@ -52,18 +52,18 @@ function useSave({period,saved}:WriteProps) {
 export function Sample({source,value}:{source:Source;value:ProfileInput|Profile}) {
   const t=useText();
   const option=(name:string)=>value.defaults.find(pair=>pair.key===name)?.value;
-  if(source==="csv")return <section className="samplePreview">
+  if(source==="csv")return <section className="samplePreview k-terminal">
     <h3><FileSearch/> {t("Synthetic preview")}</h3>
-    <code dir="ltr">{["address","status"].join(option("delimiter")===";"?";":",")}</code>
+    <code className="k-terminal__highlight" dir="ltr">{["address","status"].join(option("delimiter")===";"?";":",")}</code>
     <p>{t("One IP per row. Status must be up, down or unknown. Only these two columns are accepted.")}</p>
   </section>;
   const xml=source==="nmap";
   const sample=xml?'<host><status state="up"/></host>':'{"template-id":"sample-02"}';
   const skip=xml?option("missing_fields")==="flag":option("invalid_lines")==="partial_review";
-  return <section className="samplePreview">
+  return <section className="samplePreview k-terminal">
     <h3><FileSearch/> {t("Synthetic preview")}</h3>
     <p>{t("Example only · No file was processed")}</p>
-    <code dir="ltr">{sample}</code>
+    <code className="k-terminal__highlight" dir="ltr">{sample}</code>
     <dl><dt>{t("Present")}</dt><dd>{xml?"host.status":"template-id"}</dd>
       <dt>{t("Missing")}</dt><dd>{xml?"host.address":"matched-at"}</dd>
       <dt>{t("Location")}</dt><dd>{xml?t("Host 2"):t("Line 2")}</dd>

@@ -21,8 +21,8 @@ function Origin({source,scope,back}:{source:Source; scope:Reference; back:()=>vo
     {failed?<p role="alert">{t("Source unavailable.")}</p>:!value?<p>{t("Verifying observation…")}</p>:
       value.id!==source.observation_id || !field || path!==source.locator ?
         <p role="alert">{t("Could not verify the original field.")}</p>:
-        <><div className="frValue"><small>{t("Reported value")}</small><strong><bdi>{field.value}</bdi></strong>
-          <code>{path}</code></div>
+        <><div className="frValue k-terminal"><small>{t("Reported value")}</small><strong className="k-terminal__highlight"><bdi>{field.value}</bdi></strong>
+          <code dir="ltr">{path}</code></div>
         <Link className="sourceReading" data-source-reading="" to={reading}><BookOpen/>{t("Open evidence reading")}</Link>
         <dl>{[["Observed",stamp(value.observed_at)],["Receipt",source.receipt_id],
           ["Reading",source.reading_id],["Observation",source.observation_id],["Job",source.job_id],
@@ -76,12 +76,12 @@ export function Details({saved,analyst,reload,active,id,batches,scope,change}:Pr
     {Array.from(records,record=>{
       const fields=occurrence.sources.filter(s=>s.observation_id===record);
       const first=fields[0];
-      return <section className="frRecord" key={record}>
+      return <section className="frRecord k-terminal" key={record}>
         <small>{t("Receipt")} {short(first.receipt_id)} {t("· Reading")} {short(first.reading_id)}
           {first.attempt_number?" "+t("· Attempt")+" "+first.attempt_number:""}</small>
         {fields.map(s=><Link data-source={record+":"+s.field} key={s.field} preventScrollReset
           to={destination(query,{finding:id,occurrence:occurrence.id,observation:record,field:s.field})}>
-          <BookOpen/><b>{s.field}</b><code>{s.locator}</code></Link>)}
+          <BookOpen/><b dir="ltr">{s.field}</b><code dir="ltr">{s.locator}</code></Link>)}
       </section>;
     })}
     </Review>

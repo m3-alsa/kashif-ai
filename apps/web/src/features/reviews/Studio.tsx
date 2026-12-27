@@ -95,6 +95,7 @@ export function Studio({library,update,summary,count,occurrences,finding,initial
   return <dialog className="rvStudio" data-studio ref={dialog} aria-labelledby="studio-title"
     onCancel={e=>{e.preventDefault();cancel();}}>
     <div className="studioTitle"><h2 id="studio-title">{action?t("Manual recommendation"):t("Executive summary")}</h2>
+      <span className="studioCount"><bdi>{draft.length.toLocaleString(document.documentElement.lang)}</bdi> {t("characters")}</span>
       <button onClick={cancel} aria-label={t("Close")}><X/></button></div>
     <div className="studioBody">
       <section>

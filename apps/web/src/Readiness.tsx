@@ -1,3 +1,4 @@
+import {Activity,Database,DatabaseZap} from "lucide-react";
 import {useText} from "./locale";
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router";
@@ -53,7 +54,10 @@ export function Readiness() {
   return (
     <main>
       <section className="box readiness">
-        <small className="eyebrow">{t("Local API · PostgreSQL")}</small>
+        <div className="diagnosticMark" data-status={status}>
+          {status==="ready"?<Database/>:status==="checking"?<Activity/>:<DatabaseZap/>}
+          <small className="eyebrow">{t("Local API · PostgreSQL")}</small>
+        </div>
         <h1 tabIndex={-1}>{t("System readiness")}</h1>
         <p role="status" className={status}>{t(messages[status])}</p>
         <p>{t("This checks the API and database only. A manager can check component health in Components. Verify processing with a test file before a review.")}</p>

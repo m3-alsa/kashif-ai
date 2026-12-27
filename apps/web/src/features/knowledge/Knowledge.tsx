@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useBlocker,useSearchParams} from "react-router";
@@ -191,7 +192,7 @@ export function Knowledge({session}: {session:Session}){
   const control={period:session.period_id,busy,save};
   const detail=selection&&selection!=="new"?selection:undefined;
   return <section className="kbDesk">
-    <header><Database/><h1>{t("Knowledge")}</h1>
+    <header><SectionTitle area="knowledge">{t("Knowledge")}</SectionTitle>
       {tabs.map(name=><button key={name} aria-pressed={name===tab} disabled={busy}
         onClick={()=>name!==tab&&setParams({tab:name})}>{t(name)}</button>)}
       {tab==="Imports"&&<button className="kbPrimary" data-new-import onClick={()=>pick("new")}><FileUp/>{t("Import CSV")}</button>}

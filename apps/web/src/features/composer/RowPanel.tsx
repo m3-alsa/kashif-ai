@@ -28,6 +28,7 @@ export function RowPanel({data,row,value,change,locked,mode,switchSource,blocker
   }
   return <section className="box cPanel">
     <div className="cBar"><h2><SlidersHorizontal/>{t("Operation")} {rows.indexOf(row)+1}</h2>
+      <small className="stepPosition" dir="ltr">{rows.indexOf(row)+1} / {rows.length}</small>
       {profile&&<small>{profile.format.toUpperCase()} · {profile.reader_release}</small>}</div>
     <div className="cPair">
       <label>{t("Source")}<select name="source" disabled={locked} value={source??""}

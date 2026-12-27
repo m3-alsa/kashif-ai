@@ -49,7 +49,7 @@ export function Notes({ id }: { id: string }) {
       <button className="primary" disabled={!dirty} onClick={save}><Save/> {t("Save note")}</button>
     </div>
     <p className="muted">{t("Sample notes are cleared on refresh or when this tab closes.")}</p>
-    <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={e => { e.preventDefault(); stay(); }}>
+    <dialog className="k-modal" ref={dialog} aria-labelledby="confirm-title" onCancel={e => { e.preventDefault(); stay(); }}>
       <h2 id="confirm-title">{t("Leave with unsaved changes?")}</h2>
       <p>{t("Save the sample note for this tab, discard your edits, or stay here to keep writing.")}</p>
       <div className="actions">

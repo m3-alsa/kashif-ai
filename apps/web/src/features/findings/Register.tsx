@@ -1,3 +1,4 @@
+import {RecordTitle} from "../SectionTitle";
 import {WorkspacePanel} from "../shell/WorkspacePanel";
 import {useText} from "../../locale";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -5,7 +6,7 @@ import {Link,useSearchParams} from "react-router";
 import {ArrowDown,ArrowUp,ArrowUpDown,Bookmark,CircleAlert,CircleCheck,CircleX,Columns3,Download,
   Filter,Info,Orbit,Radar,Search,TriangleAlert,X} from "lucide-react";
 import type {Engagement,Finding,Summary} from "../../../../../docs/api/contracts";
-import {Metric,RecordHeading} from "../shell/RecordControls";
+import {Metric} from "../shell/RecordControls";
 import {destination,filters,levels,reset,short,type Change} from "./data";
 import {Pager,pageSize,usePosition,type Positions,type Position} from "./navigation";
 import "./register.css";
@@ -159,16 +160,17 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
         <CircleAlert/><span>{t("Pending")}</span><small>{ready?quick.pending:"—"}</small>
       </Link>
     </WorkspacePanel>}
-    <RecordHeading title={t(training?"Training findings":"Findings")} count={ready?filtered.length:undefined}>
+    <RecordTitle area="findings" title={t(training?"Training findings":"Findings")} count={ready?filtered.length:undefined}>
       {tools}
       <button disabled={!filtered.length} className="rgDownload" onClick={()=>download(filtered,shown,training)}><Download/>{t("Export CSV")}</button>
-    </RecordHeading>
+    </RecordTitle>
     <div className="rgStats" style={{gridTemplateColumns:"repeat("+stats.length+",1fr)"}}>
       {stats.map(({key,items,series,last})=><Metric key={key} tone={key} level={key} icon={icons[key]} label={t(key)}
         value={ready?items.length:"—"} selected={key===level}
         title={last?t("Last sightings per UTC day · 12 days ending")+" "+new Date(last*86400000).toISOString().slice(0,10):t("No observed dates")}
         onClick={()=>apply({severity:level===key?"":key})}>
-        <Trend days={series} level={key}/></Metric>)}
+        {ready&&<><Trend days={series} level={key}/>
+          {!!scoped.length&&<span className="severityShare" aria-hidden="true"><i style={{width:items.length*100/scoped.length+"%"}}/></span>}</>}</Metric>)}
     </div>
     <div className="frSplit" data-expanded={expanded} ref={split} onClickCapture={remember}>
       <section className="frList">
@@ -219,7 +221,7 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
               t("No findings have been applied. Ask the assigned analyst to review the Nuclei readings.")}</p>}
             <Link data-review-evidence to={evidence}>{t("Review evidence")}</Link>
           </div>:<p>{counts?.rows===null?t("No applied reading in this scope. Totals are unknown."):t("Try another filter or check the available evidence.")}</p>}</div>:
-          <div className="frScroll"><table aria-label={t("Findings")}><thead><tr>{compact.map(c=>{
+          <div className="frScroll"><table className="k-table" aria-label={t("Findings")}><thead><tr>{compact.map(c=>{
             const Arrow=sort===c?descending?ArrowDown:ArrowUp:ArrowUpDown;
             return <th key={c} data-col={c} aria-sort={sort===c?descending?"descending":"ascending":"none"}>
               <button onClick={()=>apply({sort:c,dir:sort===c?!descending?"desc":"asc":c==="last_seen"?"desc":"asc"})}>

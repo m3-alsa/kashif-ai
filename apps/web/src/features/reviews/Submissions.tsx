@@ -1,8 +1,9 @@
+import {SectionTitle} from "../SectionTitle";
 import {findingLabel} from "./findingLabels";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
-import {FileCheck2,FileText,Save,Send,Eye} from "lucide-react";
+import {FileCheck2,Save,Send,Eye} from "lucide-react";
 import type {Decision,Engagement,Draft,Finding,FrozenItem,Preview,SnapshotView,Submission,SubmissionOverview} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
@@ -58,7 +59,7 @@ function Desk({scope}:{scope:Scope}){
       <button onClick={()=>switchTo()}>{t("Submissions")}</button>}
   </section>;
   return <section className="rvDesk">
-    <div className="rvBar"><FileText/><h1>{t("Submissions")}</h1><span>{job.client_name} / {job.reference} · {job.name}</span>
+    <div className="rvBar"><SectionTitle area="submissions">{t("Submissions")}</SectionTitle><span>{job.client_name} / {job.reference} · {job.name}</span>
       {!!releases.length&&<select aria-label={t("Version")} value={selected?.id??""} onChange={e=>switchTo(e.target.value)}>
         {canEdit&&<option value="">{t("Working draft")}</option>}
         {releases.map(r=><option key={r.id} value={r.id}>{t("Version")} {r.number} · {t(r.state)}</option>)}
@@ -211,6 +212,7 @@ function Work({correction,draft,rows,path,period,sent}:Props){
             onClick={()=>perform("submissions")}><Send/>{t("Submit version")}</button></div>
       </article>:<article className="rvCard">
         <h2>{t("Findings")} <small>{items.length} / {rows.length} {t("selected")}</small></h2>
+        {rows.length>0&&<progress className="selectedItems" aria-label={t("selected")} value={items.length} max={rows.length}/>}
         <input aria-label={t("Filter findings")} type="search" placeholder={t("Filter findings…")} value={term} onChange={e=>search(e.target.value)}/>
         <div className="rvScroll">{filtered.map(r=>
           <label className="rvRow" key={r.id}><input type="checkbox" data-include checked={items.includes(r.id)}

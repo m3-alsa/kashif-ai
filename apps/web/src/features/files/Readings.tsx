@@ -66,9 +66,11 @@ function Observations({base,period}:{base:string;period:string}){
     {error&&<p data-obs-error role="alert">{t(error)} <button onClick={()=>request([...target])}>{t("Retry")}</button></p>}
     {page?.data.items.map(item=><details key={item.id} data-observation="" className="readItem">
       <summary>#{item.ordinal} · {t(label(item.kind))} <code>{item.locator}</code></summary>
+      <div className="k-terminal readingFields">
       {item.normalized.map(v=><div key={v.key} className="readField">
         <strong>{v.key}</strong><bdi>{v.value}</bdi><code>{item.field_sources.find(s=>s.key===v.key)?.value}</code>
       </div>)}
+      </div>
     </details>)}
   </div>;
 }

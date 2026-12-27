@@ -46,9 +46,9 @@ export function Detail(){
           <dt>{t("Source")}</dt><dd>{item.source}</dd>
           <dt>{t("Observed")}</dt><dd>{item.seen.replace("Dec ",t("Dec")+" ")}{t(", 2026 UTC")}</dd>
         </dl>
-        {evidence ? <div data-evidence className="excerpt">
+        {evidence ? <div data-evidence className="excerpt k-terminal">
           <small>{t("Saved excerpt · Line")} {item.line}</small>
-          <strong><bdi>{t(item.title)}</bdi></strong>
+          <strong className="k-terminal__highlight"><bdi>{t(item.title)}</bdi></strong>
           <bdi dir="auto">{item.note}</bdi>
         </div> : <Link className="attachment" id="open-record" to={base + "/evidence/" + item.evidence}
           state={{from}}><FileText/><span><strong>{item.evidence} {t("· View evidence")}</strong>

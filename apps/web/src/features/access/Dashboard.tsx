@@ -1,7 +1,7 @@
 import {AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid} from "recharts";
 import {Fragment,useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
-import {Activity,ArrowRight,ArrowUpRight,BriefcaseBusiness,CheckCircle2,CircleDashed,ClipboardList,
+import {Sparkles,ShieldAlert,Activity,ArrowRight,ArrowUpRight,BriefcaseBusiness,CheckCircle2,CircleDashed,ClipboardList,
   FilePenLine,Layers3,Plus,RefreshCw,ShieldCheck} from "lucide-react";
 import type {Dashboard as Summary,EngagementPage,Session,Summary as Totals} from "../../../../../docs/api/contracts";
 import {api} from "./api";
@@ -74,8 +74,10 @@ export function Dashboard({session}:{session:Session}){
   const [title,caption]=roles[role];
   return <section className="home" data-dashboard={role}>
     <div className="homeHeading">
-      <div><h1>{t(title)}</h1><p>{t(caption)}</p></div>
-      <div className="homeUpdate">{at&&<small>{t("Updated")} {at.toLocaleTimeString(document.documentElement.lang==="ar"?"ar-EG":"en-GB")}</small>}
+      <div><div className="roleLine"><b><Sparkles/>{t(role)}</b>
+        {at&&<small>{t("Updated")} <bdi>{at.toLocaleTimeString(document.documentElement.lang==="ar"?"ar-EG":"en-GB")}</bdi></small>}</div>
+        <h1>{t(title)}</h1><p>{t(caption)}</p></div>
+      <div className="homeUpdate">
         <button aria-label={t("Refresh dashboard")} onClick={()=>retry(v=>v+1)}><RefreshCw/>{t("Refresh")}</button></div>
     </div>
     {failed?<div className="box"><p role="alert">{t("Could not refresh your work. Check the connection and current assignment.")}</p>
@@ -85,7 +87,8 @@ export function Dashboard({session}:{session:Session}){
       <div className="homeMetrics" aria-label={t("Filter saved-file tasks")}>
         {groups.map(([key,label,Icon])=><button key={key} data-filter={key} aria-pressed={status===key}
           onClick={()=>update({status:key==="total"?"":key,cursor:""})}>
-          <Icon/><strong>{work.counts[key]}</strong><span>{t(label)}</span>
+          <Icon/>{work.counts.total>0&&<small dir="ltr">{Math.round(work.counts[key]*100/work.counts.total)}%</small>}
+          <strong>{work.counts[key]}</strong><span>{t(label)}</span>
         </button>)}
       </div>
       {/* The labelled filters already expose every count to screen readers. */}
@@ -95,11 +98,13 @@ export function Dashboard({session}:{session:Session}){
       </div>
       </div>
       <div className="homeSplit">
-        <div className="homePanel">
+        <div className="homePanel caseDeck">
           <div className="homeHead"><h2><BriefcaseBusiness/>{manager?t("Engagements"):t("My engagements")} <small>{cases.total}</small></h2>
             <Link to="/engagements">{manager?t("Manage clients"):t("Directory")} <ArrowUpRight/></Link></div>
           {cases.items.length===0&&<div className="homeEmpty"><BriefcaseBusiness/><strong>{t("No engagements available")}</strong>
-            <p>{manager?t("Open the directory to add a client and assign a team."):t("Your manager can assign you to an active engagement.")}</p></div>}
+            <p>{manager?t("Open the directory to add a client and assign a team."):t("Your manager can assign you to an active engagement.")}</p>
+            {manager?<Link className="button primary" to="/engagements">{t("Manage clients")} <ArrowRight/></Link>:
+              <Link className="button" to="/training">{t("Training lab")} <ArrowRight/></Link>}</div>}
           {cases.items.map(c=>{
             const params=new URLSearchParams({case:c.id,period:c.period_id});
             const key=c.id+":"+c.period_id;
@@ -113,6 +118,7 @@ export function Dashboard({session}:{session:Session}){
                   {t("Time elapsed")} · {elapsed}%<progress aria-label={t("Time elapsed")} max={100} value={elapsed}/>
                 </small>}
               </Link>
+              {c.status==="active"&&<Link className="button" to={"/findings?"+params}><ShieldAlert/>{t("Findings")}</Link>}
               {c.status==="active"&&<button data-home-summary="" aria-expanded={expanded===key}
                 onClick={()=>show(expanded===key?"":key)}>{t("Risk summary")}</button>}
               {role==="analyst"&&c.status==="active"?
@@ -125,6 +131,14 @@ export function Dashboard({session}:{session:Session}){
           {(caseCursor||cases.next_cursor)&&<div className="homePager">
             {caseCursor&&<button onClick={()=>update({engagements:""})}>{t("First")}</button>}
             {cases.next_cursor&&<button onClick={()=>update({engagements:cases.next_cursor!})}>{t("Next engagements")}</button>}</div>}
+          <div className="homeAdmin"><h2><ShieldCheck/>{manager?t("Administration"):t("Resources")}</h2>
+            {manager?<><Link to="/components">{t("Component health")} <ArrowUpRight/></Link>
+              <Link to="/audit">{t("Audit log")} <ArrowUpRight/></Link>
+              <Link to="/accounts">{t("Team accounts")} <ArrowUpRight/></Link></>:
+              <><Link to="/integrations">{t("File readers")} <ArrowUpRight/></Link>
+              <Link to="/dictionary">{t("Dictionary")} <ArrowUpRight/></Link>
+              <Link to="/followups">{t("Follow-ups")} <ArrowUpRight/></Link></>}
+          </div>
         </div>
         <TaskActivity tasks={work.items}/>
         <div className="homePanel">
@@ -136,18 +150,14 @@ export function Dashboard({session}:{session:Session}){
           </div>}
           {work.items.map(task=><Link key={task.id} className="homeTask" data-home-task to={(task.state==="draft"?"/composer":"/monitor")+"?"+
             new URLSearchParams({case:task.engagement_id,period:task.period_id,task:task.id})}>
-            <div><b><bdi>#{task.number}</bdi> · <bdi>{task.name}</bdi></b><small><bdi>{task.client_name}</bdi> / <bdi>{task.engagement_name}</bdi></small></div>
+            <code dir="ltr">#{task.number}</code><div><b><bdi>{task.name}</bdi></b><small><bdi>{task.client_name}</bdi> / <bdi>{task.engagement_name}</bdi></small></div>
             <span data-state={task.state}>{t(task.state)}</span><ArrowRight/></Link>)}
           {(cursor||work.next_cursor)&&<div className="homePager">
             {cursor&&<button onClick={()=>update({cursor:""})}>{t("First")}</button>}
             {work.next_cursor&&<button onClick={()=>update({cursor:work.next_cursor!})}>{t("Next tasks")}</button>}</div>}
         </div>
       </div>
-      {manager&&<div className="homeAdmin"><ShieldCheck/>{t("Administration")}
-        <Link to="/components">{t("Component health")} <ArrowUpRight/></Link>
-        <Link to="/audit">{t("Audit log")} <ArrowUpRight/></Link>
-        <Link to="/accounts">{t("Team accounts")} <ArrowUpRight/></Link>
-      </div>}
+
     </>}
   </section>;
 }
@@ -186,17 +196,24 @@ function CaseSummary({id,period,role,at}:{id:string;period:string;role:Session["
 // The API only returns this page. Group actual creation dates, never interpolate missing days.
 function TaskActivity({tasks}:{tasks:Summary["items"]}){
   const t=useText();
-  const counts=new Map<string,number>();
+  const counts=new Map<string,{day:string;count:number;draft:number;completed:number}>();
   for(const task of tasks){
     const date=new Date(task.created_at);
     if(!Number.isFinite(date.getTime()))continue;
     const day=date.toISOString().slice(0,10);
-    counts.set(day,(counts.get(day)??0)+1);
+    const point=counts.get(day)??{day,count:0,draft:0,completed:0};
+    point.count++;
+    if(task.state==="draft"||task.state==="completed")point[task.state]++;
+    counts.set(day,point);
   }
-  const rows=Array.from(counts.keys()).sort().map(day=>({day,count:counts.get(day)!}));
+  const rows=Array.from(counts.values()).sort((a,b)=>a.day.localeCompare(b.day));
   return <section className="homePanel taskActivity">
-    <h2><Activity/>{t("Task creation · current page")} <small>UTC</small></h2>
-    {rows.length<2?<p>{t("Not enough dates for a trend")}</p>:<>
+    <div className="trendHeading"><h2><Activity/>{t("Task creation · current page")} <small>UTC</small></h2>
+      {rows.length>=2&&<div className="trendLegend">
+        <span>{t("Tasks")}</span><span>{t("Drafts")}</span><span>{t("Completed")}</span>
+      </div>}</div>
+    {rows.length<2?<div className="trendEmpty"><Activity/><p>{t("Not enough dates for a trend")}</p>
+      {rows.map(row=><code key={row.day}>{row.day} · {row.count}</code>)}</div>:<>
       <ResponsiveContainer width="100%" height={164}>
         <AreaChart data={rows} margin={{top:12,right:20,left:0,bottom:0}}>
           <defs><linearGradient id="activityFill" x1="0" y1="0" x2="0" y2="1">
@@ -207,9 +224,11 @@ function TaskActivity({tasks}:{tasks:Summary["items"]}){
           <YAxis allowDecimals={false} width={32} stroke="var(--muted)" fontSize={11} axisLine={false} tickLine={false}/>
           <Tooltip contentStyle={{background:"var(--card)",borderColor:"var(--rule)",borderRadius:10}}/>
           <Area type="monotone" dataKey="count" name={t("Tasks")} stroke="var(--accent)" strokeWidth={2} fill="url(#activityFill)" isAnimationActive={false}/>
+          <Area type="monotone" dataKey="draft" name={t("Drafts")} stroke="var(--seriesDraft)" strokeWidth={2} fill="none" isAnimationActive={false}/>
+          <Area type="monotone" dataKey="completed" name={t("Completed")} stroke="var(--seriesDone)" strokeWidth={2} fill="none" isAnimationActive={false}/>
         </AreaChart>
       </ResponsiveContainer>
-      <details><summary>{t("Tasks")}</summary>{rows.map(row=><p key={row.day}>{row.day} · {row.count}</p>)}</details>
+      <details><summary>{t("Tasks")}</summary>{rows.map(row=><p key={row.day}><bdi>{row.day}</bdi> · {row.count} · {t("Drafts")} {row.draft} · {t("Completed")} {row.completed}</p>)}</details>
     </>}
   </section>;
 }

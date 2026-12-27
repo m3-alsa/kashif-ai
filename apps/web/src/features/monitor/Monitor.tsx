@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {translate,useText} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
@@ -99,7 +100,7 @@ function Board({id,period,caseId,analyst}:Route){
     <div className="mLine"><Link to={"/composer?case="+caseId+"&period="+period}><ArrowLeft/> {t("Staged tasks")}</Link>
       <Link className="button" data-workspace to={"/workspace?case="+caseId+"&period="+period+"&task="+id}>{t("Operations workspace")}</Link>
       <span className="mSample">{run.scenario==="evidence"?t("Saved evidence"):<><FlaskConical/> {t("Training run ·")} {t(title(run.scenario))}</>}</span></div>
-    <div className="mLine mTitle"><div><h1><small dir="ltr">#{run.number}</small> <bdi>{run.name}</bdi></h1>
+    <div className="mLine mTitle"><div><SectionTitle area="operations"><small dir="ltr">#{run.number}</small> <bdi>{run.name}</bdi></SectionTitle>
       <div className="mMeta"><strong data-state={run.state}>{t(title(run.state))}</strong>
         <span>{t(policies[run.policy])}</span><span>{finished?t("Final state"):t("Auto refresh")} {t("· Event")} {run.last_seq}</span></div></div>
       <div className="mActions"><button aria-label={t("Refresh task")} onClick={()=>reload(g=>g+1)}><RefreshCw/></button>{actions()}</div>
@@ -111,7 +112,8 @@ function Board({id,period,caseId,analyst}:Route){
     {run.rows.some(r=>group(r)==="gaps")&&<div className="mGap"><TriangleAlert/> {t("Coverage is incomplete. Review partial, cancelled and skipped rows.")}</div>}
     <div className="mMetrics">{groups.map(([key,label])=><button key={key} className={key}
       aria-pressed={tab==="Operations"&&filter===key} onClick={()=>{change({status:key,q:""});open("Operations");}}>
-      <b>{run.rows.filter(r=>key==="all"||group(r)===key).length}</b>{t(label)}</button>)}</div>
+      <b>{run.rows.filter(r=>key==="all"||group(r)===key).length}</b>{t(label)}
+      {!!run.rows.length&&<progress aria-label={t(label)} value={run.rows.filter(r=>key==="all"||group(r)===key).length} max={run.rows.length}/>}</button>)}</div>
     <div className="mTabs">{[["Operations",Layers3],["Decisions",History],["Events",Activity]].map(([text,Icon])=>
       <button key={String(text)} aria-pressed={tab===text} onClick={()=>open(String(text))}>
         <Icon/> {t(String(text))}</button>)}</div>

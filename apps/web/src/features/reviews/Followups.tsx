@@ -1,7 +1,8 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router";
-import {ClipboardList,Search} from "lucide-react";
+import {Search} from "lucide-react";
 import type {Account,Cycle,Session} from "../../../../../docs/api/contracts";
 import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
@@ -18,6 +19,7 @@ export function Followups({session}:{session:Session}){
   const tab=tabs.find(t=>t===params.get("tab"))??tabs[0];
   useEffect(()=>{mark(false);say("");},[id,pin,tab]);
   const manager=session.user.role==="manager",period=session.period_id;
+  const [state,filter]=useState("");
   const [q,search]=useState(""),[tick,reload]=useState(0);
   const [busy,wait]=useState(false),[dirty,mark]=useState(false),[notice,say]=useState("");
   const key=useRef({signature:"",id:""});
@@ -37,7 +39,7 @@ export function Followups({session}:{session:Session}){
   if(failed)return <p role="alert">{t("Follow-up access unavailable.")} <button onClick={()=>reload(t=>t+1)}>{t("Retry")}</button></p>;
   if(!value)return <p role="status">{t("Verifying follow-up access…")}</p>;
   const {list,current,people}=value;
-  const filtered=list.filter(c=>[c.title,c.state,t(c.state.replaceAll("_"," ")),t(c.risk_status??"none"),c.risk_status,c.finding_id].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
+  const filtered=list.filter(c=>(!state||c.state===state)&&[c.title,c.state,t(c.state.replaceAll("_"," ")),t(c.risk_status??"none"),c.risk_status,c.finding_id].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
   const send:Send=async(route,version,body,message)=>{
     if(!current||busy)return;
     wait(true);
@@ -54,19 +56,23 @@ export function Followups({session}:{session:Session}){
   };
   const props={send,busy,role:session.user.role};
   return <section className="rvDesk fu">
-    <div className="rvBar"><ClipboardList/><h1>{t("Follow-ups")}</h1><span>{filtered.length} {t("of")} {list.length} {t("cycles")}</span>
+    <div className="rvBar"><SectionTitle area="followups">{t("Follow-ups")}</SectionTitle><span>{filtered.length} {t("of")} {list.length} {t("cycles")}</span>
       <Search style={{marginInlineStart:"auto"}}/><input aria-label={t("Search follow-ups")} type="search" value={q} onChange={e=>search(e.target.value)} placeholder={t("Title, status or ID")}/>
       <button disabled={busy||dirty} onClick={()=>reload(t=>t+1)}>{t("Refresh")}</button></div>
     <div className="rvGrid">
       <article className="rvCard">
         <h2>{manager?t("Client follow-ups"):t("My assignments")}</h2>
+        <select className="cycleFilter" aria-label={t("Filter by state")} value={state} onChange={e=>filter(e.target.value)}>
+          <option value="">{t("All states")} · {list.length}</option>
+          {Array.from(new Set(list.map(c=>c.state))).map(key=><option key={key} value={key}>{t(key.replaceAll("_"," "))} · {list.filter(c=>c.state===key).length}</option>)}
+        </select>
         <nav aria-label={t("Follow-up cycles")} className="rvScroll">
           {filtered.map(c=><Link key={c.id} to={"?"+new URLSearchParams({cycle:c.id,period:c.period_id})}
               aria-current={c.id===current?.id?"page":undefined}>
             <span>{c.title??c.finding_id}<small>#{c.number} · {c.finding_id.slice(0,8)} {t("· Due")} {stamp(c.current_due)}</small></span>
             <span className="fuState"><b>{t(c.state.replaceAll("_"," "))}</b>
               <small data-acceptance={c.risk_status??"none"}>{t("Risk ·")} {t(c.risk_status??"none")}</small></span></Link>)}
-          {!filtered.length&&<p>{q?t("No match."):manager?t("Open Reports → Delivery & closure for an issued edition."):t("No active follow-up assignments.")}</p>}
+          {!filtered.length&&<p>{q||state?t("No match."):manager?t("Open Reports → Delivery & closure for an issued edition."):t("No active follow-up assignments.")}</p>}
         </nav>
       </article>
       <article className="rvCard" onChange={()=>mark(true)}>

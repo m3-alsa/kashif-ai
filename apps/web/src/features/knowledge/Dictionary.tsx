@@ -1,3 +1,4 @@
+import {SectionTitle} from "../SectionTitle";
 import {useText} from "../../locale";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -87,7 +88,7 @@ export function DictionaryView({session}:{session:Session}) {
 
   return <section className="glossary">
     <div className="heading">
-      <div><h1>{t("Dictionary")}</h1><p>{t("Shared terms, definitions and aliases")}</p></div>
+      <div><SectionTitle area="dictionary">{t("Dictionary")}</SectionTitle><p>{t("Shared terms, definitions and aliases")}</p></div>
       <div className="actions">
         <button className="icon" aria-label={t("Reload dictionary")} onClick={()=>refresh()}><RefreshCw/></button>
         {manager && catalog && !draft && <button data-new-revision className="primary" onClick={()=>edit({kind:"new"})}>
@@ -110,7 +111,11 @@ export function DictionaryView({session}:{session:Session}) {
        <section className="termPanel tablePanel" data-state={active.state}>
          <div className="editionHeading">
            <div><div className="title"><h2>{t("Revision")} {active.revision}</h2><RevisionState value={active.state}/></div>
-             <p>{terms.length} {terms.length===1?t("term"):t("terms")} · {categories.length} {categories.length===1?t("category"):t("categories")} · {aliases} {aliases===1?t("alias"):t("aliases")}</p>
+             <div className="termTotals">
+               <span><b>{terms.length}</b> {terms.length===1?t("term"):t("terms")}</span>
+               <span><b>{categories.length}</b> {categories.length===1?t("category"):t("categories")}</span>
+               <span><b>{aliases}</b> {aliases===1?t("alias"):t("aliases")}</span>
+             </div>
            </div>
            {editable ? <button data-add-term onClick={()=>edit({kind:"add",edition:active})}><Plus/>{t("Add term")}</button> :
              <span className="sealed"><LockKeyhole/> {t("Read only")}</span>}
