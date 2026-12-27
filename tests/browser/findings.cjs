@@ -19,12 +19,22 @@ async function run(){
     const requests=[];
     let staleOnce=true;
     let views={version:0,views:[]},denied=false;
+    const exportsSent=[];
+    let badDigest=true;
+    const bytes=Buffer.from('"Finding"\r\n"Example"\r\n');
+    const fileHash=require("node:crypto").createHash("sha256").update(bytes).digest("hex");
     async function fixture(tab){
       await tab.setRequestInterception(true);
       tab.on("request",r=>{
       const url=new URL(r.url());
       if(!url.pathname.startsWith("/api/v1/"))return r.continue();
       const path=url.pathname.slice(8);
+      if(path.startsWith(root+"/finding-exports")){
+        const body=JSON.parse(r.postData());
+        exportsSent.push(body);
+        if(path.endsWith("/file"))return r.respond({status:200,contentType:"text/csv",body:bytes});
+        return r.respond({status:200,contentType:"application/json",body:JSON.stringify({ticket:"one",count:1,digest:badDigest?"0".repeat(64):fileHash})});
+      }
       if(path===root+"/finding-views"){
         if(r.method()==="PUT"){
           const incoming=JSON.parse(r.postData());
@@ -103,6 +113,33 @@ async function run(){
     }
     const wait=s=>page.waitForSelector(s,{visible:true,timeout:6000});
     const click=s=>page.locator(s).setTimeout(5500).click();
+    if(process.env.EXPORT_ONLY){
+      await page.setViewport({width:1366,height:850});
+      await page.goto(start+"&rows=10");
+      await wait("[data-finding]");
+      await click("[data-pick-row]");
+      assert.ok(await page.$("[data-export-open]"),"no export editor");
+      await click("[data-export-open]");
+      await page.select("[data-export-format]","xlsx");
+      await click("[data-export-none]");
+      await click('[data-export-column="title"]');
+      await page.evaluate(()=>{HTMLAnchorElement.prototype.click=function(){window.saved=this.download;};});
+      await click("[data-export-save]");
+      await wait(".exportDialog [role=alert]");
+      assert.equal(await page.evaluate(()=>window.saved),undefined);
+      badDigest=false;
+      exportsSent.length=0;
+      await click("[data-export-save]");
+      await page.waitForFunction(()=>window.saved==="findings.xlsx",{timeout:12000});
+      assert.equal(exportsSent.length,2);
+      assert.deepEqual(exportsSent[0].columns,["title"]);
+      assert.equal(exportsSent[0].mask,"1"+"0".repeat(57));
+      assert.equal(exportsSent[0].format,"xlsx");
+      assert.deepEqual(exportsSent[1],{...exportsSent[0],ticket:"one"});
+      assert.deepEqual(errors,[]);
+      console.log("T05: selected column and row, XLSX choice, receipt and file hash OK");
+      return;
+    }
     if(process.env.VIEWS_ONLY){
       await page.setViewport({width:1366,height:850});
       await page.goto(start+"&verdict=pending&rows=10");

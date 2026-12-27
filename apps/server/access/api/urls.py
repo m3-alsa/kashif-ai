@@ -76,6 +76,8 @@ urlpatterns = [
         ("assets/<uuid:pk>/sources", {"GET":"assetSources"}),
         ("preferences", {"GET":"preferences", "PUT":"saveLayout"}),
         ("engagements/<uuid:pk>/finding-views", {"GET":"findingViews", "PUT":"saveFindingViews"}),
+        ("engagements/<uuid:pk>/finding-exports", {"POST":"prepareFindingExport"}),
+        ("engagements/<uuid:pk>/finding-exports/file", {"POST":"downloadFindingExport"}),
         ("engagements/<uuid:pk>/workspace", {"GET":"workspace"}),
         ("components", {"GET":"components"}),
         ("components/<uuid:pk>", {"PUT":"updateComponent"}),

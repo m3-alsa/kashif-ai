@@ -123,8 +123,9 @@ def main():
         if sys.argv[1]=="--mapped-only":
             import reader_proposal_probe
             transferred_proposal = reader_proposal_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"])
-            reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], mapped_only=True)
+            denied_export=reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], mapped_only=True)
             replacement=assign(other)
+            denied_export()
             transferred_proposal()
             api(analyst,path+"/finding-views",period=first["id"],expected=404)
             check(api(other,path+"/finding-views",period=replacement["id"])["views"]==[],"transferred selection")
@@ -220,10 +221,11 @@ def main():
     first, second = assign(analyst), assign(reviewer)
     write(path+"/activate",dict(scope_id=pinned["id"], dictionary_version_id=latest["id"],
         analyst_assignment_id=first["id"],reviewer_assignment_id=second["id"]),200,current())
-    reading_probe.exercise(write,analyst,reviewer,other,path,first["id"],mapped_only=True)
+    denied_export=reading_probe.exercise(write,analyst,reviewer,other,path,first["id"],mapped_only=True)
     import reader_proposal_probe
     transferred_proposal = reader_proposal_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"])
     replacement=assign(other)
+    denied_export()
     transferred_proposal()
     api(analyst,path+"/finding-views",period=first["id"],expected=404)
     check(api(other,path+"/finding-views",period=replacement["id"])["views"]==[],"transferred selection")

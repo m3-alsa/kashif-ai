@@ -14,6 +14,7 @@ import {Columns,visibleColumns} from "../tables/Columns";
 import {columns,compareTraining,encodeOrder,ordering,titles,toggleOrder,type Column} from "./order";
 import {SavedViews,restore} from "./SavedViews";
 import {SelectionBar,useSelection} from "./Selection";
+import {Export} from "./Export";
 import "./register.css";
 
 const icons={critical:CircleX,high:TriangleAlert,medium:CircleAlert,low:CircleCheck,info:Info,unknown:CircleAlert};
@@ -165,8 +166,12 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
     </WorkspacePanel>}
     <RecordTitle area="findings" title={t(training?"Training findings":"Findings")} count={ready?filtered.length:undefined}>
       {tools}
-      <button disabled={!filtered.length} className="rgDownload" onClick={()=>download(filtered,shown,training)}><Download/>{t("Export CSV")}</button>
+      <button data-export-open="" disabled={!filtered.length||(!training&&!workspace)} className="rgDownload"
+        onClick={()=>training?download(filtered,shown,true):open("export")}><Download/>{training?t("Export CSV"):t("Export findings")}</button>
     </RecordTitle>
+    {menu==="export"&&workspace&&<Export job={workspace} shown={shown} rows={rows} matches={filtered} picked={selection.ids}
+      order={encodeOrder(rules)||"priority"} filters={new URLSearchParams([...query].filter(([k])=>[...filters,"focus"].includes(k))).toString()}
+      close={()=>open("")}/>}
     <div className="rgStats" style={{gridTemplateColumns:"repeat("+stats.length+",1fr)"}}>
       {stats.map(({key,items,series,last})=><Metric key={key} tone={key} level={key} icon={icons[key]} label={t(key)}
         value={ready?items.length:"—"} selected={key===level}

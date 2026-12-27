@@ -167,8 +167,10 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
                 check(api(analyst,ref+"/readings")["items"][0]["profile_version_id"]==profile["id"],"stale extension pin")
         from table_views_probe import exercise as verify_views
         verify_views(analyst,reviewer,other,case,period)
+        from export_probe import exercise as verify_export
+        denied_export=verify_export(analyst,other,case,period)
         print("R04-R10: eight formats and pinned extension, immutable rollback and human approval OK",flush=True)
-        return
+        return denied_export
 
     xml = publish("nmap","qa.xml")
     if fleet:

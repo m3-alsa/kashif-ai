@@ -217,8 +217,12 @@ def handle(request, action, pk):
     assignment_writes = assignment_writes | reader_proposals.AUTHOR
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
-    scoped = scoped_status or action in assignment_writes or action=="saveFindingViews"
+    export_actions = {"prepareFindingExport","downloadFindingExport"}
+    scoped = scoped_status or action in assignment_writes or action=="saveFindingViews" or action in export_actions
     actor, live = services.authorize(request, action, None if scoped else period)
+    if action in export_actions:
+        from findings.export_api import export
+        return export(request,live,pk,action=="downloadFindingExport")
     if action in ("findingViews","saveFindingViews"):
         from findings.view_api import preferences
         return preferences(request,live,pk)
@@ -407,7 +411,7 @@ def endpoint(request, actions, pk=None):
                 access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None),
                              reason=getattr(request, "audit_reason", None),
                              context_id=getattr(request, "decision_context_id", None))
-            if action in ("receiptFile","reportFile"):
+            if action in ("receiptFile","reportFile","downloadFindingExport"):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (verification.CREATES | risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {

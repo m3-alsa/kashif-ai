@@ -100,6 +100,9 @@ Layout columns:+80 widths:*pos pinned:*Window theme:light|dark density:comfortab
 FindingView name:60 size:pos spacing:compact|normal|spacious columns:+80 widths:+pos hidden:*80 sticky:80? order:40 filters:cell
 FindingViews views:*FindingView version:num
 FindingViewsInput views:*FindingView
+FindingExportInput format:csv|xlsx columns:+80 order:40 filters:cell mask:10000 snapshot:digest
+FindingExportFile format:csv|xlsx columns:+80 order:40 filters:cell mask:10000 snapshot:digest ticket:token
+FindingExport ticket:token digest:digest count:pos
 Reason reason:text
 AssignmentInput account_id:uid role:analyst|reviewer reason:text
 GrantInput contract_ref:128 grantor:160 purpose:assessment|delivery|followup|risk scope:+240 recipient_ref?:180 starts_at:time ends_at:time

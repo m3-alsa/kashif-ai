@@ -92,7 +92,8 @@ def authorize(request, action, period):
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
                 "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition",
-                  "createReaderProposal","editReaderProposal","reviewReaderProposal","saveFindingViews"):
+                  "createReaderProposal","editReaderProposal","reviewReaderProposal","saveFindingViews",
+                  "prepareFindingExport","downloadFindingExport"):
         lock_directory()
     if not request.user.is_authenticated:
         raise Denied("sign_in_required")
@@ -112,7 +113,7 @@ def authorize(request, action, period):
         shared = {"proofs","history","risks","cycles","cycle","reports","decision","submission","submissions","snapshotItems","enrichmentHistory", "revisions", "proposals", "decisions", "matches", "findings", "summary", "occurrences", "finding", "assets", "relations", "services", "assetSources", "operations", "operation", "outputs", "readings", "observation", "observations", "compareReading", "batches", "receipts", "receipt", "receiptFile", "integrity", "preferences", "saveLayout", "workspace", "notifications", "markRead",
                   "requestStatus", "dictionaries", "entries", "listEngagements", "engagement", "scope", "dashboard", "trainingResults",
                   "readers", "profiles", "profile", "task", "tasks", "attempts", "job", "events", "monitor",
-                  "findingViews","saveFindingViews"}
+                  "findingViews","saveFindingViews","prepareFindingExport","downloadFindingExport"}
         if action in ("submitProof","requestRisk","saveDraft","submitDraft","draft","preview","confirmTask", "preflight", "reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "createTask", "replaceTask", "startSample", "taskAction", "operationAction"):
             if actor.role != Account.Role.ANALYST:
                 raise Denied("forbidden")

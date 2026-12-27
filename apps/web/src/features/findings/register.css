@@ -40,6 +40,16 @@
 .rg .frList .pickCell input{width:16px;height:16px;min-height:0;margin:0;accent-color:var(--accent)}
 .bulkBar{display:flex;align-items:center;gap:8px;padding:6px 12px;flex-wrap:wrap;font-size:13px;border-bottom:1px solid var(--edge)}
 .bulkBar strong{margin-inline-end:auto}
+.exportDialog{width:min(480px,94vw);max-height:88vh;overflow:auto;margin:auto;border:1px solid var(--edge);
+  padding:20px;border-radius:14px;background:#132237;color:var(--fg);box-shadow:0 20px 48px #0004}
+.exportDialog::backdrop{background:#04102499}
+html[data-theme=light] .exportDialog{background:white;color:var(--ink)}
+.exportDialog>div,.exportDialog fieldset>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.exportDialog fieldset{display:grid;gap:16px;min-width:0;padding:16px 0 0;border:0;margin:0}
+.exportDialog section{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-block:14px;border-block:1px solid var(--edge)}
+.frDesk .exportDialog label{display:flex;align-items:center;gap:8px;color:inherit}
+.exportDialog input[type=checkbox]{width:16px;height:16px;min-height:0;accent-color:var(--accent)}
+.exportDialog button.rgDownload{justify-content:center}
 .rg .frScroll table{min-width:100%}
 .rg .frList .frScroll [data-sticky]{position:sticky;inset-inline-start:0;border-inline-end:1px solid var(--edge);z-index:2}
 .rg .frList .frScroll td[data-sticky]{background:var(--surface)}

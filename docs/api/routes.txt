@@ -76,6 +76,8 @@ G engagements/{id}/relations relations MAR - - *Relation asset_relation,relation
 G engagements/{id}/findings findings MAR - - *Finding finding,occurrence 4,34|النتائج الموحدة|لا تخلط عدد الظهورات بعدد الحالات الفريدة
 G engagements/{id}/finding-views findingViews MAR - - FindingViews view_preference 4,13|عروض النتائج|تخص المستخدم والتكليف وفترة الإسناد
 U engagements/{id}/finding-views saveFindingViews MAR view_preference FindingViewsInput FindingViews view_preference 4,13,27|حفظ عروض النتائج|الصفر للإنشاء فقط ولا تخزن الصفوف
+P engagements/{id}/finding-exports prepareFindingExport MAR - FindingExportInput FindingExport finding,audit_event 4,13|تجهيز تصدير النتائج|يعاد فحص التحديد والنسخ وتثبيت البصمة
+P engagements/{id}/finding-exports/file downloadFindingExport MAR - FindingExportFile Binary finding,audit_event 4,13|تنزيل جدول النتائج|يفحص الإسناد والبصمة مرة أخرى قبل التنزيل
 G findings/{id}/occurrences occurrences MAR - - *Occurrence occurrence,field_source,observation 4,22,35|سند حقول النتيجة|يحصر الظهورات في الفترة والتكليف المأذون
 G findings/{id}/decisions decisions MAR - - *VerdictView finding_decision,occurrence 22|سجل الأحكام الفنية|حصر سجل الحكم وأسانيده بالتكليف وفترة الإسناد
 P findings/{id}/decisions decideFinding A finding Verdict Finding finding,finding_decision,occurrence 4,22|توثيق حكم فني|سند من النتيجة نفسها وسبب وإصدار متوقع
