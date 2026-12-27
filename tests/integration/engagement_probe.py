@@ -124,8 +124,10 @@ def main():
             import reader_proposal_probe
             transferred_proposal = reader_proposal_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"])
             reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], mapped_only=True)
-            assign(other)
+            replacement=assign(other)
             transferred_proposal()
+            api(analyst,path+"/finding-views",period=first["id"],expected=404)
+            check(api(other,path+"/finding-views",period=replacement["id"])["views"]==[],"transferred selection")
             return
         reading_probe.exercise(write, analyst, reviewer, other, path, first["id"], fleet=sys.argv[1])
         return
@@ -221,8 +223,10 @@ def main():
     reading_probe.exercise(write,analyst,reviewer,other,path,first["id"],mapped_only=True)
     import reader_proposal_probe
     transferred_proposal = reader_proposal_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"])
-    assign(other)
+    replacement=assign(other)
     transferred_proposal()
+    api(analyst,path+"/finding-views",period=first["id"],expected=404)
+    check(api(other,path+"/finding-views",period=replacement["id"])["views"]==[],"transferred selection")
 
 
 if __name__ == "__main__":

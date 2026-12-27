@@ -165,6 +165,8 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
                 third=revision("office-1")
                 check(third["revision"]==3 and third["id"]!=profile["id"],"restored a withdrawn ID")
                 check(api(analyst,ref+"/readings")["items"][0]["profile_version_id"]==profile["id"],"stale extension pin")
+        from table_views_probe import exercise as verify_views
+        verify_views(analyst,reviewer,other,case,period)
         print("R04-R10: eight formats and pinned extension, immutable rollback and human approval OK",flush=True)
         return
 

@@ -11,7 +11,9 @@ import {destination,filters,levels,reset,short,type Change} from "./data";
 import {Pager,usePosition,type Positions,type Position} from "./navigation";
 import {pageWindow,rowLimit} from "../tables/Paging";
 import {Columns,visibleColumns} from "../tables/Columns";
-import {columns,compareTraining,ordering,titles,toggleOrder,type Column} from "./order";
+import {columns,compareTraining,encodeOrder,ordering,titles,toggleOrder,type Column} from "./order";
+import {SavedViews,restore} from "./SavedViews";
+import {SelectionBar,useSelection} from "./Selection";
 import "./register.css";
 
 const icons={critical:CircleX,high:TriangleAlert,medium:CircleAlert,low:CircleCheck,info:Info,unknown:CircleAlert};
@@ -75,6 +77,7 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
   const columnToggle=useRef<HTMLButtonElement>(null);
   function closeColumns(){open("");columnToggle.current?.focus();}
   const [pins,pin]=useState(positions.pins);
+  function updateLayout(next:typeof layout){positions.layout=next;setLayout(next);}
   const input=useRef<HTMLInputElement>(null);
   const selected=query.get("finding"),bookmarked=query.get("pinned")==="1";
   const {split,remember,saved}=usePosition(positions,ready,selected);
@@ -126,6 +129,9 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
   const size=rowLimit(query.get("rows"));
   const {page,start,end,resize}=pageWindow(filtered.length,size,Number(query.get("page")),index);
   const visible=filtered.slice(start,end);
+  const serverFilters=new URLSearchParams([...query].filter(([key])=>filters.includes(key))).toString();
+  const selection=useSelection(JSON.stringify([workspace?.id,workspace?.period_id,serverFilters,focus,bookmarked,ready]));
+  const checked=visible.filter(r=>selection.ids.has(r.id)).length;
   const target=selected?filtered[index]:undefined;
   const expanded=!!target||!!selected;
   const shown=visibleColumns(layout);
@@ -184,6 +190,7 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
             onClick={()=>apply({pinned:bookmarked?"":"1"})}><Bookmark/>{ready?focus?filtered.filter(row=>pins.has(row.id)).length:quick.saved:"—"}</button>
           {(active.length>0||bookmarked||focus)&&<button aria-label={t("Clear filters")} onClick={()=>apply({pinned:"",focus:"",...Object.fromEntries(filters.map(k=>[k,""]))})}><X/></button>}
           <button aria-expanded={menu==="filters"} onClick={()=>open(menu==="filters"?"":"filters")}><Filter/>{t("Filters")}{active.length?" · "+active.length:""}</button>
+          {workspace&&<button data-views="" aria-expanded={menu==="views"} onClick={()=>open(menu==="views"?"":"views")}>{t("Saved views")}</button>}
           <button ref={columnToggle} data-column-toggle="" aria-expanded={menu==="columns"} onClick={()=>open(menu==="columns"?"":"columns")}><Columns3/>{t("Columns")}</button>
         </div>
         {menu==="filters"&&<div className="rgOptions">
@@ -200,7 +207,21 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
           {filters.slice(3).map(key=>query.has(key)&&<button key={key} onClick={()=>apply({[key]:""})}>{key.replace("_id","")} {short(query.get(key)!)} <X/></button>)}
         </div>}
         {menu==="columns"&&<Columns layout={layout} columns={columns} locked="title" titles={titles} widths={widths}
-          change={next=>{positions.layout=next;setLayout(next);}} close={closeColumns}/>}
+          change={updateLayout} close={closeColumns}/>}
+        {menu==="views"&&workspace&&<SavedViews job={workspace} close={()=>open("")}
+          current={{columns:layout.order,widths:layout.order.map(width),hidden:layout.hidden,sticky:layout.sticky??null,
+            size,spacing:layout.spacing,order:encodeOrder(rules)||"priority",
+            filters:new URLSearchParams([...query].filter(([key])=>[...filters,"focus"].includes(key))).toString()}}
+          apply={view=>{
+            updateLayout(restore(view));
+            const [first,...rest]=view.order==="priority"?[]:view.order.split(",");
+            apply({...Object.fromEntries([...filters,"focus","pinned"].map(k=>[k,""])),
+              ...Object.fromEntries(new URLSearchParams(view.filters)),rows:String(view.size),
+              sort:first?.replace(/^-/,"")??"",dir:first?first.startsWith("-")?"desc":"asc":"",then:rest.join(",")});
+          }}/>}
+        {workspace&&!!selection.ids.size&&<SelectionBar job={workspace} rows={filtered} selection={selection}
+          query={serverFilters?"?"+serverFilters:""} order={encodeOrder(rules)||"priority"}
+          bookmark={ids=>{const next=new Set([...pins,...ids]);positions.pins=next;pin(next);}}/>}
         {failed?<p role="alert">{t("Could not load findings. Refresh to retry.")}</p>:!ready?<p role="status">{t("Loading findings…")}</p>:
           !filtered.length?<div className="frEmpty"><h2>{active.length||bookmarked||focus?t("No matching findings"):t("No findings yet")}</h2>
           {!training&&evidence&&!active.length&&!bookmarked&&!focus?<div className="findingGuide">
@@ -220,7 +241,11 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
             <Link data-review-evidence to={evidence}>{t("Review evidence")}</Link>
           </div>:<p>{counts?.rows===null?t("No applied reading in this scope. Totals are unknown."):t("Try another filter or check the available evidence.")}</p>}</div>:
           <div className="frScroll"><table className="k-table" aria-label={t("Findings")} data-spacing-mode={layout.spacing}
-            style={custom?{width:compact.reduce((sum,key)=>sum+width(key),45)}:undefined}><thead><tr>{compact.map(c=>{
+            style={custom?{width:compact.reduce((sum,key)=>sum+width(key),workspace?85:45)}:undefined}><thead><tr>
+            {workspace&&<th className="pickCell"><input data-pick-page="" type="checkbox" aria-label={t("Select page")}
+              checked={checked===visible.length} ref={el=>{if(el)el.indeterminate=checked>0&&checked<visible.length;}}
+              onChange={e=>selection.choose(visible,e.target.checked)}/></th>}
+            {compact.map(c=>{
             const rank=rules.findIndex(r=>r.key===c),rule=rules[rank];
             const Arrow=rule?rule.desc?ArrowDown:ArrowUp:ArrowUpDown;
             return <th key={c} data-col={c} data-sticky={layout.sticky===c||undefined} style={custom?{width:width(c)}:undefined}
@@ -229,6 +254,8 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
                 {t(titles[c])}<Arrow/>{rule&&rules.length>1&&<sup>{rank+1}</sup>}</button></th>;
           })}<th aria-label={t("Bookmark")}/></tr></thead>
           <tbody>{visible.map(row=><tr key={row.id} aria-selected={row.id===target?.id}>
+            {workspace&&<td className="pickCell"><input data-pick-row="" type="checkbox" aria-label={t("Select row")+" · "+row.title}
+              checked={selection.ids.has(row.id)} onChange={e=>selection.choose([row],e.target.checked)}/></td>}
             {compact.map(c=><td key={c} data-col={c} data-sticky={layout.sticky===c||undefined}>{badge(row,c)}</td>)}
             <td><button disabled={bookmarked&&row.id===selected} aria-label={t("Bookmark")+" "+row.title} aria-pressed={pins.has(row.id)} onClick={()=>{
               const next=new Set(pins);

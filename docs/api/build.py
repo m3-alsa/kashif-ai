@@ -97,6 +97,9 @@ Result id:uid version?:pos
 Accepted job_id:uid state:queued|waiting
 Outcome state:pending|committed|rejected result_ref:uid? finished_at:time?
 Layout columns:+80 widths:*pos pinned:*Window theme:light|dark density:comfortable|compact version:pos
+FindingView name:60 size:pos spacing:compact|normal|spacious columns:+80 widths:+pos hidden:*80 sticky:80? order:40 filters:cell
+FindingViews views:*FindingView version:num
+FindingViewsInput views:*FindingView
 Reason reason:text
 AssignmentInput account_id:uid role:analyst|reviewer reason:text
 GrantInput contract_ref:128 grantor:160 purpose:assessment|delivery|followup|risk scope:+240 recipient_ref?:180 starts_at:time ends_at:time
@@ -438,8 +441,8 @@ def assemble():
             if op not in ("login", "logout", "changePassword"):
                 args.append(param("Idempotency-Key", "uid", "header", True))
             if target != "-":
-                args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft") else "pos", "header", True))
-        if who != "P" and (method != "get" or op in ("requestStatus","events","services","occurrences","job",
+                args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft","saveFindingViews") else "pos", "header", True))
+        if who != "P" and (method != "get" or op in ("findingViews","requestStatus","events","services","occurrences","job",
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",

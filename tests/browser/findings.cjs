@@ -18,12 +18,23 @@ async function run(){
     let writes=0, moved=false, updates=0, contextReads=0, interrupted=false;
     const requests=[];
     let staleOnce=true;
+    let views={version:0,views:[]},denied=false;
     async function fixture(tab){
       await tab.setRequestInterception(true);
       tab.on("request",r=>{
       const url=new URL(r.url());
       if(!url.pathname.startsWith("/api/v1/"))return r.continue();
       const path=url.pathname.slice(8);
+      if(path===root+"/finding-views"){
+        if(r.method()==="PUT"){
+          const incoming=JSON.parse(r.postData());
+          if(r.headers()["x-expected-version"]!==String(views.version))
+            return r.respond({status:409,contentType:"application/json",body:JSON.stringify({code:"version_conflict"})});
+          views={version:views.version+1,views:incoming.views};
+        }
+        return r.respond({status:200,contentType:"application/json",body:JSON.stringify(views)});
+      }
+      if(denied&&path.startsWith(root))return r.respond({status:403,contentType:"application/json",body:JSON.stringify({code:"forbidden"})});
       if(path===root){
         contextReads++;
         if(interrupted)return r.respond({status:503,contentType:"application/json",body:"{}"});
@@ -92,6 +103,53 @@ async function run(){
     }
     const wait=s=>page.waitForSelector(s,{visible:true,timeout:6000});
     const click=s=>page.locator(s).setTimeout(5500).click();
+    if(process.env.VIEWS_ONLY){
+      await page.setViewport({width:1366,height:850});
+      await page.goto(start+"&verdict=pending&rows=10");
+      await wait("[data-finding]");
+      assert.ok(await page.$("[data-views]"),"missing saved views");
+      await click("[data-views]");
+      await wait("[data-view-name]");
+      await page.type("[data-view-name]","My view");
+      await click("[data-save-view]");
+      await wait("[data-apply-view]");
+      assert.equal(views.version,1);
+      assert.equal(views.views[0].filters,"verdict=pending");
+      // A different tab published a revision since this editor loaded.
+      views.version++;
+      await page.type("[data-view-name]","Conflicting view");
+      await click("[data-save-view]");
+      await wait(".savedViews [role=alert]");
+      assert.equal(views.views.length,1);
+      await page.goto(start);
+      await wait("[data-finding]");
+      await click("[data-views]");
+      await click("[data-apply-view]");
+      await page.waitForFunction(()=>document.querySelectorAll("[data-finding]").length===10);
+      await click("[data-pick-row]");
+      await wait('[data-picked="1"]');
+      await click("[data-pick-page]");
+      await wait('[data-picked="10"]');
+      await click('[data-page="2"]');
+      await wait('[data-page="2"][aria-current="page"]');
+      assert.equal((await page.$$("[data-pick-row]:checked")).length,0);
+      assert.ok(await page.$('[data-picked="10"]'));
+      await click("[data-pick-all]");
+      await wait('[data-picked="43"]');
+      await click("[data-clear-picked]");
+      await click("[data-pick-row]");
+      await click("[data-bookmark-picked]");
+      await wait('[data-quick="bookmarked"] small');
+      await page.waitForFunction(()=>document.querySelector('[data-quick="bookmarked"] small')?.textContent==="1");
+      await click("[data-pick-page]");
+      await wait('[data-picked="10"]');
+      denied=true;
+      await click("[data-bookmark-picked]");
+      await page.waitForFunction(()=>!document.querySelector("[data-picked]")&&!document.querySelector("[data-finding]"));
+      assert.deepEqual(errors,[]);
+      console.log("T04: saved filter, page vs all, authorized bookmark, denial clears selection OK");
+      return;
+    }
     async function fits(){
       const bounds=await page.evaluate(()=>[document.documentElement.scrollHeight-innerHeight,document.documentElement.scrollWidth-innerWidth]);
       assert.ok(bounds.every(n=>n<=1),"page overflow "+bounds);

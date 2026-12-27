@@ -21,7 +21,7 @@ J3|R|Notifications|notifications markRead|لا يصبح الإشعار المق�
 J4|A|Evidence|createBatch uploadReceipt receipt receiptFile integrity prepareCopy job|إعادة تجهيز نسخة العمل دون تبديل الأصل
 J4|A|Readings|readings reinterpret observations compareReading applyReading|قراءة واحدة مطبقة للسياق مع الاحتفاظ بالتاريخ
 J4|A|Assets and map|assets services assetSources relations observation receipt|العودة إلى مصدر الحقل ولا نسبة خدمة بلا سند
-J5|A|Findings|findings summary finding occurrences decideFinding decisions matches match compareBatch|فصل الحالة عن الظهور ومنع الإغلاق بالغياب
+J5|A|Findings|findings findingViews saveFindingViews summary finding occurrences decideFinding decisions matches match compareBatch|فصل الحالة عن الظهور ومنع الإغلاق بالغياب
 J5|A|Dictionary suggestions|propose proposals|الاقتراح لا ينشر المصطلح
 J5|M|Dictionary|dictionaries createDictionary entries addEntry editEntry decideProposal publishDictionary|لا تعديل على قاموس منشور
 J5|M|Knowledge import|previewImport imports importRows applyImport revisions|المعاينة مستقلة والرجوع لا يمحو الإصدارات التالية

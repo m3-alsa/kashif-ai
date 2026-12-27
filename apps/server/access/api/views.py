@@ -217,8 +217,11 @@ def handle(request, action, pk):
     assignment_writes = assignment_writes | reader_proposals.AUTHOR
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
-    scoped = scoped_status or action in assignment_writes
+    scoped = scoped_status or action in assignment_writes or action=="saveFindingViews"
     actor, live = services.authorize(request, action, None if scoped else period)
+    if action in ("findingViews","saveFindingViews"):
+        from findings.view_api import preferences
+        return preferences(request,live,pk)
     if scoped_status:
         if request.GET["action"] in verification.WRITES:
             live = verification.member(actor,identifier(request,"X-Period-ID"),request.GET["action"])

@@ -74,6 +74,8 @@ G engagements/{id}/assets assets MAR - - *Asset asset,asset_source 4,33|الأص
 G assets/{id}/services services MAR - - *Service service,asset_source 4,33|خدمات أصل|يتحقق من الأصل والسند
 G engagements/{id}/relations relations MAR - - *Relation asset_relation,relation_source 33|علاقات الخريطة|فصل المرصود عن المستنتج
 G engagements/{id}/findings findings MAR - - *Finding finding,occurrence 4,34|النتائج الموحدة|لا تخلط عدد الظهورات بعدد الحالات الفريدة
+G engagements/{id}/finding-views findingViews MAR - - FindingViews view_preference 4,13|عروض النتائج|تخص المستخدم والتكليف وفترة الإسناد
+U engagements/{id}/finding-views saveFindingViews MAR view_preference FindingViewsInput FindingViews view_preference 4,13,27|حفظ عروض النتائج|الصفر للإنشاء فقط ولا تخزن الصفوف
 G findings/{id}/occurrences occurrences MAR - - *Occurrence occurrence,field_source,observation 4,22,35|سند حقول النتيجة|يحصر الظهورات في الفترة والتكليف المأذون
 G findings/{id}/decisions decisions MAR - - *VerdictView finding_decision,occurrence 22|سجل الأحكام الفنية|حصر سجل الحكم وأسانيده بالتكليف وفترة الإسناد
 P findings/{id}/decisions decideFinding A finding Verdict Finding finding,finding_decision,occurrence 4,22|توثيق حكم فني|سند من النتيجة نفسها وسبب وإصدار متوقع
