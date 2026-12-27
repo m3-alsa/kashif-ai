@@ -14,7 +14,7 @@ from django.utils.dateparse import parse_datetime
 from django.views.decorators.debug import sensitive_post_parameters
 
 from evidence import api as readers, files, readings, proposals as reader_proposals
-from findings import inventory, comparison, queries, decisions
+from findings import inventory, comparison, queries, decisions, paging
 from workflow import composer, confirmation, dashboard, interventions, operation_view
 from remediation import risks, verification
 from reviews import api as reviews, reports, assistance, delivery
@@ -104,6 +104,8 @@ def page(request, live, action, parent=None):
         rows, project = catalog.listing(request, action, parent)
     elif action in queries.PAGES:
         rows, project, term = queries.read(request, live, action, parent)
+        if action=="findings" and "order" in request.GET:
+            return paging.ordered_page(request,live,rows,project,term,size)
     elif action in inventory.PAGES:
         rows, project, term = inventory.listing(request, live, action, parent, term)
     elif accounts:
@@ -388,6 +390,8 @@ def endpoint(request, actions, pk=None):
         query.add("engagement_id")
     if action in ("findings", "summary"):
         query = query | queries.FILTERS
+    if action=="findings":
+        query.add("order")
     if set(request.GET)-query or any(len(values)!=1 for _,values in request.GET.lists()):
         return failure(ref,Denied("invalid",400))
     try:

@@ -16,6 +16,8 @@ async function run(){
     const page=await browser.newPage(), errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     let writes=0, moved=false, updates=0, contextReads=0, interrupted=false;
+    const requests=[];
+    let staleOnce=true;
     async function fixture(tab){
       await tab.setRequestInterception(true);
       tab.on("request",r=>{
@@ -57,6 +59,19 @@ async function run(){
             {id:id(994),batch_id:id(202),receipt_id:id(993),number:5,state:"complete",count:112}]},
       };
       let data=body[path]||pageOf([]);
+      if(path===root+"/findings"&&url.searchParams.get("q")==="window"){
+        const order=url.searchParams.get("order");
+        const size=Number(url.searchParams.get("limit"));
+        const start=Number(url.searchParams.get("cursor")||0);
+        requests.push({order,size,start});
+        if(start===100&&staleOnce){
+          staleOnce=false;
+          return r.respond({status:400,contentType:"application/json",body:JSON.stringify({code:"invalid_cursor",message:"Changed"})});
+        }
+        const sorted=order==="severity,-title"?[...visible].sort((a,b)=>b.title.localeCompare(a.title)):visible;
+        data={items:sorted.slice(start,start+size),total:sorted.length,
+          next_cursor:start+size<sorted.length?String(start+size):null};
+      }
       if(path.endsWith("/occurrences"))data=pageOf([{id:id(421),batch_id:id(201),observed_at:batches[0].observed_at,sources}]);
       else if(path.startsWith("findings/"))data=items.find(row=>row.id===path.split("/")[1]);
       if(path.startsWith("observations/"))data={id:path.split("/")[1],kind:"result",ordinal:1,locator:"line 1",
@@ -115,6 +130,7 @@ async function run(){
     assert.deepEqual(await page.$$eval(picker+" option",os=>os.map(o=>Number(o.value))),[10,20,25,50,100,250]);
     assert.equal(await page.$eval(picker,el=>el.value),"20");
     assert.deepEqual(await visibleIds(),large.slice(40,60).map(x=>x.id));
+    assert.deepEqual(requests.map(r=>r.start),[0,100,0,100,200]);
     const chosen='[data-finding="'+large[54].id+'"]';
     await click(chosen);
     await wait("[data-source]");
@@ -146,6 +162,23 @@ async function run(){
     await page.goto(scoped+"&rows=9999&page=-1");
     await wait("[data-finding]");
     assert.deepEqual(await visibleIds(),large.slice(0,20).map(x=>x.id));
+    const head=column=>'.rg th[data-col="'+column+'"] button';
+    await click(head("severity"));
+    await wait('.rg th[data-col="severity"][aria-sort="ascending"]');
+    for(let i=0;i<2;i++){
+      await page.keyboard.down("Shift");
+      await click(head("title"));
+      await page.keyboard.up("Shift");
+      await wait('.rg th[data-col="title"][aria-sort="'+(i?"descending":"ascending")+'"]');
+    }
+    await wait("[data-finding]");
+    assert.deepEqual(requests.slice(-3).map(r=>r.order),Array(3).fill("severity,-title"));
+    assert.ok(requests.every(r=>r.size>0&&r.size<=100));
+    assert.deepEqual(await visibleIds(),[...large].sort((a,b)=>b.title.localeCompare(a.title)).slice(0,20).map(x=>x.id));
+    assert.ok(await page.$('.rg th[data-col="severity"][data-rank="1"]'));
+    await page.goBack();
+    await wait('.rg th[data-col="title"][aria-sort="ascending"]');
+    assert.ok(await page.$('.rg th[data-col="severity"][data-rank="1"]'));
     items.splice(0,items.length,...records);
     if(process.env.PAGING_ONLY){
       assert.deepEqual(errors,[]);

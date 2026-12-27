@@ -13,8 +13,7 @@ import {pageWindow,rowLimit} from "../tables/Paging";
 import "./register.css";
 
 const icons={critical:CircleX,high:TriangleAlert,medium:CircleAlert,low:CircleCheck,info:Info,unknown:CircleAlert};
-const titles={title:"Finding",severity:"Severity",asset_name:"Asset",source:"Source",verdict:"Status",last_seen:"Last seen"};
-type Column=keyof typeof titles;
+import {columns,compareTraining,ordering,titles,toggleOrder,type Column} from "./order";
 const focusModes={
   pending:"Pending",
   urgent:"P1 & P2",
@@ -31,7 +30,6 @@ function inFocus(row:Finding,mode:string){
   }
 }
 
-const columns=Object.keys(titles) as Column[];
 const formatSource=(source?:string)=>source==="nuclei"?"Nuclei":source==="nmap"?"Nmap":source||"—";
 const formatter=(language:string)=>new Intl.DateTimeFormat(language,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"UTC"});
 
@@ -79,8 +77,8 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
   const input=useRef<HTMLInputElement>(null);
   const selected=query.get("finding"),bookmarked=query.get("pinned")==="1";
   const {split,remember,saved}=usePosition(positions,ready,selected);
-  const sort=columns.find(k=>k===query.get("sort"));
-  const descending=query.get("dir")==="desc";
+  const rules=useMemo(()=>ordering(query),[query]);
+  const [multi,setMulti]=useState(false);
   useEffect(()=>{search(term);open("");},[query,term]);
   useEffect(()=>{
     function shortcut(event:KeyboardEvent){
@@ -108,14 +106,9 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
   const scoped=useMemo(()=>rows.filter(row=>inFocus(row,focus)&&(!bookmarked||pins.has(row.id))),[rows,focus,bookmarked,pins]);
   const filtered=useMemo(()=>{
     const list=scoped.filter(r=>!level||r.severity===level);
-    if(sort)list.sort((a,b)=>{
-      if(!a[sort]||!b[sort])return Number(!a[sort])-Number(!b[sort]);
-      const result=sort==="severity"?levels.indexOf(a.severity)-levels.indexOf(b.severity):
-        sort==="last_seen"?Date.parse(a.last_seen!)-Date.parse(b.last_seen!):a[sort]!.localeCompare(b[sort]!);
-      return descending?-result:result;
-    });
+    if(training&&rules.length)list.sort((a,b)=>compareTraining(a,b,rules));
     return list;
-  },[scoped,level,sort,descending]);
+  },[scoped,level,rules,training]);
   const stats=useMemo(()=>{
     const day=(row:Finding)=>Math.floor(Date.parse(row.last_seen??"")/86400000);
     const last=scoped.reduce((n,row)=>Math.max(n,day(row)||0),0);
@@ -189,6 +182,9 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
           <button aria-expanded={menu==="columns"} onClick={()=>open(menu==="columns"?"":"columns")}><Columns3/>{t("Columns")}</button>
         </div>
         {menu==="filters"&&<div className="rgOptions">
+          <button type="button" aria-pressed={multi} onClick={()=>setMulti(!multi)}>{t("Multi-column sort")}</button>
+          <small>{t("Shift + click to sort by up to three columns")}</small>
+          {rules.length>0&&<button onClick={()=>apply({sort:"",dir:"",then:""})}>{t("Reset sort")}</button>}
           <select aria-label={t("Verdict")} value={verdict??""} onChange={e=>apply({verdict:e.target.value})}>
             <option value="">{t("All verdicts")}</option>
             {["pending","potential","confirmed","false_positive","inconclusive"].map(v=><option key={v} value={v}>{t(v.replaceAll("_"," "))}</option>)}
@@ -221,10 +217,11 @@ export function Register({evidence,analyst,workspace,rows,counts,ready,failed,ch
             <Link data-review-evidence to={evidence}>{t("Review evidence")}</Link>
           </div>:<p>{counts?.rows===null?t("No applied reading in this scope. Totals are unknown."):t("Try another filter or check the available evidence.")}</p>}</div>:
           <div className="frScroll"><table className="k-table" aria-label={t("Findings")}><thead><tr>{compact.map(c=>{
-            const Arrow=sort===c?descending?ArrowDown:ArrowUp:ArrowUpDown;
-            return <th key={c} data-col={c} aria-sort={sort===c?descending?"descending":"ascending":"none"}>
-              <button onClick={()=>apply({sort:c,dir:sort===c?!descending?"desc":"asc":c==="last_seen"?"desc":"asc"})}>
-                {t(titles[c])}<Arrow/></button></th>;
+            const rank=rules.findIndex(r=>r.key===c),rule=rules[rank];
+            const Arrow=rule?rule.desc?ArrowDown:ArrowUp:ArrowUpDown;
+            return <th key={c} data-col={c} data-rank={rule?rank+1:undefined} aria-sort={rule?rule.desc?"descending":"ascending":"none"}>
+              <button title={t("Shift + click to sort by up to three columns")} onClick={e=>apply(toggleOrder(rules,c,multi||e.shiftKey))}>
+                {t(titles[c])}<Arrow/>{rule&&rules.length>1&&<sup>{rank+1}</sup>}</button></th>;
           })}<th aria-label={t("Bookmark")}/></tr></thead>
           <tbody>{visible.map(row=><tr key={row.id} aria-selected={row.id===target?.id}>
             {compact.map(c=><td key={c}>{badge(row,c)}</td>)}

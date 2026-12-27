@@ -7,6 +7,7 @@ import {GitCompare,RefreshCw} from "lucide-react";
 import {Compare} from "./Compare";
 import {Details} from "./Details";
 import {Register} from "./Register";
+import {encodeOrder,ordering} from "./order";
 import {Positions} from "./navigation";
 import {Fault} from "../access/api";
 import {assignment, context, destination, filters, register, useResult, useTotals, type Change, type Reference} from "./data";
@@ -107,7 +108,8 @@ function List({masked,positions,scope,data,change,reload,analyst}:ListProps){
   const {job,path,batches}=data;
   const params=new URLSearchParams([...query].filter(([name])=>filters.includes(name)));
   const suffix=params.size?"?"+params:"";
-  const {value,failed}=useResult(suffix,signal=>register(path,scope.period,suffix,signal));
+  const order=encodeOrder(ordering(query))||"priority";
+  const {value,failed}=useResult(JSON.stringify([suffix,order]),signal=>register(path,scope.period,suffix,order,signal));
   const counts=useTotals(path+"/summary"+suffix,scope.period,value?.counts);
   const evidence="/files?"+new URLSearchParams({case:scope.caseId,period:scope.period});
   return <Register evidence={evidence} analyst={analyst} workspace={masked?undefined:job} rows={value?.rows??[]} counts={counts} ready={!!value} failed={failed}

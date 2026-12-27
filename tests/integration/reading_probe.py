@@ -122,6 +122,35 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
             check(results["total"]==n and any(item["source"]==tool and item["title"]==("مراجعة" if tabular else "Sample")
                 for item in results["items"]), "mapped result attribution or identity")
             api(other,"observations/"+str(obs.id),expected=404)
+            if n==3:
+                from urllib.parse import quote
+                ordered=case+"/findings?order=severity,-source&limit=2"
+                first=api(reviewer,ordered)
+                for sort in ("priority","asset_name,-last_seen,verdict","title","-severity"):
+                    view=api(reviewer,case+"/findings?order="+sort)
+                    check(view["total"]==3 and len({r["id"] for r in view["items"]})==3,"unstable sort")
+                tied=api(reviewer,case+"/findings?order=severity")
+                ids=[r["id"] for r in tied["items"]]
+                check(ids==sorted(ids),"ties not resolved by id")
+                check(first["total"]==3 and [r["source"] for r in first["items"]]==["Tool 3","Tool 2"],
+                      "secondary order was ignored")
+                cursor="&cursor="+quote(first["next_cursor"],safe="")
+                tail=api(reviewer,ordered+cursor)
+                check([r["source"] for r in tail["items"]]==["Tool 1"] and not tail["next_cursor"],"bad ordered tail")
+                for changed in ("&severity=high","&q=Sample"):
+                    api(reviewer,ordered+changed+cursor,expected=400)
+                api(reviewer,ordered.replace("-source","source")+cursor,expected=400)
+                api(reviewer,ordered.replace("limit=2","limit=1")+cursor,expected=400)
+                api(analyst,ordered+cursor,expected=400)
+                api(other,ordered,expected=404)
+                for invalid in ("source,source","source,-source","unknown","source,,title","severity,title,source,verdict"):
+                    api(reviewer,case+"/findings?order="+invalid,expected=400)
+                api(reviewer,ordered.replace("limit=2","limit=250"),expected=400)
+            if n==4:
+                api(reviewer,ordered+cursor,expected=400)
+                changed=api(reviewer,ordered)
+                check(changed["total"]==4,"stale window after new result")
+                print("T02: ordered cursor, filter, role, assignment and concurrent insertion OK",flush=True)
             if fmt=="installed":
                 def reader_version():
                     return next(r["version"] for r in api(analyst,"readers?limit=100")["items"] if r["id"]==reader["id"])

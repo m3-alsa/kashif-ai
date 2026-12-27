@@ -484,6 +484,10 @@ def assemble():
                      param("task_id","uid"), param("sort","newest|oldest")]
         if op in ("findings","summary"):
             args += [param(key,models["Finding"]["properties"][key]) for key in ("severity","verdict")]
+        if op == "findings":
+            args.append(param("order",dict(type="string",maxLength=40,
+                pattern="^(priority|-?(title|asset_name|severity|source|verdict|last_seen)(,-?(title|asset_name|severity|source|verdict|last_seen)){0,2})$",
+                description="Priority ranking or up to three distinct columns, prefixed with - for descending. Ties use ID. Restart on invalid_cursor.")))
         if op in ("services","occurrences","finding","assetSources","matches","decisions","enrichmentHistory"):
             args.append(param("engagement_id","uid",required=True))
         errors = [400,403,429,500,503]

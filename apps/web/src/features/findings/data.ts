@@ -78,20 +78,20 @@ export function useTotals(path:string,period:string,initial?:Summary){
   return update&&initial===update.initial?update.counts:initial;
 }
 
-export async function register(path:string,period:string,query:string,signal:AbortSignal){
+export async function register(path:string,period:string,query:string,order:string,signal:AbortSignal){
   // Keep sibling severity counts available when the user selects a card.
   const listParams=new URLSearchParams(query);
   listParams.delete("severity");
+  listParams.set("order",order);
+  const read=()=>all<Finding>(path+"/findings?"+listParams,period,signal);
   const [rows,counts]=await Promise.all([
-    all<Finding>(path+"/findings?"+listParams,period,signal),
+    read().catch(error=>{
+      // Discard the entire partial window and retry once if the authorized order changed.
+      if(error instanceof Fault&&error.problem.code==="invalid_cursor"&&!signal.aborted)return read();
+      throw error;
+    }),
     api<Summary>(path+"/summary"+query,{period})
   ]);
-  // Preserve the server order for unranked reports. Importance never promotes a severity.
-  rows.sort((a,b)=>{
-    if(!a.priority&&!b.priority)return 0;
-    return (a.priority??6)-(b.priority??6)||(b.asset_importance??0)-(a.asset_importance??0)
-      ||(a.created_at??"").localeCompare(b.created_at??"")||a.id.localeCompare(b.id);
-  });
   return {rows,counts};
 }
 
