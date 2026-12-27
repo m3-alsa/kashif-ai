@@ -67,6 +67,8 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
     if mapped_only:
         from evidence.models import Observation
         samples = [
+            ("xml",b'<report><item id="F01"><host>host.test</host><title>Sample</title><risk>Urgent</risk></item></report>'),
+            ("yaml",b'- host: host.test\n  id: F01\n  title: Sample\n  risk: Urgent\n'),
             ("csv",b"host,id,title,risk,extra\nhost.test,F01,Sample,Urgent,private\n"),
             ("json",b'{"events":[{"node":{"host":"host.test"},"id":"F01","title":"Sample","risk":"Urgent"}]}'),
             ("jsonl",b'{"host":"host.test","id":"F01","title":"Sample","risk":"Urgent"}\n'),
@@ -79,6 +81,8 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
                            address="host",severity="risk",level_high="Urgent")
             if fmt=="json":
                 options.update(records="events",address="node.host")
+            if fmt=="xml":
+                options.update(records="report.item",identifier="@id")
             spec = dict(PACKAGES[source],defaults=[dict(key=k,value=v) for k,v in options.items()])
             versions = "readers/"+reader["id"]+"/versions"
             write(versions,dict(spec,defaults=spec["defaults"][1:]),422,reader["version"])
@@ -98,7 +102,7 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
             check(results["total"]==n and any(item["source"]==tool and item["title"]=="Sample"
                 for item in results["items"]), "mapped result attribution or identity")
             api(other,"observations/"+str(obs.id),expected=404)
-        print("R04/R05: published CSV, JSON, JSONL, raw evidence, human approval and tool identities OK",flush=True)
+        print("R04-R06: XML, YAML, CSV, JSON, JSONL, raw evidence, human approval and tool identities OK",flush=True)
         return
 
     xml = publish("nmap","qa.xml")

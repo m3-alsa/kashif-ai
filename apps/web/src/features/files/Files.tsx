@@ -119,7 +119,7 @@ function EvidenceWorkspace({session}:{session:Session}){
         onClick={()=>show({mode:batch?"upload":"batch",source:snapshot,uploadNext:!batch})}>
         <Upload/> {t("Upload results")}</button>}
     </div></div>
-    {analyst&&!receipt&&<p>{t("Upload Nmap XML or asset CSV for inventory, or Nuclei JSONL for findings.")}
+    {analyst&&!receipt&&<p>{t("For inventory use Nmap XML or asset CSV. For findings use Nuclei JSONL or a published field mapping.")}
       {batch?<span> {t("Selected batch:")} <strong>{batch.reference}</strong></span>:t("First, give these files a batch name and source.")}</p>}
     {note&&<p role="status">{t(note)}</p>}
     {selected&&receipt&&<Readings key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}

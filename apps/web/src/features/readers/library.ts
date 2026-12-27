@@ -9,7 +9,8 @@ export const resultKeys=["tool","address","identifier","name","severity","port",
 export const levelKeys=["critical","high","medium","low","info","unknown"].map(level=>"level_"+level);
 export function validResult(source:Source,defaults:ProfileInput["defaults"]){
   const entries=Object.fromEntries(defaults.map(({key,value})=>[key,value]));
-  const allowed=[...resultKeys,...levelKeys,"index_rejected",...(source==="mapped_json"?["records"]:[])];
+  const allowed=[...resultKeys,...levelKeys,"index_rejected",...(hasRecords(source)?["records"]:[])];
+  if(source==="mapped_xml"&&!entries.records)return false;
   const literal=/^[\p{L}\p{N}_ .-]{1,80}$/u;
   const segment=/^[\p{L}\p{N}_ -]{1,80}(?:\[[0-9]{1,4}\])?$/u;
   if(Object.keys(entries).length!==defaults.length||!["tool","address","identifier","name","severity"].every(key=>entries[key]))return false;
@@ -17,7 +18,16 @@ export function validResult(source:Source,defaults:ProfileInput["defaults"]){
     if(!allowed.includes(key)||typeof value!=="string"||!value||value.trim()!==value||value.length>96)return false;
     if(key==="tool"||key==="index_rejected"||source==="mapped_csv"||levelKeys.includes(key)){
       if(!literal.test(value))return false;
-    }else if(value.split(".").length>8||value.split(".").some(part=>part.trim()!==part||!segment.test(part)))return false;
+    }else{
+      const parts=value.split(".");
+      if(parts.length>8||parts.some((part,i)=>{
+        if(source==="mapped_xml"){
+          if(key==="records")return !/^[\p{L}\p{N}_-]{1,80}$/u.test(part);
+          if(i===parts.length-1&&/^(?:@[\p{L}\p{N}_-]{1,79}|#text)$/u.test(part))return false;
+        }
+        return part.trim()!==part||!segment.test(part);
+      }))return false;
+    }
   }
   for(const group of [resultKeys.slice(1),levelKeys]){
     const values=group.map(k=>entries[k]?.toLowerCase()).filter(Boolean);
@@ -27,7 +37,10 @@ export function validResult(source:Source,defaults:ProfileInput["defaults"]){
     !levelKeys.some(other=>other!==key&&other.slice(6)===entries[key].toLowerCase())));
 }
 export type {Profile,Reader,ProfileInput,Session};
+export const hasRecords=(source:Source)=>["mapped_json","mapped_yaml","mapped_xml"].includes(source);
 export const sources = {
+  mapped_xml:{...mappedInfo,extension:".xml",media:"application/xml",format:"XML"},
+  mapped_yaml:{...mappedInfo,extension:".yaml",media:"application/yaml",format:"YAML"},
   mapped_csv:{...mappedInfo,extension:".csv",media:"text/csv",format:"CSV"},
   mapped_json:{...mappedInfo,extension:".json",media:"application/json",format:"JSON"},
   mapped_jsonl:{...mappedInfo,extension:".jsonl",media:"application/x-ndjson",format:"JSONL"},

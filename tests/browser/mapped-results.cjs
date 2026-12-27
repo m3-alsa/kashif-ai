@@ -34,13 +34,14 @@ async function run(){
       await page.keyboard.sendCharacter(value);
       assert.equal(await node.evaluate(el=>el.value),value,key);
     }
-    for(const fmt of ["csv","json","jsonl"]){
+    for(const fmt of ["csv","json","jsonl","xml","yaml"]){
       source="mapped_"+fmt; draft=undefined;
       await page.goto(base+"/integrations/"+source+"?reader="+id+"&view=new");
       await page.waitForSelector(field("tool"));
       await edit("tool","Review App");
       await edit("address",fmt==="csv"?"Device IP":"hosts[0].address");
-      if(fmt==="json")await edit("records","data.events");
+      if(["json","yaml","xml"].includes(fmt))await edit("records","data.events");
+      if(fmt==="xml")await edit("identifier","@id");
       await edit("level_high","Urgent");
       await edit("severity","title");
       assert.ok(await page.$eval("[data-save-profile]",el=>el.disabled));
@@ -64,7 +65,7 @@ async function run(){
       await page.setViewport({width:1366,height:900});
     }
     assert.deepEqual(errors,[]);
-    console.log("Mapped results: three formats, invalid mapping, Arabic mobile, draft persistence OK");
+    console.log("Mapped results: five formats, invalid mapping, Arabic mobile, draft persistence OK");
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

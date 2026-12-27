@@ -5,8 +5,14 @@ from ipaddress import ip_address
 import json
 import re
 
+if __package__:
+    from . import structured
+else:
+    import structured
+
 MEDIA = {"mapped_csv":"text/csv", "mapped_json":"application/json",
-         "mapped_jsonl":"application/x-ndjson"}
+         "mapped_jsonl":"application/x-ndjson", "mapped_xml":"application/xml",
+         "mapped_yaml":"application/yaml"}
 REQUIRED = ("address", "identifier", "name", "severity")
 FIELDS = REQUIRED + ("port", "description", "recommendation", "cve", "evidence")
 LEVELS = ("critical", "high", "medium", "low", "info", "unknown")
@@ -20,11 +26,14 @@ class BadField(ValueError):
     """Only a bounded source location crosses the worker boundary."""
 
 
-def path_parts(path):
+def path_parts(path, *, xml=False):
     parts = path.split(".")
     if len(parts)>8:
         raise ValueError
-    for item in parts:
+    for pos,item in enumerate(parts):
+        if xml and pos==len(parts)-1 and (item=="#text" or re.fullmatch(r"@[\w-]{1,79}",item)):
+            yield item,None
+            continue
         match = PART.fullmatch(item)
         if not match or item != item.strip():
             raise ValueError
@@ -41,13 +50,16 @@ def validate(source, options):
         if key in FIELDS or key=="records":
             if not value:
                 continue
-            if key=="records" and source!="mapped_json":
+            if key=="records" and source not in ("mapped_json","mapped_xml","mapped_yaml"):
                 raise ValueError
-            if source=="mapped_csv":
+            if key=="records" and source=="mapped_xml":
+                if len(value.split("."))>8 or not all(re.fullmatch(r"[\w-]{1,80}",p) for p in value.split(".")):
+                    raise ValueError
+            elif source=="mapped_csv":
                 if not re.fullmatch(r"[\w .-]{1,80}",value):
                     raise ValueError
             else:
-                tuple(path_parts(value))
+                tuple(path_parts(value,xml=source=="mapped_xml"))
         elif key=="tool":
             if not re.fullmatch(r"[\w .-]{1,80}",value):
                 raise ValueError
@@ -57,6 +69,8 @@ def validate(source, options):
         elif key!="index_rejected":
             raise ValueError
     if not all(options.get(key) for key in (*REQUIRED,"tool")):
+        raise ValueError
+    if source=="mapped_xml" and not options.get("records"):
         raise ValueError
     for group in (FIELDS,LEVEL_KEYS):
         names = [options[key].casefold() for key in group if options.get(key)]
@@ -68,9 +82,9 @@ def validate(source, options):
             raise ValueError
 
 
-def lookup(record, path):
+def lookup(record, path, *, xml=False):
     value = record
-    for key,index in path_parts(path):
+    for key,index in path_parts(path,xml=xml):
         if not isinstance(value,dict):
             raise ValueError
         value = value[key]
@@ -78,6 +92,10 @@ def lookup(record, path):
             if not isinstance(value,list):
                 raise ValueError
             value = value[int(index)]
+        elif xml and isinstance(value,list):
+            if len(value)!=1:
+                raise ValueError
+            value = value[0]
     return value
 
 
@@ -114,7 +132,7 @@ def convert(key, raw, options):
     return value
 
 
-def normalize(record, options, locator, *, columns=None):
+def normalize(record, options, locator, *, columns=None, xml=False):
     """Retain just mapped raw scalars, separately from their normalized representations."""
     fields = {"tool":options["tool"]}
     raw, paths = fields.copy(), {"tool":"profile / tool"}
@@ -127,7 +145,7 @@ def normalize(record, options, locator, *, columns=None):
         label = columns.get(path.casefold(),path) if columns is not None else path
         where = locator+" / "+label
         try:
-            v = record[label] if columns is not None else lookup(record,path)
+            v = record[label] if columns is not None else lookup(record,path,xml=xml)
         except (KeyError,IndexError):
             if key not in REQUIRED:
                 continue
@@ -160,7 +178,10 @@ def document(content):
 
 
 def records(source, content, options):
-    if source=="mapped_csv":
+    if source=="mapped_xml":
+        for path,row in structured.xml_rows(content,options["records"]):
+            yield normalize(row,options,path,xml=True)
+    elif source=="mapped_csv":
         first = content.partition("\n")[0]
         delimiter = ";" if ";" in first and "," not in first else ","
         rows = csv.reader(StringIO(content,newline=""),delimiter=delimiter,strict=True)
@@ -183,7 +204,7 @@ def records(source, content, options):
                     raise BadField(f"line {i}") from None
                 yield normalize(record,options,f"line {i}")
     else:
-        data = document(content)
+        data = structured.yaml_tree(content) if source=="mapped_yaml" else document(content)
         root = options.get("records")
         if root:
             try:

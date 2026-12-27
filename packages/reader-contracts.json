@@ -331,5 +331,117 @@
       }
     ],
     "allowed_changes": []
+  },
+  "mapped_xml": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "xml",
+    "reader_release": "mapped-xml-1.0",
+    "contract_version": 1,
+    "package_digest": "1daf1dc06f9b11a38383d74157001fe108ae57c70a0f577faebc52bdedc90c58",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      },
+      {
+        "key": "records",
+        "value": "report.item"
+      }
+    ],
+    "allowed_changes": []
+  },
+  "mapped_yaml": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "yaml",
+    "reader_release": "mapped-yaml-1.0",
+    "contract_version": 1,
+    "package_digest": "1f2b8c04093e7ca1f0263e96cd61a5bc6d565360da5b51971f4bc81b747364b0",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      }
+    ],
+    "allowed_changes": []
   }
 }

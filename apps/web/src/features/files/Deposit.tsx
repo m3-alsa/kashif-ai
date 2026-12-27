@@ -6,7 +6,7 @@ import {api,Fault,explain} from "../access/api";
 
 export type DepositResult={batch?:string;receipt?:string;job?:string};
 type Props={mode:"batch"|"upload"|"copy"; engagement:string; period:string; batch?:Batch; receipt?:Receipt;
-  embedded?:boolean;uploadNext?:boolean;accept?:".xml"|".jsonl"|".csv"|".json";close:()=>void;
+  embedded?:boolean;uploadNext?:boolean;accept?:".xml"|".jsonl"|".csv"|".json"|".yaml";close:()=>void;
   saved:(result:DepositResult,details?:{batch?:Batch;receipt?:Receipt})=>void};
 
 // React Router allows one blocker. A containing draft owns its own navigation guard.
@@ -51,10 +51,11 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
   },[busy,dirty]);
   function cancel(){if(!busy&&(!dirty||window.confirm(t(uncertain?
     "The request may have succeeded. Close and check existing records before trying again?" :"Discard unsaved changes?"))))close();}
+  const extensions=accept?(accept===".yaml"?[".yaml",".yml"]:[accept]):[".xml",".jsonl",".json",".csv",".yaml",".yml"];
   const invalid=file&&(!file.size||file.size>16777216||
     (file.name.toLowerCase().endsWith(".json")&&file!==checkedJson)||
-    !(accept?[accept]:[".xml",".jsonl",".json",".csv"]).some(ext=>file.name.toLowerCase().endsWith(ext)));
-  const hint=file?.name.toLowerCase().endsWith(".xml")?"Nmap XML":
+    !extensions.some(ext=>file.name.toLowerCase().endsWith(ext)));
+  const hint=file&&/\.ya?ml$/i.test(file.name)?"YAML":file?.name.toLowerCase().endsWith(".xml")?"Nmap XML / XML":
     file?.name.toLowerCase().endsWith(".jsonl")?"JSONL":file?.name.toLowerCase().endsWith(".json")?"JSON":"CSV";
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
@@ -113,11 +114,11 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
           <label>{t("Until (UTC, optional)")}<input name="observed_until" type="datetime-local" step="1"/></label>
           <label>{t("Source time zone")}<input name="observed_zone" required maxLength={64} defaultValue="UTC"/></label></>}
       </>:mode==="upload"?<>
-        <p>{t("Batch")} <strong>{batch?.reference}</strong> · {accept??t("XML, JSON, JSONL or CSV")} {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
-        <label>{t("Choose one file")}<input required type="file" accept={accept??".xml,.jsonl,.json,.csv"} name="file"
+        <p>{t("Batch")} <strong>{batch?.reference}</strong> · <bdi>{extensions.join(", ")}</bdi> {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
+        <label>{t("Choose one file")}<input required type="file" accept={extensions.join(",")} name="file"
           onChange={e=>choose(e.target.files?.[0])}/></label>
         {file&&!invalid&&hint==="CSV"&&<p>{t("Asset CSV · use address and status or the headers in your custom profile. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
-        {file&&!invalid&&hint!=="Nmap XML"&&<p>{t("For findings, choose the published mapping that matches the original tool.")}</p>}
+        {file&&!invalid&&<p>{t("For findings, choose the published mapping that matches the original tool.")}</p>}
         {file&&<p role={invalid?"alert":"status"}>{file.name} · {formatCount(file.size)} {t("bytes")}
           {invalid?t("· Check the extension and choose a non-empty file within the size limit."):` · ${t("Expected")} ${t(hint)}. ${t("Contents will be checked on upload.")}`}</p>}
       </>:<>

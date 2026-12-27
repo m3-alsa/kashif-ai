@@ -125,7 +125,7 @@ async function run(){
         const draft=role==="manager"&&source==="nuclei"?{...profile,id:"next",revision:2,state:"draft"}:null;
         const other={...profile,id:"second",revision:2};
         const oversized={...profile,id:"small",input_spec:{...profile.input_spec,max_bytes:4}};
-        routes["readers/"+source+"/versions"]=items(multiple&&source==="nmap"
+        routes["readers/"+source+"/versions"]=items(!multiple&&source==="mapped_xml"?[]:multiple&&source==="nmap"
           ?[profile,other,oversized]:draft?[profile,draft]:[profile]);
         routes["profiles/"+profile.id]=profile;
         if(draft)routes["profiles/next"]=draft;
@@ -255,10 +255,11 @@ async function run(){
     assert.match(await page.$eval("[data-start-reading]",el=>el.textContent),/Prepare.*read/);
     multiple=true;
     await click("[data-readings] .fileBar button");
-    await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.options.length===3,{timeout:3000});
+    await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.options.length===4,{timeout:3000});
     assert.equal(await page.$eval("[data-read-reason]",el=>el.value),"Check saved inventory");
     await page.reload();
-    await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.options.length===3,{timeout:3000});
+    await page.waitForFunction(()=>document.querySelector("[data-profile-choice]")?.options.length===4,{timeout:3000});
+    assert.ok(await page.$("[data-profile-choice] option[value=v-mapped_xml]"));
     assert.equal(await page.$eval("[data-profile-choice]",el=>el.value),"");
     assert.equal(await page.$("[data-profile-choice] option[value=small]"),null);
     await page.select("[data-profile-choice]","v-nmap");

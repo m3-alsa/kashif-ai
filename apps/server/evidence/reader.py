@@ -200,6 +200,8 @@ def parse(source, data, options):
     rows, issues = [], []
     try:
         if source in mapped.MEDIA:
+            if len(data)>mapped.structured.MAX_BYTES:
+                return failure("size_limit")
             mapped.validate(source,options)
             for row in engine.items(source,data.decode("utf-8-sig"),options):
                 if len(rows)>=engine.max_rows:

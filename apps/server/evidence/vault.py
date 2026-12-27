@@ -26,6 +26,12 @@ def classify(name, data):
         reject()
     suffix = Path(name).suffix.lower()
     try:
+        if suffix in (".yaml",".yml"):
+            from .structured import MAX_BYTES, yaml_tree
+            if len(data)>MAX_BYTES:
+                reject()
+            yaml_tree(text)
+            return "application/yaml"
         if suffix == ".xml":
             parser = expat.ParserCreate()
             parser.StartDoctypeDeclHandler = parser.ExternalEntityRefHandler = reject

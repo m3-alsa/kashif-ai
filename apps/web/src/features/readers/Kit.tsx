@@ -8,6 +8,8 @@ import "./kit.css";
 const example={host:"192.0.2.10",id:"EX-1",title:"Review configuration",risk:"medium"};
 export const samples={csv:"address,status\n192.0.2.10,up\n192.0.2.11,down\n",nmap:inventory,nuclei:findings,
   mapped_csv:"host,id,title,risk\n"+Object.values(example).join(",")+"\n",
+  mapped_xml:"<report><item><host>192.0.2.10</host><id>EX-1</id><title>Review configuration</title><risk>medium</risk></item></report>",
+  mapped_yaml:"- host: 192.0.2.10\n  id: EX-1\n  title: Review configuration\n  risk: medium\n",
   mapped_json:JSON.stringify([example]),mapped_jsonl:JSON.stringify(example)+"\n"};
 export function starter(source:Source):ProfileInput{
   const pkg=packages[source];

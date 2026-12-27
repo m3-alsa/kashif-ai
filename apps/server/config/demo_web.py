@@ -11,6 +11,7 @@ login accounts audit password dictionary knowledge engagements components storag
 findings submissions reports assets files workspace monitor composer integrations
 integrations/nmap integrations/nuclei integrations/csv sample readiness
 integrations/mapped_json integrations/mapped_jsonl integrations/mapped_csv
+integrations/mapped_xml integrations/mapped_yaml
 """.split())
 TYPES = {".ico": "image/x-icon", ".png": "image/png", ".html": "text/html; charset=utf-8",
          ".woff2": "font/woff2", ".css": "text/css", ".js": "text/javascript"}

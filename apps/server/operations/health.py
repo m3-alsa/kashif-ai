@@ -45,6 +45,7 @@ def self_test(row, source):
             return "degraded"
         name, data = {"csv": ("check.csv", b"address,status\n"), "xml": ("check.xml", b"<nmaprun/>"),
                       "json": ("check.json", b'[{}]'),
+                      "yaml": ("check.yaml", b'field: check\n'),
                       "jsonl": ("check.jsonl", b'{"type":"check"}')}[package["format"]]
         classify(name, data)
         return "ready"
