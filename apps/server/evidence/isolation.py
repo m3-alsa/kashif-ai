@@ -64,6 +64,13 @@ def run(source, data, options):
             "--mount", f"type=bind,source={Path(__file__).with_name('structured.py').resolve()},target=/structured.py,readonly",
             "--mount", f"type=bind,source={Path(__file__).with_name('tabular.py').resolve()},target=/tabular.py,readonly",
             IMAGE.split("@")[1] if os.getenv("KASHIF_ENV") == "demo" else IMAGE, "python", "-I", "-B", "/reader.py", source]
+    args[2:2] = ["--mount",f"type=bind,source={Path(__file__).with_name('extensions.py').resolve()},target=/extensions.py,readonly"]
+    if source=="mapped_installed":
+        for name_part in mapped.extensions.FILES:
+            path = mapped.extensions.CATALOG/name_part
+            if not path.is_file() or path.is_symlink():
+                return failure("reader_unavailable")
+            args[2:2] = ["--mount",f"type=bind,source={path},target=/{name_part},readonly"]
     try:
         response = subprocess.run(args, input=json.dumps(options).encode()+b"\n"+data, timeout=40,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True)

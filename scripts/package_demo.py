@@ -64,6 +64,7 @@ def stage(folder):
     for path in sorted(modules) + [
             "scripts/local.py", "scripts/offline.py", "docs/api/openapi.json", "packages/reader-contracts.json",
             "packages/reader-example.xlsx",
+            "packages/reader-extensions.json", "packages/reader-trust.json",
             "infrastructure/compose.yaml", "infrastructure/compose.persistent.yaml", "uv.lock"]:
         copy(ROOT / path, path)
     web = ROOT / "apps/web/dist"

@@ -6,14 +6,15 @@ import json
 import re
 
 if __package__:
-    from . import structured, tabular
+    from . import structured, tabular, extensions
 else:
     import structured
     import tabular
+    import extensions
 
 MEDIA = {"mapped_csv":"text/csv", "mapped_json":"application/json",
          "mapped_jsonl":"application/x-ndjson", "mapped_xml":"application/xml",
-         "mapped_yaml":"application/yaml", **tabular.MEDIA}
+         "mapped_yaml":"application/yaml", "mapped_installed":"text/plain", **tabular.MEDIA}
 REQUIRED = ("address", "identifier", "name", "severity")
 FIELDS = REQUIRED + ("port", "description", "recommendation", "cve", "evidence")
 LEVELS = ("critical", "high", "medium", "low", "info", "unknown")
@@ -46,11 +47,15 @@ def validate(source, options):
     if source not in MEDIA or not isinstance(options,dict) or options.get("index_rejected")!="true":
         raise ValueError
     selector = tabular.SELECTORS.get(source)
+    if source=="mapped_installed":
+        extensions.resolve(options)
     if selector and selector not in options:
         raise ValueError
     for key,value in options.items():
         if not isinstance(value,str) or len(value)>96 or value!=value.strip():
             raise ValueError
+        if source=="mapped_installed" and key in ("adapter","stamp"):
+            continue
         if selector and key==selector:
             if selector=="separator":
                 if value not in tabular.SEPARATORS:
@@ -62,7 +67,10 @@ def validate(source, options):
                 continue
             if key=="records" and source not in ("mapped_json","mapped_xml","mapped_yaml"):
                 raise ValueError
-            if key=="records" and source=="mapped_xml":
+            if source=="mapped_installed":
+                if not KEY.fullmatch(value):
+                    raise ValueError
+            elif key=="records" and source=="mapped_xml":
                 if len(value.split("."))>8 or not all(re.fullmatch(r"[\w-]{1,80}",p) for p in value.split(".")):
                     raise ValueError
             elif source=="mapped_csv" or selector:
@@ -188,7 +196,11 @@ def document(content):
 
 
 def records(source, content, options):
-    if source in tabular.MEDIA:
+    if source=="mapped_installed":
+        spec = extensions.resolve(options)
+        for n,row in extensions.pairs(content,spec):
+            yield normalize(row,options,f"{spec['id']} line {n}")
+    elif source in tabular.MEDIA:
         rows = tabular.table_rows(source,content,options)
         loc,header,_ = next(rows,("header",[],None))
         names = [cell.strip() for cell in header]

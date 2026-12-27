@@ -2,6 +2,7 @@ from django.urls import path
 from access.api.views import endpoint
 
 urlpatterns = [
+    path("reader-extensions",endpoint,{"actions":{"GET":"readerExtensions"}}),
     path("reader-proposals",endpoint,{"actions":{"GET":"readerProposals"}}),
     path("engagements/<uuid:pk>/reader-proposals",endpoint,{"actions":{"POST":"createReaderProposal"}}),
     path("reader-proposals/<uuid:pk>",endpoint,{"actions":{"PUT":"editReaderProposal"}}),

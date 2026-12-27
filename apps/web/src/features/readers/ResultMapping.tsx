@@ -34,7 +34,8 @@ export function ResultMapping({source,value,set,disabled}:Props){
     {selector&&<small>{t("The first row contains headers. Sheets and tables are numbered from 1. Only static data is supported.")}</small>}
     {source==="mapped_xml"&&<small>{t("Include the root in report.item. Use @id for attributes and #text for text with attributes.")}</small>}
     {source==="mapped_yaml"&&<small>{t("One block YAML document. Indent lists and fields with spaces. Tags, aliases and inline collections are rejected.")}</small>}
-    <small>{usesHeaders(source)?t("Enter column headers. Only mapped values are retained."):
+    <small>{source==="mapped_installed"?t("Enter literal keys from each record. Delimiters are fixed by the installed version."):
+      usesHeaders(source)?t("Enter column headers. Only mapped values are retained."):
       t("Use paths such as device.host or addresses[0]. Leave optional fields blank to skip them.")}</small>
     <div>{resultKeys.slice(1).map(field)}</div>
     <strong>{t("Severity aliases")}</strong>

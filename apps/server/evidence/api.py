@@ -13,6 +13,15 @@ VERSIONED = {"toggleReader", "createProfile", "editProfile", "profileTransition"
 PAGES = {"readers", "profiles"}
 
 
+def extension_catalog():
+    """Only a manager may review installed, pinned grammars. No install endpoint exists."""
+    from .extensions import installed
+    try:
+        return dict(entries=list(installed().values()))
+    except ValueError:
+        raise Denied("unavailable",503) from None
+
+
 class NewReader(s.Serializer):
     name = s.CharField(max_length=160)
     code = s.RegexField(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")

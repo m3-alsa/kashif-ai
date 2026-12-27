@@ -226,6 +226,8 @@ def handle(request, action, pk):
             live = reviews.reviewer_assignment(actor,identifier(request,"X-Period-ID"))
         else:
             live = composer.assignment(actor, identifier(request, "X-Period-ID"))
+    if action=="readerExtensions":
+        return readers.extension_catalog()
     if action=="readerProposals":
         return page(request,live,action,pk)
     if action in reader_proposals.AUTHOR or action==reader_proposals.REVIEW:

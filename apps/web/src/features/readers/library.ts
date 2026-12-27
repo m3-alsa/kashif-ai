@@ -13,6 +13,10 @@ export const usesHeaders=(source:Source)=>source==="mapped_csv"||!!tableSelector
 export function validResult(source:Source,defaults:ProfileInput["defaults"]){
   const entries=Object.fromEntries(defaults.map(({key,value})=>[key,value]));
   const allowed=[...resultKeys,...levelKeys,"index_rejected",...(hasRecords(source)?["records"]:[])];
+  if(source==="mapped_installed"){
+    if(!/^[a-z][a-z0-9-]{1,47}$/.test(entries.adapter??"")||!/^[a-f0-9]{64}$/.test(entries.stamp??""))return false;
+    allowed.push("adapter","stamp");
+  }
   const selector=tableSelector(source);
   if(selector){
     if(!tableChoices(selector).includes(entries[selector]))return false;
@@ -24,7 +28,8 @@ export function validResult(source:Source,defaults:ProfileInput["defaults"]){
   if(Object.keys(entries).length!==defaults.length||!["tool","address","identifier","name","severity"].every(key=>entries[key]))return false;
   for(const {key,value} of defaults){
     if(!allowed.includes(key)||typeof value!=="string"||!value||value.trim()!==value||value.length>96)return false;
-    if(key==="tool"||key==="index_rejected"||usesHeaders(source)||levelKeys.includes(key)){
+    if(source==="mapped_installed"&&key!=="tool"&&value.includes("."))return false;
+    if(key==="tool"||key==="index_rejected"||usesHeaders(source)||levelKeys.includes(key)||source==="mapped_installed"){
       if(!literal.test(value))return false;
     }else{
       const parts=value.split(".");
@@ -47,6 +52,8 @@ export function validResult(source:Source,defaults:ProfileInput["defaults"]){
 export type {Profile,Reader,ProfileInput,Session};
 export const hasRecords=(source:Source)=>["mapped_json","mapped_yaml","mapped_xml"].includes(source);
 export const sources = {
+  mapped_installed:{...mappedInfo,name:"Installed extensions",extension:".txt",media:"text/plain",format:"TXT",
+    description:"Review a locally approved grammar for prefixed key-value records and pin its version."},
   mapped_html:{...mappedInfo,extension:".html",media:"text/html",format:"HTML"},
   mapped_txt:{...mappedInfo,extension:".txt",media:"text/plain",format:"TXT"},
   mapped_xlsx:{...mappedInfo,extension:".xlsx",media:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",format:"XLSX"},

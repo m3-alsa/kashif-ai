@@ -58,6 +58,7 @@ G readings/{id}/observations observations MAR - - *Observation observation 4,34|
 G readings/{id}/comparison compareReading MAR - - Comparison reading,reading_context 16|مقارنة القراءة بالسارية|يربط هوية المقارنة بالإصدار والفترة والمحتوى
 P readings/{id}/apply applyReading A reading_context Apply Applied reading,reading_context,application_decision 16,35|تطبيق قراءة|قرار ومؤشر في التزام واحد وسبب للنقص المسموح
 [Evidence K09]
+G reader-extensions readerExtensions M - - ExtensionCatalog reader_profile 30|إضافات القراءة المثبتة|عرض بيانات القواعد المطابقة للبصمات المحلية فقط
 G reader-proposals readerProposals MA - - *ReaderProposal reader_proposal,assignment 30|مقترحات القارئات|المسودات خاصة بفترة المحلل ولا تحفظ العينات
 C engagements/{id}/reader-proposals createReaderProposal A - ReaderProposalInput ReaderProposal reader_proposal,assignment 30|اقتراح تعريف|لا ينشر المحلل ولا يرسل صفوف العينة
 U reader-proposals/{id} editReaderProposal A reader_proposal ReaderProposalInput ReaderProposal assignment 30|تحرير اقتراح|المسودة أو المعاد للتصحيح ضمن فترة الإسناد نفسها

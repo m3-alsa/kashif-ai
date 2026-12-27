@@ -5,7 +5,7 @@ import {readSettings,SampleLink} from "./Kit";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useBlocker} from "react-router";
 import {CheckCircle2,FileSearch,Save,Upload,X} from "lucide-react";
-import type {Outcome} from "../../../../../docs/api/contracts";
+import type {Outcome,ReaderExtension,ExtensionCatalog} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
 import {packages,label,compatible,sources,isMapped,type Profile,type Reader,type ProfileInput,type Source} from "./library";
 
@@ -105,14 +105,32 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
   const [loadedFile,setLoadedFile]=useState("");
   const [importNote,report]=useState("");
   const [reading,read]=useState(false);
-  const ok=!reading&&compatible(source,value);
+  const [extensions,register]=useState<ReaderExtension[]>();
+  useEffect(()=>{
+    if(source!=="mapped_installed")return;
+    let stale=false;
+    void api<ExtensionCatalog>("reader-extensions").then(result=>{
+      if(!stale)register(result.entries??[]);
+    }).catch(()=>{if(!stale)register([]);});
+    return ()=>{stale=true;};
+  },[source]);
+  const installed=(profile:ProfileInput)=>extensions?.find(item=>
+    item.id===profile.defaults.find(pair=>pair.key==="adapter")?.value&&
+    item.digest===profile.defaults.find(pair=>pair.key==="stamp")?.value);
+  const extension=installed(value);
+  const pairExample=extension&&extension.prefix+Object.entries({address:"host.test",identifier:"F01",name:"Review",severity:"high"})
+    .map(([key,example])=>(value.defaults.find(pair=>pair.key===key)?.value??key)+extension.assignment+example)
+    .join(extension.separator);
+  const ok=!reading&&compatible(source,value)&&(source!=="mapped_installed"||!!extension);
   async function importSettings(file:File){
     read(true);
     try{
       if(!file.name.toLowerCase().endsWith(".json")||!file.size||file.size>65536){
         report("Choose a non-empty .json file up to 64 KiB. No settings changed.");return;
       }
-      set(readSettings(source,await file.text()));
+      const loaded=readSettings(source,await file.text());
+      if(source==="mapped_installed"&&!installed(loaded))throw Error("Unknown extension");
+      set(loaded);
       setLoadedFile(file.name);mark(true);report("Settings loaded. Check the draft before saving.");
     }catch{report("mismatch");}
     finally{read(false);}
@@ -151,6 +169,23 @@ export function Editor(props:WriteProps & {source:Source;reader:Reader;original?
         onChange={e=>set({...value,input_spec:{...value.input_spec,max_bytes:Number(e.target.value)}})}/>
     </label>
     {source==="csv"&&<InventoryColumns value={value} set={set} disabled={reading||disabled}/>}
+    {source==="mapped_installed"&&<fieldset className="inventoryColumns" disabled={reading||disabled}>
+      <legend>{t("Installed extensions")}</legend>
+      <label>{t("Adapter")}
+        <select data-adapter value={extension?.id??""} required onChange={e=>{
+          const next=extensions?.find(item=>item.id===e.target.value);
+          if(next)set({...value,defaults:value.defaults.map(o=>o.key==="adapter"?{...o,value:next.id}:
+            o.key==="stamp"?{...o,value:next.digest}:o)});
+        }}>
+          <option value="" disabled>{t("Choose a trusted extension")}</option>
+          {extensions?.map(item=><option key={item.id} value={item.id}>{item.name} · v{item.version}</option>)}
+        </select>
+      </label>
+      {extension?<><small>{t("Output contract")} · <bdi>{extension.output}</bdi></small>
+        <code dir="ltr">{pairExample}</code>
+        <small>{t("Stamp")}</small><code dir="ltr" data-stamp>{extension.digest}</code></>:
+        extensions?<p role="alert">{t("Extension unavailable or fingerprint changed.")}</p>:<small>{t("Loading reading profiles…")}</small>}
+    </fieldset>}
     {isMapped(source)&&<ResultMapping source={source} value={value} set={set} disabled={reading||disabled}/>}
     <p>{t("Primary attachment · Required fields:")} {value.input_spec.required_fields.map(key=>
       value.defaults.find(pair=>pair.key===key+"_column")?.value??key).join(", ")}</p>

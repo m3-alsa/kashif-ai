@@ -7,6 +7,8 @@ from evidence.contracts import PACKAGES
 
 def exercise(write,manager,analyst,reviewer,other,case,period):
     route="reader-proposals"
+    check({"office-1","office-2"}<=set(e["id"] for e in api(manager,"reader-extensions")["entries"]),
+          "missing trusted extensions")
     settings=deepcopy(PACKAGES["mapped_csv"])
     settings["defaults"][1]["value"]="Review Tool"
     body=dict(source="mapped_csv",settings=settings,submit=False)

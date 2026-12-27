@@ -75,7 +75,7 @@ def write(request,live,action,pk):
             found(ReaderProposal.objects,pk=pk,assignment=live)
         require(body.keys()=={"settings","source","submit"} and type(body["submit"]) is bool,"submit")
         source = body["source"]
-        require(isinstance(source,str) and source in MEDIA,"source")
+        require(isinstance(source,str) and source in MEDIA and source!="mapped_installed","source")
         validated = validate(source,body["settings"])
         if body["submit"]:
             require(validated["defaults"]["tool"].casefold()!="example tool","tool")

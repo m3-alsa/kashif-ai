@@ -50,7 +50,7 @@ function Compare({row,other}:{row:Profile;other?:Profile}){
     ["Required",p=>p.input_spec.required_fields.join(", ")],["Attachments",p=>p.input_spec.roles.map(role=>t(role)).join(", ")],
   ];
   const keys=new Set([...row.defaults,...(other?.defaults??[])].map(x=>x.key));
-  for(const key of keys)items.push([label(key),p=>(isColumn(key)||p.reader_release.startsWith("mapped-")?
+  for(const key of keys)items.push([label(key),p=>(isColumn(key)||p.reader_release.startsWith("mapped-")||p.reader_release.startsWith("installed-")?
     value(p,key):t(label(value(p,key))))+" · "+t(access(p,key))]);
   const [only,filter]=useState(false);
   const differences=items.filter(([,read])=>other&&read(row)!==read(other));
@@ -161,7 +161,7 @@ export function ReadingLibrary({session}:{session:Session}){
         {manager&&<button data-register onClick={()=>ask("register")}><Plus/>{t("Register reader")}</button>}
       </div>}
     </div>
-    {!editor&&isMapped(source)&&session.user.role!=="reviewer"&&
+    {!editor&&isMapped(source)&&source!=="mapped_installed"&&session.user.role!=="reviewer"&&
       <Proposals key={source+session.period_id} session={session} source={source} refresh={()=>refresh(v=>v+1)}/>}
     <div className="rGrid">
       <aside className="box rList">

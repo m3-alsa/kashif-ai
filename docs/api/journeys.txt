@@ -9,6 +9,7 @@ J1|M|Engagements|listEngagements createEngagement editEngagement engagement dict
 J1|M|Assignments|listAccounts assignments assign readiness activate cancelEngagement|شخصان مختلفان ونقل بفترة جديدة، والإلغاء فرع بديل
 J1|A|My engagements|listEngagements engagement scope|الإسناد الجديد لا يعيد مواد الفترة القديمة
 J2|M|Reader profiles|readers createReader createProfile editProfile profileTransition toggleReader|تعديل المسودة وحدها وسحب الثقة يمنع الاختيار
+J2|M|Installed readers|readerExtensions|مراجعة بيان محلي معتمد دون تحميل كود من المستخدم
 J2|A|Reader builder|readerProposals createReaderProposal editReaderProposal|حفظ ربط الحقول في فترة المحلل دون نقل قيمة العينة
 J2|M|Reader review|readerProposals reviewReaderProposal|نشر مقترح صالح بسبب أو طلب تصحيح
 J2|A|New task|readers profiles profile batches receipts tasks createTask|اختيارات مستقلة لمصدر مكرر مع خريطة هويات محفوظة

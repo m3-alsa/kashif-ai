@@ -68,6 +68,7 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
         from evidence.models import Observation
         from test_tabular_results import workbook, TABLE, TEXT
         samples = [
+            ("installed",b"REVIEW host=host.test|id=F01|title=Sample|risk=Urgent"),
             ("xlsx",workbook()),
             ("txt",TEXT.encode()),
             ("html",TABLE.encode()),
@@ -93,12 +94,20 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
                 options.update(separator="pipe")
             if fmt=="html":
                 options.update(table="1")
+            if fmt=="installed":
+                from evidence.extensions import installed
+                options.update(adapter="office-1",stamp=installed()["office-1"]["digest"])
             spec = dict(PACKAGES[source],defaults=[dict(key=k,value=v) for k,v in options.items()])
             versions = "readers/"+reader["id"]+"/versions"
+            if fmt=="installed":
+                api(analyst,"reader-extensions",expected=403)
+                broken=deepcopy(spec)
+                broken["defaults"][-1]["value"]="0"*64
+                write(versions,broken,422,reader["version"])
             write(versions,dict(spec,defaults=spec["defaults"][1:]),422,reader["version"])
             draft = write(versions,spec,version=reader["version"])
             profile = write("profiles/"+draft["id"]+"/transition",dict(reason="QA",state="published"),200,draft["version"])
-            ref = deposit("mapped."+fmt,raw,n)
+            ref = deposit("mapped.txt" if fmt=="installed" else "mapped."+fmt,raw,n)
             row = wait(ref,submit(ref,profile),"complete")
             url = "readings/"+row["id"]
             obs = Observation.objects.get(reading_id=row["id"])
@@ -113,7 +122,21 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
             check(results["total"]==n and any(item["source"]==tool and item["title"]==("مراجعة" if tabular else "Sample")
                 for item in results["items"]), "mapped result attribution or identity")
             api(other,"observations/"+str(obs.id),expected=404)
-        print("R04-R07: eight formats, raw evidence, human approval and tool identities OK",flush=True)
+            if fmt=="installed":
+                def reader_version():
+                    return next(r["version"] for r in api(analyst,"readers?limit=100")["items"] if r["id"]==reader["id"])
+                def revision(adapter):
+                    values=dict(options,adapter=adapter,stamp=installed()[adapter]["digest"])
+                    settings=dict(spec,defaults=[dict(key=k,value=v) for k,v in values.items()])
+                    candidate=write(versions,settings,version=reader_version())
+                    return write("profiles/"+candidate["id"]+"/transition",
+                                 dict(state="published",reason="Checked version"),200,candidate["version"])
+                second=revision("office-2")
+                write("profiles/"+second["id"]+"/transition",dict(state="revoked",reason="Rollback"),200,second["version"])
+                third=revision("office-1")
+                check(third["revision"]==3 and third["id"]!=profile["id"],"restored a withdrawn ID")
+                check(api(analyst,ref+"/readings")["items"][0]["profile_version_id"]==profile["id"],"stale extension pin")
+        print("R04-R10: eight formats and pinned extension, immutable rollback and human approval OK",flush=True)
         return
 
     xml = publish("nmap","qa.xml")

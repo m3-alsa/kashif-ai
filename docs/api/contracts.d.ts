@@ -48,6 +48,8 @@ export type ProfileInput = { "format": string, "reader_release": string, "packag
 export type ReaderProposalInput = { "source": string, "settings": ProfileInput, "submit": boolean }
 export type ReaderProposal = { "id": string, "assignment_id": string, "engagement_id": string, "source": string, "settings": ProfileInput, "state": "draft" | "submitted" | "returned" | "published", "reason": string | null, "published_id": string | null, "version": number }
 export type ReaderReview = { "decision": "return" | "publish", "reason": string }
+export type ReaderExtension = { "id": string, "name": string, "version": number, "digest": string, "output": string, "format": string, "prefix": string, "separator": string, "assignment": string }
+export type ExtensionCatalog = { "entries": Array<ReaderExtension> }
 export type BatchInput = { "reference": string, "source": string, "observed_at"?: string, "observed_until"?: string, "observed_zone"?: string, "precision_kind": "second" | "minute" | "hour" | "day" | "unknown", "missing_reason"?: string, "coverage": Array<string>, "completeness": "unknown" | "complete" | "partial" }
 export type Batch = { "id": string, "reference": string, "source": string, "observed_at": string | null, "missing_reason": string | null, "completeness": "unknown" | "complete" | "partial", "version": number }
 export type Receipt = { "id": string, "batch_id": string, "number": number, "original_name": string, "size_bytes": number, "sha256": string, "received_at": string, "media_type": string, "ordinal": number }
@@ -324,6 +326,7 @@ export interface Operations {
   observations: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ObservationPage } }
   compareReading: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Comparison } }
   applyReading: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Apply, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: Applied } }
+  readerExtensions: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ExtensionCatalog } }
   readerProposals: { parameters: { "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 200: ReaderProposalPage } }
   createReaderProposal: { parameters: { "id": string, "Idempotency-Key": string, "X-Period-ID": string }, body: ReaderProposalInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: ReaderProposal } }
   editReaderProposal: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ReaderProposalInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: ReaderProposal } }

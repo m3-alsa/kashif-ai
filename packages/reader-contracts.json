@@ -617,5 +617,67 @@
       }
     ],
     "allowed_changes": []
+  },
+  "mapped_installed": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "txt",
+    "reader_release": "installed-pairs-1.0",
+    "contract_version": 1,
+    "package_digest": "cfe516a6c5d0bc89772bbb782ede69e4c9337300782016c81cc6eee29f7d9276",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      },
+      {
+        "key": "adapter",
+        "value": "office-1"
+      },
+      {
+        "key": "stamp",
+        "value": "91dd20ab5731aad90bc4b95da951d8e6511820f2f0a64e0c6544a9db50bbd08b"
+      }
+    ],
+    "allowed_changes": []
   }
 }

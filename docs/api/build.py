@@ -130,6 +130,8 @@ ProfileInput format:48 reader_release:80 package_digest:digest contract_version:
 ReaderProposalInput source:80 settings:ProfileInput submit:flag
 ReaderProposal id:uid assignment_id:uid engagement_id:uid source:80 settings:ProfileInput state:draft|submitted|returned|published reason:text? published_id:uid? version:pos
 ReaderReview decision:return|publish reason:text
+ReaderExtension id:48 name:64 version:pos digest:digest output:80 format:48 prefix:32 separator:8 assignment:8
+ExtensionCatalog entries:*ReaderExtension
 BatchInput reference:64 source:80 observed_at?:time observed_until?:time observed_zone?:64 precision_kind:second|minute|hour|day|unknown missing_reason?:text coverage:+240 completeness:unknown|complete|partial
 Batch id:uid reference:64 source:80 observed_at:time? missing_reason:text? completeness:unknown|complete|partial version:pos
 Receipt id:uid batch_id:uid number:pos original_name:255 size_bytes:num sha256:digest received_at:time media_type:120 ordinal:pos

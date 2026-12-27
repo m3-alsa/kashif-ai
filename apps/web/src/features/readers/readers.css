@@ -1,5 +1,6 @@
 .readerUI .inventoryColumns {display:grid;min-width:0;gap:12px;border:1px solid var(--rule);border-radius:12px;padding:16px}
 .inventoryColumns legend {font-weight:600;padding-inline:6px}
+.readerUI :is([data-stamp],.rCompare bdi,.rCompare span,.samplePreview dd) {overflow-wrap:anywhere;min-width:0}
 .proposalPanel {margin-block:16px;overflow-wrap:anywhere}
 .proposalPanel summary {cursor:pointer;font-weight:650}
 .readerUI [data-reader-checks] summary {cursor:pointer;font-weight:650;margin-block:10px}

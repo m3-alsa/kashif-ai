@@ -1,0 +1,26 @@
+[
+  {
+    "id": "office-1",
+    "spec": {
+      "name": "Office log",
+      "version": 1,
+      "format": "txt",
+      "output": "finding-v1",
+      "prefix": "REVIEW ",
+      "separator": "|",
+      "assignment": "="
+    }
+  },
+  {
+    "id": "office-2",
+    "spec": {
+      "name": "Office log",
+      "version": 2,
+      "format": "txt",
+      "output": "finding-v1",
+      "prefix": "REVIEW ",
+      "separator": ";",
+      "assignment": "="
+    }
+  }
+]

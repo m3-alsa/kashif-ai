@@ -8550,6 +8550,99 @@
         ]
       }
     },
+    "/reader-extensions": {
+      "get": {
+        "operationId": "readerExtensions",
+        "tags": [
+          "Evidence"
+        ],
+        "summary": "إضافات القراءة المثبتة",
+        "description": "عرض بيانات القواعد المطابقة للبصمات المحلية فقط",
+        "parameters": [],
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "إضافات القراءة المثبتة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionCatalog"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager"
+        ],
+        "x-tables": [
+          "k_reader_profile"
+        ],
+        "x-requirement": "K09",
+        "x-scenarios": [
+          "S30"
+        ],
+        "x-version-source": null,
+        "x-journeys": [
+          "J2"
+        ]
+      }
+    },
     "/reader-proposals": {
       "get": {
         "operationId": "readerProposals",
@@ -29876,6 +29969,91 @@
         "required": [
           "decision",
           "reason"
+        ],
+        "additionalProperties": false
+      },
+      "ReaderExtension": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "\\S"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "output": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "format": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "\\S"
+          },
+          "prefix": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "\\S"
+          },
+          "separator": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "pattern": "\\S"
+          },
+          "assignment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "digest",
+          "output",
+          "format",
+          "prefix",
+          "separator",
+          "assignment"
+        ],
+        "additionalProperties": false
+      },
+      "ExtensionCatalog": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReaderExtension"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "entries"
         ],
         "additionalProperties": false
       },
