@@ -43,13 +43,18 @@ def self_test(row, source):
         validate(source, package)
         if (package["reader_release"], package["contract_version"]) != (row.release, row.contract_version):
             return "degraded"
+        if package["format"]=="xlsx":
+            classify("check.xlsx",(Path(__file__).resolve().parents[3]/"packages/reader-example.xlsx").read_bytes())
+            return "ready"
         name, data = {"csv": ("check.csv", b"address,status\n"), "xml": ("check.xml", b"<nmaprun/>"),
+                      "txt": ("check.txt", b"host|name\n"),
+                      "html": ("check.html", b"<table><tr><td>host</td></tr></table>"),
                       "json": ("check.json", b'[{}]'),
                       "yaml": ("check.yaml", b'field: check\n'),
                       "jsonl": ("check.jsonl", b'{"type":"check"}')}[package["format"]]
         classify(name, data)
         return "ready"
-    except (Denied, KeyError, ValueError, TypeError):
+    except (Denied, KeyError, ValueError, TypeError, OSError):
         return "unavailable"
 
 

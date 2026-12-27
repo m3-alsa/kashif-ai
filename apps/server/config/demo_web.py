@@ -12,6 +12,7 @@ findings submissions reports assets files workspace monitor composer integration
 integrations/nmap integrations/nuclei integrations/csv sample readiness
 integrations/mapped_json integrations/mapped_jsonl integrations/mapped_csv
 integrations/mapped_xml integrations/mapped_yaml
+integrations/mapped_html integrations/mapped_txt integrations/mapped_xlsx
 """.split())
 TYPES = {".ico": "image/x-icon", ".png": "image/png", ".html": "text/html; charset=utf-8",
          ".woff2": "font/woff2", ".css": "text/css", ".js": "text/javascript"}

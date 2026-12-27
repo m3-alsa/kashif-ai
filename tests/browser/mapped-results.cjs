@@ -34,12 +34,15 @@ async function run(){
       await page.keyboard.sendCharacter(value);
       assert.equal(await node.evaluate(el=>el.value),value,key);
     }
-    for(const fmt of ["csv","json","jsonl","xml","yaml"]){
+    for(const fmt of ["csv","json","jsonl","xml","yaml","txt","html","xlsx"]){
       source="mapped_"+fmt; draft=undefined;
       await page.goto(base+"/integrations/"+source+"?reader="+id+"&view=new");
       await page.waitForSelector(field("tool"));
       await edit("tool","Review App");
-      await edit("address",fmt==="csv"?"Device IP":"hosts[0].address");
+      await edit("address",["csv","txt","html","xlsx"].includes(fmt)?"Device IP":"hosts[0].address");
+      const selector={xlsx:"sheet",html:"table",txt:"separator"}[fmt];
+      const config=fmt==="txt"?"tab":"2";
+      if(selector)await page.select(field(selector),config);
       if(["json","yaml","xml"].includes(fmt))await edit("records","data.events");
       if(fmt==="xml")await edit("identifier","@id");
       await edit("level_high","Urgent");
@@ -57,6 +60,7 @@ async function run(){
         throw err;
       });
       assert.equal(draft.format,fmt);
+      if(selector)assert.ok(draft.defaults.some(o=>o.key===selector&&o.value===config));
       assert.deepEqual(draft.allowed_changes,[]);
       assert.ok(draft.defaults.some(o=>o.key==="level_high"&&o.value==="Urgent"));
       await page.click("[data-edit-profile]");
@@ -65,7 +69,7 @@ async function run(){
       await page.setViewport({width:1366,height:900});
     }
     assert.deepEqual(errors,[]);
-    console.log("Mapped results: five formats, invalid mapping, Arabic mobile, draft persistence OK");
+    console.log("Mapped results: eight formats, invalid mapping, Arabic mobile, draft persistence OK");
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

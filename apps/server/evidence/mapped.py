@@ -6,13 +6,14 @@ import json
 import re
 
 if __package__:
-    from . import structured
+    from . import structured, tabular
 else:
     import structured
+    import tabular
 
 MEDIA = {"mapped_csv":"text/csv", "mapped_json":"application/json",
          "mapped_jsonl":"application/x-ndjson", "mapped_xml":"application/xml",
-         "mapped_yaml":"application/yaml"}
+         "mapped_yaml":"application/yaml", **tabular.MEDIA}
 REQUIRED = ("address", "identifier", "name", "severity")
 FIELDS = REQUIRED + ("port", "description", "recommendation", "cve", "evidence")
 LEVELS = ("critical", "high", "medium", "low", "info", "unknown")
@@ -44,10 +45,19 @@ def validate(source, options):
     """Profiles contain literal labels and a bounded path grammar, never expressions."""
     if source not in MEDIA or not isinstance(options,dict) or options.get("index_rejected")!="true":
         raise ValueError
+    selector = tabular.SELECTORS.get(source)
+    if selector and selector not in options:
+        raise ValueError
     for key,value in options.items():
         if not isinstance(value,str) or len(value)>96 or value!=value.strip():
             raise ValueError
-        if key in FIELDS or key=="records":
+        if selector and key==selector:
+            if selector=="separator":
+                if value not in tabular.SEPARATORS:
+                    raise ValueError
+            elif not re.fullmatch(r"[1-9]|1[0-6]",value):
+                raise ValueError
+        elif key in FIELDS or key=="records":
             if not value:
                 continue
             if key=="records" and source not in ("mapped_json","mapped_xml","mapped_yaml"):
@@ -55,7 +65,7 @@ def validate(source, options):
             if key=="records" and source=="mapped_xml":
                 if len(value.split("."))>8 or not all(re.fullmatch(r"[\w-]{1,80}",p) for p in value.split(".")):
                     raise ValueError
-            elif source=="mapped_csv":
+            elif source=="mapped_csv" or selector:
                 if not re.fullmatch(r"[\w .-]{1,80}",value):
                     raise ValueError
             else:
@@ -178,7 +188,26 @@ def document(content):
 
 
 def records(source, content, options):
-    if source=="mapped_xml":
+    if source in tabular.MEDIA:
+        rows = tabular.table_rows(source,content,options)
+        loc,header,_ = next(rows,("header",[],None))
+        names = [cell.strip() for cell in header]
+        columns = {name.casefold():name for name in names}
+        if not 2<=len(names)<=256 or len(columns)!=len(names) or not all(names):
+            raise BadField(loc)
+        for loc,row,cells in rows:
+            if cells is not None and len(row)<len(names):
+                row += [""]*(len(names)-len(row))
+            if len(row)!=len(names):
+                raise BadField(loc)
+            result = normalize(dict(zip(names,row)),options,loc,columns=columns)
+            if cells is not None:
+                for field in result["fields"].keys()-{"tool"}:
+                    label = columns[options[field].casefold()]
+                    cell = cells[names.index(label)]
+                    result["paths"][field] = f"sheet {options['sheet']} / {cell} / {label}"
+            yield result
+    elif source=="mapped_xml":
         for path,row in structured.xml_rows(content,options["records"]):
             yield normalize(row,options,path,xml=True)
     elif source=="mapped_csv":

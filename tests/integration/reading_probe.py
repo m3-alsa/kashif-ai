@@ -66,7 +66,11 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
 
     if mapped_only:
         from evidence.models import Observation
+        from test_tabular_results import workbook, TABLE, TEXT
         samples = [
+            ("xlsx",workbook()),
+            ("txt",TEXT.encode()),
+            ("html",TABLE.encode()),
             ("xml",b'<report><item id="F01"><host>host.test</host><title>Sample</title><risk>Urgent</risk></item></report>'),
             ("yaml",b'- host: host.test\n  id: F01\n  title: Sample\n  risk: Urgent\n'),
             ("csv",b"host,id,title,risk,extra\nhost.test,F01,Sample,Urgent,private\n"),
@@ -83,6 +87,12 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
                 options.update(records="events",address="node.host")
             if fmt=="xml":
                 options.update(records="report.item",identifier="@id")
+            if fmt=="xlsx":
+                options.update(sheet="1")
+            if fmt=="txt":
+                options.update(separator="pipe")
+            if fmt=="html":
+                options.update(table="1")
             spec = dict(PACKAGES[source],defaults=[dict(key=k,value=v) for k,v in options.items()])
             versions = "readers/"+reader["id"]+"/versions"
             write(versions,dict(spec,defaults=spec["defaults"][1:]),422,reader["version"])
@@ -92,17 +102,18 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
             row = wait(ref,submit(ref,profile),"complete")
             url = "readings/"+row["id"]
             obs = Observation.objects.get(reading_id=row["id"])
-            check(obs.raw_value["severity"]=="Urgent" and obs.normalized["severity"]=="high" and
+            tabular = fmt in {"xlsx","txt","html"}
+            check(obs.raw_value["severity"]==("high" if tabular else "Urgent") and obs.normalized["severity"]=="high" and
                   "private" not in str(obs.raw_value),"lost or excessive raw evidence")
             check(api(reviewer,case+"/findings")["total"]==n-1,"unapproved result exposed")
             comparison = api(analyst,url+"/comparison",period=period)
             api(analyst,url+"/apply",dict(comparison_id=comparison["comparison_id"],accept_partial=False),
                 version=1,period=period,key=uuid4())
             results = api(reviewer,case+"/findings?severity=high")
-            check(results["total"]==n and any(item["source"]==tool and item["title"]=="Sample"
+            check(results["total"]==n and any(item["source"]==tool and item["title"]==("مراجعة" if tabular else "Sample")
                 for item in results["items"]), "mapped result attribution or identity")
             api(other,"observations/"+str(obs.id),expected=404)
-        print("R04-R06: XML, YAML, CSV, JSON, JSONL, raw evidence, human approval and tool identities OK",flush=True)
+        print("R04-R07: eight formats, raw evidence, human approval and tool identities OK",flush=True)
         return
 
     xml = publish("nmap","qa.xml")

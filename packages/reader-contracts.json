@@ -443,5 +443,179 @@
       }
     ],
     "allowed_changes": []
+  },
+  "mapped_xlsx": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "xlsx",
+    "reader_release": "mapped-xlsx-1.0",
+    "contract_version": 1,
+    "package_digest": "f46fdd6e4583a15f8fd6bf71f72441a380f1792db0509300d7d7247a7341ae3b",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      },
+      {
+        "key": "sheet",
+        "value": "1"
+      }
+    ],
+    "allowed_changes": []
+  },
+  "mapped_html": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "html",
+    "reader_release": "mapped-html-1.0",
+    "contract_version": 1,
+    "package_digest": "6483a3bc228be0770ccc4b8c2a0ab9225a8f232d0d31ec12ba573c5747aae8c3",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      },
+      {
+        "key": "table",
+        "value": "1"
+      }
+    ],
+    "allowed_changes": []
+  },
+  "mapped_txt": {
+    "input_spec": {
+      "roles": [
+        "primary"
+      ],
+      "required_fields": [
+        "address",
+        "identifier",
+        "name",
+        "severity"
+      ],
+      "max_bytes": 8388608,
+      "options": [
+        {
+          "key": "index_rejected",
+          "kind": "boolean",
+          "required": true,
+          "editable": false,
+          "choices": []
+        }
+      ]
+    },
+    "format": "txt",
+    "reader_release": "mapped-txt-1.0",
+    "contract_version": 1,
+    "package_digest": "063e60f8f51dac06406ac2a1df0d7cf073183436ae9ebf6d01bb79ac423d1bd7",
+    "defaults": [
+      {
+        "key": "index_rejected",
+        "value": "true"
+      },
+      {
+        "key": "tool",
+        "value": "Example Tool"
+      },
+      {
+        "key": "address",
+        "value": "host"
+      },
+      {
+        "key": "identifier",
+        "value": "id"
+      },
+      {
+        "key": "name",
+        "value": "title"
+      },
+      {
+        "key": "severity",
+        "value": "risk"
+      },
+      {
+        "key": "separator",
+        "value": "pipe"
+      }
+    ],
+    "allowed_changes": []
   }
 }

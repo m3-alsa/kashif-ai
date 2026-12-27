@@ -3,10 +3,11 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useBlocker} from "react-router";
 import type {Accepted,Batch,Receipt} from "../../../../../docs/api/contracts";
 import {api,Fault,explain} from "../access/api";
+import {readerSources,sources,type Source} from "../readers/library";
 
 export type DepositResult={batch?:string;receipt?:string;job?:string};
 type Props={mode:"batch"|"upload"|"copy"; engagement:string; period:string; batch?:Batch; receipt?:Receipt;
-  embedded?:boolean;uploadNext?:boolean;accept?:".xml"|".jsonl"|".csv"|".json"|".yaml";close:()=>void;
+  embedded?:boolean;uploadNext?:boolean;accept?:(typeof sources)[Source]["extension"];close:()=>void;
   saved:(result:DepositResult,details?:{batch?:Batch;receipt?:Receipt})=>void};
 
 // React Router allows one blocker. A containing draft owns its own navigation guard.
@@ -51,12 +52,13 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
   },[busy,dirty]);
   function cancel(){if(!busy&&(!dirty||window.confirm(t(uncertain?
     "The request may have succeeded. Close and check existing records before trying again?" :"Discard unsaved changes?"))))close();}
-  const extensions=accept?(accept===".yaml"?[".yaml",".yml"]:[accept]):[".xml",".jsonl",".json",".csv",".yaml",".yml"];
-  const invalid=file&&(!file.size||file.size>16777216||
+  const extensions=accept?(accept===".yaml"?[".yaml",".yml"]:[accept]):[...new Set([...readerSources.map(key=>sources[key].extension),".yml"])];
+  const limit=file&&/\.(ya?ml|html|txt|xlsx|json)$/i.test(file.name)?8388608:16777216;
+  const invalid=file&&(!file.size||file.size>limit||
     (file.name.toLowerCase().endsWith(".json")&&file!==checkedJson)||
     !extensions.some(ext=>file.name.toLowerCase().endsWith(ext)));
   const hint=file&&/\.ya?ml$/i.test(file.name)?"YAML":file?.name.toLowerCase().endsWith(".xml")?"Nmap XML / XML":
-    file?.name.toLowerCase().endsWith(".jsonl")?"JSONL":file?.name.toLowerCase().endsWith(".json")?"JSON":"CSV";
+    file?.name.split(".").pop()?.toUpperCase()??"";
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     if(busy||invalid)return;
@@ -115,6 +117,7 @@ export function Deposit({mode,engagement,period,batch,receipt,close,saved,embedd
           <label>{t("Source time zone")}<input name="observed_zone" required maxLength={64} defaultValue="UTC"/></label></>}
       </>:mode==="upload"?<>
         <p>{t("Batch")} <strong>{batch?.reference}</strong> · <bdi>{extensions.join(", ")}</bdi> {t("up to 16 MiB. Your original is preserved as submitted.")}</p>
+        <small>{t("Mapped findings support files up to 8 MiB. Use static tables without formulas or links.")}</small>
         <label>{t("Choose one file")}<input required type="file" accept={extensions.join(",")} name="file"
           onChange={e=>choose(e.target.files?.[0])}/></label>
         {file&&!invalid&&hint==="CSV"&&<p>{t("Asset CSV · use address and status or the headers in your custom profile. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}

@@ -7,16 +7,24 @@ const mappedInfo={name:"Mapped findings",title:"Field mapping",description:"Read
 export const isMapped=(source?:string)=>source?.startsWith("mapped_")===true;
 export const resultKeys=["tool","address","identifier","name","severity","port","description","recommendation","cve","evidence"];
 export const levelKeys=["critical","high","medium","low","info","unknown"].map(level=>"level_"+level);
+export const tableSelector=(source:Source)=>source==="mapped_xlsx"?"sheet":source==="mapped_html"?"table":source==="mapped_txt"?"separator":undefined;
+export const tableChoices=(key:string)=>key==="separator"?["pipe","tab","semicolon","comma"]:Array.from({length:16},(_,i)=>String(i+1));
+export const usesHeaders=(source:Source)=>source==="mapped_csv"||!!tableSelector(source);
 export function validResult(source:Source,defaults:ProfileInput["defaults"]){
   const entries=Object.fromEntries(defaults.map(({key,value})=>[key,value]));
   const allowed=[...resultKeys,...levelKeys,"index_rejected",...(hasRecords(source)?["records"]:[])];
+  const selector=tableSelector(source);
+  if(selector){
+    if(!tableChoices(selector).includes(entries[selector]))return false;
+    allowed.push(selector);
+  }
   if(source==="mapped_xml"&&!entries.records)return false;
   const literal=/^[\p{L}\p{N}_ .-]{1,80}$/u;
   const segment=/^[\p{L}\p{N}_ -]{1,80}(?:\[[0-9]{1,4}\])?$/u;
   if(Object.keys(entries).length!==defaults.length||!["tool","address","identifier","name","severity"].every(key=>entries[key]))return false;
   for(const {key,value} of defaults){
     if(!allowed.includes(key)||typeof value!=="string"||!value||value.trim()!==value||value.length>96)return false;
-    if(key==="tool"||key==="index_rejected"||source==="mapped_csv"||levelKeys.includes(key)){
+    if(key==="tool"||key==="index_rejected"||usesHeaders(source)||levelKeys.includes(key)){
       if(!literal.test(value))return false;
     }else{
       const parts=value.split(".");
@@ -39,6 +47,9 @@ export function validResult(source:Source,defaults:ProfileInput["defaults"]){
 export type {Profile,Reader,ProfileInput,Session};
 export const hasRecords=(source:Source)=>["mapped_json","mapped_yaml","mapped_xml"].includes(source);
 export const sources = {
+  mapped_html:{...mappedInfo,extension:".html",media:"text/html",format:"HTML"},
+  mapped_txt:{...mappedInfo,extension:".txt",media:"text/plain",format:"TXT"},
+  mapped_xlsx:{...mappedInfo,extension:".xlsx",media:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",format:"XLSX"},
   mapped_xml:{...mappedInfo,extension:".xml",media:"application/xml",format:"XML"},
   mapped_yaml:{...mappedInfo,extension:".yaml",media:"application/yaml",format:"YAML"},
   mapped_csv:{...mappedInfo,extension:".csv",media:"text/csv",format:"CSV"},

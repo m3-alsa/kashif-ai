@@ -63,6 +63,7 @@ def stage(folder):
         raise ValueError("Review untracked or missing server modules before packaging: " + str(source ^ modules))
     for path in sorted(modules) + [
             "scripts/local.py", "scripts/offline.py", "docs/api/openapi.json", "packages/reader-contracts.json",
+            "packages/reader-example.xlsx",
             "infrastructure/compose.yaml", "infrastructure/compose.persistent.yaml", "uv.lock"]:
         copy(ROOT / path, path)
     web = ROOT / "apps/web/dist"

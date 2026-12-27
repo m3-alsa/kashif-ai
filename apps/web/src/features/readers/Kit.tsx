@@ -4,10 +4,14 @@ import inventory from "../../../../../tests/fixtures/d07-1-inventory.xml?raw";
 import findings from "../../../../../tests/fixtures/d08-1-e07.jsonl?raw";
 import {packages,sources,type Source,type ProfileInput,compatible,columnKeys,isMapped} from "./library";
 import "./kit.css";
+import workbook from "../../../../../packages/reader-example.xlsx?url";
 
 const example={host:"192.0.2.10",id:"EX-1",title:"Review configuration",risk:"medium"};
 export const samples={csv:"address,status\n192.0.2.10,up\n192.0.2.11,down\n",nmap:inventory,nuclei:findings,
   mapped_csv:"host,id,title,risk\n"+Object.values(example).join(",")+"\n",
+  mapped_txt:"host|id|title|risk\n"+Object.values(example).join("|")+"\n",
+  mapped_html:"<table><tr><th>host</th><th>id</th><th>title</th><th>risk</th></tr><tr><td>"+Object.values(example).join("</td><td>")+"</td></tr></table>",
+  mapped_xlsx:workbook,
   mapped_xml:"<report><item><host>192.0.2.10</host><id>EX-1</id><title>Review configuration</title><risk>medium</risk></item></report>",
   mapped_yaml:"- host: 192.0.2.10\n  id: EX-1\n  title: Review configuration\n  risk: medium\n",
   mapped_json:JSON.stringify([example]),mapped_jsonl:JSON.stringify(example)+"\n"};
@@ -51,7 +55,7 @@ export function SampleLink({source,profile=false}:{source:Source;profile?:boolea
   const t=useText();
   const raw=profile?JSON.stringify(starter(source),null,2):samples[source].replace(/\r\n/g,"\n");
   const ext=profile?"json":packages[source].format;
-  return <a className="kitDownload" href={"data:application/octet-stream;charset=utf-8,"+encodeURIComponent(raw)}
+  return <a className="kitDownload" href={!profile&&source==="mapped_xlsx"?workbook:"data:application/octet-stream;charset=utf-8,"+encodeURIComponent(raw)}
     download={profile?source+".json":(isMapped(source)?"results.":"office.")+ext}>
     <Download/><span>{profile?t("Download "):""}<bdi dir="ltr">{profile?source+".json":sources[source].name+" "+sources[source].format}</bdi></span></a>;
 }

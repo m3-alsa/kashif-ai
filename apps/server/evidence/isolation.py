@@ -62,6 +62,7 @@ def run(source, data, options):
             "--mount", f"type=bind,source={Path(__file__).with_name('reader.py').resolve()},target=/reader.py,readonly",
             "--mount", f"type=bind,source={Path(__file__).with_name('mapped.py').resolve()},target=/mapped.py,readonly",
             "--mount", f"type=bind,source={Path(__file__).with_name('structured.py').resolve()},target=/structured.py,readonly",
+            "--mount", f"type=bind,source={Path(__file__).with_name('tabular.py').resolve()},target=/tabular.py,readonly",
             IMAGE.split("@")[1] if os.getenv("KASHIF_ENV") == "demo" else IMAGE, "python", "-I", "-B", "/reader.py", source]
     try:
         response = subprocess.run(args, input=json.dumps(options).encode()+b"\n"+data, timeout=40,

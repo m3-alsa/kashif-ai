@@ -14,7 +14,7 @@ from xml.etree import ElementTree as ET
 if __package__:
     from . import mapped
 else:
-    # Isolated Python ignores PYTHONPATH. Only the trusted sibling module is mounted.
+    # Isolated Python ignores PYTHONPATH. Only trusted reader modules are mounted.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import mapped
 
@@ -203,7 +203,8 @@ def parse(source, data, options):
             if len(data)>mapped.structured.MAX_BYTES:
                 return failure("size_limit")
             mapped.validate(source,options)
-            for row in engine.items(source,data.decode("utf-8-sig"),options):
+            content = data if source=="mapped_xlsx" else data.decode("utf-8-sig")
+            for row in engine.items(source,content,options):
                 if len(rows)>=engine.max_rows:
                     return failure("row_limit",row["locator"])
                 rows.append(row)

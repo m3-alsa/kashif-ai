@@ -21,11 +21,24 @@ def classify(name, data):
     if (not 0 < len(data) <= LIMIT or len(name) > 255 or
             re.search(r'[\x00-\x1f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]', name)):
         reject()
+    suffix = Path(name).suffix.lower()
+    if suffix in (".xlsx",".html",".txt"):
+        from . import tabular
+        from .structured import MAX_BYTES
+        if len(data)>MAX_BYTES:
+            reject()
+        if suffix==".xlsx":
+            tabular.inspect_book(data)
+            return tabular.XLSX
     text = data.decode("utf-8-sig")
     if "\x00" in text or not text.strip():
         reject()
-    suffix = Path(name).suffix.lower()
     try:
+        if suffix==".html":
+            tabular.html_tables(text)
+            return "text/html"
+        if suffix==".txt":
+            return "text/plain"
         if suffix in (".yaml",".yml"):
             from .structured import MAX_BYTES, yaml_tree
             if len(data)>MAX_BYTES:
