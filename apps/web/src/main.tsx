@@ -4,5 +4,6 @@ import { router } from "./features/shell/Routes";
 import "./style.css";
 import "./workspace.css";
 import "./theme.css";
+import "./cyber.css";
 
 createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);

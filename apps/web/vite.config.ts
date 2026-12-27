@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 // Preserve the browser Host header so Django can validate the same-origin CSRF token.
@@ -8,6 +9,8 @@ const proxy = {
 };
 
 export default defineConfig({
+  plugins: [tailwindcss()],
+  build: { rollupOptions: { input: ["index.html", "design.html"] } },
   server: { host: "127.0.0.1", port: 5174, strictPort: true, proxy },
   preview: { host: "127.0.0.1", port: 4174, strictPort: true, proxy },
 });

@@ -1,0 +1,207 @@
+@import "./fonts.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./Brand.tsx";
+
+/* Cyber-Slate. Bridge legacy surfaces at the container that owns their palette. */
+:root {
+  --k-canvas:#f4f7fb; --k-side:#fff; --k-bar:#ffffffe0; --k-card:#fff;
+  --k-sub:#f8fafc; --k-ink:#0f172a; --k-copy:#334155; --k-muted:#52627a;
+  --k-line:#e2e8f0; --k-control:#bdcad9; --k-accent:#036b91;
+  --k-tint:#e0f2fe; --k-hover:#0284c70f; --k-shadow:0 4px 20px #0f172a0a;
+  --critical:#be123c; --high:#c2410c; --medium:#92400e; --low:#0369a1; --info:#475569;
+  --k-mono:"JetBrains Mono Variable",monospace;
+  font-family:"Inter Variable","IBM Plex Sans Arabic",sans-serif;
+}
+:root[lang=ar]{font-family:"IBM Plex Sans Arabic","Inter Variable",sans-serif}
+:root[data-theme=dark], [data-theme=default] .dark {
+  --k-canvas:#060b14; --k-side:#09101ef5; --k-bar:#09101ed1; --k-card:#0d1628eb;
+  --k-sub:#08101f; --k-ink:#f1f5f9; --k-copy:#cbd5e1; --k-muted:#94a3b8;
+  --k-line:#1e293b; --k-control:#334155; --k-accent:#22d3ee;
+  --k-tint:#103047; --k-hover:#06b6d412; --k-shadow:0 8px 30px #0004;
+  --critical:#fb7185; --high:#fb923c; --medium:#fbbf24; --low:#38bdf8; --info:#94a3b8;
+}
+html[data-theme] :is(.light.access,.access .wDesk,[data-sample-shell],.access .appBody,.access .rg,.access .rvDesk) {
+  --page:var(--k-canvas); --card:var(--k-card); --soft:var(--k-sub);
+  --ink:var(--k-ink); --copy:var(--k-copy); --muted:var(--k-muted);
+  --rule:var(--k-line); --control:var(--k-control); --accent:var(--k-accent);
+  --focus:var(--k-accent); --hover:var(--k-hover); --tint:var(--k-tint);
+  --drop:var(--k-shadow); --line:var(--k-line); --edge:var(--k-line);
+  --surface:var(--k-card); --fg:var(--k-ink); --faint:var(--k-muted);
+  --cta:#036990; --teal:var(--k-accent); --sea:var(--k-accent);
+  color:var(--ink);background:var(--page);font-family:inherit;
+}
+html[data-theme] :is(pre,code,kbd,.excerpt,.rgSource,.homeUpdate small){font-family:var(--k-mono)}
+html[data-theme] :is(.appSide,.appDrawer,.rail,.mobileMenu) .kBrand,
+html[data-theme] .identity .kBrand {text-align:start;gap:10px;direction:ltr}
+.kBrand>div:first-child{border:1px solid #22d3ee55}
+.kBrand svg{width:24px;height:24px}
+.kBrand .kWordmark p{margin:2px 0 0;font-size:10px;color:var(--k-muted)}
+.kBrand .kWordmark span:last-child{border:1px solid #22d3ee44}
+html:not([data-theme=dark]) .kWordmark span:first-child{background:linear-gradient(110deg,#036481,#4338ca);background-clip:text}
+html:not([data-theme=dark]) .kWordmark span:last-child{color:#075985}
+html[data-theme] .access .identity {background:radial-gradient(ellipse at 50% 48%,#113456,#09101e 70%);color:#bae6fd}
+html[data-theme] .identity .kWordmark :is(p,span){color:#bae6fd}
+html[data-theme] .access.entry main{background:transparent}
+html[data-theme] .access .loginBox {border:1px solid var(--rule);border-radius:20px;background:var(--card);padding:clamp(14px,3vw,30px);box-shadow:var(--k-shadow)}
+html[data-theme] .access .loginBox :is(h1,h2,label){color:var(--ink)}
+html[data-theme] .access .loginBox :is(p:not([role]),small){color:var(--muted)}
+html[data-theme] .access .loginBox :is(input,select){color:var(--ink);background:var(--soft);border-color:var(--control)}
+html[data-theme] .loginBox .accessLinks{flex-wrap:wrap}
+.access .appFrame{--nav-size:256px}
+.access .appFrame.appCompact{--nav-size:80px}
+html [data-sample-shell]:not(.collapsed){--rail:256px}
+html [data-sample-shell].collapsed{--rail:80px}
+html[data-theme] .console .appFrame :is(.appSide,.appDrawer),
+html[data-theme] [data-sample-shell] :is(.rail,.mobileMenu){
+  background:var(--k-side);border-inline-end:1px solid var(--rule);color:var(--copy);
+}
+html[data-theme] :is(.appFrame .appBrand,[data-sample-shell] .brand){
+  min-height:64px;padding:0 6px;border-bottom:1px solid var(--rule);
+}
+html[data-theme] :is(.appFrame .appSide,.appDrawer,.rail,.mobileMenu) :is(nav a,nav button,.appTools a,.appTools button,.bottom>a){
+  border-radius:12px;color:var(--copy);font-size:.84rem;font-weight:500;
+}
+html[data-theme] :is(.appFrame .appSide,.appDrawer,.rail,.mobileMenu) nav h3{color:var(--muted);letter-spacing:.09em;font-size:.68rem}
+html[dir=rtl] nav h3 {letter-spacing:normal!important}
+html[data-theme] :is(.appFrame .appSide,.appDrawer,.rail,.mobileMenu) nav a:hover{background:var(--hover);color:var(--accent)}
+html[data-theme] :is(.appFrame .appSide,.appDrawer,.rail,.mobileMenu) nav a[aria-current]{
+  color:var(--accent);background:linear-gradient(100deg,#06b6d433,#0ea5e914);
+  box-shadow:inset 0 0 0 1px #06b6d439;
+}
+html[data-theme] .appFrame .railChildren{border-color:var(--rule)}
+html[data-theme] .appFrame .railHead button{color:var(--accent);background:var(--soft)}
+html[data-theme] .console .appFrame .appBar,html[data-theme] [data-sample-shell] header{
+  background:var(--k-bar);backdrop-filter:blur(14px);border-bottom:1px solid var(--rule);
+  color:var(--ink);min-height:64px;
+}
+html[data-theme] .console .appFrame .appBar :is(.accountBadge,.languageChoice select,.icon){
+  border-color:var(--rule);border-radius:12px;color:var(--copy);background:var(--soft);
+}
+html[data-theme] .access :is(.appBody,.loginBox,dialog) :is(.primary,.rvPrimary,.kbPrimary,.rgDownload):not(.danger),
+html[data-theme] [data-sample-shell] .primary {
+  border:0;background:linear-gradient(135deg,#007e99,#0369a1);color:#fff;border-radius:12px;box-shadow:0 4px 18px #06b6d426;
+}
+html[data-theme] :is(.primary,.rvPrimary,.kbPrimary,.rgDownload):hover:not(:disabled){filter:brightness(1.1)}
+html[data-theme] .access .appBody :is(.homePanel,.homeAdmin,.box,.rvCard,.wCard,.wPanel,.kbPane,.cPanel,.mCard,.tablePanel,.atCard,.frSplit>*,.caseBlock,.tableCard,.cpCapacity,.caseReadiness,.frColumns>section),
+html[data-theme] [data-sample-shell] :is(.box,.tablePanel,.stat,.attachment) {
+  border:1px solid var(--rule);border-radius:16px;background:var(--card);color:var(--ink);box-shadow:var(--drop);
+}
+html[data-theme] :is(.access,[data-sample-shell]) dialog:not(.appDrawer,.mobileMenu){
+  color:var(--ink);border:1px solid var(--control);border-radius:20px;background:var(--card);box-shadow:0 24px 64px #0006
+}
+dialog::backdrop{background:#020617ac;backdrop-filter:blur(5px)}
+html[data-theme] .access .appBody :is(.homePanel .homeHead,.homeAdmin,.homeCase,.homeTask){border-color:var(--rule);color:var(--ink)}
+html[data-theme] .home .homeOverview{border:0;border-radius:0;background:transparent;overflow:visible}
+html[data-theme] .home .homeOverview .homeMetrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+html[data-theme] .console .home .homeOverview .homeMetrics button{
+  padding:16px;gap:8px;border:1px solid var(--rule);border-radius:16px;box-shadow:var(--drop);
+  background:var(--card);color:var(--ink);transition:transform .18s,border-color .18s;
+  grid-template-columns:1fr auto;align-content:start;text-align:start;
+}
+html[data-theme] .console .home .homeOverview .homeMetrics button:is([aria-pressed=true],:hover){border-color:var(--accent);background:var(--tint)}
+html[data-theme] .home .homeMetrics button svg{grid-area:1/2;border-radius:12px}
+html[data-theme] .home .homeOverview .homeMetrics button strong{grid-area:1/1;color:var(--ink);font-size:1.8rem}
+html[data-theme] .home .homeOverview .homeMetrics button span{grid-column:1/-1;color:var(--copy)}
+.home .homeDistribution{margin-top:16px;border-radius:6px;overflow:hidden}
+.taskActivity{padding:16px 20px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.taskActivity :is(p,summary){color:var(--muted);font-size:.83rem}
+.taskActivity .recharts-wrapper{direction:ltr}
+html[data-theme] .appBody progress{height:7px;accent-color:var(--accent)}
+progress::-webkit-progress-bar{background:var(--soft);border-radius:10px}
+progress::-webkit-progress-value{background:linear-gradient(90deg,#06b6d4,#0284c7);border-radius:10px}
+html[data-theme] .wDesk .wPanel {border-top:2px solid var(--accent)}
+html[data-theme] .wDesk .wPanel[data-slot="1"]{border-top-color:#818cf8}
+html[data-theme] .rg .rgStats button,html[data-theme] .stats .stat {border-radius:16px;background:var(--card);box-shadow:var(--drop)}
+html[data-theme] :is(.rg [data-level=critical],.Critical){--hue:var(--critical);--tone:var(--critical)}
+html[data-theme] :is(.rg [data-level=high],.High){--hue:var(--high);--tone:var(--high)}
+html[data-theme] :is(.rg [data-level=medium],.Medium){--hue:var(--medium);--tone:var(--medium)}
+html[data-theme] :is(.rg [data-level=low],.Low){--hue:var(--low);--tone:var(--low)}
+html[data-theme] :is(.rg [data-level=info],.Info){--hue:var(--info);--tone:var(--info)}
+html[data-theme] .rg .rgLevel{padding:4px 8px;border-radius:8px;color:var(--hue);background:color-mix(in srgb,var(--hue) 13%,transparent)}
+html[data-theme] .rg .rgStats button[aria-pressed=true],html[data-theme] .stats .stat[aria-pressed=true]{border-color:var(--hue,var(--tone));box-shadow:0 0 0 2px var(--hue,var(--tone))}
+html[data-theme] :is(.box .excerpt,.readerEditor .samplePreview,.rgTrace pre,.wPanel pre){
+  background:#050a14;color:#bae6fd;border:1px solid #1e293b;border-radius:12px;padding:16px;overflow-wrap:anywhere;
+}
+html[data-theme] .box .excerpt strong{display:block;color:#67e8f9;background:#06b6d41a;border-inline-start:3px solid #22d3ee;padding:6px 10px;margin:8px 0}
+html[data-theme] .readerUI .changed{background:var(--tint);border-inline-start:3px solid var(--accent);color:var(--ink)}
+.previewTools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media(min-width:1200px){
+  .console .composer .cLayout:has(.cList){grid-template-columns:minmax(340px,5fr) minmax(0,7fr)}
+  .console .rvDesk .rvGrid.rvWriter:has(.reportPaper){grid-template-columns:minmax(310px,4fr) minmax(0,8fr)}
+  .rvDesk .rvStudio .studioBody{grid-template-columns:8fr minmax(310px,4fr)}
+}
+@media(min-width:761px) and (max-width:1100px){
+  .access .appFrame:not(.appCompact){--nav-size:80px}
+  .appSide .kWordmark{display:none}
+}
+.appCompact .appSide .kWordmark{display:none}
+@media(max-width:1199px){html[data-theme] .home .homeOverview .homeMetrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
+@media(max-width:700px){
+  html[data-theme] .home .homeOverview .homeMetrics,html[data-theme] [data-sample-shell] .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  html[data-theme] .console .home .homeOverview .homeMetrics button{padding:10px}
+  .access.entry main{padding-inline:12px}
+}
+@media print{
+  body:has(.reportPaper) :is(.appBar,.appSide,.caseTabs,.rvBar,.rvActions,.previewTools,.reportChecks,.rvWriter>article:not(.reportPaper),.skip){display:none!important}
+  body:has(.reportPaper) :is(.appBody,#app-main,.rvDesk,.rvWriter,.reportPaper,.rvScroll){
+    display:block!important;overflow:visible!important;height:auto!important;margin:0!important;padding:0!important;
+    background:white!important;color:black!important;box-shadow:none!important;border:0!important
+  }
+  .reportPaper details::details-content{content-visibility:visible}
+  .reportPaper :is(summary,p,h2,small,code){background:white!important;color:black!important}
+}
+/* Keep the header's blur stacking context above positioned table controls. */
+[data-sample-shell] .body>header,.console .appBar{position:sticky;top:0;z-index:4}
+@media(min-width:1101px){
+ .home .homeSplit{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+ .home .homeSplit>.homePanel:first-child{grid-row:1/3}
+ .home .homeSplit>.taskActivity{grid-column:2;grid-row:1}
+ .home .homeCase{flex-wrap:wrap}
+}
+html[data-theme] .console .home .homeMetrics button svg{background:var(--tint);color:var(--accent)}
+html[data-theme] .console .home .homeMetrics [data-filter=draft] svg{color:#818cf8;background:#818cf819}
+html[data-theme] .console .home .homeMetrics [data-filter=completed] svg{color:#10b981;background:#10b98119}
+html[data-theme] .console .home .homeMetrics [data-filter=other] svg{color:var(--medium);background:#f59e0b19}
+@media(max-width:700px){
+  [data-sample-shell] .body>header {flex-wrap:wrap;row-gap:6px;padding-block:8px}
+  [data-sample-shell] .body .crumbs{overflow-wrap:anywhere;min-width:0}
+}
+.routeSearch {position:relative;flex:1;max-width:440px;margin-inline-end:auto}
+.routeSearch input {width:100%;padding-inline-start:36px}
+.routeSearch>svg {position:absolute;inset-inline-start:10px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.routeSearch>div {display:grid;position:absolute;top:calc(100% + 6px);inset-inline:0;
+  background:var(--soft);border:1px solid var(--control);border-radius:12px;
+  max-height:50vh;overflow:auto;padding:8px;box-shadow:var(--shadow)}
+.routeSearch a,.routeSearch p {padding:9px 12px;font-size:.85rem;color:var(--copy);text-align:start}
+.routeSearch a:hover {background:var(--tint);border-radius:8px}
+@media(max-width:1199px){.routeSearch{display:none}}
+.homeCase .caseTime{display:grid;gap:6px;max-width:100%;margin-block-start:10px}
+.homeCase .caseTime progress{width:100%}
+@media(min-width:1200px){
+ .console .appBar .routeSearch input{min-height:36px;padding-inline-start:34px;border:1px solid var(--control);border-radius:12px}
+ .console .appBar .routeSearch{min-width:154px}
+ .console .appBar .appPath{margin-inline-end:0}
+}
+@media(max-width:1450px){
+ .console .appBar .appPath:has(+.routeSearch) :is(a,svg){display:none}
+}
+html[data-theme=dark] .console .rg .frDetail :is(button,.button):not([aria-pressed=true],.danger,.primary){
+ background:var(--soft);color:var(--copy);border-color:var(--control)
+}
+html[data-theme] .home .homeRisk {color:var(--copy);border-color:var(--control)}
+html[data-theme] .home .homeRisk a {color:var(--accent)}
+html[data-theme] .home .homeRisk strong{color:var(--medium)}
+html[data-theme] .readerUI .samplePreview :is(code,p,h3,dt,dd){color:#bae6fd}
+html[data-theme] .readerUI .samplePreview code{background:#050a14}
+html[data-theme] .console #app-main:has(.settingsDesk){padding-bottom:20px}
+html[data-theme] .console .settingsDesk .settingsGrid .box{gap:8px;padding:16px}
+html[data-theme] .console .settingsDesk .cpReview{background:var(--tint);color:var(--ink)}
+html[data-theme] .console .settingsDesk .cpReview p{color:var(--copy)}
+html[data-theme] .console .settingsDesk a{color:var(--accent);border-color:var(--rule)}
+html[data-theme] .console .settingsDesk a:hover{background:var(--hover)}
+html[data-theme] .console .settingsDesk .cpPolicy input:not([type=checkbox]){border:1px solid var(--control);border-radius:8px;padding:6px 10px}
+@media(max-width:800px){
+ .console .settingsDesk .settingsGrid{grid-template-columns:minmax(0,1fr)}
+ .console .settingsDesk .settingsGrid .box{max-height:none}
+}

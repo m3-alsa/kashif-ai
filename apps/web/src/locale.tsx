@@ -92,6 +92,16 @@ const ar:Record<string,string>={
   "Complete reading":"قراءة كاملة",
   "Review reading":"مراجعة القراءة",
   "Platform theme":"مظهر المنصة",
+  "Search pages":"بحث في الصفحات",
+  "No matching pages":"لا توجد صفحات مطابقة",
+  "Time elapsed":"الوقت المنقضي",
+  "Design preview":"معاينة التصميم",
+  "Network Security Assessment":"تقييم أمن الشبكات",
+  "Task creation · current page":"إنشاء المهام · الصفحة الحالية",
+  "Not enough dates for a trend":"لا تتوفر تواريخ كافية لرسم الاتجاه",
+  "Copy Markdown":"نسخ Markdown",
+  "Print preview":"طباعة المعاينة",
+  "Could not copy":"تعذّر النسخ",
   "Page defaults":"المظهر الأصلي لكل صفحة",
   "Light mode":"الوضع الفاتح",
   "Reading a file does not publish findings. Nmap updates assets and services. For Nuclei, open the reading, compare it with the current one and apply it after review.":"قراءة الملف وحدها لا تنشر النتائج. تُحدّث قراءات Nmap الأصول والخدمات. لعرض نتائج Nuclei، افتح القراءة واختر «مقارنة بالقراءة الحالية» ثم «اعتماد القراءة» بعد المراجعة.",
@@ -2313,9 +2323,9 @@ const themeKey="kashif.theme.v1";
 function readTheme():Theme{
   try{
     const saved=localStorage.getItem(themeKey);
-    if(saved==="light"||saved==="dark")return saved;
+    if(saved==="light"||saved==="dark"||saved==="default")return saved;
   }catch{volatile=true;}
-  return "default";
+  return "dark";
 }
 let theme=readTheme();
 document.documentElement.dataset.theme=theme;

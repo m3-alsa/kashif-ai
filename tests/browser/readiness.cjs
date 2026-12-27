@@ -49,7 +49,7 @@ async function main() {
       return [response.status,(await response.json()).ready];
     });
     assert.deepEqual(real,[200,true],"Development review requires a successful database probe");
-    assert.ok(await page.evaluate(() => document.images[0].naturalWidth > 0));
+    assert.ok(await page.evaluate(() => document.querySelector(".brand .kBrand svg").getBoundingClientRect().width > 0));
     for (const width of [1440, 1280]) {
       await page.setViewport({ width, height: 850 });
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

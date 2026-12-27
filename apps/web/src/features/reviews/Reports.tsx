@@ -298,7 +298,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
           <button data-preview-report className="rvPrimary" disabled={blocked||assisting||changed||!text.trim()} onClick={()=>perform("preview")}><Eye/>{t("Preview report")}</button>
         </>}</div>
       </article>
-      {preview?<article className="rvCard">
+      {preview?<article className="rvCard reportPaper">
         <h2>{t("Publication preview")} <small data-report-language title={preview.template_release}>
             {preview.template_release==="assessment-ar-1"?t("Word · Arabic"):t("Word · English")}
           </small></h2>
@@ -329,6 +329,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
                 <p>{t("From the accepted submission ·")} {short(row.snapshot_id)}</p>}
           </details>)}
           <code>{preview.preview_digest}</code>
+          <PreviewTools/>
         </div>
         <div className="rvActions">{job?<strong role="status">{t("Preparing and verifying Word…")}</strong>:<>
           <small>{saved.correction_id?t("Replaces the current Word file after verification."):t("Issuing locks this revision.")}</small>
@@ -372,4 +373,24 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
       </article>}
     </div>
   </>;
+}
+
+// Copy only the current authorized preview. Untrusted report text stays plain text.
+function PreviewTools(){
+  const t=useText();
+  const [message,notify]=useState("");
+  return <div className="previewTools">
+    <button type="button" onClick={async event=>{
+      const sections=event.currentTarget.closest(".reportPaper")!.querySelectorAll("details");
+      const markdown=Array.from(sections,section=>{
+        const lines=Array.from(section.querySelectorAll("p"),p=>
+          String(p.textContent).split("\n").map(line=>"    "+line).join("\n"));
+        return ["## "+section.querySelector("summary")?.textContent,...lines].join("\n\n");
+      }).join("\n\n");
+      try{await navigator.clipboard.writeText(markdown);notify("Copied");}
+      catch{notify("Could not copy");}
+    }}>{t("Copy Markdown")}</button>
+    <button type="button" onClick={()=>window.print()}>{t("Print preview")}</button>
+    <small role="status">{message&&t(message)}</small>
+  </div>;
 }

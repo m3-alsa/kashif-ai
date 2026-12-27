@@ -167,6 +167,9 @@ async function run(){
     await click(".wCrumb button");
     await wait("[data-sort=reason]");
     await page.setViewport({width:1366,height:768});
+    await wait("html[dir=rtl][data-theme=dark] [data-sort=reason]");
+    await click(".appBar [data-theme-toggle]");
+    await wait("html[dir=rtl][data-theme=light] [data-sort=reason]");
     await click(".appBar [data-theme-toggle]");
     await wait(".wDesk.dark");
     assert.ok(await page.$eval(".wScroll th",th=>{

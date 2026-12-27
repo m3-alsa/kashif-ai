@@ -93,6 +93,9 @@ async function run(){
     assert.match(await page.$eval("[data-reading-review]",el=>el.innerText),/جزئية/);
     assert.ok(await page.$eval("[data-reading-review]",el=>el.getBoundingClientRect().bottom<=innerHeight));
     await page.select(".appBar [data-language]","en");
+    await wait("html[data-theme=dark] .frEmpty");
+    await click("[data-theme-toggle]");
+    await wait("html[data-theme=light] .frEmpty");
     await click("[data-theme-toggle]");
     await wait("html[data-theme=dark] .frEmpty");
     if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/reading-queue.png"});

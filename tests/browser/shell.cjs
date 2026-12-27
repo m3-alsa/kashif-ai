@@ -159,7 +159,7 @@ async function appearance(page) {
   await page.click('[aria-label="Toggle sidebar"]');
   await page.reload({waitUntil:'networkidle0'});
   assert.ok(await page.$('.compact.collapsed'));
-  assert.ok(await page.$eval('.brand img',img=>img.naturalWidth>0 && img.src.endsWith('mark.png')));
+  assert.ok(await page.$eval('.brand .kBrand svg',mark=>mark.getBoundingClientRect().width>0));
   await page.click('[aria-label="Toggle sidebar"]');
   await page.click('.mark');
   assert.equal(await page.$eval('.mark',el=>el.getAttribute('aria-pressed')),'true');

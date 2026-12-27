@@ -12,7 +12,7 @@ const attributes=new Set(["title","placeholder","alt","aria-label","aria-descrip
 // Product names, protocol identifiers, examples and stable record prefixes stay literal.
 // Never exempt a missing translation key even when it matches a technical label.
 const exceptions=new Set([
-  "English","kashif AI","name@example.org","OpenAPI","OpenAPI JSON","API","CSV",
+  "KASHIF","AI","UTC","English","kashif AI","name@example.org","OpenAPI","OpenAPI JSON","API","CSV",
   "Nmap","Nuclei","SHA-256","SHA-256 ·","· SHA-256","MiB","Asia/Riyadh",
   "host.status","host.address","template-id","matched-at","kashif-recovery-",
   "GiB","· REST",".json","→ r","API ·",

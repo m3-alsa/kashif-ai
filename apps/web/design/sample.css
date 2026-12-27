@@ -1,0 +1,39 @@
+@layer theme, base, utilities;
+@import "../src/fonts.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./main.jsx";
+@source "../src/Brand.tsx";
+@layer base {
+  *,::before,::after {box-sizing:border-box;border:0 solid;margin:0;padding:0}
+  body {line-height:1.5}
+  h1,h2,h3,h4 {font:inherit}
+  button,input,select,textarea {font:inherit;color:inherit;background:transparent}
+  button:not(:disabled) {cursor:pointer}
+  svg {display:block;flex-shrink:0}
+  table {border-collapse:collapse}
+  main {min-width:0}
+  main table {min-width:850px;overflow-wrap:normal}
+  main {overflow-wrap:anywhere}
+  main pre {overflow:auto}
+}
+@media(max-width:639px){
+  main {overflow-x:auto}
+  header {gap:4px!important;padding-inline:8px!important}
+  header button {padding:7px!important}
+  header button:last-child div {display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+[data-appearance=light] :is(.text-cyan-400,.text-cyan-300){color:#02688c}
+[data-appearance=light] .text-slate-400{color:#52627a}
+[data-appearance=light] .kWordmark span:first-child{color:#0369a1}
+[data-appearance=light] .kWordmark span:last-child{color:#075985}
+@media(max-width:1023px){
+  aside:not(.translate-x-0){visibility:hidden}
+}
+@media print{
+  body:has([data-sample-paper]) :is(aside,header,main>p,main h1,main div:has(>[data-sample-paper])>div:not([data-sample-paper])){display:none}
+  [data-sample-paper],[data-sample-paper] *{background:white!important;color:black!important;box-shadow:none!important}
+}
+[data-appearance] [data-terminal] :is(.text-cyan-400,.text-cyan-300){color:#67e8f9}
+[data-appearance] [data-terminal] :is(.text-slate-400,.text-slate-500){color:#a9bad1}

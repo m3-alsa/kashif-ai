@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const puppeteer=require("puppeteer");
 const base=process.env.WEB_ORIGIN||"http://127.0.0.1:4174";
 const id="00000000-0000-4000-8000-000000000001";
-const job={id,period_id:id,reference:"ENG-01",name:"Office infrastructure",client_name:"Cedar Trading",client_id:id,status:"active",ends_at:"2032-01-01T10:30:00Z"};
+const job={id,period_id:id,reference:"ENG-01",name:"Office infrastructure",client_name:"Cedar Trading",client_id:id,status:"active",starts_at:"2025-01-01T00:00:00Z",ends_at:"2032-01-01T10:30:00Z"};
 async function run(){
   const browser=await puppeteer.launch({headless:true,executablePath:process.env.CHROME_PATH,args:["--disable-background-networking","--disable-sync"]});
   try {
@@ -30,7 +30,7 @@ async function run(){
           ["engagements/"+id]:job,["engagements/"+id+"/scope"]:{limits:["Office"],exclusions:["Finance"]},
           clients:{...empty,items:[{id,name:job.client_name,reference:"CED",active:true}],total:1},
           dashboard:emptyQueue?{...empty,counts:{total:0,draft:0,in_progress:0,completed:0,other:0}}:{...empty,total:10,items:["Review inventory","Quarterly evidence","Validate records","Service inventory"].map((name,i)=>({
-            id:String(i),name,number:10-i,state:["draft","running","completed","partial"][i],
+            id:String(i),created_at:new Date(Date.UTC(2026,1,4-i)).toISOString(),name,number:10-i,state:["draft","running","completed","partial"][i],
             engagement_id:id,period_id:id,client_name:job.client_name,engagement_name:job.name
           })),counts:{total:10,draft:1,in_progress:2,completed:6,other:1}},
         };
@@ -42,6 +42,11 @@ async function run(){
       assert.equal(!!await page.$('[data-app-nav] a[href="/accounts"]'),role==="manager");
       await page.waitForSelector("[data-home-case]",{timeout:4500});
       assert.equal(!!await page.$("[data-home-create]"),role==="analyst");
+      await page.waitForSelector(".taskActivity .recharts-area-curve");
+      assert.ok(await page.$(".caseTime progress"));
+      await page.type(".routeSearch input","Employees");
+      assert.equal(!!await page.$('.routeSearch a[href="/accounts"]'),role==="manager");
+      await page.keyboard.press("Escape");
       await page.setViewport({width:1366,height:768});
       const distribution=await page.$$eval(".homeDistribution span",nodes=>nodes.map(node=>node.getBoundingClientRect().width));
       assert.equal(distribution.length,4);

@@ -1,3 +1,4 @@
+import {KashifLogo} from "../../Brand";
 import {Language,ThemeToggle,useText} from "../../locale";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
@@ -172,7 +173,7 @@ export function Access() {
   },[session,pathname,t]);
   const gate = offline ? <div className="light access loading">
     <section className="sessionRetry box">
-      <img src="/logo.png" alt="kashif AI"/>
+      <KashifLogo collapsed={false} subtitle={t("Network Security Assessment")}/>
       <h1 role="status">{t("Reconnecting…")}</h1>
       <p>{t("We’ll check your session again automatically. Keep this tab open.")}</p>
       <button type="button" className="primary" data-session-retry onClick={check}>{t("Retry now")}</button>
@@ -182,7 +183,7 @@ export function Access() {
   if (!session || session.user.must_change_password || pathname==="/password") {
     return <>{gate}<div className="light access entry" hidden={masked} inert={masked}>
       <section className="identity">
-        <img src="/logo.png" alt="kashif AI"/>
+        <KashifLogo collapsed={false} subtitle={t("Network Security Assessment")}/>
         <div className="emblem" aria-hidden="true"><ShieldCheck/></div>
         <span>{t("Network Security Assessment Platform")}</span>
       </section>
@@ -193,7 +194,7 @@ export function Access() {
           <Credentials key={session?.period_id ?? "guest"} session={session??undefined} onSuccess={s=>transition(s,s?"":"Password changed. Sign in again.")}/>
           <div className="accessLinks">{session ? <>
             {signOut}{!session.user.must_change_password && <Link to="/">{t("Cancel")}</Link>}
-          </> : <><Link to="/sample"><FlaskConical/> {t("Sample workspace")}</Link><Link to="/readiness">{t("System readiness")}</Link></>}</div>
+          </> : <><Link to="/sample"><FlaskConical/> {t("Sample workspace")}</Link><a href="/design.html">{t("Design preview")}</a><Link to="/readiness">{t("System readiness")}</Link></>}</div>
         </div>
       </main>
     </div></>;

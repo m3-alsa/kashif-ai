@@ -15,6 +15,9 @@ class DeliveryTests(unittest.TestCase):
         for path in ("", "composer", "monitor", "integrations/nmap", "sample/engagements/142/findings"):
             self.assertEqual(web_resource(path), "index.html")
         self.assertEqual(web_resource("assets/index-Ab_c-23.js"), "assets/index-Ab_c-23.js")
+        for asset in ("design.html", "assets/inter-latin-013.woff2"):
+            self.assertEqual(web_resource(asset), asset)
+        self.assertIsNone(web_resource("assets/../private.woff2"))
         for path in ("api/v1/missing", "health/unknown", ".local/demo.json", "assets/../logo.png",
                      "assets/foo.js.map", "assets/../../foo.js", r"assets\foo.js", "demo.json", "config/settings.py"):
             self.assertIsNone(web_resource(path), path)

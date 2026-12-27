@@ -164,6 +164,14 @@ async function run(){
     if(process.env.CAPTURE_FINDINGS)await page.screenshot({path:".local/d101-editor.png"});
     await click("[data-preview-report]");
     await wait("[data-issue-report]");
+    await page.evaluate(()=>{
+      Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>{window.copied=text;}}});
+      window.print=()=>{window.printCalled=true;};
+    });
+    await click(".previewTools button:first-child");
+    assert.match(await page.evaluate(()=>window.copied),/Included · Office/);
+    await click(".previewTools button:nth-child(2)");
+    assert.ok(await page.evaluate(()=>window.printCalled));
     assert.ok((await page.$eval(".rvWriter",e=>e.textContent)).includes("Included · Office"));
     assert.ok(await fits());
     await click("[data-report-index] > summary");

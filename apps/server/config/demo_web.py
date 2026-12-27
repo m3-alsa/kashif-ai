@@ -12,7 +12,7 @@ findings submissions reports assets files workspace monitor composer integration
 integrations/nmap integrations/nuclei integrations/csv sample readiness
 """.split())
 TYPES = {".ico": "image/x-icon", ".png": "image/png", ".html": "text/html; charset=utf-8",
-         ".css": "text/css", ".js": "text/javascript"}
+         ".woff2": "font/woff2", ".css": "text/css", ".js": "text/javascript"}
 
 
 def web_resource(path):
@@ -20,7 +20,7 @@ def web_resource(path):
     page = path.removesuffix("/")
     if not page or page in PAGES or re.fullmatch(r"(?:sample/)?engagements/142(?:/[\w-]+)*", page):
         return "index.html"
-    if path in {"favicon.ico", "mark.png", "logo.png"} or re.fullmatch(r"assets/[\w-]+\.(?:js|css)", path):
+    if path in {"design.html", "favicon.ico", "mark.png", "logo.png"} or re.fullmatch(r"assets/[\w-]+\.(?:js|css|woff2)", path):
         return path
     return None
 
@@ -43,7 +43,7 @@ def console(request, resource):
             yield data[offset:offset + 16384]
 
     response = StreamingHttpResponse(chunks(), content_type=TYPES[file.suffix])
-    response["Cache-Control"] = "no-store" if name == "index.html" else "no-cache"
+    response["Cache-Control"] = "no-store" if name.endswith(".html") else "no-cache"
     response["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:8012 ws://localhost:8012; "

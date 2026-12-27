@@ -1,3 +1,4 @@
+import {KashifLogo} from "../../Brand";
 import {ClientCard} from "./WorkspacePanel";
 import {Language,useText,useTheme,setTheme} from "../../locale";
 import { useEffect, useState, useRef, useContext, createContext, type ReactNode } from "react";
@@ -120,7 +121,7 @@ export function Workspace() {
   function sidebar(isMobile:boolean) {
     return <>
       <div className="brand"><Link to={list} aria-label={t("kashif AI findings")}>
-        <img src={prefs.collapsed && !isMobile ? "/mark.png" : "/logo.png"} alt="kashif AI"/>
+        <KashifLogo collapsed={prefs.collapsed && !isMobile} subtitle={t("Network Security Assessment")}/>
       </Link>{isMobile && <button className="icon" aria-label={t("Close navigation")} onClick={()=>setMobile(false)}><X/></button>}</div>
       <nav aria-label={t("Analyst")}>
         <ClientCard to={base} client={t("Cedar Trading")} label={t("Engagement 142")}/>
@@ -135,6 +136,7 @@ export function Workspace() {
       </nav>
       <div className="bottom">
         {nav("Back to platform",origin,Building2,false)}
+        <a href="/design.html"><Activity/><span>{t("Design preview")}</span></a>
         {nav("System readiness","/readiness",Activity,check)}
         <Connection {...api}/>
       </div>
@@ -159,7 +161,7 @@ export function Workspace() {
             </div>
             <Language/>
             {!check&&<Link data-leave-sample className="trainingExit" to={origin}><FlaskConical/> {t("Exit sample")}</Link>}
-            <button className="icon" title={t("Switch theme")} aria-label={t("Switch theme")} onClick={changeTheme}>
+            <button data-theme-toggle className="icon" title={t("Switch theme")} aria-label={t("Switch theme")} onClick={changeTheme}>
               {dark ? <Sun/> : <Moon/>}</button>
             <Popover className="icon" label={t("Notifications")} trigger={<><Bell/><i className="alertDot"/></>}>
               <strong>{t("Sample notifications")}</strong>

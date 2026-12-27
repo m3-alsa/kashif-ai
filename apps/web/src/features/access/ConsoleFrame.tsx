@@ -1,9 +1,10 @@
+import {KashifLogo} from "../../Brand";
 import {readerSources} from "../readers/library";
 import {WorkspaceSlot} from "../shell/WorkspacePanel";
 import {DisplaySettings,Language,ThemeToggle,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {Link,useLocation} from "react-router";
-import {Settings2,ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
+import {Search,Settings2,ChevronDown,Plus,Activity,BookOpen,BriefcaseBusiness,ChevronRight,ClipboardList,FileCheck2,FileSearch,FlaskConical,
   KeyRound,LayoutDashboard,Library,Database,Menu,Network,ShieldAlert,PanelLeftClose,PanelLeftOpen,ShieldCheck,Users,X,type LucideIcon} from "lucide-react";
 import type {Session} from "../../../../../docs/api/contracts";
 import {Inbox} from "../live/Inbox";
@@ -40,7 +41,12 @@ export function CaseTabs({id,period,active=true,canCreate=true}:{id:string;perio
   </div>;
 }
 
-export function ConsoleFrame({session,signOut,children}:{session:Session;signOut:ReactNode;children:ReactNode}){
+type ShellProps={session:Session;signOut:ReactNode;children:ReactNode};
+export function ConsoleFrame(props:ShellProps){
+  return <UnifiedShell {...props}/>;
+}
+
+function UnifiedShell({session,signOut,children}:ShellProps){
   const t=useText();
   const location=useLocation();
   const {pathname,search}=location;
@@ -134,7 +140,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
     })}</>;
   }
   const menu=(compact:boolean)=><>
-    <div className="appBrand"><Link to="/" aria-label={t("kashif AI home")}><img src="/logo.png" alt="kashif AI"/><img className="appMark" src="/mark.png" alt=""/></Link>
+    <div className="appBrand"><Link to="/" aria-label={t("kashif AI home")}><KashifLogo collapsed={false} subtitle={t("Network Security Assessment")}/></Link>
       {compact&&<button className="icon" aria-label={t("Close navigation")} onClick={()=>drawer.current?.close()}><X/></button>}</div>
     <nav data-app-nav aria-label={t("Platform")}>
       {!compact&&<div className="workspaceSlot" ref={setSlot}/>}
@@ -165,6 +171,7 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
           {inCase&&id&&period&&<><Link to={"/engagements?"+new URLSearchParams({case:id,period})}>{t("Engagement")}</Link><ChevronRight/></>}
           <b>{t(title)}</b>
         </div>
+        <RouteSearch key={location.key} pages={[...work,...resources,...(manager?admin:[]),["/training","Training lab",FlaskConical]]}/>
         <Language/><ThemeToggle/><DisplaySettings/>
         <Inbox session={session}/>
         <div className="accountBadge">
@@ -180,5 +187,20 @@ export function ConsoleFrame({session,signOut,children}:{session:Session;signOut
         </CaseContext.Provider>
       </main>
     </div>
+  </div>;
+}
+
+function RouteSearch({pages}:{pages:Destination[]}){
+  const t=useText();
+  const [term,search]=useState("");
+  const matches=pages.filter(([,name])=>t(name).toLowerCase().includes(term.trim().toLowerCase()));
+  return <div className="routeSearch" role="search"
+    onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))search("");}}
+    onKeyDown={e=>{if(e.key==="Escape")search("");}}>
+    <Search/>
+    <input type="search" aria-label={t("Search pages")} placeholder={t("Search pages")}
+      value={term} onChange={e=>search(e.target.value)}/>
+    {term.trim()&&<div>{matches.length?matches.map(([to,name])=>
+      <Link key={to} to={to}>{t(name)}</Link>):<p role="status">{t("No matching pages")}</p>}</div>}
   </div>;
 }

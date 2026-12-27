@@ -1,3 +1,4 @@
+import {AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid} from "recharts";
 import {Fragment,useEffect,useState} from "react";
 import {Link,useSearchParams} from "react-router";
 import {Activity,ArrowRight,ArrowUpRight,BriefcaseBusiness,CheckCircle2,CircleDashed,ClipboardList,
@@ -102,10 +103,15 @@ export function Dashboard({session}:{session:Session}){
           {cases.items.map(c=>{
             const params=new URLSearchParams({case:c.id,period:c.period_id});
             const key=c.id+":"+c.period_id;
+            const start=Date.parse(c.starts_at??""),end=Date.parse(c.ends_at??"");
+            const elapsed=end>start?Math.min(100,Math.max(0,Math.round(100*(at!.getTime()-start)/(end-start)))):null;
             return <Fragment key={key}><div className="homeCase">
               <Link data-home-case to={"/engagements?"+params}>
                 <small><bdi>{c.client_name}</bdi> · {c.reference}</small><b><bdi>{c.name}</bdi></b>
                 <span className="homeMeta"><span data-state={c.status}>{t(c.status)}</span> {c.ends_at?t("Ends")+" "+new Date(c.ends_at).toLocaleString(document.documentElement.lang==="ar"?"ar-EG":"en-GB",{dateStyle:"medium",timeStyle:"short"}):t("Dates pending")}</span>
+                {elapsed!==null&&c.status==="active"&&<small className="caseTime">
+                  {t("Time elapsed")} · {elapsed}%<progress aria-label={t("Time elapsed")} max={100} value={elapsed}/>
+                </small>}
               </Link>
               {c.status==="active"&&<button data-home-summary="" aria-expanded={expanded===key}
                 onClick={()=>show(expanded===key?"":key)}>{t("Risk summary")}</button>}
@@ -120,6 +126,7 @@ export function Dashboard({session}:{session:Session}){
             {caseCursor&&<button onClick={()=>update({engagements:""})}>{t("First")}</button>}
             {cases.next_cursor&&<button onClick={()=>update({engagements:cases.next_cursor!})}>{t("Next engagements")}</button>}</div>}
         </div>
+        <TaskActivity tasks={work.items}/>
         <div className="homePanel">
           <div className="homeHead"><h2><ClipboardList/>{t("Recent tasks")} <small>{work.total}</small></h2>
             <span className="homeSource">{t("Training excluded")}</span></div>
@@ -174,4 +181,35 @@ function CaseSummary({id,period,role,at}:{id:string;period:string;role:Session["
       {role==="manager"&&<Link to={"/reports?"+params}>{t("Reports")}</Link>}
     </div>
   </div>;
+}
+
+// The API only returns this page. Group actual creation dates, never interpolate missing days.
+function TaskActivity({tasks}:{tasks:Summary["items"]}){
+  const t=useText();
+  const counts=new Map<string,number>();
+  for(const task of tasks){
+    const date=new Date(task.created_at);
+    if(!Number.isFinite(date.getTime()))continue;
+    const day=date.toISOString().slice(0,10);
+    counts.set(day,(counts.get(day)??0)+1);
+  }
+  const rows=Array.from(counts.keys()).sort().map(day=>({day,count:counts.get(day)!}));
+  return <section className="homePanel taskActivity">
+    <h2><Activity/>{t("Task creation · current page")} <small>UTC</small></h2>
+    {rows.length<2?<p>{t("Not enough dates for a trend")}</p>:<>
+      <ResponsiveContainer width="100%" height={164}>
+        <AreaChart data={rows} margin={{top:12,right:20,left:0,bottom:0}}>
+          <defs><linearGradient id="activityFill" x1="0" y1="0" x2="0" y2="1">
+            <stop stopColor="var(--accent)" stopOpacity=".35"/><stop offset="1" stopColor="var(--accent)" stopOpacity="0"/>
+          </linearGradient></defs>
+          <CartesianGrid stroke="var(--rule)" vertical={false} strokeDasharray="4 4"/>
+          <XAxis dataKey="day" tickFormatter={day=>day.slice(5)} stroke="var(--muted)" fontSize={11} tickLine={false}/>
+          <YAxis allowDecimals={false} width={32} stroke="var(--muted)" fontSize={11} axisLine={false} tickLine={false}/>
+          <Tooltip contentStyle={{background:"var(--card)",borderColor:"var(--rule)",borderRadius:10}}/>
+          <Area type="monotone" dataKey="count" name={t("Tasks")} stroke="var(--accent)" strokeWidth={2} fill="url(#activityFill)" isAnimationActive={false}/>
+        </AreaChart>
+      </ResponsiveContainer>
+      <details><summary>{t("Tasks")}</summary>{rows.map(row=><p key={row.day}>{row.day} · {row.count}</p>)}</details>
+    </>}
+  </section>;
 }

@@ -66,9 +66,9 @@ def stage(folder):
             "infrastructure/compose.yaml", "infrastructure/compose.persistent.yaml", "uv.lock"]:
         copy(ROOT / path, path)
     web = ROOT / "apps/web/dist"
-    for name in ["index.html", "logo.png", "mark.png", "favicon.ico"] + [
+    for name in ["index.html", "design.html", "logo.png", "mark.png", "favicon.ico"] + [
             "assets/" + p.name for p in (web / "assets").iterdir()
-            if re.fullmatch(r"[\w-]+\.(?:js|css)", p.name)]:
+            if re.fullmatch(r"[\w-]+\.(?:js|css|woff2)", p.name)]:
         if (web / name).stat().st_size > 8 * 1024 * 1024:
             raise ValueError("Split oversized UI build output: " + name)
         copy(web / name, "apps/web/dist/" + name)
