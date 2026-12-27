@@ -36222,6 +36222,9 @@
                 "type": "null"
               }
             ]
+          },
+          "document": {
+            "$ref": "#/components/schemas/ReportDocument"
           }
         },
         "required": [
@@ -36229,6 +36232,243 @@
           "working_text",
           "recommendations",
           "correction_id"
+        ],
+        "additionalProperties": false
+      },
+      "ReportDocument": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1
+          },
+          "snapshot_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSection"
+            },
+            "minItems": 1,
+            "maxItems": 64
+          },
+          "style": {
+            "$ref": "#/components/schemas/ReportStyle"
+          }
+        },
+        "required": [
+          "schema",
+          "snapshot_id",
+          "sections"
+        ],
+        "additionalProperties": false
+      },
+      "ReportStyle": {
+        "type": "object",
+        "properties": {
+          "font": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "enum": [
+              "Arial",
+              "Calibri",
+              "Tahoma",
+              "Times New Roman"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 9,
+            "maximum": 18
+          },
+          "margin_mm": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 35
+          },
+          "header": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "footer": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "watermark": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "page_numbers": {
+            "type": "boolean"
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "logo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 44000,
+            "pattern": "\\S"
+          },
+          "client_logo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 44000,
+            "pattern": "\\S"
+          },
+          "template_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "template_version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "ReportSection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "summary",
+              "text",
+              "table",
+              "image",
+              "page_break",
+              "findings",
+              "inventory",
+              "evidence",
+              "risks",
+              "chart",
+              "recommendations",
+              "cover",
+              "contents"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 16000
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "minItems": 1,
+              "maxItems": 10
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 44000,
+            "pattern": "\\S"
+          },
+          "receipt_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "item_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "align": {
+            "type": "string",
+            "enum": [
+              "start",
+              "center",
+              "end"
+            ]
+          },
+          "bold": {
+            "type": "boolean"
+          },
+          "italic": {
+            "type": "boolean"
+          },
+          "underline": {
+            "type": "boolean"
+          },
+          "list": {
+            "type": "string",
+            "enum": [
+              "ordered",
+              "bullet",
+              "none"
+            ]
+          },
+          "marks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportMark"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "id",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "ReportMark": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "end": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "bold": {
+            "type": "boolean"
+          },
+          "italic": {
+            "type": "boolean"
+          },
+          "underline": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start",
+          "end"
         ],
         "additionalProperties": false
       },
@@ -36313,6 +36553,9 @@
           "correction_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "document": {
+            "$ref": "#/components/schemas/ReportDocument"
           }
         },
         "required": [
@@ -36384,6 +36627,9 @@
             },
             "minItems": 0,
             "maxItems": 500
+          },
+          "document": {
+            "$ref": "#/components/schemas/ReportDocument"
           }
         },
         "required": [

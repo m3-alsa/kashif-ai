@@ -92,7 +92,7 @@ def table(body, headers, widths, rows, *, rtl=False):
     props = node(tbl,"tblPr")
     node(props,"bidiVisual",val=int(rtl))
     if rtl:
-        headers = [AR_LABELS[key] for key in headers]
+        headers = [AR_LABELS.get(key,key) for key in headers]
     node(props,"tblW",w=sum(widths),type="dxa")
     node(props,"tblLayout",type="fixed")
     margins = node(props,"tblCellMar")
@@ -137,7 +137,7 @@ def count_label(count, noun):
     return f"{count} {noun}" + ("" if count == 1 else "s")
 
 
-def document(data):
+def document(data,extra=None):
     release = data.get("template_release", RELEASE)
     if release not in (RELEASE, AR_RELEASE):
         raise ValueError("Unknown Word template")
@@ -153,10 +153,12 @@ def document(data):
     labels,files = references(data)
     root = ET.Element(W+"document")
     body = node(root,"body")
+    starts = {"cover":0}
     scope = data["overview"]
     line_out(body,"تقرير التقييم     /     KASHIF AI" if rtl else "KASHIF AI     /     ASSESSMENT REPORT",size=23,bold=True,color="076A73")
     line_out(body,data["client"],size=40,bold=True)
     line_out(body,f'{data["reference"]}   ·   {data["case"]}   ·   {data["period"]}',color="435D79")
+    starts["summary"] = len(body)
     title_out(body,sections[0])
     line_out(body, (f'النتائج الفريدة {scope["findings"]}   /   الظهورات {len(labels)}   /   ملفات الأدلة {len(files)}'
                     if rtl else "   /   ".join((count_label(scope["findings"], "unique finding"),
@@ -164,6 +166,7 @@ def document(data):
                                     count_label(len(files), "evidence file")))), bold=True)
     for line in data["text"].splitlines():
         line_out(body,line)
+    starts["scope"] = len(body)
     title_out(body,sections[1])
     rows = [(label("Included")," · ".join(scope["scope"]["limits"])),(label("Excluded")," · ".join(scope["scope"]["exclusions"]) or label("None")),
             (label("Coverage gaps"),"\n".join(scope["gaps"]) or label("None recorded"))]
@@ -173,6 +176,7 @@ def document(data):
     for reading in scope.get("partial",[]):
         rows.append((label("Partial reading"),reading))
     grid(body,("Coverage","Details"),(2300,7400),rows)
+    starts["inventory"] = len(body)
     title_out(body,sections[2])
     line_out(body,f'الأصول {scope["assets"]}   /   الخدمات {scope["services"]}   /   العلاقات {scope["relations"]}' if rtl else f'Assets {scope["assets"]}   /   Services {scope["services"]}   /   Relationships {scope["relations"]}')
     inventory = scope.get("inventory",[])
@@ -183,6 +187,7 @@ def document(data):
           [(names[r["id"]],"\n".join(r["services"]) or label("Not established")) for r in inventory])
     if scope.get("links"):
         grid(body,("From","Relationship","To"),(3500,2700,3500),scope["links"])
+    starts["findings"] = len(body)
     title_out(body,sections[3])
     for confirmed,title in ((True,"Confirmed"),(False,"Other assessments")):
         rows = []
@@ -199,9 +204,11 @@ def document(data):
                          "\n".join(citations)))
         line_out(body,label(title),keep=True,bold=True)
         grid(body,("Item","Finding and asset","Verdict and risk","Evidence"),(1050,3920,2400,2330),rows)
+    starts["recommendations"] = len(body)
     title_out(body,sections[4])
     grid(body,("Item","Recommended action"),(1200,8500),
           [(labels[r["item_id"]],r["body"]) for r in data["recommendations"]])
+    starts["evidence"] = len(body)
     title_out(body,sections[5])
     locations = {key:set() for key in files}
     for item in data["items"]:
@@ -218,6 +225,9 @@ def document(data):
             batch = refs[i:i+8]
             citations.append((files[row["id"]],"\n".join(batch[:4]),"\n".join(batch[4:])))
     grid(body,("Evidence","Source locations","Source locations (continued)"),(2240,3730,3730),citations)
+    if "document" in data:
+        from .structured_word import compose
+        compose(body,data,starts,extra if extra is not None else {},rtl)
     section = node(body,"sectPr")
     node(section,"pgSz",w=11906,h=16838)
     node(section,"pgMar",top=1040,bottom=1040,left=1080,right=1080,header=480,footer=480,gutter=0)
@@ -225,13 +235,18 @@ def document(data):
     return ET.tostring(root,encoding="utf-8",xml_declaration=True)
 
 
-def render(data):
-    xml = document(data)
-    if len(xml)>LIMIT:
+def package_parts(data):
+    parts = PARTS.copy()
+    xml = document(data,parts)
+    if len(xml)>LIMIT or sum(map(len,parts.values()))>LIMIT:
         raise ValueError("Oversized report")
+    return {**parts,"word/document.xml":xml}
+
+
+def render(data):
     stream = BytesIO()
     with ZipFile(stream,"w") as package:
-        for part, content in {**PARTS,"word/document.xml":xml}.items():
+        for part, content in package_parts(data).items():
             package.writestr(ZipInfo(part),content,compress_type=ZIP_DEFLATED)
     return stream.getvalue()
 
@@ -241,13 +256,11 @@ def verify(body, data):
     try:
         with ZipFile(BytesIO(body)) as package:
             parts = package.infolist()
-            if (len(body)>LIMIT or len(parts)!=3 or any(p.file_size>LIMIT for p in parts)
-                or any(package.read(path)!=expected for path,expected in PARTS.items())):
+            expected_parts = package_parts(data)
+            if (len(body)>LIMIT or len(parts)!=len(expected_parts) or any(p.file_size>LIMIT for p in parts)
+                or any(package.read(path)!=expected for path,expected in expected_parts.items())):
                 raise ValueError("Unexpected package")
-            xml = package.read("word/document.xml")
-            if xml!=document(data):
-                raise ValueError("Content mismatch")
-            root = ET.fromstring(xml)
+            root = ET.fromstring(expected_parts["word/document.xml"])
     except (BadZipFile,KeyError,ET.ParseError,RuntimeError) as error:
         raise ValueError("Invalid document") from error
     labels,files = references(data)

@@ -1,4 +1,5 @@
 """Access checks and revision boundaries for the manual report editor."""
+from copy import deepcopy
 from uuid import UUID, uuid4
 
 from django.db.models import OuterRef, Subquery
@@ -16,6 +17,7 @@ from workflow.models import Job
 
 from .models import Recommendation, Report, ReportVersion, ReportCorrection, SnapshotItem
 from .report_data import content, editor, preview
+from .document import legacy, validate
 from .word import AR_RELEASE, RELEASE
 
 MANAGER = {"requestCorrection","cancelCorrection"}
@@ -148,7 +150,8 @@ def read(request,live,action,pk):
 
 def response_editor(row,pending=None):
     from .assistance import status
-    result = dict(editor(row),assistant=status())
+    result = dict(editor(row),assistant=status(),
+                  document=(row.working_text or {}).get("document") or legacy(row.decision.snapshot_id))
     if pending:
         result.update(correction_id=pending.pk,correction_version=pending.version)
     return result
@@ -156,6 +159,8 @@ def response_editor(row,pending=None):
 
 def edit_input(request):
     raw = json_body(request)
+    has_doc = "document" in raw
+    doc = raw.pop("document",None)
     require(set(raw)-{"correction_id"}=={"working_text","recommendations"} and type(raw["recommendations"]) is list,"recommendations")
     require(len(raw["recommendations"])<=500,"recommendations")
     for entry in raw["recommendations"]:
@@ -166,7 +171,12 @@ def edit_input(request):
                 (ord(c)>=32 and not 0xd800<=ord(c)<=0xdfff and c not in "\uffff\ufffe") for c in text),"working_text")
     form = EditInput(data=raw)
     require(form.is_valid(),"recommendations")
-    return form.validated_data
+    data = form.validated_data
+    if has_doc:
+        # Keep the exact source string for UTF-16 mark offsets. The serializer still rejects blank text.
+        require(len(raw["working_text"])<=50000,"working_text")
+        data.update(document=doc,working_text=raw["working_text"])
+    return data
 
 
 def save(actor,row,data,pending=None):
@@ -174,6 +184,16 @@ def save(actor,row,data,pending=None):
     notes = data["recommendations"]
     ids = {n["item_id"] for n in notes}
     snapshot_id = row.decision.snapshot_id
+    # A legacy client must not flatten an existing structured draft on autosave.
+    previous = row.working_text or {}
+    doc = data.get("document",previous.get("document"))
+    if "document" in data or doc is not None:
+        snapshot = row.decision.snapshot
+        try:
+            validate(doc,snapshot_id,{str(i) for i in SnapshotItem.objects.filter(snapshot=snapshot).values_list("pk",flat=True)},
+                     {f["id"] for f in snapshot.frozen["receipts"]},data["working_text"])
+        except ValueError:
+            raise Denied("invalid",422,field="document") from None
     require(len(ids)==len(notes) and
             SnapshotItem.objects.filter(snapshot_id=snapshot_id,pk__in=ids).count()==len(ids),"recommendations")
     # Autosaving the summary must not duplicate unchanged recommendations.
@@ -189,6 +209,8 @@ def save(actor,row,data,pending=None):
         for key,note in zip(keys,notes,strict=True) if key not in selected])
     selected.update({(r.item_id,r.body):r for r in created})
     work = dict(text=data["working_text"],recommendations=[str(selected[key].pk) for key in keys])
+    if doc is not None:
+        work["document"] = deepcopy(doc)
     sources = (row.working_text or {}).get("sources",{})
     work["sources"] = {key:sources[key] for key in work["recommendations"] if key in sources}
     if pending:
@@ -225,7 +247,7 @@ def write(request,live,action,pk):
             require(current and current.pk==data["previous_id"] and not pending)
             bump(row,updated_at=now())
             return ReportCorrection.objects.create(report=row,previous=current,requested_by=request.actor,
-                                                   reason=data["reason"],draft=row.working_text)
+                                                   reason=data["reason"],draft=deepcopy(row.working_text))
         if action=="cancelCorrection":
             bump(row,updated_at=now())
             return bump(pending,state="cancelled",cancellation_reason=data["reason"],draft=None,completed_at=now())

@@ -64,11 +64,18 @@ def exercise(manager,reviewer,analyst,case,write,delivery):
         return write(route,dict(previous_id=str(first.pk),reason="Formal clarification"),201,report()["version"])
     def edit(row):
         value = api(reviewer,root+"/editor",period=period)
+        doc = value["document"]
+        check(doc["snapshot_id"]==initial["snapshot_id"],"correction moved the snapshot")
+        doc["sections"].insert(1,dict(id="extra",kind="text",text="Reviewer note"))
         payload = dict(working_text="Approved clarification to the original text.",
                        recommendations=[dict(item_id=r["item_id"],body=r["body"],provenance="manual") for r in value["recommendations"]],correction_id=row["id"])
+        payload["document"] = doc
         saved = api(reviewer,root+"/editor",payload,period=period,key=uuid4(),version=value["version"],method="put")
+        check(saved["document"]==doc,"lost section order")
+        check(ReportVersion.objects.get(pk=first.pk).body==first.body,"draft altered original edition")
         row["version"] = saved["correction_version"]
         preview = api(reviewer,root+"/preview",period=period)
+        check(preview["document"]==doc,"preview dropped the structured draft")
         return dict(previous_id=str(first.pk),report_version=preview["version"],
                     template_release=preview["template_release"],preview_digest=preview["preview_digest"])
     def apply(row,data,status=202):

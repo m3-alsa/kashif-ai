@@ -242,10 +242,14 @@ DraftInput summary:text items:*uid gaps:*text
 SubmissionInput preview_id:512
 Review snapshot_id:uid accepted:flag reason?:text notes?:*Note
 Assistant enabled:flag ready:flag model_release:96
-Editor assistant?:Assistant correction_version?:pos version:pos working_text:50000? recommendations:*Recommendation correction_id:uid?
+Editor assistant?:Assistant correction_version?:pos version:pos working_text:50000? recommendations:*Recommendation correction_id:uid? document?:ReportDocument
+ReportDocument schema:pos snapshot_id:uid sections:+ReportSection style?:ReportStyle
+ReportStyle font?:80 size?:pos margin_mm?:pos header?:cell footer?:cell watermark?:cell page_numbers?:flag company?:cell logo?:44000 client_logo?:44000 template_id?:uid template_version?:pos
+ReportSection id:64 kind:summary|text|table|image|page_break|findings|inventory|evidence|risks|chart|recommendations|cover|contents title?:cell text?:cell rows?:++cell image?:44000 receipt_id?:uid item_ids?:+uid align?:start|center|end bold?:flag italic?:flag underline?:flag list?:ordered|bullet|none marks?:*ReportMark
+ReportMark start:num end:pos bold?:flag italic?:flag underline?:flag
 Recommendation item_id:uid body:text provenance:manual|assisted suggestion_item_id?:uid
-ReportInput working_text:50000 recommendations:*Recommendation correction_id?:uid
-ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue inventory?:*ReportAsset links?:*ReportLink partial?:*text
+ReportInput working_text:50000 recommendations:*Recommendation correction_id?:uid document?:ReportDocument
+ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue inventory?:*ReportAsset links?:*ReportLink partial?:*text document?:ReportDocument
 ReportAsset name:240 services:*text
 ReportLink source:240 kind:64 target:240
 IssueReport template_release:64 preview_digest:digest
@@ -299,6 +303,20 @@ SuggestionAccepted job_id:uid state:queued|waiting request_id:uid
 """)
 
 
+models["ReportDocument"]["properties"]["schema"] = dict(kind("pos"),maximum=1)
+models["ReportDocument"]["properties"]["sections"].update(maxItems=64)
+report_section = models["ReportSection"]["properties"]
+report_section["title"] = dict(kind("cell"),maxLength=160)
+report_section["rows"].update(maxItems=50)
+report_section["rows"]["items"].update(maxItems=10)
+report_section["rows"]["items"]["items"] = dict(kind("cell"),maxLength=500)
+report_section["marks"].update(maxItems=100)
+report_style = models["ReportStyle"]["properties"]
+report_style["font"].update(enum=["Arial","Calibri","Tahoma","Times New Roman"])
+report_style["size"] = dict(kind("pos"),minimum=9,maximum=18)
+report_style["margin_mm"] = dict(kind("pos"),minimum=10,maximum=35)
+for key in ("header","footer","company","watermark"):
+    report_style[key] = dict(kind("cell"),maxLength=120)
 models["MonitorOption"]["allOf"] = [{
     "if": {"properties": {"key": {"const": "sample_interval_seconds"}}},
     "then": {"properties": {"value": {"enum": ["15", "30", "60"]}}},

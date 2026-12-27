@@ -29,10 +29,12 @@ def content(row, release=RELEASE):
     items = [dict(id=str(r.pk),**r.values_copy,evidence=r.sources["evidence"])
              for r in SnapshotItem.objects.filter(snapshot=snapshot).order_by("ordinal")]
     work = editor(row)
+    document = (row.working_text or {}).get("document")
     overview = {**header, "receipts":files, "inventory":context.get("inventory",[]),
                 "links":context.get("links",[]), "partial":context.get("partial",[]),
                 "service_names":context.get("service_names",{})}
     return dict(**({"template_release": release} if release != RELEASE else {}),
+        **({"document":document} if document else {}),
         reference=row.reference,client=context.get("client","Client not recorded"),
         case=context.get("case","Assessment"),period=context.get("period","Period not recorded"),
         text=work["working_text"] or "",overview=overview,
@@ -47,6 +49,7 @@ def preview(row, body):
     names = asset_names(body["overview"]["inventory"])
     release = body.get("template_release", RELEASE)
     return dict(preview_digest=digest([release,row.decision.snapshot.sha256,row.version,body]),
+                **({"document":body["document"]} if "document" in body else {}),
                 template_release=release,version=row.version,sections=list(SECTIONS),issues=issues,
                 inventory=[dict(name=names[r["id"]],services=r["services"]) for r in body["overview"]["inventory"]],
                 links=[dict(source=a,kind=k,target=b) for a,k,b in body["overview"]["links"]],

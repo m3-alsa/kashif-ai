@@ -25,6 +25,10 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
 
     save(dict(body,recommendations=[dict(recommendation,item_id=str(uuid4()))]),422)
     save(dict(body,recommendations=[dict(recommendation,provenance="assisted")]),422)
+    check(saved["document"]["schema"]==1 and saved["document"]["snapshot_id"]==row["snapshot_id"],"missing legacy projection")
+    save(dict(body,document=dict(saved["document"],snapshot_id=str(uuid4()))),422)
+    save(dict(body,document=dict(saved["document"],sections=[*saved["document"]["sections"],
+        dict(id="foreign",kind="risks",item_ids=[str(uuid4())])])),422)
     first = save(body)
     save(body,409)
     saved = first
