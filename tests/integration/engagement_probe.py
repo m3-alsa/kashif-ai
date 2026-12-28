@@ -118,8 +118,20 @@ def main():
     api(other,path,expected=404)
     api(analyst,roster,expected=403)
     check(api(analyst,path)["period_id"]==first["id"], "wrong period")
+
+    def journey(permit):
+        import complete_report_probe
+        import reading_probe
+        def exercise(deposit,submit,wait):
+            complete_report_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"],assign,
+                                           permit,delivery,deposit,submit,wait)
+        reading_probe.exercise(write,analyst,reviewer,other,path,first["id"],journey=exercise)
+
     if len(sys.argv) == 2:
         import reading_probe
+        if sys.argv[1]=="--journey-only":
+            journey(permit)
+            return
         if sys.argv[1]=="--mapped-only":
             import reader_proposal_probe
             transferred_proposal = reader_proposal_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"])
@@ -229,6 +241,17 @@ def main():
     transferred_proposal()
     api(analyst,path+"/finding-views",period=first["id"],expected=404)
     check(api(other,path+"/finding-views",period=replacement["id"])["views"]==[],"transferred selection")
+
+    # Use an independent scope so the journey can revoke it without changing older fixtures.
+    final = write(grants, dict(grant,contract_ref="I01"))
+    draft = write(client+"/engagements", dict(body,reference="I01"))
+    path = "engagements/"+draft["id"]
+    pinned = write(path+"/scopes",dict(scope,authorization_id=final["id"]),version=1)
+    roster = path+"/assignments"
+    first, second = assign(analyst), assign(reviewer)
+    write(path+"/activate",dict(scope_id=pinned["id"],dictionary_version_id=latest["id"],
+        analyst_assignment_id=first["id"],reviewer_assignment_id=second["id"]),200,current())
+    journey(final)
 
 
 if __name__ == "__main__":

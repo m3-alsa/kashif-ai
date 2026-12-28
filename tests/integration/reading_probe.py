@@ -12,7 +12,7 @@ from evidence.contracts import PACKAGES
 from evidence.isolation import run
 
 
-def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mapped_only=False):
+def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mapped_only=False, journey=None):
     csv = (Path(__file__).parents[1]/"fixtures/e08-availability.csv").read_bytes()
     check(len(run("csv", csv, {})["rows"])==2, "CSV sandbox unavailable")
     batch = api(analyst, case+"/batches", dict(reference="Readings", source="Saved reports",
@@ -64,6 +64,8 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
             sleep(.5)
         raise AssertionError("reader did not settle")
 
+    if journey:
+        return journey(deposit,submit,wait)
     if mapped_only:
         from evidence.models import Observation
         from test_tabular_results import workbook, TABLE, TEXT
