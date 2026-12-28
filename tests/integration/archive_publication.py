@@ -58,6 +58,10 @@ def publication(manager,analyst,reviewer,case,period,readings):
         raise AssertionError("Edition timed out")
 
     first=edition()
+    active=api(reviewer,report+"/versions",period=review)["items"][0]
+    pdf=api(reviewer,report+"/pdf",dict(version_id=first["current_id"],sha256=active["sha256"]),
+            period=review,key=uuid4())
+    check(pdf["word_sha256"]==active["sha256"],"Wrong PDF archived")
     def replace():
         correction=api(manager,report+"/corrections",dict(previous_id=first["current_id"],
                        reason="Clarify coverage"),201,version=first["version"],key=uuid4(),
@@ -65,4 +69,6 @@ def publication(manager,analyst,reviewer,case,period,readings):
         second=edition(correction)
         check(second["current_id"]!=first["current_id"],"Correction not applied")
         api(reviewer,report+"/file?version_id="+first["current_id"],expected=404,period=review)
+        api(reviewer,report+"/pdf?version_id="+first["current_id"]+"&sha256="+pdf["sha256"],
+            expected=404,period=review)
     return replace

@@ -10,6 +10,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_print_copy_is_in_publication_checkpoint_without_breaking_older_backups(self):
+        from operations.checkpoints import statement
+        self.assertIn("k_report_pdf",statement())
+        self.assertIn("sha256",statement())
+        self.assertNotIn("k_report_pdf",statement(has_pdf=False))
+        self.assertIn("k_report_version",statement(has_pdf=False))
+
     def test_demo_web_maps_only_explicit_public_files_and_routes(self):
         from config.demo_web import web_resource
         for path in ("", "composer", "monitor", "integrations/nmap", "sample/engagements/142/findings"):

@@ -10,7 +10,7 @@ GROUPS = {
 }
 
 
-def statement():
+def statement(*,has_pdf=True):
     """Hash a stable order rather than transferring potentially large identity lists."""
     parts = []
     for kind, tables in GROUPS.items():
@@ -21,6 +21,10 @@ def statement():
             members.append(f"SELECT '{table}' AS relation,id,version::text{suffix} AS revision FROM k_{table}{where}")
         if kind=="work":
             members.append("SELECT 'effect',id,effect_key::text||':'||result_ref::text FROM k_effect")
+        if kind=="publications" and has_pdf:
+            # A PDF can be issued after the Word edition, without changing its revision.
+            members.append("SELECT 'report_pdf',id,edition_id::text||':'||sha256||':'||"
+                           "(content IS NULL)::text FROM k_report_pdf")
         source = " UNION ALL ".join(members)
         parts.append(
             f"SELECT '{kind}',encode(sha256(convert_to(coalesce(string_agg("

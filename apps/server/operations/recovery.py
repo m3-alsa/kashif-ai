@@ -95,9 +95,9 @@ def comparison(job,bundle,key):
     return source,record
 
 
-def reconcile(row,lab,source,record):
+def reconcile(row,lab,source,record,*,has_pdf):
     """An empty replacement database is not evidence of a current authorization."""
-    restored = dict(line.split("|") for line in query(lab,statement()).splitlines())
+    restored = dict(line.split("|") for line in query(lab,statement(has_pdf=has_pdf)).splitlines())
     at = now()
     live = snapshot()
     valid = True
@@ -149,7 +149,12 @@ def recover(job,key):
         expected = {"|".join([a["kind"],a["ref"],a["key"],a["sha256"]]) for a in data["assets"]}
         if set(refs.splitlines())!=expected:
             raise ValueError("Reference mismatch")
-        valid = reconcile(row,lab,newer,record)
+        has_pdf = "k_report_pdf" in data["counts"]
+        if has_pdf and query(lab,"SELECT count(*) FROM k_report_pdf p JOIN k_report_version v ON v.id=p.edition_id "
+                            "WHERE (p.content IS NULL)<>(v.replaced_at IS NOT NULL) OR "
+                            "p.sha256<>encode(sha256(p.content),'hex')")!="0":
+            raise ValueError("Restored print copy mismatch")
+        valid = reconcile(row,lab,newer,record,has_pdf=has_pdf)
         if valid:
             # Recovered plaintext belongs only to the isolated lab, never in the backup tree.
             staged = direct(directory().parent/"recovery-labs"/row.pk.hex)

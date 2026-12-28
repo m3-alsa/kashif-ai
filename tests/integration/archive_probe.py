@@ -39,6 +39,8 @@ def exercise():
     check(result["state"]=="verified","Backup failed")
     bundle=api(manager,"bundles")["items"][0]
     check(result["bundle_id"]==bundle["id"],"Wrong bundle")
+    from reviews.models import ReportPdf
+    check(ReportPdf.objects.filter(content__isnull=False).count()==1,"Missing active print copy")
     check(bundle["format_version"]==2 and "KASHIF_ARCHIVE_KEY" not in os.environ,"Key isolation or format")
     root=Path(settings.EVIDENCE_ROOT).parent
     folder=root/"archives"/UUID(bundle["manifest_ref"]).hex
@@ -76,6 +78,7 @@ def exercise():
     check(plain and plain not in sealed,"Plaintext asset in archive")
     # Revoke an account after the snapshot. A valid old archive cannot reopen it.
     replace()
+    check(ReportPdf.objects.filter(content__isnull=True).count()==1,"Superseded PDF bytes retained")
     actor=api(analyst,"auth/session")["user"]
     send("accounts/"+actor["id"],dict(display_name=actor["display_name"],is_active=False,reason="Test revoked account"),
          200,actor["version"],"put")

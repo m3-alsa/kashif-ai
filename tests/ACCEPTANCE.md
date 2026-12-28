@@ -11,6 +11,8 @@ git rev-parse HEAD
 pnpm --dir apps/web build
 Get-FileHash apps/web/dist/assets/index-*.js
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests/integration
+node tests/browser/regression.cjs --dist apps/web/dist
+.\.venv\Scripts\python.exe -B scripts/local.py test verify --journey-only
 .\.venv\Scripts\python.exe -B scripts/local.py test verify
 .\.venv\Scripts\python.exe -B scripts/local.py test verify --browser --ui-only
 .\.venv\Scripts\python.exe -B scripts/local.py test verify --archive-only
@@ -20,6 +22,8 @@ Get-FileHash apps/web/dist/assets/index-*.js
 ```
 
 يستخدم كل أمر verify مشروع Docker مؤقتًا مستقلًا. المسار الأول يختبر الترحيل العكسي وإعادة البناء والخادم والعامل والوسيط. الثاني يقدّم واجهة dist عبر Django ويستخدم حسابات اختبار ومنافذ مؤقتة على الجهاز نفسه. الثالث يُفقد الفهرس عمدًا في المشروع المؤقت ويجرّب الاستعادة في قاعدة فارغة. الرابع يودع ملفين بالاسم نفسه ويطبّق القراءتين، ويضيف تقريرًا ثالثًا أثناء تحرير الحكم، ثم يقطع اتصال تبويب المحلل أثناء نقل الإسناد من جلسة المدير داخل بيئة الاختبار. الخامس مخصص لـ S28 ويعمل على PostgreSQL بمستخدم التطبيق وعمّال الاختبار. السادس يختبر S18 بطابور نسخ ومؤشرات ضغط محاكاة. لا تستبدل بروفة المتصفح الحقيقية باختبارات اعتراض الطلبات.
+
+يعرض `node tests/browser/regression.cjs --list` فحوص الواجهة الاصطناعية المستقلة عن الخادم. يحفظ المشغّل مدد الفحوص وأخطاءها تحت `.local`. لتكرار اختبارات التقارير فقط أضف `--only reports,reports:document,reports:brand,reports:dynamic,report-review,delivery,delivery:pdf`. تستخدم اختبارات I01 وI02 ونسخ التقارير واستعادتها متصفح Chrome أو Edge أو Chromium محليًا لتحويل نسخة Word الاصطناعية. يختصر `--journey-only` التحقق إلى مسار الاقتراح والإصدار والتسليم والتعافي. يشمله أيضًا أمر التحقق الكامل.
 
 ## مصفوفة التحقق
 
