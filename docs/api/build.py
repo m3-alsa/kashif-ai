@@ -14,6 +14,8 @@ tables = build_dictionary.build()["tables"]
 # The historical DB01 catalogue predates the additive Evidence 0005 migration.
 tables["k_reader_proposal"] = dict(area="Evidence", fields={"version":"bigint"})
 tables["k_report_template"] = dict(area="Reviews", fields={"version":"bigint"})
+tables["k_report_review"] = dict(area="Reviews", fields={})
+tables["k_report_change"] = dict(area="Reviews", fields={})
 roles = dict(M="manager", A="analyst", R="reviewer", P="public")
 models = {}
 paths = {}
@@ -183,7 +185,10 @@ Decision id:uid accepted:flag report_id:uid? reason:text? notes:*Note report_ref
 Suggestion id:uid state:queued|working|succeeded|failed|cancelled|timeout model_release:120 job_id:uid version:pos
 SuggestionItem id:uid item_id:uid proposal:text choice:pending|kept|edited|rejected version:pos
 Report id:uid reference:80 version:pos decision_id:uid current_id:uid? correction_id:uid? snapshot_id:uid
-Edition id:uid revision:pos sha256:digest issued_at:time replaced_at:time?
+Edition id:uid revision:pos sha256:digest issued_at:time replaced_at:time? template_release?:64 changes?:*SectionChange
+SectionChange kind:style|summary|text|table|image|page_break|findings|inventory|evidence|risks|chart|recommendations|cover|contents position:num state:changed|added|removed|moved
+ReviewInput action:comment|resolve|keep_local|load_latest section_id?:64 parent_id?:uid body?:2000
+ReportNote id:uid report_version:pos author:180 created_at:time action:comment|resolve|keep_local|load_latest section_id?:64 parent_id:uid? body?:2000
 Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time available_at:time received_at:time sha256:digest receipt_ref:160
 ComponentImpact id:uid engagement_id:uid engagement:240 task_id:uid task:240 task_state:32 position:pos revision:pos release:80 state:32
 Component id:uid waiting?:num wait_seconds?:num diagnostic?:ready|credentials|not_listed|offline|invalid|unknown linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
@@ -477,7 +482,7 @@ def assemble():
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",
-                "suggestions","suggestionItems","reports","editor","editions","reportPreview","reportFile")):
+                "suggestions","suggestionItems","reports","editor","editions","reportPreview","reportFile","reportNotes")):
             args.append(param("X-Period-ID", "uid", "header", True))
         if op == "requestStatus":
             args.append(param("action", "80", required=True))

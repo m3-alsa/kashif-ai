@@ -128,7 +128,9 @@ G reports/{id}/templates reportTemplates R - - ReportTemplates report,report_tem
 P reports/{id}/templates saveReportTemplate R report_template TemplateInput ReportTemplates report,report_template 6,17|حفظ إصدار قالب|رقم الإصدار السابق أو صفر عند الإنشاء
 U reports/{id}/editor editReport R report ReportInput Editor report,recommendation 6,17|تحرير التقرير|يحفظ النص اليدوي ولا يعتمد الاقتراح تلقائيًا
 Q reports/{id}/issue issueReport R report IssueReport Accepted report,report_version,job 6,26|اعتماد إصدار Word|بعد تحقق الملف فقط ويطابق بصمة المعاينة
-G reports/{id}/versions editions MR - - *Edition report_version 26|أثر الإصدارات|لا نص أو ملف للإصدار المستبدل
+G reports/{id}/versions editions MR - - *Edition report_version,report_change 26|أثر الإصدارات|للمراجع فروق الأقسام دون نص أو ملف الإصدار المستبدل
+G reports/{id}/review-notes reportNotes R - - *ReportNote report,report_review 6,17|سجل المراجعة الداخلي|تعليقات وقرارات مستقلة عن نص العميل
+P reports/{id}/review-notes reviewReport R report ReviewInput ReportNote report,report_review 6,17|تسجيل قرار أو تعليق|القسم من آخر حفظ والرد يخص التقرير نفسه
 G reports/{id}/file reportFile MR - - Word report_version,authorization 6,26,28|تنزيل النسخة الحالية|هوية إصدار مطلوبة وفحص جديد قبل الإتاحة
 C reports/{id}/corrections requestCorrection M report Correction CorrectionState report_correction 26|طلب تصحيح|سبب ونسخة سارية على المرجع نفسه
 Q corrections/{id}/apply applyCorrection R report_correction Replacement Accepted report_correction,report_version,job 26|اعتماد البديل|يبقى القديم ساريًا حتى ينجح الاستبدال الذري

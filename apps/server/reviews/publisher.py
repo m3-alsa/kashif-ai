@@ -13,6 +13,8 @@ from workflow.models import Job
 from .models import Report, ReportCorrection, ReportVersion
 from .report_data import content, preview
 from .reports import OWNER
+from .report_changes import changes
+from .models import ReportChange
 from .word import RELEASE, render, verify
 
 
@@ -60,11 +62,13 @@ def publish(job):
         decided_at=stamp)
     if current:
         old_key = current.storage_key
+        delta = changes(current.body,data)
         bump(current,replaced_at=stamp,storage_key=None,body=None)
     edition = ReportVersion.objects.create(report=report,engagement=case,decision_id=report.decision_id,
         revision=current.revision+1 if current else 1,template_release=release,body=data,storage_key=job.effect_key,sha256=fingerprint,
         issued_by=actor,authority=context,issued_at=stamp)
     if pending:
+        ReportChange.objects.create(edition=edition,changes=delta)
         bump(pending,state="applied",replacement=edition,completed_at=stamp,draft=None)
         bump(report,editor=actor,working_text=report.working_text,updated_at=stamp)
         # Rollback must leave the live file intact. Retire only the identified old bytes.

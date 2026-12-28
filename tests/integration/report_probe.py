@@ -57,6 +57,27 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     saved = again
     current = api(reviewer,preview,period=period)
     check(not current["issues"] and current["preview_digest"]!=old["preview_digest"],"preview stale")
+    notes = root+"/review-notes"
+    api(analyst,notes,expected=403,period=analyst_period)
+    api(reviewer,notes,expected=403,period=uuid4())
+    private = "Internal reviewer note 419"
+    comment = dict(action="comment",section_id="summary",body=private)
+    def note(value,status=200,key=None,version=None):
+        return api(reviewer,notes,value,status,key=key or uuid4(),period=period,version=version or saved["version"])
+    note(dict(comment,section_id="absent"),422)
+    note(dict(comment,body=" "),422)
+    note(comment,409,version=saved["version"]-1)
+    key = uuid4()
+    posted = note(comment,key=key)
+    check(posted==note(comment,key=key),"duplicate note")
+    resolution = dict(action="resolve",parent_id=posted["id"],body="Discussed internally.")
+    note(dict(resolution,parent_id=str(uuid4())),404)
+    note(resolution)
+    note(resolution,409)
+    history = api(reviewer,notes,period=period)
+    check(history["total"]==2 and history["items"][0]["parent_id"]==posted["id"],"missing decision history")
+    check(current==api(reviewer,preview,period=period) and private not in str(current),"internal note altered preview")
+    check(private not in str(api(reviewer,editor,period=period)),"internal note leaked into editor")
 
     def issue(view,status=202,key=None):
         payload = {k:view[k] for k in ("preview_digest","template_release")}
@@ -97,6 +118,7 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     from zipfile import ZipFile
     with ZipFile(BytesIO(response.content)) as archive:
         xml = archive.read("word/document.xml")
+        check(not any(private.encode() in archive.read(name) for name in archive.namelist()),"internal note leaked in Word")
     check("الملخص التنفيذي".encode() in xml and b"Executive Summary" not in xml,"worker ignored language")
     check(b"Reviewed guidance" in xml and b"Document the owner." not in xml,
           "unreviewed model content in Word")

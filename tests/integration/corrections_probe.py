@@ -119,6 +119,14 @@ def exercise(manager,reviewer,analyst,case,write,delivery):
     check(first.replaced_at and not first.body and not first.storage_key and first.sha256!=updated.sha256,
           "replacement did not retire old content")
     check(updated.revision==2 and not current["correction_id"],"invalid next revision")
+    api(manager,root+"/review-notes",period=session,expected=403)
+    editions = api(reviewer,root+"/versions",period=period)["items"]
+    delta = next(v["changes"] for v in editions if v["revision"]==2)
+    check(any(c["kind"]=="summary" and c["state"]=="changed" for c in delta)
+          and any(c["kind"]=="text" and c["state"]=="added" for c in delta)
+          and all(set(c)=={"kind","state","position"} for c in delta),"unsafe or incomplete edition diff")
+    check(not any("changes" in v for v in api(manager,root+"/versions",period=session)["items"]),
+          "manager received internal comparison")
     download(first,404)
     download(updated)
     check(api(reviewer,snapshot,period=period)["submission"]==meta["submission"] and

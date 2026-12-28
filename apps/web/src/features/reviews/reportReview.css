@@ -1,0 +1,25 @@
+.rvDesk .reportReview{
+  position:fixed;inset:0;margin:auto;width:min(650px,94vw);max-height:90dvh;overflow:auto;
+  color:#173851;background:#fff;border:1px solid var(--line);border-radius:15px;
+  padding:0 20px 20px;box-shadow:0 18px 60px #09182240;overflow-wrap:anywhere
+}
+.reportReview::backdrop{background:#071d3388}
+.rvDesk .reportReview:has(.reviewCompare){width:min(1080px,95vw)}
+.reportReview header,.reviewActions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.reportReview header{position:sticky;top:0;justify-content:space-between;padding-block:14px;background:inherit;z-index:1}
+.reviewActions{margin-block:12px}
+.rvDesk .reportReview article,.rvDesk .editionChanges{
+  padding:14px;border:1px solid var(--line);border-radius:10px;margin-top:10px
+}
+.rvDesk .reportReview blockquote{margin:10px 0;padding-inline-start:12px;border-inline-start:3px solid #258a85;white-space:pre-wrap}
+.rvDesk .reportReview article p,.rvDesk .reportReview small{margin-top:8px}
+.rvDesk .reportReview textarea,.rvDesk .reportReview select{width:100%;max-width:100%;min-width:0;font:inherit}
+.reviewCompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.reviewCompare article{max-height:55dvh;overflow:auto}
+.rvDesk .reviewCompare h3{margin-top:0}
+.reviewCompare img{max-width:100%;max-height:180px}
+.reviewCompare pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.editionChanges summary,.reviewCompare summary{cursor:pointer}
+.editionChanges code{display:block;overflow-wrap:anywhere}
+html[data-theme=dark] .rvDesk .reportReview{background:#14243a;color:#e6f2fb;--muted:#b3c8db;--line:#395872}
+@media(max-width:700px){.reviewCompare{grid-template-columns:minmax(0,1fr)}.reviewCompare article{max-height:32dvh}}

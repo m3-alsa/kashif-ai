@@ -100,7 +100,10 @@ export type Decision = { "id": string, "accepted": boolean, "report_id": string 
 export type Suggestion = { "id": string, "state": "queued" | "working" | "succeeded" | "failed" | "cancelled" | "timeout", "model_release": string, "job_id": string, "version": number }
 export type SuggestionItem = { "id": string, "item_id": string, "proposal": string, "choice": "pending" | "kept" | "edited" | "rejected", "version": number }
 export type Report = { "id": string, "reference": string, "version": number, "decision_id": string, "current_id": string | null, "correction_id": string | null, "snapshot_id": string }
-export type Edition = { "id": string, "revision": number, "sha256": string, "issued_at": string, "replaced_at": string | null }
+export type Edition = { "id": string, "revision": number, "sha256": string, "issued_at": string, "replaced_at": string | null, "template_release"?: string, "changes"?: Array<SectionChange> }
+export type SectionChange = { "kind": "style" | "summary" | "text" | "table" | "image" | "page_break" | "findings" | "inventory" | "evidence" | "risks" | "chart" | "recommendations" | "cover" | "contents", "position": number, "state": "changed" | "added" | "removed" | "moved" }
+export type ReviewInput = { "action": "comment" | "resolve" | "keep_local" | "load_latest", "section_id"?: string, "parent_id"?: string, "body"?: string }
+export type ReportNote = { "id": string, "report_version": number, "author": string, "created_at": string, "action": "comment" | "resolve" | "keep_local" | "load_latest", "section_id"?: string, "parent_id": string | null, "body"?: string }
 export type Delivery = { "id": string, "report_version_id": string, "recipient_ref": string, "requested_at": string, "available_at": string, "received_at": string, "sha256": string, "receipt_ref": string }
 export type ComponentImpact = { "id": string, "engagement_id": string, "engagement": string, "task_id": string, "task": string, "task_state": string, "position": number, "revision": number, "release": string, "state": string }
 export type Component = { "id": string, "waiting"?: number, "wait_seconds"?: number, "diagnostic"?: "ready" | "credentials" | "not_listed" | "offline" | "invalid" | "unknown", "linked"?: number, "reader_id"?: string, "reader_name"?: string, "source"?: string, "code": string, "kind": string, "active": boolean, "release": string, "readiness": "ready" | "degraded" | "unavailable" | "unknown", "stale": boolean, "measured_at": string | null, "version": number, "contract_version": number }
@@ -261,6 +264,7 @@ export type SubmissionPage = { "items": Array<Submission>, "total": number, "nex
 export type FrozenItemPage = { "items": Array<FrozenItem>, "total": number, "next_cursor": string | null }
 export type ReportPage = { "items": Array<Report>, "total": number, "next_cursor": string | null }
 export type EditionPage = { "items": Array<Edition>, "total": number, "next_cursor": string | null }
+export type ReportNotePage = { "items": Array<ReportNote>, "total": number, "next_cursor": string | null }
 export type DeliveryPage = { "items": Array<Delivery>, "total": number, "next_cursor": string | null }
 export type SuggestionPage = { "items": Array<Suggestion>, "total": number, "next_cursor": string | null }
 export type SuggestionItemPage = { "items": Array<SuggestionItem>, "total": number, "next_cursor": string | null }
@@ -411,6 +415,8 @@ export interface Operations {
   saveReportTemplate: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: TemplateInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: ReportTemplates } }
   issueReport: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: IssueReport, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 202: Accepted } }
   editions: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: EditionPage } }
+  reportNotes: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ReportNotePage } }
+  reviewReport: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ReviewInput, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 200: ReportNote } }
   reportFile: { parameters: { "id": string, "X-Period-ID": string, "version_id": string }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 200: Blob } }
   requestCorrection: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: Correction, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 413: Problem, 415: Problem, 422: Problem, 201: CorrectionState } }
   corrections: { parameters: { "id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: CorrectionStatePage } }

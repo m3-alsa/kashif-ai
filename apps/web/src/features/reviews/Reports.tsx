@@ -16,6 +16,7 @@ import {useLeaveGuard} from "./ReviewPanel";
 import "./submissions.css";
 import {Studio,type TemplateFile} from "./Studio";
 import {DocumentStudio} from "./DocumentStudio";
+import {CompareDrafts,EditionReview,ReviewNotes} from "./ReportReview";
 import {DocumentPaper} from "./DocumentPaper";
 import {legacy,rebaseSummary,bytes} from "./documentModel";
 import "./reports.css";
@@ -89,6 +90,7 @@ function Desk({id,period,role}:Scope){
             <p>{row.reference}</p>
             {edition?<FileLink row={row} edition={edition} period={period}/>:<p>{row.current_id?
               t("The current edition is available to the reviewer and manager."):t("The assigned reviewer is preparing the report.")}</p>}
+            {edition&&role==="reviewer"&&<EditionReview editions={value.list} path={"reports/"+row.id} period={period} version={row.version}/>}
           </>}
         </div>
         <div className="rvActions"><button onClick={()=>reload(n=>n+1)}>{t("Refresh status")}</button></div>
@@ -200,7 +202,9 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   const [proof,showProof]=useState(false);
   const [libraries,setLibraries]=useState<{summary:TemplateFile[];action:TemplateFile[]}>({summary:[],action:[]});
   const [studio,openStudio]=useState<"summary"|"action">();
-  useLeaveGuard(busy,changed||pending||!!studio||design);
+  const [review,showReview]=useState(false),[conflict,compare]=useState<Editor>();
+  const [manual,requireSave]=useState(false);
+  useLeaveGuard(busy,changed||pending||!!studio||design||review||!!conflict);
   const input:ReportInput={working_text:text.trim(),recommendations,...(saved.correction_id?{correction_id:saved.correction_id}:{}),
     ...(layout?{document:rebaseSummary(layout,text,text.trim())}:{})};
   const source={meta,items,notes,reference:row.reference,editor};
@@ -241,7 +245,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
       const options={body,period,key:key.current.id,version:saved.version};
       if(kind==="save"){
         const result=await api<Editor>(path+"/editor",{...options,method:"PUT"});
-        commit(result);setText(result.working_text??"");setLayout(result.document);show(undefined);
+        commit(result);setText(result.working_text??"");setLayout(result.document);show(undefined);requireSave(false);
       }else{
         const result=saved.correction_id?
           await api<Accepted>("corrections/"+saved.correction_id+"/apply",{...options,method:"POST",version:saved.correction_version,
@@ -253,15 +257,23 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
       if(e instanceof Fault||e instanceof Error&&e.message==="stale"){
         fail("Revision or permission changed, or the report is locked. Copy any edits before refreshing.");
         key.current={signature:"",id:""};show(undefined);
+        if(kind==="save"&&e instanceof Fault&&e.problem.code==="version_conflict"){
+          requireSave(true);
+          try{
+            const latest=await api<Editor>(path+"/editor",{period});
+            if(latest.version>saved.version&&latest.correction_id===saved.correction_id&&
+              (!latest.document||latest.document.snapshot_id===row.snapshot_id))compare(latest);
+          }catch{/* Keep the local draft and the access warning. */}
+        }
       }else fail("No confirmation. Retry the same request without changes.");
     }finally{action.current=false;wait(false);}
   }
 
   useEffect(()=>{
-    if(studio||design||!changed||blocked||error||preview||!text.trim())return;
+    if(studio||design||review||manual||conflict||!changed||blocked||error||preview||!text.trim())return;
     const timer=window.setTimeout(()=>void perform("save"),4500);
     return ()=>window.clearTimeout(timer);
-  },[text,notes,layout,changed,blocked,error,preview,studio,design]);
+  },[text,notes,layout,changed,blocked,error,preview,studio,design,review,manual,conflict]);
 
   useEffect(()=>{
     if(!job)return;
@@ -286,6 +298,17 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
 
   return <>
     {error&&<p role="alert">{t(error)}</p>}
+    {manual&&changed&&!error&&<p role="status">{t("Autosave paused. Review your changes and save manually.")}</p>}
+    {review&&<ReviewNotes path={path} period={period} version={saved.version}
+      layout={saved.document??legacy(row.snapshot_id)} close={()=>showReview(false)}/>}
+    {conflict&&<CompareDrafts path={path} period={period} snapshot={row.snapshot_id} latest={conflict}
+      local={{...input,working_text:text,document:layout}} close={()=>compare(undefined)} apply={keep=>{
+        if(!keep){
+          setText(conflict.working_text??"");setLayout(conflict.document);
+          annotate(Object.fromEntries(conflict.recommendations.map(r=>[r.item_id,r.body])));
+        }
+        commit(conflict);compare(undefined);requireSave(keep);fail("");
+      }}/>}
     {design&&<DocumentStudio source={source} path={path} period={period} input={input} initial={{summary:text,document:layout??legacy(row.snapshot_id)}}
       close={()=>openDesign(false)} apply={draft=>{setText(draft.summary);setLayout(draft.document);openDesign(false);fail("");}}/>}
     {studio&&<Studio library={libraries[studio]} update={files=>setLibraries(prev=>({...prev,[studio]:files}))}
@@ -300,6 +323,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         <h2>{saved.correction_id?t("Replacement draft"):t("Report editor")} <small>{busy?t("Checking…"):changed?t("Unsaved"):t("Revision")+" "+saved.version}</small></h2>
         <div className="rvScroll rvEdit">
           {!preview&&!assisting&&<button data-open-document="" disabled={blocked} onClick={()=>openDesign(true)}><FileText/>{t("Document editor")}</button>}
+          {!preview&&!assisting&&<button data-review-notes="" disabled={blocked} onClick={()=>showReview(true)}>{t("Internal review")}</button>}
           {!preview&&!assisting&&<button data-live-proof aria-pressed={proof} onClick={()=>showProof(!proof)}>
             <Eye/>{proof?t("Recommendations"):t("Live draft")}</button>}
           {!preview&&!assisting&&<button data-open-studio="summary" disabled={blocked} onClick={()=>openStudio("summary")}><FileText/>{t("Templates and expanded editor")}</button>}

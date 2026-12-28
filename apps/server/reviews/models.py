@@ -150,6 +150,31 @@ class ReportVersion(Versioned):
         db_table = "k_report_version"
 
 
+class ReportReview(Record):
+    """Internal comments and decisions are separate from publication data."""
+
+    report = models.ForeignKey(Report,on_delete=models.PROTECT)
+    author = models.ForeignKey("access.Account",on_delete=models.PROTECT)
+    report_version = models.PositiveBigIntegerField()
+    action = models.CharField(max_length=16)
+    section_id = models.CharField(max_length=64)
+    parent = models.OneToOneField("self",null=True,on_delete=models.PROTECT)
+    body = models.CharField(max_length=2000)
+
+    class Meta:
+        db_table = "k_report_review"
+
+
+class ReportChange(Record):
+    """Only non-content change classifications survive replacement."""
+
+    edition = models.OneToOneField(ReportVersion,on_delete=models.PROTECT)
+    changes = models.JSONField()
+
+    class Meta:
+        db_table = "k_report_change"
+
+
 class SuggestionRequest(Versioned):
     """One successful response per accepted decision, pinned to the requesting mandate."""
 

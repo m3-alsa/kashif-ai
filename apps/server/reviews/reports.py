@@ -21,9 +21,9 @@ from .document import legacy, validate
 from .word import AR_RELEASE, RELEASE
 
 MANAGER = {"requestCorrection","cancelCorrection"}
-WRITES = {"editReport","issueReport","applyCorrection","saveReportTemplate"}
+WRITES = {"editReport","issueReport","applyCorrection","saveReportTemplate","reviewReport"}
 READS = {"editor","reportPreview","reportFile","reportTemplates"}
-PAGES = {"reports","editions","corrections"}
+PAGES = {"reports","editions","corrections","reportNotes"}
 OWNER = "report.word"
 MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
@@ -82,7 +82,12 @@ def listing(request,live,action,pk):
         return rows,report_view,str(period)
     if action=="corrections":
         return ReportCorrection.objects.filter(report_id=pk),correction_view,str(period)
+    if action=="reportNotes":
+        from .report_notes import history,project
+        return history(case,pk),project,str(period)
     rows = ReportVersion.objects.filter(report_id=pk,engagement=case)
+    if request.actor.role=="reviewer":
+        return rows.select_related("reportchange"),review_edition,str(period)
     return rows,edition_view,str(period)
 
 
@@ -99,6 +104,13 @@ def correction_view(row):
 def edition_view(row):
     return dict(id=row.pk,revision=row.revision,sha256=row.sha256,
                 issued_at=row.issued_at,replaced_at=row.replaced_at)
+
+
+def review_edition(row):
+    data = dict(edition_view(row),template_release=row.template_release)
+    if hasattr(row,"reportchange"):
+        data.update(changes=row.reportchange.changes)
+    return data
 
 
 def authorized(case):
@@ -231,6 +243,9 @@ def write(request,live,action,pk):
     if action=="saveReportTemplate":
         from .templates import catalog
         return catalog(request,live,pk)
+    if action=="reviewReport":
+        from .report_notes import write_note
+        return write_note(request,live,pk)
     by_request = action in ("applyCorrection","cancelCorrection")
     report_id = found(ReportCorrection.objects.all(),pk=pk).report_id if by_request else pk
     case,period = context(request,live,action,report_id)
