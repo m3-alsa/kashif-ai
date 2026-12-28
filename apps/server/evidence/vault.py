@@ -102,6 +102,11 @@ class Vault:
             folder = self.path(kind, UUID(int=0)).parent
             if not folder.exists():
                 continue
+            if folder.is_file():
+                # Account for an obstruction without turning an asynchronous
+                # copy failure into an unrelated 503 at admission time.
+                total += max(folder.stat().st_size, MIN_ALLOCATION)
+                continue
             with os.scandir(folder) as entries:
                 for entry in entries:
                     if re.fullmatch("[a-f0-9]{32}", entry.name) and entry.is_file(follow_symlinks=False):

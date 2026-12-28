@@ -200,11 +200,15 @@ def render_pdf(word: bytes) -> bytes:
             root = Path(temp).resolve()
             source, output = root/"report.html", root/"report.pdf"
             source.write_text(html, encoding="utf-8")
-            command = [_browser(), "--headless", "--disable-background-networking", "--disable-sync",
-                       "--disable-component-update", "--disable-extensions", "--disable-breakpad",
-                       "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-                       "--host-resolver-rules=MAP * ~NOTFOUND", "--no-pdf-header-footer",
-                       f"--user-data-dir={root/'profile'}", f"--print-to-pdf={output}", source.as_uri()]
+            if os.environ.get("KASHIF_ENV") == "desktop":
+                # The validated inline print representation has no external resources.
+                command = ["/usr/bin/weasyprint", "--uncompressed-pdf", str(source), str(output)]
+            else:
+                command = [_browser(), "--headless", "--disable-background-networking", "--disable-sync",
+                           "--disable-component-update", "--disable-extensions", "--disable-breakpad",
+                           "--disable-gpu", "--no-first-run", "--no-default-browser-check",
+                           "--host-resolver-rules=MAP * ~NOTFOUND", "--no-pdf-header-footer",
+                           f"--user-data-dir={root/'profile'}", f"--print-to-pdf={output}", source.as_uri()]
             # The renderer has no use for the web process's database or application credentials.
             allowed = {"PATH","SYSTEMROOT","SYSTEMDRIVE","WINDIR","PROGRAMFILES","PROGRAMFILES(X86)",
                        "LOCALAPPDATA","APPDATA","USERPROFILE","LANG","LC_ALL","TZ","COMSPEC"}

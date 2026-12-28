@@ -17,7 +17,7 @@ TRANSPORT_ERRORS = (pika.exceptions.AMQPError, OSError)
 def channel(queue=QUEUE):
     """Keep the broker loopback-only. Never put credentials into connection URLs."""
     params = pika.ConnectionParameters(
-        host="127.0.0.1", port=int(os.environ["KASHIF_MQ_PORT"]),
+        host="broker" if os.getenv("KASHIF_ENV") == "desktop" else "127.0.0.1", port=int(os.environ["KASHIF_MQ_PORT"]),
         credentials=pika.PlainCredentials("foundation", os.environ["KASHIF_MQ_PASSWORD"]),
         connection_attempts=1, socket_timeout=3, stack_timeout=6,
         blocked_connection_timeout=5, heartbeat=15,

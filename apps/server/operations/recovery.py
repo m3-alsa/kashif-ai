@@ -33,6 +33,19 @@ def local(container,*args,**options):
 def isolated(ref):
     """Pin the local image by ID. No host mounts, published ports, external image pulls or shared volumes."""
     source = os.environ["KASHIF_ARCHIVE_DB"]
+    if settings.ENVIRONMENT=="desktop":
+        # Only the archiver mounts this Unix socket. The lab has no network.
+        import psycopg
+        from psycopg import sql
+        name = "lab_"+ref.hex
+        with psycopg.connect(host="/lab", user="postgres", dbname="postgres",
+                             autocommit=True, connect_timeout=5) as admin:
+            admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+            try:
+                yield name
+            finally:
+                admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+        return
     if not re.fullmatch("[a-f0-9]{64}",source):
         raise ValueError("Unknown source")
     image = docker("inspect","--format","{{.Image}}",source).decode().strip()
@@ -66,6 +79,12 @@ def isolated(ref):
 
 
 def query(lab,statement):
+    if settings.ENVIRONMENT=="desktop":
+        if not re.fullmatch("lab_[a-f0-9]{32}",lab):
+            raise ValueError("Unknown lab")
+        return subprocess.run(["psql","-XAt","-v","ON_ERROR_STOP=1","-h","/lab","-U","postgres",
+                               "-d",lab,"-c",statement],check=True,timeout=300,
+                              capture_output=True,env={"PATH":os.environ["PATH"]}).stdout.decode().strip()
     return local(lab,"psql","-XAt","-v","ON_ERROR_STOP=1","-U","postgres","-d","postgres",
                  "-c",statement).decode().strip()
 

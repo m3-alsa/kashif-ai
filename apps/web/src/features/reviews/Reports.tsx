@@ -353,7 +353,8 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
             <div>{checks.map(check=><button key={check.id} disabled={blocked} data-report-check={check.id}
               onClick={()=>inspect(check)}>{check.position<0?t("Executive summary"):findingCode(check.position)}</button>)}</div>
           </section>}
-          {preview.issues.map(issue=><p key={issue.path} role="alert">{t(issue.message)}</p>)}
+          {preview.issues.map(issue=><p key={issue.path} role="alert">{issue.code==="report_budget"?
+            t("Reduce the selected findings or the amount of evidence cited in this report."):t(issue.message)}</p>)}
           <p>{row.reference} · {items.length} {t("items ·")} {recommendations.length} {t("recommendations")}</p>
           {preview.sections.map((section,i)=><details key={section} data-report-index={section==="Evidence Index"?"":undefined} open={i===0}>
             <summary>{t(section)}</summary>

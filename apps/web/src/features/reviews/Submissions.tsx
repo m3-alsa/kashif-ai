@@ -203,7 +203,8 @@ function Work({correction,draft,rows,path,period,sent}:Props){
       {preview?<article className="rvCard">
         <h2>{t("Submission preview")} <small>{t("Expires")} {stamp(preview.expires_at)}</small></h2>
         <div className="rvScroll">
-          {preview.issues.map((issue,i)=><p role="alert" key={i}>{t(issue.message)}</p>)}
+          {preview.issues.map((issue,i)=><p role="alert" key={i}>{issue.code==="report_budget"?
+            t("Reduce the selected findings or the amount of evidence cited in this report."):t(issue.message)}</p>)}
           <Overview data={preview.overview}/>
           <details><summary>{t("Selected findings")}</summary>{preview.selected.map(r=>
             <p key={r.id}><bdi>{r.title}</bdi> · {findingLabel(r,t)}</p>)}</details>

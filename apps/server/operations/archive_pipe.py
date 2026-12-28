@@ -9,11 +9,25 @@ from threading import Timer
 @contextmanager
 def postgres_stream(container, program, *args):
     """Bound memory and runtime without writing the database dump in cleartext."""
-    if not re.fullmatch("[0-9a-f]{64}",container) or program not in {"pg_dump","pg_restore"}:
+    desktop = os.getenv("KASHIF_ENV")=="desktop"
+    if program not in {"pg_dump","pg_restore"}:
         raise ValueError("Unexpected archive command")
     export = program=="pg_dump"
     argv = ["docker","exec","-i","--user","postgres",container,program,*args]
     env = {k:v for k,v in os.environ.items() if not k.startswith("KASHIF_")}
+    if desktop:
+        if container=="desktop" and export:
+            env.update(PGHOST="db", PGPASSWORD=os.environ["KASHIF_DB_PASSWORD"])
+        elif container=="desktop" and args==("--file=/dev/null",):
+            pass
+        elif not export and re.fullmatch("lab_[a-f0-9]{32}",container) and args[-2:]==("-d","postgres"):
+            env.update(PGHOST="/lab")
+            args = (*args[:-1],container)
+        else:
+            raise ValueError("Unexpected desktop archive target")
+        argv = [program,*args]
+    elif not re.fullmatch("[0-9a-f]{64}",container):
+        raise ValueError("Unexpected archive command")
     with subprocess.Popen(argv,env=env,
                           stdin=subprocess.DEVNULL if export else subprocess.PIPE,
                           stdout=subprocess.PIPE if export else subprocess.DEVNULL,

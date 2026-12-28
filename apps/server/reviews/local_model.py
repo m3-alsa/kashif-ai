@@ -1,6 +1,7 @@
 """Loopback-only LM Studio adapter. No customer text, paths or identifiers."""
 from http.client import HTTPConnection, HTTPException
 import json
+import os
 from pathlib import Path
 import re
 
@@ -75,7 +76,7 @@ def request(endpoint, data=None, token_file=None):
             if not 0<len(token)<=4096 or not re.fullmatch(rb"[\x21-\x7e]+",token):
                 raise ValueError("Invalid credentials file")
             headers["Authorization"]="Bearer "+token.decode("ascii")
-    connection = HTTPConnection("127.0.0.1",1234,timeout=TIMEOUT if data else 3)
+    connection = HTTPConnection("host.docker.internal" if os.getenv("KASHIF_ENV")=="desktop" else "127.0.0.1",1234,timeout=TIMEOUT if data else 3)
     try:
         connection.request("POST" if data else "GET",endpoint,json.dumps(data).encode() if data else None,headers)
         response = connection.getresponse()

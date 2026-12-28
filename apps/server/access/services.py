@@ -164,6 +164,9 @@ def sign_out(request, account, live, change=None, version=None):
         if change["replacement"] == change["current"]:
             raise Denied("invalid", 422, field="replacement")
         account.set_password(change["replacement"])
+        if settings.ENVIRONMENT == "desktop" and account.must_change_password and account.login=="24164341@su.edu.ye":
+            from pathlib import Path
+            transaction.on_commit(lambda: Path("/login/first-login.txt").unlink(missing_ok=True), robust=True)
         account.must_change_password = False
     account.session_epoch += 1
     account.version += 1

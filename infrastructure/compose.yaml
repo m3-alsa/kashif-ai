@@ -9,7 +9,8 @@ services:
     ports:
       - "127.0.0.1:${KASHIF_MQ_BIND:-}:5672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # Let RabbitMQ create the cookie before a diagnostic process can do so as root.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && exec su-exec rabbitmq rabbitmq-diagnostics -q check_port_connectivity"]
       interval: 4s
       timeout: 10s
       retries: 20

@@ -1,6 +1,7 @@
 """Local scheduler for synthetic tasks and independent file copies. AMQP never carries user data or options."""
 from datetime import timedelta
 import os
+from pathlib import Path
 from time import monotonic,sleep
 
 from django.conf import settings
@@ -148,9 +149,13 @@ class Command(BaseCommand):
                         busy = cycle(ch)
                         if monotonic() >= next_broker:
                             measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))
+                            if settings.ENVIRONMENT=="desktop":
+                                Path("/tmp/worker-ready").touch(mode=0o600)
                             next_broker = monotonic() + 30
                         if not busy:
                             ch.connection.sleep(.18)
             except broker.TRANSPORT_ERRORS:
+                if settings.ENVIRONMENT=="desktop":
+                    Path("/tmp/worker-ready").unlink(missing_ok=True)
                 measure("unavailable",jobs.now())
                 sleep(5)

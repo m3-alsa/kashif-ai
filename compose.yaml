@@ -1,0 +1,183 @@
+name: kashif-desktop
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME}-server:local
+  pull_policy: never
+  read_only: true
+  tmpfs: ["/tmp:mode=1777,size=256m"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+  networks: [private]
+x-check: &check
+  interval: 5s
+  timeout: 5s
+  retries: 36
+  start_period: 10s
+
+services:
+  seed:
+    <<: *app
+    build:
+      context: .
+      dockerfile: infrastructure/desktop/Server.Dockerfile
+    user: "0:0"
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    command: [seed]
+    restart: "no"
+    networks: []
+    network_mode: none
+    volumes:
+      - setup:/setup
+      - login:/login
+      - db-key:/database
+      - queue-key:/queue
+      - web-key:/django
+      - worker-key:/worker
+      - archive-key:/archives
+      - data:/data
+      - ipc:/ipc
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    restart: unless-stopped
+    networks: [private]
+    environment:
+      POSTGRES_DB: kashif_desktop
+      POSTGRES_PASSWORD_FILE: /keys/password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - db-key:/keys:ro
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      <<: *check
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "kashif_desktop"]
+  broker:
+    image: rabbitmq:4-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151
+    hostname: kashif-queue
+    restart: unless-stopped
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    networks: [private]
+    environment:
+      RABBITMQ_CONFIG_FILE: /keys/rabbitmq.conf
+    volumes:
+      - queue-key:/keys:ro
+      - queue:/var/lib/rabbitmq
+    healthcheck:
+      <<: *check
+      # Let RabbitMQ create the cookie before a diagnostic process can do so as root.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && exec su-exec rabbitmq rabbitmq-diagnostics -q check_port_connectivity"]
+      timeout: 15s
+  setup:
+    <<: *app
+    restart: "no"
+    command: [setup]
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - setup:/setup
+      - login:/login
+      - data:/data
+    logging: {driver: none}
+  reader:
+    build:
+      context: .
+      dockerfile: infrastructure/desktop/Server.Dockerfile
+      target: reader
+    restart: unless-stopped
+    depends_on:
+      seed: {condition: service_completed_successfully}
+    volumes: ["ipc:/ipc"]
+    network_mode: none
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 192m
+    memswap_limit: 192m
+    cpus: 1
+    pids_limit: 12
+    healthcheck:
+      <<: *check
+      test: ["CMD", "test", "-S", "/ipc/read.sock"]
+  lab:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    network_mode: none
+    restart: unless-stopped
+    command: ["postgres", "-c", "listen_addresses="]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: reject
+      POSTGRES_PASSWORD_FILE: /run/lab-key
+    entrypoint: ["/bin/sh", "-ec", "umask 077; cat /proc/sys/kernel/random/uuid > /run/lab-key; exec docker-entrypoint.sh \"$$@\"", "--"]
+    tmpfs: ["/var/lib/postgresql/data"]
+    volumes: ["lab-socket:/var/run/postgresql"]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+  django:
+    <<: *app
+    command: [django]
+    depends_on:
+      setup: {condition: service_completed_successfully}
+    networks: [private, frontend]
+    volumes: ["web-key:/keys:ro", "data:/data", "login:/login"]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8011/health/ready/',timeout=4)"]
+  worker:
+    <<: *app
+    command: [worker]
+    depends_on:
+      setup: {condition: service_completed_successfully}
+      reader: {condition: service_healthy}
+      broker: {condition: service_healthy}
+    volumes: ["worker-key:/keys:ro", "data:/data", "ipc:/ipc:ro"]
+    networks: [private, model]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.stat('/tmp/worker-ready').st_mtime < 90"]
+  archives:
+    <<: *app
+    command: [archives]
+    depends_on:
+      setup: {condition: service_completed_successfully}
+      lab: {condition: service_healthy}
+    volumes: ["archive-key:/keys:ro", "data:/data", "lab-socket:/lab:ro"]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "python", "-c", "import os,time; assert time.time()-os.stat('/data/archives/.service').st_mtime < 90"]
+  react:
+    build:
+      context: .
+      dockerfile: infrastructure/desktop/React.Dockerfile
+    networks: [frontend]
+    depends_on:
+      django: {condition: service_healthy}
+    ports: ["127.0.0.1:4180:8080"]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: ["/tmp:mode=1777,size=64m"]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      <<: *check
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health/ready/"]
+
+networks:
+  private: {internal: true}
+  frontend: {}
+  model: {}
+volumes:
+  setup:
+  login:
+  db-key:
+  queue-key:
+  web-key:
+  worker-key:
+  archive-key:
+  data:
+  ipc:
+  postgres:
+  queue:
+  lab-socket:

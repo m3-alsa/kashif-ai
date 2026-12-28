@@ -1,6 +1,7 @@
 """Start a short-lived offline reader with only the bundled program mounted."""
 import json
 import os
+import socket
 from pathlib import Path
 import subprocess
 from uuid import uuid4
@@ -54,6 +55,23 @@ def run(source, data, options):
     """No host vault, session, Docker socket, or application secrets enter the container."""
     if source not in TYPES:
         return failure("unsupported_reader")
+    if os.getenv("KASHIF_ENV") == "desktop":
+        # The worker sees only a private socket, never the Docker engine.
+        try:
+            with socket.socket(socket.AF_UNIX) as client:
+                client.settimeout(40)
+                client.connect("/ipc/read.sock")
+                client.sendall(source.encode()+b"\n"+json.dumps(options).encode()+b"\n"+data)
+                client.shutdown(socket.SHUT_WR)
+                with client.makefile("rb") as response:
+                    result = response.read(16*1024*1024+1)
+            if len(result)>16*1024*1024:
+                return failure("output_limit")
+            return checked(json.loads(result),source,options)
+        except TimeoutError:
+            return failure("reader_timeout")
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError):
+            return failure("reader_unavailable")
     name = "kashif-reader-" + uuid4().hex
     args = ["docker", "run", "--rm", "--pull=never", "--name", name, "-i",
             "--network=none", "--read-only", "--user=65534:65534", "--cap-drop=ALL",

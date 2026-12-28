@@ -420,7 +420,7 @@ models["Delta"]["oneOf"] = [
 models["Problem"]["properties"]["code"] = kind(
     "invalid|bad_credentials|sign_in_required|csrf_failed|forbidden|not_found|version_conflict|"
     "key_conflict|pending|invalid_transition|stale_preview|invalid_cursor|file_unavailable|"
-    "too_large|unsupported_format|rate_limited|unavailable|internal_error")
+    "too_large|request_timeout|storage_limit|unsupported_format|rate_limited|unavailable|internal_error")
 
 # Share the REST event payload with WebSocket and constrain each message direction.
 shapes("""
@@ -534,16 +534,16 @@ def assemble():
                 description="Priority ranking or up to three distinct columns, prefixed with - for descending. Ties use ID. Restart on invalid_cursor.")))
         if op in ("services","occurrences","finding","assetSources","matches","decisions","enrichmentHistory"):
             args.append(param("engagement_id","uid",required=True))
-        errors = [400,403,429,500,503]
+        errors = [400,403,408,413,429,500,503]
         if "{id}" in route or op in ("requestStatus","preferences"):
             errors.append(404)
         if method != "get" or op in ("receiptFile","reportFile","reportPdf","events","job"):
             errors += [409]
         if body != "-":
-            errors += [413,415,422]
+            errors += [415,422]
         statuses = {str(code): {"description": {
             400:"صيغة أو مؤشر غير صالح",403:"انتهت الجلسة أو رُفض الوصول",404:"غير متاح",409:"تعارض أو طلب قيد الحسم",
-            413:"حجم غير مقبول",415:"صيغة غير مدعومة",422:"مخالفات الحقول",429:"تجاوز حد الطلبات",
+            408:"انتهت مهلة استقبال الطلب",413:"حجم غير مقبول",415:"صيغة غير مدعومة",422:"مخالفات الحقول",429:"تجاوز حد الطلبات",
             500:"خطأ داخلي",503:"الخدمة غير متاحة"}[code], "content":media(kind("Problem"))} for code in errors}
         content = media({"type":"object"} if response=="Spec" else kind("file"),special[response]) if response in special else media(kind(response))
         statuses[str(success)] = {"description": "قبول للمعالجة" if success == 202 else summary, "content":content}

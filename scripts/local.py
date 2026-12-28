@@ -60,12 +60,12 @@ def archive_secret(name):
     return path.read_bytes().hex()
 
 
-def provision(db, port, keys):
+def provision(db, port, keys, *, host="127.0.0.1"):
     """Use the transient bootstrap connection only to grant distinct local roles."""
     import psycopg
     from psycopg import sql
 
-    with psycopg.connect(host="127.0.0.1", port=port, dbname=db, user="postgres",
+    with psycopg.connect(host=host, port=port, dbname=db, user="postgres",
                          password=keys["admin"], connect_timeout=5, sslmode="disable") as conn:
         if conn.info.server_version // 10000 != 17 or conn.info.dbname != db:
             raise RuntimeError("Unexpected database identity or version")
@@ -83,6 +83,131 @@ def provision(db, port, keys):
         conn.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(app))
         # Grant table access only after migrations. Django's migration history stays private.
         print("PostgreSQL", conn.info.server_version, "database", db, flush=True)
+
+
+def grant_roles(db, host, port, keys):
+    """Grant only the same post-migration capabilities on host and Compose."""
+    import psycopg
+    from psycopg import sql
+    with psycopg.connect(host=host, port=port, dbname=db, user=db + "_migrator",
+                         password=keys["migrator"], connect_timeout=5, sslmode="disable") as conn:
+        # Django's development server checks migration history at startup.
+        conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}")
+                     .format(sql.Identifier(db + "_runtime")))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_account TO {}")
+                     .format(sql.Identifier(db + "_runtime")))
+        runtime = sql.Identifier(db + "_runtime")
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON django_session, "
+                             "k_active_session TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_request_record TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_audit_event TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_dictionary_version, "
+                             "k_dictionary_entry TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_client, k_authorization, "
+                             "k_engagement, k_assignment TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_scope_version TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (version,settings,state,reason,published_id) "
+                             "ON k_reader_proposal TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_task, k_view_preference TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON k_operation TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, DELETE ON k_dependency TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_reader_profile, "
+                             "k_profile_version TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_health_measurement TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (active,settings,release,version) ON k_component TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT (released_at,expires_at) ON k_job_lease TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_workflow_decision, "
+                             "k_job_event, k_outbox_event TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_job, k_attempt TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_effect TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_notification TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, UPDATE (version,acknowledged_at,acknowledged_by_id) ON k_alert TO {}").format(runtime))
+        worker = sql.Identifier(db + "_worker")
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_batch TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_receipt, k_working_copy, k_integrity_check TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,version) "
+                             "ON k_storage_reservation TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (current_reading_id, version) "
+                             "ON k_reading_context TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_observation, k_reading_issue TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_recommendation TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_review TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_report_change TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_change TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (choice,reviewer_id,decided_at,version) ON k_suggestion_item TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, UPDATE (proposal,version) ON k_suggestion_item TO {}").format(worker))
+        # PostgreSQL requires an UPDATE column for the receipt trigger's FOR SHARE lock.
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_restore_attempt TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_restore_check TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_backup_schedule TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_backup_attempt TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_backup_bundle, k_manifest_item TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, UPDATE (id) ON k_report_version TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_delivery TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,current_due,state,closed_at) ON k_followup_cycle TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_return_decision TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,reviewer_id,authority_id,outcome,reason,decided_at) ON k_verification TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_due_change TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,approver_id,authority_id,state,proof_ref,decided_at,decision_reason,revoked_at,revoke_reason) ON k_risk_acceptance TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT(id,cycle_id,state,ends_at) ON k_risk_acceptance TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,ends_at) ON k_followup_assignment TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT UPDATE (working_text, editor_id, updated_at, version) ON k_report TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_template TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_pdf TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT (edition_id), UPDATE (content) ON k_report_pdf TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT ON k_report, k_report_version, k_recommendation, k_review_decision, "
+                             "k_snapshot, k_snapshot_item TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,state,draft,cancellation_reason,completed_at) ON k_report_correction TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, UPDATE(version,state,draft,replacement_id,completed_at) ON k_report_correction TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT UPDATE(version,body,storage_key,replaced_at) ON k_report_version TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT UPDATE (version,updated_at,working_text,editor_id) ON k_report TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_report_version TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_review_decision, k_review_note, k_report TO {}").format(runtime))
+        # PostgreSQL requires one UPDATE privilege for row locks. History triggers prohibit mutations.
+        conn.execute(sql.SQL("GRANT UPDATE (id) ON k_draft_version, k_snapshot TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_working_draft, k_draft_version, "
+                             "k_snapshot, k_snapshot_item TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT UPDATE (editor_id,version,body,updated_at) ON k_working_draft TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_dictionary_proposal, k_knowledge_batch, "
+                             "k_knowledge_row, k_reference_revision, k_enrichment, k_deadline_policy TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT UPDATE (version,state,entry_id,reviewer_id,reason,decided_at) "
+                             "ON k_dictionary_proposal TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT UPDATE (version,state,applied_at,applied_by_id,metadata) "
+                             "ON k_knowledge_batch TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_finding_decision, k_match_decision TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT UPDATE (version, verdict, priority, asset_id) ON k_finding TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_finding, k_occurrence, k_field_source, k_batch_comparison TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_asset, k_service, k_asset_source TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_asset_relation, k_relation_source TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_operation_input, k_reading_context TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_output TO {}").format(runtime))
+        conn.execute(sql.SQL("GRANT SELECT ON k_receipt, k_batch, k_reading_context, k_operation_input TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_output TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state, counts, ended_at, version) "
+                             "ON k_reading TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_observation, k_reading_issue TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT (id, actor_id, period_key) ON k_request_record TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_working_copy TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_integrity_check TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,version) "
+                             "ON k_storage_reservation TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_operation, k_task TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_attempt TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT ON k_engagement, k_assignment, k_scope_version, k_client, "
+                             "k_authorization, k_dependency, k_profile_version, k_reader_profile TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT (id,is_active,role) ON k_account TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_notification TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (version,resolved_at) ON k_alert TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}").format(worker))
+        conn.execute(sql.SQL(
+            "GRANT SELECT, INSERT, UPDATE ON k_job, k_job_lease, k_component, "
+            "k_outbox_event, k_publish_attempt TO {}").format(worker))
+        conn.execute(sql.SQL(
+            "GRANT SELECT, INSERT ON k_effect, k_job_event, k_audit_event, "
+            "k_health_measurement TO {}").format(worker))
 
 
 def check_demo_asset(opener, url, ref, expected):
@@ -392,127 +517,7 @@ def main():
             run("migrator", probe, "empty")
         manage("migrate", "--noinput")
         manage("migrate", "--check")
-        import psycopg
-        from psycopg import sql
-        with psycopg.connect(host=host, port=port, dbname=db, user=db + "_migrator",
-                             password=keys["migrator"], connect_timeout=5, sslmode="disable") as conn:
-            # Django's development server checks migration history at startup.
-            conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}")
-                         .format(sql.Identifier(db + "_runtime")))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_account TO {}")
-                         .format(sql.Identifier(db + "_runtime")))
-            runtime = sql.Identifier(db + "_runtime")
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON django_session, "
-                                 "k_active_session TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_request_record TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_audit_event TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_dictionary_version, "
-                                 "k_dictionary_entry TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_client, k_authorization, "
-                                 "k_engagement, k_assignment TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_scope_version TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (version,settings,state,reason,published_id) "
-                                 "ON k_reader_proposal TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_task, k_view_preference TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON k_operation TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, DELETE ON k_dependency TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_reader_profile, "
-                                 "k_profile_version TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_health_measurement TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (active,settings,release,version) ON k_component TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT (released_at,expires_at) ON k_job_lease TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_workflow_decision, "
-                                 "k_job_event, k_outbox_event TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_job, k_attempt TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_effect TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_notification TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, UPDATE (version,acknowledged_at,acknowledged_by_id) ON k_alert TO {}").format(runtime))
-            worker = sql.Identifier(db + "_worker")
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_batch TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_receipt, k_working_copy, k_integrity_check TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,version) "
-                                 "ON k_storage_reservation TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (current_reading_id, version) "
-                                 "ON k_reading_context TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_observation, k_reading_issue TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_recommendation TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_review TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_report_change TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_change TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (choice,reviewer_id,decided_at,version) ON k_suggestion_item TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, UPDATE (proposal,version) ON k_suggestion_item TO {}").format(worker))
-            # PostgreSQL requires an UPDATE column for the receipt trigger's FOR SHARE lock.
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_restore_attempt TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_restore_check TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_backup_schedule TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_backup_attempt TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_backup_bundle, k_manifest_item TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, UPDATE (id) ON k_report_version TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_delivery TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,current_due,state,closed_at) ON k_followup_cycle TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_return_decision TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,reviewer_id,authority_id,outcome,reason,decided_at) ON k_verification TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_due_change TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,approver_id,authority_id,state,proof_ref,decided_at,decision_reason,revoked_at,revoke_reason) ON k_risk_acceptance TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT(id,cycle_id,state,ends_at) ON k_risk_acceptance TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,ends_at) ON k_followup_assignment TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT UPDATE (working_text, editor_id, updated_at, version) ON k_report TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_template TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_pdf TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT (edition_id), UPDATE (content) ON k_report_pdf TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT ON k_report, k_report_version, k_recommendation, k_review_decision, "
-                                 "k_snapshot, k_snapshot_item TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,state,draft,cancellation_reason,completed_at) ON k_report_correction TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, UPDATE(version,state,draft,replacement_id,completed_at) ON k_report_correction TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT UPDATE(version,body,storage_key,replaced_at) ON k_report_version TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT UPDATE (version,updated_at,working_text,editor_id) ON k_report TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_decision_context, k_report_version TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_review_decision, k_review_note, k_report TO {}").format(runtime))
-            # PostgreSQL requires one UPDATE privilege for row locks. History triggers prohibit mutations.
-            conn.execute(sql.SQL("GRANT UPDATE (id) ON k_draft_version, k_snapshot TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_working_draft, k_draft_version, "
-                                 "k_snapshot, k_snapshot_item TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT UPDATE (editor_id,version,body,updated_at) ON k_working_draft TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_dictionary_proposal, k_knowledge_batch, "
-                                 "k_knowledge_row, k_reference_revision, k_enrichment, k_deadline_policy TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT UPDATE (version,state,entry_id,reviewer_id,reason,decided_at) "
-                                 "ON k_dictionary_proposal TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT UPDATE (version,state,applied_at,applied_by_id,metadata) "
-                                 "ON k_knowledge_batch TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_finding_decision, k_match_decision TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT UPDATE (version, verdict, priority, asset_id) ON k_finding TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_finding, k_occurrence, k_field_source, k_batch_comparison TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_asset, k_service, k_asset_source TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_asset_relation, k_relation_source TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_operation_input, k_reading_context TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_output TO {}").format(runtime))
-            conn.execute(sql.SQL("GRANT SELECT ON k_receipt, k_batch, k_reading_context, k_operation_input TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_output TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state, counts, ended_at, version) "
-                                 "ON k_reading TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_observation, k_reading_issue TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT (id, actor_id, period_key) ON k_request_record TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_working_copy TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_integrity_check TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,version) "
-                                 "ON k_storage_reservation TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_operation, k_task TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_attempt TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT ON k_engagement, k_assignment, k_scope_version, k_client, "
-                                 "k_authorization, k_dependency, k_profile_version, k_reader_profile TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT (id,is_active,role) ON k_account TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_notification TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (version,resolved_at) ON k_alert TO {}").format(worker))
-            conn.execute(sql.SQL("GRANT SELECT ON django_migrations TO {}").format(worker))
-            conn.execute(sql.SQL(
-                "GRANT SELECT, INSERT, UPDATE ON k_job, k_job_lease, k_component, "
-                "k_outbox_event, k_publish_attempt TO {}").format(worker))
-            conn.execute(sql.SQL(
-                "GRANT SELECT, INSERT ON k_effect, k_job_event, k_audit_event, "
-                "k_health_measurement TO {}").format(worker))
+        grant_roles(db, host, port, keys)
         if launching:
             checking = args.action == "demo-check"
             if not checking:
@@ -523,6 +528,7 @@ def main():
             supervised_demo(frontend, worker, private, checking)
             return
         if args.archive_only:
+            import psycopg
             # Two databases on the uniquely named tmpfs test cluster. Never clone,
             # rename or reconnect a persistent project, even if arguments change.
             if not test or not scratch or db!="kashif_test" or not project.startswith("kashif-test-"):

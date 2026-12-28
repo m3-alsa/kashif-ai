@@ -5,8 +5,8 @@ ENVIRONMENTS = ("development", "test", "demo")
 
 def environment_name(value: str | None) -> str:
     """Reject typos, aliases and implicit defaults before creating any local state."""
-    if value not in ENVIRONMENTS:
-        raise ValueError("KASHIF_ENV must be development, test or demo")
+    if value not in (*ENVIRONMENTS, "desktop"):
+        raise ValueError("KASHIF_ENV must be development, test, demo or desktop")
     return value
 
 
@@ -24,7 +24,7 @@ def database_config(env: dict[str, str]) -> dict:
     return {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": name,
-        "HOST": "127.0.0.1",
+        "HOST": "db" if name == "kashif_desktop" else "127.0.0.1",
         "PORT": int(port),
         "USER": f"{name}_{role}",
         "PASSWORD": env["KASHIF_DB_PASSWORD"],

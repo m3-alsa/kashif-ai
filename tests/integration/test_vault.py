@@ -13,6 +13,14 @@ from evidence.vault import CapacityError, MIN_ALLOCATION, Vault, classify
 
 
 class VaultTests(unittest.TestCase):
+    def test_obstructed_directory_is_charged_and_copy_write_still_fails(self):
+        with TemporaryDirectory() as folder:
+            vault = Vault(Path(folder))
+            (Path(folder)/"working").touch()
+            self.assertEqual(vault.used_bytes(), MIN_ALLOCATION)
+            with self.assertRaises(OSError):
+                vault.put("working",uuid4(),b"demo")
+
     def test_copy_tampering_never_changes_source(self):
         with TemporaryDirectory() as folder:
             vault = Vault(Path(folder))

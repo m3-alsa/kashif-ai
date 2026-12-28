@@ -13,6 +13,16 @@ def scope(path="/api/v1/auth/login", headers=()):
 
 
 class IngressTests(unittest.IsolatedAsyncioTestCase):
+    def test_rejected_requests_use_published_error_codes(self):
+        import json
+        spec = json.loads((Path(__file__).resolve().parents[2]/"docs/api/openapi.json").read_text("utf8"))
+        codes = spec["components"]["schemas"]["Problem"]["properties"]["code"]["enum"]
+        self.assertTrue({"request_timeout","storage_limit","too_large"} <= set(codes))
+        for path in spec["paths"].values():
+            for route in path.values():
+                if isinstance(route, dict) and "responses" in route:
+                    self.assertTrue({"408","413"} <= route["responses"].keys())
+
     async def invoke(self, *, headers=(), messages=(), limit=3, timeout=30, stall=False):
         downstream, received, sent = [], [], []
         pending = iter(messages)

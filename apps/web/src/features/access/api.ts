@@ -21,6 +21,8 @@ const feedback = {
   invalid_cursor:"This page is no longer available. Return to the first page.",
   file_unavailable:"The file is unavailable. Check its verification status in Evidence.",
   too_large:"The file or request exceeds the allowed size. Check the size limit.",
+  request_timeout:"The request took too long to arrive. Check the connection and try again.",
+  storage_limit:"Storage is insufficient or a quota was reached. Ask the manager to review storage.",
   unsupported_format:"Unsupported format. Check the accepted file types.",
   rate_limited:"Too many attempts. Try again in a minute.",
   unavailable:"The service is unavailable. Check the current status before retrying.",
