@@ -6,7 +6,7 @@ from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from dictionary_probe import api, check
 from evidence.custody import discrepancies, vault
-from evidence.models import Receipt
+from evidence.models import Receipt, StorageReservation, WorkingCopy
 
 
 def exercise(analyst, reviewer, other, case, period):
@@ -36,6 +36,29 @@ def exercise(analyst, reviewer, other, case, period):
     second = upload(uuid4(), 2)
     check(second["number"] != first["number"] and first["sha256"] == sha256(content).hexdigest(), "identity")
     check(api(reviewer, path)["total"] == 2 and api(analyst, route)["items"][0]["version"] == 3, "version")
+    actor_id = Receipt.objects.get(pk=first["id"]).submitted_by_id
+    retained = StorageReservation.objects.filter(
+        actor_id=actor_id, kind__in=("original", "working"), state__in=("reserved", "stored")
+    )
+    active = StorageReservation.objects.filter(kind__in=("original", "working"),
+                                                state__in=("reserved", "stored"))
+    limits = (
+        ("EVIDENCE_ACTOR_QUOTA_BYTES", sum(retained.values_list("size_bytes", flat=True))),
+        ("EVIDENCE_ENGAGEMENT_QUOTA_BYTES", sum(active.filter(
+            engagement_id=Receipt.objects.get(pk=first["id"]).engagement_id
+        ).values_list("size_bytes", flat=True))),
+        ("EVIDENCE_VAULT_QUOTA_BYTES", vault().used_bytes()),
+    )
+    for setting, boundary in limits:
+        previous = getattr(settings, setting)
+        original_keys = set(vault().keys("original"))
+        setattr(settings, setting, boundary)
+        try:
+            upload(uuid4(), 3, status=409)
+            check(Receipt.objects.filter(batch_id=batch["id"]).count() == 2, "quota created receipt")
+            check(set(vault().keys("original")) == original_keys, "quota created original")
+        finally:
+            setattr(settings, setting, previous)
     ref = "receipts/" + first["id"]
     check(api(analyst, ref) == first and "storage_key" not in first, "receipt")
     api(other, ref, expected=404)
@@ -67,6 +90,17 @@ def exercise(analyst, reviewer, other, case, period):
     finally:
         blocked.unlink()
     prepare("done")
+    quota = settings.EVIDENCE_ACTOR_QUOTA_BYTES
+    settings.EVIDENCE_ACTOR_QUOTA_BYTES = sum(StorageReservation.objects.filter(
+        actor_id=actor_id, kind__in=("original", "working"), state__in=("reserved", "stored")
+    ).values_list("size_bytes", flat=True))
+    try:
+        copies_before = WorkingCopy.objects.filter(receipt_id=first["id"]).count()
+        api(analyst, ref + "/copies", {"reason":"Over actor quota"}, 409, period=period, key=uuid4())
+        check(WorkingCopy.objects.filter(receipt_id=first["id"]).count() == copies_before,
+              "quota queued working copy")
+    finally:
+        settings.EVIDENCE_ACTOR_QUOTA_BYTES = quota
     checks = api(analyst, ref + "/integrity")["items"]
     check({r["ordinal"]:r["outcome"] for r in checks} == {None:"verified", 1:"error", 2:"verified"}, f"history: {checks}")
     original = store.path("original", Receipt.objects.get(pk=first["id"]).storage_key)

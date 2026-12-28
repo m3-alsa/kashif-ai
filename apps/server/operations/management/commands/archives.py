@@ -11,8 +11,9 @@ from django.db import connection, transaction
 from django.utils.timezone import now
 
 from access.mandates import bump
+from evidence import capacity
 from evidence.custody import event, vault
-from evidence.models import Receipt, WorkingCopy
+from evidence.models import Receipt, StorageReservation, WorkingCopy
 from reviews.models import ReportVersion
 from workflow.models import Job
 from operations.archive import (
@@ -42,7 +43,7 @@ def catalogue():
     return result
 
 
-def collect(folder,keys):
+def collect(folder,keys,budget):
     assets = []
     for kind,rows in (("original",Receipt.objects.all()),
                       ("working",WorkingCopy.objects.filter(state="ready",removed_at=None)),
@@ -51,7 +52,7 @@ def collect(folder,keys):
             file = material(folder,kind,storage)
             file.parent.mkdir(exist_ok=True,mode=0o700)
             with vault().path(kind,storage).open("rb") as src:
-                info = encrypt(src,file,keys.current,kind+"/"+storage.hex)
+                info = encrypt(src,file,keys.current,kind+"/"+storage.hex,budget)
             if info["sha256"]!=digest:
                 raise ValueError("Vault member changed")
             assets.append(dict(kind=kind,ref=str(ref),key=str(storage),**info))
@@ -59,7 +60,7 @@ def collect(folder,keys):
 
 
 @transaction.atomic
-def export(folder,ref):
+def export(folder,ref,budget):
     """Concurrent replacement or missing material causes verification to fail closed."""
     with connection.cursor() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
@@ -71,11 +72,19 @@ def export(folder,ref):
     dump = direct(folder/"database.dump")
     with postgres_stream(container,"pg_dump","--format=custom","--no-owner","--no-acl",
                          "--snapshot="+snapshot,"-U",db["USER"],"-d",db["NAME"]) as stream:
-        info = encrypt(stream,dump,keys.current,"database")
+        info = encrypt(stream,dump,keys.current,"database",budget)
     # Read the entire archive as SQL to a null sink without executing it.
     with postgres_stream(container,"pg_restore","--file=/dev/null") as stream:
         decrypt(dump,keys.current,"database",stream)
-    return seal(folder,ref,cutoff,collect(folder,keys),catalogue(),info,keys,checkpoint())
+    return seal(folder,ref,cutoff,collect(folder,keys,budget),catalogue(),info,keys,checkpoint(),budget)
+
+
+def projection():
+    """Reserve a conservative database dump plus every current vault byte and stream overhead."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_database_size(current_database())")
+        database_bytes = cursor.fetchone()[0]
+    return max(1, 2 * database_bytes + vault().used_bytes() + 64 * 1024**2)
 
 
 def register(data,digest,attempt=None,actor=None):
@@ -97,18 +106,38 @@ def backup(job):
         raise ValueError("Invalid authority")
     ref = job.effect_key
     final = direct(directory()/ref.hex)
+    reservation = None
     if not final.exists():
         stage = direct(directory()/("pending-"+uuid4().hex))
-        stage.mkdir(mode=0o700)
-        digest = export(stage,ref)
-        verify(stage,digest,key())
-        stage.rename(final)
+        try:
+            with transaction.atomic():
+                reservation = capacity.reserve(None, None, "archive", ref, projection())
+            stage.mkdir(mode=0o700)
+            digest = export(stage,ref,capacity.ArchiveBudget(reservation))
+            verify(stage,digest,key())
+            stage.rename(final)
+        except Exception:
+            if reservation is not None:
+                with transaction.atomic():
+                    capacity.lock()
+                    capacity.release(reservation)
+            raise
+    else:
+        try:
+            reservation = capacity.for_object("archive", ref)
+        except StorageReservation.DoesNotExist:
+            # Archives created before capacity reservations remain accounted by
+            # physical free space and are not rewritten during catalogue recovery.
+            reservation = None
     digest = fingerprint(manifest_path(final))
     data = verify(final,digest,key())
     if data["ref"]!=str(ref):
         raise ValueError("Manifest mismatch")
     with transaction.atomic():
         register(data,digest,row)
+        if reservation is not None:
+            capacity.lock()
+            capacity.stored(reservation)
         bump(row,state="verified",ended_at=now())
         event(job,"done","archive_verified")
 

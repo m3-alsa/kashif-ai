@@ -8,6 +8,22 @@ DATABASES = {"default": database_config(dict(os.environ))}
 SECRET_KEY = os.environ["KASHIF_SECRET_KEY"]
 DEBUG = False
 EVIDENCE_ROOT = os.environ.get("KASHIF_EVIDENCE_ROOT")
+# Capacity is reserved before durable writes. Deployments may lower these finite
+# local defaults, but invalid or unbounded values must fail during startup.
+def byte_limit(name, default):
+    try:
+        value = int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        raise RuntimeError(f"{name} must be a positive byte count") from None
+    if value <= 0:
+        raise RuntimeError(f"{name} must be a positive byte count")
+    return value
+
+
+EVIDENCE_ACTOR_QUOTA_BYTES = byte_limit("KASHIF_EVIDENCE_ACTOR_QUOTA_BYTES", 1024**3)
+EVIDENCE_ENGAGEMENT_QUOTA_BYTES = byte_limit("KASHIF_EVIDENCE_ENGAGEMENT_QUOTA_BYTES", 4 * 1024**3)
+EVIDENCE_VAULT_QUOTA_BYTES = byte_limit("KASHIF_EVIDENCE_VAULT_QUOTA_BYTES", 16 * 1024**3)
+EVIDENCE_MIN_FREE_BYTES = byte_limit("KASHIF_EVIDENCE_MIN_FREE_BYTES", 512 * 1024**2)
 DATA_UPLOAD_MAX_NUMBER_FILES = 1
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 ROOT_URLCONF = "config.urls"

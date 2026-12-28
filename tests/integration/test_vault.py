@@ -3,11 +3,13 @@ from hashlib import sha256
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "apps/server"))
-from evidence.vault import Vault, classify
+from evidence.vault import CapacityError, MIN_ALLOCATION, Vault, classify
 
 
 class VaultTests(unittest.TestCase):
@@ -42,3 +44,18 @@ class VaultTests(unittest.TestCase):
                            ("a.jsonl",b""),("a.exe",b"a,b")]:
             with self.assertRaises(ValueError):
                 classify(name, data)
+
+    def test_capacity_is_rejected_before_file_creation(self):
+        with TemporaryDirectory() as folder:
+            data = b'{"sample":1}\n'
+            vault = Vault(Path(folder), max_bytes=MIN_ALLOCATION, min_free_bytes=4)
+            vault.put("original", uuid4(), data)
+            rejected = uuid4()
+            with self.assertRaises(CapacityError):
+                vault.put("original", rejected, b"x")
+            self.assertFalse(vault.path("original", rejected).exists())
+
+            free_space = SimpleNamespace(free=4)
+            with patch("evidence.vault.shutil.disk_usage", return_value=free_space):
+                with self.assertRaises(CapacityError):
+                    Vault(Path(folder), min_free_bytes=4).put("working", uuid4(), b"x")

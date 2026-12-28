@@ -6,10 +6,16 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 from uuid import UUID
 from xml.parsers import expat
 
 LIMIT = 16 * 1024 * 1024
+MIN_ALLOCATION = 16 * 1024
+
+
+class CapacityError(OSError):
+    """The configured vault budget or host free-space reserve would be crossed."""
 
 
 def reject(*args):
@@ -75,8 +81,10 @@ def classify(name, data):
 
 
 class Vault:
-    def __init__(self, root):
+    def __init__(self, root, max_bytes=None, min_free_bytes=0):
         self.root = Path(root)
+        self.max_bytes = max_bytes
+        self.min_free_bytes = min_free_bytes
 
     def path(self, kind, key):
         if kind not in ("original", "working", "report") or not isinstance(key, UUID):
@@ -87,9 +95,43 @@ class Vault:
             raise OSError("Unsafe storage link")
         return path
 
+    def used_bytes(self):
+        """Charge regular members at least one inode-sized unit; ignore links and unrelated names."""
+        total = 0
+        for kind in ("original", "working", "report"):
+            folder = self.path(kind, UUID(int=0)).parent
+            if not folder.exists():
+                continue
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    if re.fullmatch("[a-f0-9]{32}", entry.name) and entry.is_file(follow_symlinks=False):
+                        total += max(entry.stat(follow_symlinks=False).st_size, MIN_ALLOCATION)
+        return total
+
+    def free_bytes(self):
+        try:
+            existing = next(path for path in (self.root, *self.root.parents) if path.exists())
+            return shutil.disk_usage(existing).free
+        except (OSError, StopIteration, TypeError) as exc:
+            raise CapacityError("Storage capacity is unavailable") from exc
+
+    def require_free(self, projected_bytes):
+        if projected_bytes < 0 or self.free_bytes() < self.min_free_bytes + projected_bytes:
+            raise CapacityError("Storage free-space reserve would be crossed")
+
+    def admit(self, size, reserved_bytes=0):
+        """Fail closed at the sink even when a caller omitted higher-level accounting."""
+        if size < 0 or reserved_bytes < 0:
+            raise CapacityError("Invalid storage allocation")
+        allocation = max(size, MIN_ALLOCATION)
+        if self.max_bytes is not None and self.used_bytes() + reserved_bytes + allocation > self.max_bytes:
+            raise CapacityError("Vault quota would be crossed")
+        self.require_free(reserved_bytes + size)
+
     def put(self, kind, key, data):
         """Exclusive creation protects earlier receipts even on a key collision."""
         path = self.path(kind, key)
+        self.admit(len(data))
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
         try:

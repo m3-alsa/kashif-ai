@@ -106,6 +106,42 @@ class WorkingCopy(Versioned):
         db_table = "k_working_copy"
 
 
+class StorageReservation(Versioned):
+    """A durable allocation precedes every vault or archive write and survives queued work."""
+    actor = reference("access.Account", null=True)
+    engagement = reference("access.Engagement", null=True)
+    kind = models.CharField(max_length=32)
+    storage_key = models.UUIDField()
+    # Vault objects include a minimum allocation charge so tiny files cannot exhaust inodes.
+    size_bytes = models.BigIntegerField()
+    state = models.CharField(max_length=32, db_default="reserved")
+
+    class Meta:
+        db_table = "k_storage_reservation"
+        constraints = [
+            models.UniqueConstraint(fields=["kind", "storage_key"], name="k_storage_reservation_uq1"),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=["original", "working", "report", "archive"]),
+                name="k_storage_reservation_ck2",
+            ),
+            models.CheckConstraint(condition=models.Q(size_bytes__gte=0), name="k_storage_reservation_ck3"),
+            models.CheckConstraint(
+                condition=models.Q(state__in=["reserved", "stored", "released"]),
+                name="k_storage_reservation_ck4",
+            ),
+            models.CheckConstraint(
+                condition=(models.Q(kind="archive", actor__isnull=True, engagement__isnull=True) |
+                           (~models.Q(kind="archive") & models.Q(actor__isnull=False, engagement__isnull=False))),
+                name="k_storage_reservation_ck5",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["actor", "state"], name="k_storage_reservation_ix1"),
+            models.Index(fields=["engagement", "state"], name="k_storage_reservation_ix2"),
+            models.Index(fields=["state"], name="k_storage_reservation_ix3"),
+        ]
+
+
 class IntegrityCheck(Record):
     """Append-only measurements preserve failures even after a successful retry."""
     receipt = reference(Receipt)

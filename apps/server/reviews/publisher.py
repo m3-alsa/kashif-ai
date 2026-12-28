@@ -7,7 +7,9 @@ from django.utils.timezone import now
 from access.mandates import bump, readable, require, visible
 from access.models import Account, DecisionContext, RequestRecord
 from access.services import Denied, lock_directory
+from evidence import capacity
 from evidence.custody import vault, event
+from evidence.vault import CapacityError
 from workflow.models import Job
 
 from .models import Report, ReportCorrection, ReportVersion
@@ -27,7 +29,8 @@ def publish(job):
     intent = job.jobevent_set.get(sequence=1).data
     correction_id = intent.get("correction_id")
     cases = readable if correction_id else visible
-    require(cases(actor).filter(**assignment).exists())
+    case = cases(actor).filter(**assignment).first()
+    require(case is not None)
     report = Report.objects.select_for_update().get(pk=job.owner_ref,engagement_id=job.engagement_id)
     current = ReportVersion.objects.filter(report=report,replaced_at=None).first()
     pending = None
@@ -46,15 +49,22 @@ def publish(job):
     fingerprint = sha256(file).hexdigest()
     store = vault()
     try:
-        store.put("report",job.effect_key,file)
-    except FileExistsError:
-        # Recover only the exact deterministic output after an interrupted commit.
-        pass
+        path = store.path("report", job.effect_key)
+        reservation = capacity.reserve(actor.pk, case.pk, "report", job.effect_key, len(file),
+                                       materialized=path.is_file())
+        if reservation.state == "reserved":
+            capacity.claim(reservation)
+        if path.exists():
+            # Recover only the exact deterministic output after an interrupted commit.
+            require(path.is_file())
+        else:
+            store.put("report",job.effect_key,file)
+    except CapacityError:
+        raise Denied("storage_limit", 409) from None
     status,_,persisted = store.inspect("report",job.effect_key,fingerprint)
     require(status=="verified")
     verify(persisted,data)
-    case = cases(actor).filter(**assignment).first()
-    require(case is not None)
+    capacity.stored(reservation)
     stamp = now()
     context = DecisionContext.objects.create(engagement=case,client_id=case.client_id,actor=actor,
         actor_role=actor.role,assignment_id=request.period_key,scope_version_id=case.scope_version_id,

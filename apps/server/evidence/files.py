@@ -14,9 +14,9 @@ from access.models import Assignment, DecisionContext, Engagement, RequestRecord
 from access.services import Denied, recorded_write, require_version
 from workflow.jobs import now
 from workflow.models import Job
-from . import custody
+from . import capacity, custody
 from .models import Batch, IntegrityCheck, Receipt, WorkingCopy
-from .vault import classify, LIMIT
+from .vault import CapacityError, classify, LIMIT
 
 PAGES = {"batches", "receipts", "integrity"}
 WRITES = {"createBatch", "uploadReceipt", "prepareCopy"}
@@ -140,13 +140,21 @@ def write(request, live, action, pk):
             return Batch.objects.create(client_id=case.client_id, engagement=case, submitted_by=actor,
                 origin="external", reference_code=reference, coverage={"items": body.pop("coverage")}, **body)
         if action == "prepareCopy":
-            return custody.enqueue(Receipt.objects.get(pk=pk), record)
+            try:
+                return custody.enqueue(Receipt.objects.get(pk=pk), record)
+            except CapacityError:
+                raise Denied("storage_limit", 409) from None
         batch = Batch.objects.select_for_update().get(pk=pk)
         require_version(batch, version)
         require(batch.origin == "external")
         last = Receipt.objects.filter(engagement=case).aggregate(n=Max("number"))["n"] or 0
         storage = uuid4()
-        custody.vault().put("original", storage, data)
+        try:
+            reservation = capacity.reserve(actor.pk, case.pk, "original", storage, len(data))
+            custody.vault().put("original", storage, data)
+            capacity.stored(reservation)
+        except CapacityError:
+            raise Denied("storage_limit", 409) from None
         row = Receipt.objects.create(batch=batch, engagement=case, request=record, submitted_by=actor,
             number=last + 1, storage_key=storage, received_at=now(), **body)
         if custody.check_original(row, "evidence.deposit", record) is None:

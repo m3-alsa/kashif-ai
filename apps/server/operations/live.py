@@ -1,6 +1,7 @@
 """One read-only ASGI socket per tab, backed by committed job cursors."""
 import asyncio
 import json
+from threading import Lock
 from uuid import UUID
 
 from asgiref.sync import sync_to_async
@@ -20,6 +21,49 @@ from workflow.interventions import event_frame
 from workflow.models import Job, Operation
 from workflow.sample import ROOTS, CHILD
 from .inbox import Alert, inbox
+
+
+PROCESS_CONNECTION_LIMIT=64
+ACCOUNT_CONNECTION_LIMIT=4
+SESSION_CONNECTION_LIMIT=4
+CONNECTION_LIFETIME=60*60
+IDLE_CONNECTION_LIFETIME=5*60
+
+
+class ConnectionSlots:
+    """Atomically bound persistent polling work within this server process."""
+
+    def __init__(self,process_limit=PROCESS_CONNECTION_LIMIT,account_limit=ACCOUNT_CONNECTION_LIMIT,
+                 session_limit=SESSION_CONNECTION_LIMIT):
+        self.process_limit=process_limit
+        self.account_limit=account_limit
+        self.session_limit=session_limit
+        self.lock=Lock()
+        self.total=0
+        self.accounts={}
+        self.sessions={}
+
+    def reserve(self,session_id,account_id):
+        with self.lock:
+            if (self.total>=self.process_limit or
+                    self.accounts.get(account_id,0)>=self.account_limit or
+                    self.sessions.get(session_id,0)>=self.session_limit):
+                return False
+            self.total+=1
+            self.accounts[account_id]=self.accounts.get(account_id,0)+1
+            self.sessions[session_id]=self.sessions.get(session_id,0)+1
+            return True
+
+    def release(self,session_id,account_id):
+        with self.lock:
+            self.total-=1
+            for counts,key in ((self.sessions,session_id),(self.accounts,account_id)):
+                counts[key]-=1
+                if not counts[key]:
+                    del counts[key]
+
+
+CONNECTION_SLOTS=ConnectionSlots()
 
 
 def key_from(scope):
@@ -133,6 +177,7 @@ def recheck(key,job_id,period):
     live=session(key)
     if job_id:
         permitted(live,job_id,period)
+    return str(live.id),str(live.account_id)
 
 
 async def serve(scope,receive,send):
@@ -142,19 +187,31 @@ async def serve(scope,receive,send):
     streams={}
     previous=None
     accepted=False
+    reserved=None
     async def emit(frame):
         await asyncio.wait_for(send({"type":"websocket.send","text":json.dumps(frame,cls=DjangoJSONEncoder)}),3)
     try:
         if not key:
             raise Denied("session_ended")
-        await database(recheck,key,None,None)
+        identity=await database(recheck,key,None,None)
+        if not CONNECTION_SLOTS.reserve(*identity):
+            await send({"type":"websocket.close","code":1013})
+            return
+        reserved=identity
         await send({"type":"websocket.accept"})
         accepted=True
         request=None
         loop=asyncio.get_running_loop()
-        start=loop.time()
+        opened_at=loop.time()
+        last_request=opened_at
+        rate_started=opened_at
         count=0
         while True:
+            now=loop.time()
+            if (now-opened_at>=CONNECTION_LIFETIME or
+                    (not streams and now-last_request>=IDLE_CONNECTION_LIFETIME)):
+                await send({"type":"websocket.close","code":1001})
+                return
             previous,frames=await database(poll,key,streams,previous,request)
             for frame in frames:
                 job_id=frame.get("job_id") or frame.get("event",{}).get("job_id")
@@ -167,12 +224,13 @@ async def serve(scope,receive,send):
                 continue
             if msg["type"]=="websocket.disconnect":
                 return
-            if loop.time()-start>=1:
-                count,start=0,loop.time()
+            if loop.time()-rate_started>=1:
+                count,rate_started=0,loop.time()
             count+=1
             if count>24:
                 raise ValueError
             request=command(msg.get("text"))
+            last_request=loop.time()
     except Denied as denied:
         if accepted:
             await emit(dict(type="revoked",code=denied.code))
@@ -183,3 +241,6 @@ async def serve(scope,receive,send):
         await send({"type":"websocket.close","code":1013})
     except OSError:
         return
+    finally:
+        if reserved:
+            CONNECTION_SLOTS.release(*reserved)

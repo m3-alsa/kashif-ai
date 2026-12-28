@@ -61,7 +61,7 @@ def material(folder,kind,key):
     return direct(folder/kind/UUID(str(key)).hex)
 
 
-def seal(folder,ref,cutoff,assets,counts,dump,keys,checkpoint=None):
+def seal(folder,ref,cutoff,assets,counts,dump,keys,checkpoint=None,budget=None):
     """Only write encrypted bundles. The catalogue digest identifies ciphertext."""
     manifest = dict(release=RELEASE,ref=str(ref),cutoff=cutoff.isoformat(),assets=assets,
                     counts=counts,database=dump["sha256"],size=dump["size"])
@@ -69,7 +69,7 @@ def seal(folder,ref,cutoff,assets,counts,dump,keys,checkpoint=None):
         manifest["checkpoint"] = checkpoint
     data = json.dumps(manifest,sort_keys=True,separators=(",",":")).encode()
     path = direct(folder/"manifest.enc")
-    encrypt(BytesIO(data),path,keys.current,"manifest")
+    encrypt(BytesIO(data),path,keys.current,"manifest",budget)
     return fingerprint(path)
 
 

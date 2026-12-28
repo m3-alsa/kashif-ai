@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import secrets
 import sys
+from unittest.mock import patch
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,6 +72,17 @@ def main():
     credentials = {"login":"Owner", "password":initial}
     check(a.post("/api/v1/auth/login", credentials, content_type="application/json", secure=True).status_code == 403,
           "CSRF not enforced")
+    # Login throttling is identity-specific because every browser reaches the local
+    # service through the same loopback address. Keep targeted guessing bounded
+    # without allowing attempts against other names to consume the owner's quota.
+    with patch("access.services.make_password", return_value="unused"):
+        targeted = {"login":" Targeted-Noise ", "password":initial}
+        for _ in range(10):
+            api(b, "auth/login", targeted, 403)
+        limited = api(b, "auth/login", {**targeted, "login":"targeted-noise"}, 429)
+        check(limited["code"] == "rate_limited", "normalized login escaped throttling")
+        for attempt in range(60):
+            api(b, "auth/login", {"login":f"noise-{attempt}", "password":initial}, 403)
     first = api(a, "auth/login", credentials)
     check(first["user"]["version"] == 2 and first["user"]["must_change_password"], "first login")
     api(a, "accounts", expected=403)

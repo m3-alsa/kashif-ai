@@ -22,21 +22,25 @@ def context(member):
     return b"kashif-local-2/" + member.encode("ascii")
 
 
-def encrypt(source, path, key, member):
+def encrypt(source, path, key, member, budget=None):
     """Stream directly from a pipe or vault file. No plaintext staging file."""
     state = State()
     digest = sha256()
     size = 0
     ad = context(member)
+    def write(output, data):
+        if budget is not None:
+            budget.consume(len(data))
+        output.write(data)
     with path.open("xb") as out:
-        out.write(init_push(state, key))
+        write(out, init_push(state, key))
         while True:
             block = source.read(BLOCK)
             digest.update(block)
             size += len(block)
             record = push(state, block, ad, MESSAGE if block else FINAL)
-            out.write(len(record).to_bytes(4,"big"))
-            out.write(record)
+            write(out, len(record).to_bytes(4,"big"))
+            write(out, record)
             if not block:
                 break
     return dict(size=size,sha256=digest.hexdigest())

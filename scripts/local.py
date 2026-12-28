@@ -362,7 +362,7 @@ def main():
             manage("migrate", "evidence", "0002", "--noinput")
             manage("migrate", "operations", "0003", "--noinput")
             manage("migrate", "evidence", "0004", "--noinput")
-            manage("migrate", "evidence", "0005", "--noinput")
+            manage("migrate", "evidence", "0006", "--noinput")
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
             manage("migrate", "knowledge", "0002", "--noinput")
@@ -430,6 +430,8 @@ def main():
             worker = sql.Identifier(db + "_worker")
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_batch TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_receipt, k_working_copy, k_integrity_check TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,version) "
+                                 "ON k_storage_reservation TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (current_reading_id, version) "
                                  "ON k_reading_context TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_reading, k_application_decision TO {}").format(runtime))
@@ -495,6 +497,8 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT (id, actor_id, period_key) ON k_request_record TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_working_copy TO {}").format(worker))
             conn.execute(sql.SQL("GRANT INSERT, SELECT ON k_integrity_check TO {}").format(worker))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,version) "
+                                 "ON k_storage_reservation TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, UPDATE ON k_operation, k_task TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_attempt TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT ON k_engagement, k_assignment, k_scope_version, k_client, "

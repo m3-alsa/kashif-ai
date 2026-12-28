@@ -11,15 +11,17 @@ from access.services import lock_directory
 from operations.records import audit
 from workflow.jobs import now
 from workflow.models import Job, JobEvent
+from . import capacity
 from .models import IntegrityCheck, Receipt, WorkingCopy
-from .vault import Vault
+from .vault import CapacityError, Vault
 
 COPY = "evidence.copy"
 QUEUE = "evidence.local"
 
 
 def vault():
-    return Vault(settings.EVIDENCE_ROOT)
+    return Vault(settings.EVIDENCE_ROOT, settings.EVIDENCE_VAULT_QUOTA_BYTES,
+                 settings.EVIDENCE_MIN_FREE_BYTES)
 
 
 def event(job, state, code, **metadata):
@@ -70,10 +72,12 @@ def check_original(row, action, record=None):
 
 
 def enqueue(row, record):
+    storage_key = uuid4()
+    capacity.reserve(record.actor_id, row.engagement_id, "working", storage_key, row.size_bytes)
     job = start(row, COPY, record)
     previous = WorkingCopy.objects.filter(receipt=row).aggregate(last=Max("ordinal"))
     WorkingCopy.objects.create(receipt=row, job=job, engagement_id=row.engagement_id,
-                               ordinal=(previous["last"] or 0) + 1, storage_key=uuid4())
+                               ordinal=(previous["last"] or 0) + 1, storage_key=storage_key)
     event(job, "queued", "copy_requested")
     return job
 
@@ -90,6 +94,7 @@ def prepare_next():
         return
     copy = WorkingCopy.objects.select_related("receipt").get(job=job, state="preparing")
     row = copy.receipt
+    reservation = capacity.for_object("working", copy.storage_key)
     request = RequestRecord.objects.only("actor_id", "period_key").get(pk=job.request_id)
     actor = Account.objects.only("id", "role", "is_active").get(pk=request.actor_id)
     if not (actor.is_active and actor.role == "analyst" and
@@ -100,20 +105,28 @@ def prepare_next():
         failure = "original_blocked"
         if data:
             try:
-                vault().put("working", copy.storage_key, data)
-            except FileExistsError:
-                # A blocked directory is not a replay. Only an existing regular copy
-                # may be recovered after a process exit between write and commit.
-                if not vault().path("working", copy.storage_key).is_file():
-                    failure = "write_failed"
+                capacity.claim(reservation)
+                store = vault()
+                path = store.path("working", copy.storage_key)
+                if path.exists():
+                    # Only the exact reserved regular file may recover a process exit
+                    # between fsync and the database commit.
+                    if not path.is_file():
+                        failure = "write_failed"
+                else:
+                    store.put("working", copy.storage_key, data)
+            except CapacityError:
+                failure = "capacity_unavailable"
             except OSError:
                 failure = "write_failed"
-            if failure != "write_failed":
+            if failure not in ("write_failed", "capacity_unavailable"):
+                capacity.stored(reservation)
                 valid = measure(row, job, copy)
                 bump(copy, state="ready" if valid else "quarantined",
                      sha256=row.sha256 if valid else None, failure_code=None if valid else "copy_blocked")
                 event(job, "done" if valid else "failed", "copy_verified" if valid else "copy_blocked")
                 return
+    capacity.release(reservation)
     measure(row, job, copy, failure)
     bump(copy, state="failed", failure_code=failure)
     event(job, "failed", failure)

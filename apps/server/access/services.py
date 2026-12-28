@@ -28,11 +28,15 @@ def digest(purpose, value):
     return salted_hmac("access." + purpose, value, algorithm="sha256").hexdigest()
 
 
-def lock_directory():
-    # Serialize rare directory changes before taking any account locks. This also
-    # protects an empty database, where SELECT FOR UPDATE cannot yet lock a row.
+def lock_directory(*, shared=False):
+    """Keep access-sensitive reads compatible while serializing directory changes."""
+    # Take this before any account lock. The shared mode lets ordinary reads run
+    # together while preventing a handoff or revocation from committing midway.
+    # The exclusive mode also protects an empty database, where SELECT FOR UPDATE
+    # cannot yet lock a row.
     with connection.cursor() as cursor:
-        cursor.execute("SELECT pg_advisory_xact_lock(31001)")
+        cursor.execute("SELECT pg_advisory_xact_lock_shared(31001)" if shared
+                       else "SELECT pg_advisory_xact_lock(31001)")
 
 
 def validate_secret(account, password):
@@ -56,13 +60,13 @@ def bootstrap(login, name, password):
 def sign_in(request, login, password):
     """Verify before rotating. A bad password must never touch an existing period."""
     login = login.lower().strip()
-    # The current installation runs one Django process. The counters hold no login text.
-    ip = request.META.get("REMOTE_ADDR", "")
-    for bucket, limit in ((ip, 60), (ip + "/" + login, 10)):
-        key = digest("limit", bucket)
-        cache.add(key, 0, timeout=60)
-        if cache.incr(key) > limit:
-            raise Denied("rate_limited", 429)
+    # Every browser reaches the local service through one loopback address, so an
+    # address-wide denial would let attempts against any name lock out all accounts.
+    # The digest keeps login text out of cache while preserving targeted throttling.
+    key = digest("limit", login)
+    cache.add(key, 0, timeout=60)
+    if cache.incr(key) > 10:
+        raise Denied("rate_limited", 429)
     account = Account.objects.select_for_update().filter(login=login).first()
     if account is None:
         make_password(password)
@@ -88,15 +92,18 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    if action in ("requestCorrection","cancelCorrection","applyCorrection","submitProof","verifyProof","confirmReturn","requestRisk","reviseDue","decideRisk","revokeRisk","deliver","startCycle","assignCycle","closeEngagement","suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
+    changes_directory = action in ("requestCorrection","cancelCorrection","applyCorrection","submitProof","verifyProof","confirmReturn","requestRisk","reviseDue","decideRisk","revokeRisk","deliver","startCycle","assignCycle","closeEngagement","suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
                 "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition",
                   "createReaderProposal","editReaderProposal","reviewReaderProposal","saveFindingViews",
-                  "prepareFindingExport","downloadFindingExport","saveReportTemplate","reviewReport","prepareReportPdf","reportPdf"):
+                  "prepareFindingExport","downloadFindingExport","saveReportTemplate","reviewReport","prepareReportPdf","reportPdf")
+    if changes_directory:
         lock_directory()
     if not request.user.is_authenticated:
         raise Denied("sign_in_required")
+    if not changes_directory:
+        lock_directory(shared=True)
     # Workers hold a task lock before inserting a recipient FK. NO KEY UPDATE still
     # serializes account writes but permits that FK check while a monitor waits on the task.
     actor = Account.objects.select_for_update(no_key=True).get(pk=request.user.pk)

@@ -37,6 +37,24 @@ class LocalArchive(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         decrypt(path, self.keys.current, "database")
 
+    def test_stream_stops_at_reserved_budget(self):
+        class Budget:
+            def __init__(self, limit):
+                self.limit = limit
+                self.used = 0
+
+            def consume(self, size):
+                if self.used + size > self.limit:
+                    raise OSError("reserved budget exceeded")
+                self.used += size
+
+        with TemporaryDirectory() as root:
+            path = Path(root)/"bounded"
+            budget = Budget(64)
+            with self.assertRaises(OSError):
+                encrypt(BytesIO(b"x"*BLOCK), path, self.keys.current, "database", budget)
+            self.assertLessEqual(path.stat().st_size, budget.limit)
+
     def test_sealed_files(self):
         with TemporaryDirectory() as root:
             folder = Path(root)

@@ -1,4 +1,5 @@
 """Create deterministic, self-contained OOXML. Evidence is always plain text."""
+from contextvars import ContextVar
 from functools import partial
 from io import BytesIO
 import re
@@ -6,6 +7,7 @@ from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile, ZipInfo, ZIP_DEFLATED
 
 from .inventory_labels import asset_names
+from .report_limits import MAX_XML_NODES, ReportLimitError, validate_report_data
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 ET.register_namespace("w", W[1:-1])
@@ -44,77 +46,102 @@ PARTS = {"[Content_Types].xml": TYPES, "_rels/.rels": LINKS}
 ARABIC = re.compile(r"([\u0600-\u06ff\u0750-\u077f]+(?:[ \t]+[\u0600-\u06ff\u0750-\u077f]+)*)")
 
 
-def node(parent, tag, **attrs):
+class XmlBudget:
+    """Bound the live ElementTree as each node is requested."""
+
+    def __init__(self, limit=None):
+        self.limit = MAX_XML_NODES if limit is None else limit
+        self.nodes = 0
+
+    def take(self):
+        self.nodes += 1
+        if self.nodes > self.limit:
+            raise ReportLimitError("XML nodes",self.limit)
+
+    def element(self, tag):
+        self.take()
+        return ET.Element(tag)
+
+
+_section_budget = ContextVar("section_budget", default=None)
+
+
+def node(parent, tag, *, budget=None, **attrs):
+    budget = budget or _section_budget.get()
+    if budget:
+        budget.take()
     return ET.SubElement(parent, W+tag, {W+k:str(v) for k,v in attrs.items()})
 
 
-def paragraph(parent, value, *, rtl=False, size=21, bold=False, color="203951", after=100, keep=False):
+def paragraph(parent, value, *, rtl=False, size=21, bold=False, color="203951", after=100,
+              keep=False, budget=None):
     """Keep mixed references in LTR order. Mark Arabic runs without reversing their text."""
-    p = node(parent,"p")
-    props = node(p,"pPr")
+    p = node(parent,"p",budget=budget)
+    props = node(p,"pPr",budget=budget)
     if keep:
-        node(props,"keepNext")
-    node(props,"bidi",val=int(rtl))
-    node(props,"spacing",after=after)
-    node(props,"jc",val="right" if rtl else "left")
+        node(props,"keepNext",budget=budget)
+    node(props,"bidi",budget=budget,val=int(rtl))
+    node(props,"spacing",budget=budget,after=after)
+    node(props,"jc",budget=budget,val="right" if rtl else "left")
     for i, piece in enumerate(ARABIC.split(str(value))):
         if not piece:
             continue
-        run = node(p,"r")
-        style = node(run,"rPr")
-        node(style,"rFonts",ascii="Calibri",hAnsi="Calibri",cs="Arial")
+        run = node(p,"r",budget=budget)
+        style = node(run,"rPr",budget=budget)
+        node(style,"rFonts",budget=budget,ascii="Calibri",hAnsi="Calibri",cs="Arial")
         if bold:
-            node(style,"b")
-            node(style,"bCs")
-        node(style,"color",val=color)
-        node(style,"sz",val=size)
-        node(style,"szCs",val=size)
+            node(style,"b",budget=budget)
+            node(style,"bCs",budget=budget)
+        node(style,"color",budget=budget,val=color)
+        node(style,"sz",budget=budget,val=size)
+        node(style,"szCs",budget=budget,val=size)
         if i%2:
-            node(style,"rtl")
+            node(style,"rtl",budget=budget)
         for j,line in enumerate(piece.split("\n")):
             if j:
-                node(run,"br")
-            t = node(run,"t")
+                node(run,"br",budget=budget)
+            t = node(run,"t",budget=budget)
             t.set("{http://www.w3.org/XML/1998/namespace}space","preserve")
             t.text = line
 
 
-def heading(body, title, *, rtl=False):
-    paragraph(body,title,rtl=rtl,size=29,bold=True,color="076A73",keep=True,after=130)
+def heading(body, title, *, rtl=False, budget=None):
+    paragraph(body,title,rtl=rtl,size=29,bold=True,color="076A73",keep=True,after=130,budget=budget)
 
 
-def table(body, headers, widths, rows, *, rtl=False):
+def table(body, headers, widths, rows, *, rtl=False, budget=None):
     """A fixed A4 grid with repeating headings. Long rows can flow across pages."""
     if not rows:
-        paragraph(body,"لا توجد سجلات." if rtl else "None recorded.",rtl=rtl,color="4A657A")
+        paragraph(body,"لا توجد سجلات." if rtl else "None recorded.",rtl=rtl,color="4A657A",budget=budget)
         return
-    tbl = node(body,"tbl")
-    props = node(tbl,"tblPr")
-    node(props,"bidiVisual",val=int(rtl))
+    tbl = node(body,"tbl",budget=budget)
+    props = node(tbl,"tblPr",budget=budget)
+    node(props,"bidiVisual",budget=budget,val=int(rtl))
     if rtl:
         headers = [AR_LABELS.get(key,key) for key in headers]
-    node(props,"tblW",w=sum(widths),type="dxa")
-    node(props,"tblLayout",type="fixed")
-    margins = node(props,"tblCellMar")
+    node(props,"tblW",budget=budget,w=sum(widths),type="dxa")
+    node(props,"tblLayout",budget=budget,type="fixed")
+    margins = node(props,"tblCellMar",budget=budget)
     for side in ("top","left","bottom","right"):
-        node(margins,side,w=78,type="dxa")
-    grid = node(tbl,"tblGrid")
+        node(margins,side,budget=budget,w=78,type="dxa")
+    grid = node(tbl,"tblGrid",budget=budget)
     for width in widths:
-        node(grid,"gridCol",w=width)
+        node(grid,"gridCol",budget=budget,w=width)
     for index, cells in enumerate([headers,*rows]):
-        tr = node(tbl,"tr")
-        rules = node(tr,"trPr")
+        tr = node(tbl,"tr",budget=budget)
+        rules = node(tr,"trPr",budget=budget)
         if all(len(str(c))<500 and str(c).count("\n")<8 for c in cells):
-            node(rules,"cantSplit")
+            node(rules,"cantSplit",budget=budget)
         if not index:
-            node(rules,"tblHeader")
+            node(rules,"tblHeader",budget=budget)
         for width, value in zip(widths,cells,strict=True):
-            cell = node(tr,"tc")
-            props = node(cell,"tcPr")
-            node(props,"tcW",w=width,type="dxa")
-            node(props,"shd",val="clear",fill="153755" if not index else "EDF4F9" if index%2 else "F8FAFC")
-            paragraph(cell,value,rtl=rtl and (not index or bool(ARABIC.search(str(value)))),size=19,bold=not index,color="FFFFFF" if not index else "183853",after=32)
-    paragraph(body,"",size=8,after=50)
+            cell = node(tr,"tc",budget=budget)
+            props = node(cell,"tcPr",budget=budget)
+            node(props,"tcW",budget=budget,w=width,type="dxa")
+            node(props,"shd",budget=budget,val="clear",fill="153755" if not index else "EDF4F9" if index%2 else "F8FAFC")
+            paragraph(cell,value,rtl=rtl and (not index or bool(ARABIC.search(str(value)))),size=19,
+                      bold=not index,color="FFFFFF" if not index else "183853",after=32,budget=budget)
+    paragraph(body,"",size=8,after=50,budget=budget)
 
 
 def evidence_number(case, row):
@@ -138,21 +165,23 @@ def count_label(count, noun):
 
 
 def document(data,extra=None):
+    validate_report_data(data)
     release = data.get("template_release", RELEASE)
     if release not in (RELEASE, AR_RELEASE):
         raise ValueError("Unknown Word template")
     rtl = release == AR_RELEASE
     sections = AR_SECTIONS if rtl else SECTIONS
-    line_out = partial(paragraph, rtl=rtl)
-    title_out = partial(heading, rtl=rtl)
-    grid = partial(table, rtl=rtl)
+    budget = XmlBudget()
+    line_out = partial(paragraph, rtl=rtl, budget=budget)
+    title_out = partial(heading, rtl=rtl, budget=budget)
+    grid = partial(table, rtl=rtl, budget=budget)
 
     def label(key):
         return AR_LABELS.get(key, key) if rtl else key
 
     labels,files = references(data)
-    root = ET.Element(W+"document")
-    body = node(root,"body")
+    root = budget.element(W+"document")
+    body = node(root,"body",budget=budget)
     starts = {"cover":0}
     scope = data["overview"]
     line_out(body,"تقرير التقييم     /     KASHIF AI" if rtl else "KASHIF AI     /     ASSESSMENT REPORT",size=23,bold=True,color="076A73")
@@ -227,15 +256,21 @@ def document(data,extra=None):
     grid(body,("Evidence","Source locations","Source locations (continued)"),(2240,3730,3730),citations)
     if "document" in data:
         from .structured_word import compose
-        section = compose(body,data,starts,extra if extra is not None else {},rtl)
+        # The structured editor also builds tables from the frozen inventory.
+        # Its nested helpers share this render's remaining allowance only.
+        token = _section_budget.set(budget)
+        try:
+            section = compose(body,data,starts,extra if extra is not None else {},rtl)
+        finally:
+            _section_budget.reset(token)
     else:
-        section = node(body,"sectPr")
+        section = node(body,"sectPr",budget=budget)
     style = data.get("document",{}).get("style",{})
     margin = round(style["margin_mm"]*1440/25.4) if "margin_mm" in style else 0
-    node(section,"pgSz",w=11906,h=16838)
-    node(section,"pgMar",top=margin or 1040,bottom=margin or 1040,left=margin or 1080,right=margin or 1080,
+    node(section,"pgSz",budget=budget,w=11906,h=16838)
+    node(section,"pgMar",budget=budget,top=margin or 1040,bottom=margin or 1040,left=margin or 1080,right=margin or 1080,
          header=min(480,margin//2) if margin else 480,footer=min(480,margin//2) if margin else 480,gutter=0)
-    node(section,"bidi",val=int(rtl))
+    node(section,"bidi",budget=budget,val=int(rtl))
     return ET.tostring(root,encoding="utf-8",xml_declaration=True)
 
 
