@@ -13,6 +13,7 @@ import build_dictionary
 tables = build_dictionary.build()["tables"]
 # The historical DB01 catalogue predates the additive Evidence 0005 migration.
 tables["k_reader_proposal"] = dict(area="Evidence", fields={"version":"bigint"})
+tables["k_report_template"] = dict(area="Reviews", fields={"version":"bigint"})
 roles = dict(M="manager", A="analyst", R="reviewer", P="public")
 models = {}
 paths = {}
@@ -247,6 +248,10 @@ ReportDocument schema:pos snapshot_id:uid sections:+ReportSection style?:ReportS
 ReportStyle font?:80 size?:pos margin_mm?:pos header?:cell footer?:cell watermark?:cell page_numbers?:flag company?:cell logo?:44000 client_logo?:44000 template_id?:uid template_version?:pos
 ReportSection id:64 kind:summary|text|table|image|page_break|findings|inventory|evidence|risks|chart|recommendations|cover|contents title?:cell text?:cell rows?:++cell image?:44000 receipt_id?:uid item_ids?:+uid align?:start|center|end bold?:flag italic?:flag underline?:flag list?:ordered|bullet|none marks?:*ReportMark
 ReportMark start:num end:pos bold?:flag italic?:flag underline?:flag
+TemplateInput name:80 style:TemplateBrand kinds:+32
+TemplateBrand font?:80 size?:pos margin_mm?:pos page_numbers?:flag company?:cell logo?:44000
+ReportTemplate id:uid version:pos name:80 style:TemplateBrand kinds:+32
+ReportTemplates items:*ReportTemplate
 Recommendation item_id:uid body:text provenance:manual|assisted suggestion_item_id?:uid
 ReportInput working_text:50000 recommendations:*Recommendation correction_id?:uid document?:ReportDocument
 ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue inventory?:*ReportAsset links?:*ReportLink partial?:*text document?:ReportDocument
@@ -317,6 +322,11 @@ report_style["size"] = dict(kind("pos"),minimum=9,maximum=18)
 report_style["margin_mm"] = dict(kind("pos"),minimum=10,maximum=35)
 for key in ("header","footer","company","watermark"):
     report_style[key] = dict(kind("cell"),maxLength=120)
+for key in models["TemplateBrand"]["properties"]:
+    models["TemplateBrand"]["properties"][key] = report_style[key]
+for key in ("TemplateInput","ReportTemplate"):
+    models[key]["properties"]["kinds"].update(maxItems=64,items=report_section["kind"])
+models["ReportTemplates"]["properties"]["items"].update(maxItems=64)
 models["MonitorOption"]["allOf"] = [{
     "if": {"properties": {"key": {"const": "sample_interval_seconds"}}},
     "then": {"properties": {"value": {"enum": ["15", "30", "60"]}}},
@@ -462,8 +472,8 @@ def assemble():
             if op not in ("login", "logout", "changePassword"):
                 args.append(param("Idempotency-Key", "uid", "header", True))
             if target != "-":
-                args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft","saveFindingViews") else "pos", "header", True))
-        if who != "P" and (method != "get" or op in ("findingViews","requestStatus","events","services","occurrences","job",
+                args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft","saveFindingViews","saveReportTemplate") else "pos", "header", True))
+        if who != "P" and (method != "get" or op in ("reportTemplates","findingViews","requestStatus","events","services","occurrences","job",
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",

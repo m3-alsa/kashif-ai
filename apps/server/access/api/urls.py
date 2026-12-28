@@ -44,6 +44,7 @@ urlpatterns = [
         ("suggestions/<uuid:pk>/items", {"GET":"suggestionItems"}),
         ("suggestion-items/<uuid:pk>/choice", {"POST":"chooseSuggestion"}),
         ("reports/<uuid:pk>/editor", {"GET":"editor","PUT":"editReport"}),
+        ("reports/<uuid:pk>/templates", {"GET":"reportTemplates","POST":"saveReportTemplate"}),
         ("reports/<uuid:pk>/preview", {"GET":"reportPreview"}),
         ("reports/<uuid:pk>/corrections", {"GET":"corrections","POST":"requestCorrection"}),
         ("corrections/<uuid:pk>/cancel", {"POST":"cancelCorrection"}),

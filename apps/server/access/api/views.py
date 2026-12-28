@@ -231,7 +231,7 @@ def handle(request, action, pk):
             live = verification.member(actor,identifier(request,"X-Period-ID"),request.GET["action"])
         elif request.GET["action"]=="requestRisk":
             live = risks.owner(actor,identifier(request,"X-Period-ID"))
-        elif request.GET["action"] in assistance.WRITES | {"review","editReport","issueReport","applyCorrection"}:
+        elif request.GET["action"] in assistance.WRITES | {"review","editReport","issueReport","applyCorrection","saveReportTemplate"}:
             live = reviews.reviewer_assignment(actor,identifier(request,"X-Period-ID"))
         else:
             live = composer.assignment(actor, identifier(request, "X-Period-ID"))

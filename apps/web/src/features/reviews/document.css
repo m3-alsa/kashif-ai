@@ -71,6 +71,26 @@ html[data-theme=dark] .documentStudio{
 .documentPage figure{margin:0}
 .rvDesk .documentStudio .docAdd button{white-space:normal;overflow-wrap:anywhere;padding-inline:4px}
 .rvDesk .documentStudio button.docIndex{justify-content:flex-start}
+.rvDesk .documentStudio .docCheck{display:flex;align-items:center}
+.rvDesk .documentStudio input[type=checkbox]{width:17px;height:17px;min-height:0;accent-color:var(--dsAccent)}
+.rvDesk .documentStudio input[type=range]{padding:0;accent-color:var(--dsAccent)}
+.rvDesk .documentStudio .docLogo{display:grid;gap:6px}
+.rvDesk .documentStudio [data-use-brand] span{overflow-wrap:anywhere;min-width:0}
+.documentPage{display:flex;flex-direction:column;position:relative;isolation:isolate}
+.documentPage>section{flex:none}
+.documentPage>section[data-block-kind=cover]{display:flex;flex-direction:column;justify-content:center;gap:20px;flex:1}
+.documentPage>section[data-block-kind=cover] h3{font-size:2.3em;line-height:1.2}
+.docLead{display:grid;gap:10px}
+.docLead strong{color:#06675e;font-size:1.5em}
+.docBrands{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.documentPage .docBrands img{width:36%;height:80px;object-fit:contain}
+.docWatermark{pointer-events:none;position:absolute;inset:0;overflow:hidden;display:grid;place-items:center;z-index:-1;
+  font-size:3em;font-weight:bold;opacity:.08;transform:rotate(-18deg);text-align:center}
+.documentPage [data-contents]>div,.docFoot{display:flex;gap:8px;justify-content:space-between;align-items:center;padding-block:8px}
+.documentPage [data-contents]>div{border-bottom:1px dotted #91a9b7}
+.docFoot{margin-top:auto;color:#536c81;font-size:.85em;border-top:1px solid #d1dee9}
+.docFoot bdi{white-space:nowrap}
+.documentPage>section:last-of-type{margin-bottom:16px}
 .rvDesk .documentPage table td{border:1px solid #cad8e5;padding:7px;color:#213955;background:white;overflow-wrap:anywhere}
 .rvDesk .documentPage table tr:first-child td{background:#e2eff4;font-weight:700}
 @media(max-width:980px){

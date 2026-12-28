@@ -19602,6 +19602,322 @@
         ]
       }
     },
+    "/reports/{id}/templates": {
+      "get": {
+        "operationId": "reportTemplates",
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "قوالب المؤسسة",
+        "description": "تخطيطات وهوية المؤسسة دون بيانات العميل",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "غير متاح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "قوالب المؤسسة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportTemplates"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "reviewer"
+        ],
+        "x-tables": [
+          "k_report",
+          "k_report_template"
+        ],
+        "x-requirement": "K06",
+        "x-scenarios": [
+          "S6",
+          "S17"
+        ],
+        "x-version-source": null,
+        "x-journeys": [
+          "J6"
+        ]
+      },
+      "post": {
+        "operationId": "saveReportTemplate",
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "حفظ إصدار قالب",
+        "description": "رقم الإصدار السابق أو صفر عند الإنشاء",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Expected-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": [],
+            "CSRF": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "غير متاح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "تعارض أو طلب قيد الحسم",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "حجم غير مقبول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "صيغة غير مدعومة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "مخالفات الحقول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "حفظ إصدار قالب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportTemplates"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": "version",
+        "x-roles": [
+          "reviewer"
+        ],
+        "x-tables": [
+          "k_report",
+          "k_report_template"
+        ],
+        "x-requirement": "K06",
+        "x-scenarios": [
+          "S6",
+          "S17"
+        ],
+        "x-version-source": "k_report_template",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateInput"
+              }
+            }
+          }
+        },
+        "x-journeys": [
+          "J6"
+        ]
+      }
+    },
     "/reports/{id}/issue": {
       "post": {
         "operationId": "issueReport",
@@ -36469,6 +36785,162 @@
         "required": [
           "start",
           "end"
+        ],
+        "additionalProperties": false
+      },
+      "TemplateInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "style": {
+            "$ref": "#/components/schemas/TemplateBrand"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "text",
+                "table",
+                "image",
+                "page_break",
+                "findings",
+                "inventory",
+                "evidence",
+                "risks",
+                "chart",
+                "recommendations",
+                "cover",
+                "contents"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "name",
+          "style",
+          "kinds"
+        ],
+        "additionalProperties": false
+      },
+      "TemplateBrand": {
+        "type": "object",
+        "properties": {
+          "font": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S",
+            "enum": [
+              "Arial",
+              "Calibri",
+              "Tahoma",
+              "Times New Roman"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 9,
+            "maximum": 18
+          },
+          "margin_mm": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 35
+          },
+          "page_numbers": {
+            "type": "boolean"
+          },
+          "company": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "logo": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 44000,
+            "pattern": "\\S"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "ReportTemplate": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "style": {
+            "$ref": "#/components/schemas/TemplateBrand"
+          },
+          "kinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "summary",
+                "text",
+                "table",
+                "image",
+                "page_break",
+                "findings",
+                "inventory",
+                "evidence",
+                "risks",
+                "chart",
+                "recommendations",
+                "cover",
+                "contents"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "name",
+          "style",
+          "kinds"
+        ],
+        "additionalProperties": false
+      },
+      "ReportTemplates": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportTemplate"
+            },
+            "minItems": 0,
+            "maxItems": 64
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },

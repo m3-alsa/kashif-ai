@@ -227,10 +227,14 @@ def document(data,extra=None):
     grid(body,("Evidence","Source locations","Source locations (continued)"),(2240,3730,3730),citations)
     if "document" in data:
         from .structured_word import compose
-        compose(body,data,starts,extra if extra is not None else {},rtl)
-    section = node(body,"sectPr")
+        section = compose(body,data,starts,extra if extra is not None else {},rtl)
+    else:
+        section = node(body,"sectPr")
+    style = data.get("document",{}).get("style",{})
+    margin = round(style["margin_mm"]*1440/25.4) if "margin_mm" in style else 0
     node(section,"pgSz",w=11906,h=16838)
-    node(section,"pgMar",top=1040,bottom=1040,left=1080,right=1080,header=480,footer=480,gutter=0)
+    node(section,"pgMar",top=margin or 1040,bottom=margin or 1040,left=margin or 1080,right=margin or 1080,
+         header=min(480,margin//2) if margin else 480,footer=min(480,margin//2) if margin else 480,gutter=0)
     node(section,"bidi",val=int(rtl))
     return ET.tostring(root,encoding="utf-8",xml_declaration=True)
 

@@ -93,7 +93,7 @@ def authorize(request, action, period):
                   "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
                 "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition",
                   "createReaderProposal","editReaderProposal","reviewReaderProposal","saveFindingViews",
-                  "prepareFindingExport","downloadFindingExport"):
+                  "prepareFindingExport","downloadFindingExport","saveReportTemplate"):
         lock_directory()
     if not request.user.is_authenticated:
         raise Denied("sign_in_required")
@@ -120,7 +120,7 @@ def authorize(request, action, period):
             shared.add(action)
         if action in ("corrections","editions","reportFile") and actor.role==Account.Role.REVIEWER:
             shared.add(action)
-        if action in ("applyCorrection","verifyProof","confirmReturn","suggest","suggestions","cancelSuggestion","suggestionItems","chooseSuggestion","review","editor","editReport","issueReport","reportPreview"):
+        if action in ("applyCorrection","verifyProof","confirmReturn","suggest","suggestions","cancelSuggestion","suggestionItems","chooseSuggestion","review","editor","editReport","issueReport","reportPreview","reportTemplates","saveReportTemplate"):
             if actor.role != Account.Role.REVIEWER:
                 raise Denied("forbidden")
             shared.add(action)

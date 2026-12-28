@@ -21,8 +21,8 @@ from .document import legacy, validate
 from .word import AR_RELEASE, RELEASE
 
 MANAGER = {"requestCorrection","cancelCorrection"}
-WRITES = {"editReport","issueReport","applyCorrection"}
-READS = {"editor","reportPreview","reportFile"}
+WRITES = {"editReport","issueReport","applyCorrection","saveReportTemplate"}
+READS = {"editor","reportPreview","reportFile","reportTemplates"}
 PAGES = {"reports","editions","corrections"}
 OWNER = "report.word"
 MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -111,6 +111,9 @@ def authorized(case):
 
 
 def read(request,live,action,pk):
+    if action=="reportTemplates":
+        from .templates import catalog
+        return catalog(request,live,pk)
     case,_ = context(request,live,action,pk)
     row = request.target = found(Report.objects.all(),pk=pk,engagement=case)
     if action in {"editor","reportPreview"}:
@@ -194,6 +197,10 @@ def save(actor,row,data,pending=None):
                      {f["id"] for f in snapshot.frozen["receipts"]},data["working_text"])
         except ValueError:
             raise Denied("invalid",422,field="document") from None
+        style = doc.get("style",{})
+        if "template_id" in style:
+            from .models import ReportTemplate
+            require(ReportTemplate.objects.filter(pk=style["template_id"],version=style["template_version"]).exists(),"document")
     require(len(ids)==len(notes) and
             SnapshotItem.objects.filter(snapshot_id=snapshot_id,pk__in=ids).count()==len(ids),"recommendations")
     # Autosaving the summary must not duplicate unchanged recommendations.
@@ -221,6 +228,9 @@ def save(actor,row,data,pending=None):
 
 def write(request,live,action,pk):
     """Serialize correction decisions and publication on their common report."""
+    if action=="saveReportTemplate":
+        from .templates import catalog
+        return catalog(request,live,pk)
     by_request = action in ("applyCorrection","cancelCorrection")
     report_id = found(ReportCorrection.objects.all(),pk=pk).report_id if by_request else pk
     case,period = context(request,live,action,report_id)

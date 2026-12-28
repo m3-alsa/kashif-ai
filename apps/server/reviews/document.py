@@ -90,6 +90,17 @@ def style(value, *, template=False):
         check(type(key) is str and str(UUID(key))==key and type(value["template_version"]) is int and value["template_version"]>0)
 
 
+def template(data):
+    """Only organization branding and an empty outline may cross engagement boundaries."""
+    check(isinstance(data,dict) and data.keys()=={"name","style","kinds"})
+    name,kinds = data["name"],data["kinds"]
+    clean(name,80)
+    check(name and name.isprintable() and name==name.strip() and len(name.casefold())<=160)
+    style(data["style"],template=True)
+    check(isinstance(kinds,list) and 1<=len(kinds)<=64 and all(k in KINDS for k in kinds))
+    check(kinds.count("summary")==1 and kinds.count("cover")<=1 and kinds.count("contents")<=1)
+
+
 def boundaries(text):
     """The browser indexes selection ranges by UTF-16 units, Python by Unicode code points."""
     result = {0:0}

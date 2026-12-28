@@ -286,7 +286,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
 
   return <>
     {error&&<p role="alert">{t(error)}</p>}
-    {design&&<DocumentStudio source={source} input={input} initial={{summary:text,document:layout??legacy(row.snapshot_id)}}
+    {design&&<DocumentStudio source={source} path={path} period={period} input={input} initial={{summary:text,document:layout??legacy(row.snapshot_id)}}
       close={()=>openDesign(false)} apply={draft=>{setText(draft.summary);setLayout(draft.document);openDesign(false);fail("");}}/>}
     {studio&&<Studio library={libraries[studio]} update={files=>setLibraries(prev=>({...prev,[studio]:files}))}
       initial={studio==="summary"?text:notes[item.item_id]??""} count={overview.findings} occurrences={overview.occurrences}

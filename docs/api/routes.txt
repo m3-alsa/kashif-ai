@@ -124,6 +124,8 @@ G submissions/{id}/decision decision MAR - - Decision review_decision,review_not
 C submissions/{id}/decision review R draft_version Review Decision review_decision,review_note,snapshot,report 5,6,28|قبول أو إرجاع|رقم الإصدار ولقطة مطابقة وسبب عند الإرجاع وقبول واحد
 G engagements/{id}/reports reports MAR - - *Report report 26|تقارير التكليف|إخفاء التحرير الجاري عن غير المراجع
 G reports/{id}/editor editor R - - Editor report,recommendation 6,17|نص التحرير|يلزم قبول وسند تحرير ساري
+G reports/{id}/templates reportTemplates R - - ReportTemplates report,report_template 6,17|قوالب المؤسسة|تخطيطات وهوية المؤسسة دون بيانات العميل
+P reports/{id}/templates saveReportTemplate R report_template TemplateInput ReportTemplates report,report_template 6,17|حفظ إصدار قالب|رقم الإصدار السابق أو صفر عند الإنشاء
 U reports/{id}/editor editReport R report ReportInput Editor report,recommendation 6,17|تحرير التقرير|يحفظ النص اليدوي ولا يعتمد الاقتراح تلقائيًا
 Q reports/{id}/issue issueReport R report IssueReport Accepted report,report_version,job 6,26|اعتماد إصدار Word|بعد تحقق الملف فقط ويطابق بصمة المعاينة
 G reports/{id}/versions editions MR - - *Edition report_version 26|أثر الإصدارات|لا نص أو ملف للإصدار المستبدل

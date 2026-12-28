@@ -26,6 +26,18 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     save(dict(body,recommendations=[dict(recommendation,item_id=str(uuid4()))]),422)
     save(dict(body,recommendations=[dict(recommendation,provenance="assisted")]),422)
     check(saved["document"]["schema"]==1 and saved["document"]["snapshot_id"]==row["snapshot_id"],"missing legacy projection")
+    templates = root+"/templates"
+    api(analyst,templates,expected=403,period=analyst_period)
+    versioned = dict(name="Test layout "+str(uuid4()),style=dict(size=11),kinds=["summary","findings"])
+    api(reviewer,templates,dict(versioned,style={"client_logo":"private"}),422,period=period,version=0,key=uuid4())
+    initial = api(reviewer,templates,versioned,period=period,version=0,key=uuid4())["items"][0]
+    api(reviewer,templates,versioned,409,period=period,version=0,key=uuid4())
+    draft_doc = dict(saved["document"],style=dict(size=11,template_id=initial["id"],template_version=initial["version"]))
+    saved = save(dict(body,document=draft_doc))
+    updated = api(reviewer,templates,dict(versioned,style={"size":14}),period=period,version=initial["version"],key=uuid4())["items"][0]
+    check(updated["version"]==initial["version"]+1 and updated["id"]!=initial["id"],"template revision overwritten")
+    check(api(reviewer,editor,period=period)["document"]==draft_doc,"template update changed a saved report")
+    save(dict(body,document=dict(draft_doc,style=dict(template_id=str(uuid4()),template_version=1))),422)
     save(dict(body,document=dict(saved["document"],snapshot_id=str(uuid4()))),422)
     save(dict(body,document=dict(saved["document"],sections=[*saved["document"]["sections"],
         dict(id="foreign",kind="risks",item_ids=[str(uuid4())])])),422)

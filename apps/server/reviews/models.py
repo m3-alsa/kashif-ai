@@ -118,6 +118,18 @@ class Recommendation(Versioned):
         db_table = "k_recommendation"
 
 
+class ReportTemplate(Versioned):
+    """Append-only organization outline. Each version receives a separate immutable ID."""
+    family = models.CharField(max_length=160)
+    name = models.CharField(max_length=80)
+    author = models.ForeignKey("access.Account",on_delete=models.PROTECT)
+    layout = models.JSONField()
+
+    class Meta:
+        db_table = "k_report_template"
+        constraints = [models.UniqueConstraint(fields=["family","version"],name="k_report_template_uq1")]
+
+
 class ReportVersion(Versioned):
     """The file and publication body remain accessible only on the current edition."""
 

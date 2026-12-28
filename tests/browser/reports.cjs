@@ -9,6 +9,7 @@ async function run(){
     let role="reviewer",editor={version:1,working_text:null,recommendations:[]},issued=false;
     const assistant={enabled:true,ready:true,model_release:"Synthetic local model"};
     let requests=[],entries=[],mismatch=false;
+    let templates=[],templatePost;
     const start=()=>process.env.WEB_ORIGIN+"/reports?case=one&period="+role;
     const of=items=>({items,total:items.length,next_cursor:null});
     const report={id:"r1",reference:"KAI-2026-017",decision_id:"d1",snapshot_id:"s1",version:1};
@@ -19,6 +20,15 @@ async function run(){
       const u=new URL(r.url());
       if(!u.pathname.startsWith("/api/v1/"))return r.continue();
       const path=u.pathname.slice(8);
+      if(path==="reports/r1/templates"){
+        if(r.headers()["x-period-id"]!==role)errors.push("template period");
+        if(r.method()==="POST"){
+          if(r.headers()["x-expected-version"]!==String(templates[0]?.version??0))errors.push("template version");
+          templatePost=JSON.parse(r.postData());
+          templates=[{...templatePost,id:"ca36f192-138d-41b1-9e4f-05e98055efc0",version:(templates[0]?.version??0)+1}];
+        }
+        return r.respond({status:200,contentType:"application/json",body:JSON.stringify({items:templates})});
+      }
       if(path==="reports/r1/file"){
         if(u.searchParams.get("version_id")!=="edition"||r.headers()["x-period-id"]!==role)errors.push("download scope");
         return r.respond({status:200,contentType:"application/octet-stream",body:"tampered bytes"});
@@ -75,6 +85,11 @@ async function run(){
     mismatch=false;
     await page.goto(start());
     await wait("[data-report-text]");
+    if(process.env.BRAND_ONLY){
+      await require("./report-brand.cjs")({page,click,wait,editor:()=>editor,template:()=>templatePost});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if(process.env.DOCUMENT_ONLY){
       await require("./report-document.cjs")({page,click,wait,start,editor:()=>editor});
       assert.deepEqual(errors,[]);

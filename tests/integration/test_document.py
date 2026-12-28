@@ -15,6 +15,37 @@ PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
 
 
 class Document(unittest.TestCase):
+    def test_template_and_page_style(self):
+        from reviews.document import template
+        brand=dict(company="Team",font="Arial",margin_mm=22,size=13,logo=PNG,page_numbers=True)
+        model=dict(name="Office",style=brand,kinds=["cover","contents","summary","text","evidence"])
+        template(model)
+        for bad in (dict(client_logo=PNG),dict(header="Client A"),dict(body="Other customer"),dict(margin_mm=80)):
+            with self.assertRaises(ValueError):
+                template(dict(model,style=dict(brand,**bad)))
+        for bad in (dict(name=" "),dict(kinds=["cover"]),dict(kinds=["summary","unknown"]),dict(text="private")):
+            with self.assertRaises(ValueError):
+                template(dict(model,**bad))
+        doc=legacy(self.snapshot)
+        doc["style"]=dict(brand,header="Title",footer="Private",watermark="DRAFT",client_logo=PNG)
+        doc["sections"].insert(1,dict(id="index",kind="contents"))
+        value=dict(sample(),document=doc)
+        body=render(value)
+        verify(body,value)
+        with ZipFile(BytesIO(body)) as pkg:
+            header=pkg.read("word/header1.xml")
+            self.assertIn(b"Title",header)
+            self.assertIn(b"DRAFT",header)
+            self.assertIn(b"PAGE",pkg.read("word/footer1.xml"))
+            xml=ET.fromstring(pkg.read("word/document.xml"))
+            self.assertEqual(len(xml.findall(".//"+W+"drawing")),2)
+            self.assertEqual(len([n for n in xml.findall(".//"+W+"br") if n.get(W+"type")=="page"]),2)
+            self.assertIn("Contents","".join(xml.itertext()))
+            self.assertEqual(xml.find(".//"+W+"pgMar").get(W+"left"),str(round(22*1440/25.4)))
+            for part in pkg.namelist():
+                if part.endswith((".rels",".xml")):
+                    ET.fromstring(pkg.read(part))
+
     def setUp(self):
         self.snapshot,self.item,self.receipt = (str(uuid4()) for _ in range(3))
         self.doc = legacy(self.snapshot)
