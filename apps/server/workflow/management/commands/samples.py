@@ -92,7 +92,7 @@ def recover():
         sample.dispatch(root,root.jobevent_set.get(sequence=root.last_seq))
 
 
-def cycle(ch):
+def cycle(ch, committed=None):
     attempt=outbox.reserve(sample.QUEUE)
     if attempt:
         broker.send(ch,attempt.outbox)
@@ -106,13 +106,16 @@ def cycle(ch):
         ch.basic_reject(method.delivery_tag,requeue=False)
         return True
     state=step(*delivery)
-    if state in ("done","duplicate"):
-        if state=="done" and settings.ENVIRONMENT=="test":
-            # Redeliver precisely the same AMQP message before acknowledging it.
-            if not method.redelivered:
-                ch.basic_reject(method.delivery_tag,requeue=True)
-                return True
+    if committed is not None:
+        # Test only. AMQP can redeliver uncommitted work after a busy response
+        # or connection loss. Only a successful atomic step consumes a cursor.
+        if delivery in committed and state!="duplicate":
             raise RuntimeError("Duplicate delivery advanced a checkpoint")
+        if state=="done":
+            committed.add(delivery)
+            ch.basic_reject(method.delivery_tag,requeue=True)
+            return True
+    if state in ("done","duplicate"):
         ch.basic_ack(method.delivery_tag)
     else:
         ch.basic_reject(method.delivery_tag,requeue=state=="busy")
@@ -124,6 +127,7 @@ class Command(BaseCommand):
 
     def handle(self,*args,**kwargs):
         next_repair=0
+        committed = set() if settings.ENVIRONMENT=="test" else None
         sampler = Sampler()
         advisor = Advisor()
         readers = ReaderLanes()
@@ -146,7 +150,7 @@ class Command(BaseCommand):
                             publish_next()
                             readers.tick()
                         advisor.tick(admit=admit)
-                        busy = cycle(ch)
+                        busy = cycle(ch, committed)
                         if monotonic() >= next_broker:
                             measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))
                             if settings.ENVIRONMENT=="desktop":
