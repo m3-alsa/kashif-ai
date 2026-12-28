@@ -51,6 +51,6 @@ def console(request, resource):
     response["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
         "img-src 'self' data: blob:; connect-src 'self' ws://127.0.0.1:8012 ws://localhost:8012; "
-        "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'"
+        "frame-ancestors 'none'; frame-src blob:; base-uri 'none'; object-src 'none'; form-action 'self'"
     )
     return response

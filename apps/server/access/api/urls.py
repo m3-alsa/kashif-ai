@@ -53,6 +53,7 @@ urlpatterns = [
         ("reports/<uuid:pk>/issue", {"POST":"issueReport"}),
         ("reports/<uuid:pk>/versions", {"GET":"editions"}),
         ("reports/<uuid:pk>/file", {"GET":"reportFile"}),
+        ("reports/<uuid:pk>/pdf", {"POST":"prepareReportPdf","GET":"reportPdf"}),
         ("engagements/<uuid:pk>/submissions", {"GET":"submissions","POST":"submitDraft"}),
         ("submissions/<uuid:pk>/decision", {"GET":"decision","POST":"review"}),
         ("submissions/<uuid:pk>", {"GET":"submission"}),

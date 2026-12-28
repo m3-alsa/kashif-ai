@@ -209,6 +209,18 @@ class SuggestionItem(Versioned):
         db_table = "k_suggestion_item"
 
 
+class ReportPdf(Record):
+    """One printable copy per edition. Retain its digest after replacement."""
+
+    edition = models.OneToOneField(ReportVersion,on_delete=models.PROTECT)
+    sha256 = models.CharField(max_length=64)
+    content = models.BinaryField(null=True)
+
+    class Meta:
+        db_table = "k_report_pdf"
+        constraints = [models.UniqueConstraint(fields=("edition","sha256"),name="k_report_pdf_digest")]
+
+
 class Delivery(Record):
     """Receipt of a specific edition, permanently bound to its grant and recipient."""
 
@@ -216,6 +228,7 @@ class Delivery(Record):
     engagement = reference("access.Engagement")
     report_version = reference(ReportVersion)
     sha256 = models.CharField(max_length=64)
+    pdf_sha256 = models.CharField(max_length=64,null=True)
     authority = reference("access.DecisionContext")
     authorization = reference("access.Authorization")
     recipient_ref = models.CharField(max_length=180)

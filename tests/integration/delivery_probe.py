@@ -14,6 +14,8 @@ def exercise(manager,analyst,reviewer,other,path,write,delivery,grants,grant):
     preview = api(manager,root+"/delivery-preview")
     check(preview["grants"][0]["id"]==delivery["id"] and "scope" not in preview["grants"][0],"grant exposure")
     api(analyst,root+"/delivery-preview",expected=403)
+    info = api(manager,root+"/pdf",dict(version_id=report["current_id"],sha256=preview["sha256"]),
+               period=case["period_id"],key=uuid4())
     stamp = now().isoformat().replace("+00:00","Z")
     data = dict(recipient_ref="A",authorization_id=delivery["id"],requested_at=stamp,available_at=stamp,
                 received_at=stamp,receipt_ref="R-0001",sha256=preview["sha256"],report_version_id=report["current_id"])
@@ -21,7 +23,10 @@ def exercise(manager,analyst,reviewer,other,path,write,delivery,grants,grant):
     key = uuid4()
     write(send,dict(data,recipient_ref="B"),409,report["version"])
     write(send,dict(data,sha256="a"*64),409,report["version"])
+    write(send,dict(data,pdf_sha256="0"*64),409,report["version"])
+    data["pdf_sha256"] = info["sha256"]
     receipt = write(send,data,201,report["version"],key=key)
+    check(receipt["pdf_sha256"]==info["sha256"],"wrong delivered PDF")
     check(receipt==write(send,data,201,report["version"],key=key),"receipt replay")
     trace = root+"/trace?authorization_id="+delivery["id"]+"&version_id="+report["current_id"]
     check(api(manager,trace)["total"]>=1,"missing trace")

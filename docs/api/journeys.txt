@@ -29,7 +29,7 @@ J5|A|Priority|revisions enrich enrichmentHistory finding|الأولوية الم
 J6|A|Working draft|draft saveDraft preview submitDraft submissions decision|إصلاح بعد الإرجاع ينتج إصدارًا جديدًا
 J6|R|Review queue|submissions submission snapshotItems decision review|لقطة واحدة وقرار واحد والإرجاع يتطلب سببًا
 J6|R|Local assistance|suggest suggestions cancelSuggestion suggestionItems chooseSuggestion|الاقتراح اختياري، لا تحرير للنص دون قرار
-J6|R|Report editor|reports editor editReport reportTemplates saveReportTemplate reportNotes reviewReport reportPreview issueReport job editions reportFile|صلاحية البصمة والإذن عند الاعتماد والتنزيل
+J6|R|Report editor|reports editor editReport reportTemplates saveReportTemplate reportNotes reviewReport reportPreview issueReport job editions reportFile prepareReportPdf reportPdf|صلاحية البصمة والإذن عند الاعتماد والتنزيل
 J6|M|Delivery|reports editions deliveryPreview reportTrace deliveries deliver readiness closeEngagement|يفشل الإغلاق مستقلًا عن التسليم
 J6|M|Correction request|requestCorrection corrections cancelCorrection|يظل الملف الحالي صالحًا عند إلغاء التصحيح
 J6|R|Correction editor|corrections editor editReport reportPreview applyCorrection|لا استبدال قبل تحقق النسخة البديلة

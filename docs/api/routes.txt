@@ -132,6 +132,8 @@ G reports/{id}/versions editions MR - - *Edition report_version,report_change 26
 G reports/{id}/review-notes reportNotes R - - *ReportNote report,report_review 6,17|سجل المراجعة الداخلي|تعليقات وقرارات مستقلة عن نص العميل
 P reports/{id}/review-notes reviewReport R report ReviewInput ReportNote report,report_review 6,17|تسجيل قرار أو تعليق|القسم من آخر حفظ والرد يخص التقرير نفسه
 G reports/{id}/file reportFile MR - - Word report_version,authorization 6,26,28|تنزيل النسخة الحالية|هوية إصدار مطلوبة وفحص جديد قبل الإتاحة
+P reports/{id}/pdf prepareReportPdf MR - PdfRequest PdfArtifact report_pdf,report_version,authorization 6,26,28|إعداد نسخة طباعة|تحويل الإصدار الحالي محليًا مرة واحدة والتحقق من بصمة Word والإذن
+G reports/{id}/pdf reportPdf MR - - Pdf report_pdf,report_version,authorization 6,26,28|معاينة وتنزيل PDF|فحص هوية الإصدار والبصمة والإذن عند كل طلب
 C reports/{id}/corrections requestCorrection M report Correction CorrectionState report_correction 26|طلب تصحيح|سبب ونسخة سارية على المرجع نفسه
 Q corrections/{id}/apply applyCorrection R report_correction Replacement Accepted report_correction,report_version,job 26|اعتماد البديل|يبقى القديم ساريًا حتى ينجح الاستبدال الذري
 G reports/{id}/deliveries deliveries M - - *Delivery delivery 6,26|سجل التسليم|بصمة المستلم والإصدار التاريخي

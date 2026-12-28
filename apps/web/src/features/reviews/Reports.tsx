@@ -10,6 +10,7 @@ import {all} from "../assets/data";
 import {short,stamp,useResult} from "../findings/data";
 import {Corrections} from "./Corrections";
 import {Handover} from "./Handover";
+import {PdfFile} from "./PdfFile";
 import {Assistance} from "./Assistance";
 import {FrozenSources,useFrozenSources,verifySubmission} from "./FrozenSources";
 import {useLeaveGuard} from "./ReviewPanel";
@@ -125,6 +126,7 @@ function FileLink({row,edition,period}:{row:Report;edition:Edition;period:string
     <code>SHA-256 · {edition.sha256}</code>
     <button data-download-report disabled={busy} onClick={download}><Download/>{busy?t("Verifying…"):t("Download Word")}</button>
     {failed&&<p role="alert">{t("Download blocked. Refresh the edition and check access or integrity.")}</p>}
+    <PdfFile key={edition.id+edition.sha256} row={row} edition={edition} period={period}/>
   </div>;
 }
 

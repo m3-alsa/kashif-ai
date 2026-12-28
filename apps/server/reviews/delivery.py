@@ -26,6 +26,7 @@ class Receipt(s.Serializer):
     authorization_id = s.UUIDField()
     report_version_id = s.UUIDField()
     sha256 = s.RegexField(r"^[0-9a-f]{64}$")
+    pdf_sha256 = s.RegexField(r"^[0-9a-f]{64}$",required=False)
     recipient_ref = s.CharField(max_length=180)
     receipt_ref = s.CharField(max_length=160)
     requested_at = UtcTime()
@@ -36,7 +37,8 @@ class Receipt(s.Serializer):
 def receipt(row):
     return dict(id=row.pk,report_version_id=row.report_version_id,recipient_ref=row.recipient_ref,
         requested_at=row.requested_at,available_at=row.available_at,received_at=row.received_at,
-        sha256=row.sha256,receipt_ref=row.receipt_ref)
+        sha256=row.sha256,receipt_ref=row.receipt_ref,
+        **({"pdf_sha256":row.pdf_sha256} if row.pdf_sha256 else {}))
 
 
 def grant(row):
@@ -130,6 +132,16 @@ def deliver(request,live,pk,key,version,data):
     status,_,_ = vault().inspect("report",edition.storage_key,edition.sha256)
     if status!="verified":
         raise Denied("file_unavailable",409)
+    if "pdf_sha256" in data:
+        from .models import ReportPdf
+        from .pdf import checked_bytes
+        from .reports import authorized
+        if not authorized(case):
+            raise Denied("forbidden")
+        pdf = ReportPdf.objects.filter(edition=edition).first()
+        require(pdf and pdf.created_at<=data["available_at"])
+        checked_bytes(pdf,data["pdf_sha256"])
+        request.audit_reason = pdf.sha256
     at = now()
     require(at<permit.ends_at)
     authority = DecisionContext.objects.create(actor=request.actor,actor_role="manager",client=case.client,

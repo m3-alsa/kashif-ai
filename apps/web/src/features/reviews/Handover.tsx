@@ -7,6 +7,7 @@ import {api,Fault} from "../access/api";
 import {all} from "../assets/data";
 import {stamp,useResult} from "../findings/data";
 import {useLeaveGuard} from "./ReviewPanel";
+import {usePdf,PdfStatus} from "./PdfFile";
 import "./handover.css";
 
 type Props={job:Engagement;report:Report;edition:Edition;refresh:()=>void};
@@ -75,6 +76,7 @@ export function Handover({job,report,edition,refresh}:Props){
           <summary>{r.receipt_ref} · {r.recipient_ref} · {r.report_version_id===edition.id?t("Current"):t("Earlier")}</summary>
           <p>{t("Requested ·")} {stamp(r.requested_at)}<br/>{t("Available ·")} {stamp(r.available_at)}<br/>{t("Received ·")} {stamp(r.received_at)}</p>
           <code>{r.sha256}</code>
+          {r.pdf_sha256&&<><small>{t("PDF fingerprint")}</small><code dir="ltr" data-pdf-digest="">{r.pdf_sha256}</code></>}
         </details>)}
         {!receipts.length&&<p>{t("No receipt recorded.")}</p>}
         {active&&checks.closure_issues.map(issue=><p className="hvWarning" key={issue.code}>{t(issue.message)}</p>)}
@@ -99,14 +101,18 @@ function Receive({preview,report,received,period,send,busy}:ActionProps & {previ
   const [id,pick]=useState(preview.grants[0]?.id??"");
   const selected=preview.grants.find(g=>g.id===id);
   const path="reports/"+report.id;
+  const pdf=usePdf(path,period,preview.report_version_id,preview.sha256);
+  const [includePdf,include]=useState(false);
+  const blocked=busy||!selected||(includePdf&&!pdf.digest);
   const {value:trace}=useResult(id,async signal=>id?all<Trace>(path+"/trace?"+new URLSearchParams({
     authorization_id:id,version_id:preview.report_version_id}),period,signal):[]);
   function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
-    if(!selected)return;
+    if(!selected||blocked)return;
     const data=new FormData(e.currentTarget);
     void send(path+"/deliveries",report.version,{
       authorization_id:id,recipient_ref:selected.recipient_ref,sha256:preview.sha256,
+      ...(includePdf?{pdf_sha256:pdf.digest}:{}),
       report_version_id:preview.report_version_id,receipt_ref:data.get("receipt"),
       requested_at:iso(data.get("requested")),available_at:iso(data.get("available")),received_at:iso(data.get("received"))
     },"Receipt recorded. Follow-up can be completed separately.");
@@ -121,6 +127,10 @@ function Receive({preview,report,received,period,send,busy}:ActionProps & {previ
             {preview.grants.map(g=><option key={g.id} value={g.id}>{g.recipient_ref} · {g.contract_ref} {t("· r")}{g.revision}</option>)}
           </select></label>
           <small>{t("Expires")} {stamp(selected.ends_at)} · {trace?.length??"…"} {t("receipt events for this authorization")}</small>
+          <label className="pdfChoice"><input type="checkbox" data-include-pdf="" checked={includePdf} disabled={busy||pdf.busy}
+            onChange={e=>{include(e.target.checked);if(e.target.checked)void pdf.verify();}}/>
+            {t("Verify and include the PDF fingerprint in this receipt")}</label>
+          {includePdf&&<><PdfStatus {...pdf}/>{pdf.digest&&<code data-receipt-pdf="" dir="ltr">{pdf.digest}</code>}</>}
           <label>{t("Receipt reference")}<input name="receipt" required maxLength={160} pattern=".*\S.*" placeholder={t("Signed receipt reference")}/></label>
           <div className="hvTimes">{["requested","available","received"].map(field=>
             <label key={field}>{t(field[0].toUpperCase()+field.slice(1))}<input type="datetime-local" name={field} step="1" required/></label>)}</div>
@@ -128,7 +138,7 @@ function Receive({preview,report,received,period,send,busy}:ActionProps & {previ
         </form>}
     </div>
     <div className="rvActions"><span>{received?t("Already received"):t("Awaiting receipt")}</span>
-      <button data-submit-receipt disabled={!selected||busy} className="rvPrimary" form="hvReceipt">{received?t("Record another receipt"):t("Record receipt")}</button></div>
+      <button data-submit-receipt disabled={blocked} className="rvPrimary" form="hvReceipt">{received?t("Record another receipt"):t("Record receipt")}</button></div>
   </>;
 }
 

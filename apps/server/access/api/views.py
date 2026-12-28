@@ -218,8 +218,11 @@ def handle(request, action, pk):
     scoped_status = action == "requestStatus" and request.GET.get("action") in assignment_writes
     # Task commands use an assignment period. The session is still authenticated independently.
     export_actions = {"prepareFindingExport","downloadFindingExport"}
-    scoped = scoped_status or action in assignment_writes or action=="saveFindingViews" or action in export_actions
+    scoped = scoped_status or action in assignment_writes or action in {"saveFindingViews","prepareReportPdf"} or action in export_actions
     actor, live = services.authorize(request, action, None if scoped else period)
+    if action in {"prepareReportPdf","reportPdf"}:
+        from reviews import pdf
+        return pdf.issue(request,live,pk) if action=="prepareReportPdf" else pdf.download(request,live,pk)
     if action in export_actions:
         from findings.export_api import export
         return export(request,live,pk,action=="downloadFindingExport")
@@ -377,6 +380,8 @@ def endpoint(request, actions, pk=None):
              "listAccounts":{"limit","cursor","q","role","status"},
              "dictionaries":{"limit","cursor"}, "entries":{"limit","cursor","q"},
              "attempts":{"limit","cursor"}, "events":{"after"}, "requestStatus":{"action"}}.get(action,set())
+    if action=="reportPdf":
+        query = {"version_id","sha256"}
     if action in ("alerts","notifications","readerProposals"):
         query = {"limit","cursor"}
     if action in (backups.PAGES | risks.PAGES | delivery.PAGES | assistance.PAGES | reports.PAGES | reviews.PAGES | catalog.PAGES | engagements.PAGES | readers.PAGES | files.PAGES | components.PAGES | readings.PAGES | operation_view.PAGES):
@@ -402,6 +407,9 @@ def endpoint(request, actions, pk=None):
     if set(request.GET)-query or any(len(values)!=1 for _,values in request.GET.lists()):
         return failure(ref,Denied("invalid",400))
     try:
+        if action=="prepareReportPdf":
+            from reviews.pdf import prepare
+            prepare(request,pk)
         with transaction.atomic():
             data = handle(request,action,pk)
             if isinstance(data, Denied):
@@ -411,7 +419,7 @@ def endpoint(request, actions, pk=None):
                 access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None),
                              reason=getattr(request, "audit_reason", None),
                              context_id=getattr(request, "decision_context_id", None))
-            if action in ("receiptFile","reportFile","downloadFindingExport"):
+            if action in ("receiptFile","reportFile","reportPdf","downloadFindingExport"):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (verification.CREATES | risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {

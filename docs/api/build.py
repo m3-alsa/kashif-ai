@@ -16,6 +16,7 @@ tables["k_reader_proposal"] = dict(area="Evidence", fields={"version":"bigint"})
 tables["k_report_template"] = dict(area="Reviews", fields={"version":"bigint"})
 tables["k_report_review"] = dict(area="Reviews", fields={})
 tables["k_report_change"] = dict(area="Reviews", fields={})
+tables["k_report_pdf"] = dict(area="Reviews", fields={})
 roles = dict(M="manager", A="analyst", R="reviewer", P="public")
 models = {}
 paths = {}
@@ -189,7 +190,9 @@ Edition id:uid revision:pos sha256:digest issued_at:time replaced_at:time? templ
 SectionChange kind:style|summary|text|table|image|page_break|findings|inventory|evidence|risks|chart|recommendations|cover|contents position:num state:changed|added|removed|moved
 ReviewInput action:comment|resolve|keep_local|load_latest section_id?:64 parent_id?:uid body?:2000
 ReportNote id:uid report_version:pos author:180 created_at:time action:comment|resolve|keep_local|load_latest section_id?:64 parent_id:uid? body?:2000
-Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time available_at:time received_at:time sha256:digest receipt_ref:160
+PdfRequest version_id:uid sha256:digest
+PdfArtifact sha256:digest word_sha256:digest bytes:pos
+Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time available_at:time received_at:time sha256:digest pdf_sha256?:digest receipt_ref:160
 ComponentImpact id:uid engagement_id:uid engagement:240 task_id:uid task:240 task_state:32 position:pos revision:pos release:80 state:32
 Component id:uid waiting?:num wait_seconds?:num diagnostic?:ready|credentials|not_listed|offline|invalid|unknown linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
 Measurement measured_at:time cpu_pct:pct? memory_bytes:num? free_bytes:num? readiness:ready|degraded|unavailable|unknown
@@ -267,7 +270,7 @@ Correction previous_id:uid reason:text
 CorrectionState id:uid previous_id:uid replacement_id:uid? reason:text cancellation_reason:text? state:pending|applied|cancelled version:pos
 Replacement previous_id:uid report_version:pos preview_digest:digest template_release:64
 DeliveryPreview report_version_id:uid sha256:digest grants:*Grant
-DeliveryInput authorization_id:uid report_version_id:uid sha256:digest recipient_ref:180 requested_at:time available_at:time received_at:time receipt_ref:160
+DeliveryInput authorization_id:uid report_version_id:uid sha256:digest pdf_sha256?:digest recipient_ref:180 requested_at:time available_at:time received_at:time receipt_ref:160
 SuggestInput snapshot_id:uid items:+uid
 Choice report_version:pos choice:kept|edited|rejected body?:text
 MonitorOption key:sample_interval_seconds|stale_after_seconds value:15|30|60|120|300|600
@@ -454,7 +457,7 @@ def assemble():
     verbs = {"G": ("get", 200), "P": ("post", 200), "C": ("post", 201),
              "Q": ("post", 202), "U": ("put", 200)}
     special = {"Word": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-               "Binary": "application/octet-stream", "Spec": "application/json"}
+               "Pdf": "application/pdf", "Binary": "application/octet-stream", "Spec": "application/json"}
     paths.clear()
     for line in (ROOT / "routes.txt").read_text(encoding="utf-8").splitlines():
         if line.startswith("#") or not line.strip():
@@ -482,7 +485,7 @@ def assemble():
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",
-                "suggestions","suggestionItems","reports","editor","editions","reportPreview","reportFile","reportNotes")):
+                "suggestions","suggestionItems","reports","editor","editions","reportPreview","reportFile","reportNotes","reportPdf")):
             args.append(param("X-Period-ID", "uid", "header", True))
         if op == "requestStatus":
             args.append(param("action", "80", required=True))
@@ -494,7 +497,9 @@ def assemble():
         if op == "operations":
             args += [param("readiness","ready|degraded|unavailable|unknown"),
                      param("integrity","verified|mismatch|missing|error|unknown")]
-        if op == "reportFile":
+        if op == "reportPdf":
+            args.append(param("sha256","digest",required=True))
+        if op in ("reportFile","reportPdf"):
             args.append(param("version_id", "uid", required=True))
         if op == "events":
             args.append(param("after", "num", required=True))
@@ -532,7 +537,7 @@ def assemble():
         errors = [400,403,429,500,503]
         if "{id}" in route or op in ("requestStatus","preferences"):
             errors.append(404)
-        if method != "get" or op in ("receiptFile","reportFile","events","job"):
+        if method != "get" or op in ("receiptFile","reportFile","reportPdf","events","job"):
             errors += [409]
         if body != "-":
             errors += [413,415,422]

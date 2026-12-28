@@ -4,6 +4,14 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Preparing and verifying PDF…":"جارٍ إعداد ملف PDF والتحقق منه…",
+  "Cannot verify the PDF. Check access, the current edition and local conversion.":"تعذر التحقق من ملف PDF. راجع الصلاحية والإصدار الحالي وتوافر التحويل المحلي.",
+  "Verified PDF print preview":"معاينة ملف PDF المتحقق منه للطباعة",
+  "Print using the PDF viewer. If it is unavailable, download the verified file.":"استخدم الطباعة من عارض PDF. إذا لم يتوفر العارض، نزّل الملف المتحقق منه.",
+  "Preview PDF for printing":"معاينة PDF للطباعة",
+  "Download PDF":"تنزيل PDF",
+  "PDF fingerprint":"بصمة PDF",
+  "Verify and include the PDF fingerprint in this receipt":"التحقق من بصمة PDF وإضافتها إلى هذا الإيصال",
   "Section comment":"تعليق على القسم",
   "Resolution":"قرار المعالجة",
   "Kept local edits":"اختار الاحتفاظ بالتعديلات المحلية",

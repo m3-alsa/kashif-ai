@@ -353,6 +353,7 @@ def main():
             manage("migrate", "remediation", "0002", "--noinput")
             manage("migrate", "remediation", "0001", "--noinput")
             manage("migrate", "remediation", "zero", "--noinput")
+            manage("migrate", "reviews", "0009", "--noinput")
             manage("migrate", "reviews", "0008", "--noinput")
             manage("migrate", "reviews", "0007", "--noinput")
             manage("migrate", "reviews", "0006", "--noinput")
@@ -438,6 +439,8 @@ def main():
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,ends_at) ON k_followup_assignment TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT UPDATE (working_text, editor_id, updated_at, version) ON k_report TO {}").format(runtime))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_template TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_pdf TO {}").format(runtime))
+            conn.execute(sql.SQL("GRANT SELECT (edition_id), UPDATE (content) ON k_report_pdf TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT ON k_report, k_report_version, k_recommendation, k_review_decision, "
                                  "k_snapshot, k_snapshot_item TO {}").format(worker))
             conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE(version,state,draft,cancellation_reason,completed_at) ON k_report_correction TO {}").format(runtime))

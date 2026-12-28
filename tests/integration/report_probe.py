@@ -59,7 +59,7 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     check(not current["issues"] and current["preview_digest"]!=old["preview_digest"],"preview stale")
     notes = root+"/review-notes"
     api(analyst,notes,expected=403,period=analyst_period)
-    api(reviewer,notes,expected=403,period=uuid4())
+    api(reviewer,notes,expected=403,period=str(uuid4()))
     private = "Internal reviewer note 419"
     comment = dict(action="comment",section_id="summary",body=private)
     def note(value,status=200,key=None,version=None):
@@ -122,6 +122,8 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     check("الملخص التنفيذي".encode() in xml and b"Executive Summary" not in xml,"worker ignored language")
     check(b"Reviewed guidance" in xml and b"Document the owner." not in xml,
           "unreviewed model content in Word")
+    import pdf_probe
+    pdf_probe.exercise(reviewer,analyst,period,analyst_period,root,edition)
     print("D10.1: manual edit, stale preview, one issued revision and scoped download OK",flush=True)
 
 
@@ -130,4 +132,7 @@ def revoked(reviewer,case):
     url = f"/api/v1/reports/{edition.report_id}/file?version_id={edition.pk}"
     response = reviewer.get(url,secure=True,headers={"X-Period-ID":str(edition.authority.assignment_id)})
     check(response.status_code==404 and not response.content.startswith(b"PK"),"revoked report access")
+    pdf_url = f"/api/v1/reports/{edition.report_id}/pdf?version_id={edition.pk}&sha256={'0'*64}"
+    result = reviewer.get(pdf_url,secure=True,headers={"X-Period-ID":str(edition.authority.assignment_id)})
+    check(result.status_code==404 and not result.content.startswith(b"%PDF-"),"revoked PDF access")
     print("D10.1: authority revocation denied bytes OK",flush=True)

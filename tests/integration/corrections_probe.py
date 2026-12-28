@@ -127,6 +127,8 @@ def exercise(manager,reviewer,analyst,case,write,delivery):
           and all(set(c)=={"kind","state","position"} for c in delta),"unsafe or incomplete edition diff")
     check(not any("changes" in v for v in api(manager,root+"/versions",period=session)["items"]),
           "manager received internal comparison")
+    import pdf_probe
+    pdf_probe.retired(reviewer,period,first)
     download(first,404)
     download(updated)
     check(api(reviewer,snapshot,period=period)["submission"]==meta["submission"] and
