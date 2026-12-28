@@ -75,6 +75,11 @@ async function run(){
     mismatch=false;
     await page.goto(start());
     await wait("[data-report-text]");
+    if(process.env.DOCUMENT_ONLY){
+      await require("./report-document.cjs")({page,click,wait,start,editor:()=>editor});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     await click("[data-open-studio=summary]");
     await wait("[data-studio] textarea");
     const attach=(...files)=>page.$eval("[data-attach]",(input,files)=>{

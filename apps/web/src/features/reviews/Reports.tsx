@@ -15,6 +15,9 @@ import {FrozenSources,useFrozenSources,verifySubmission} from "./FrozenSources";
 import {useLeaveGuard} from "./ReviewPanel";
 import "./submissions.css";
 import {Studio,type TemplateFile} from "./Studio";
+import {DocumentStudio} from "./DocumentStudio";
+import {DocumentPaper} from "./DocumentPaper";
+import {legacy,rebaseSummary,bytes} from "./documentModel";
 import "./reports.css";
 
 type Scope={id:string;period:string;role:string};
@@ -168,7 +171,13 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   const sources=useFrozenSources(meta);
   const path="reports/"+row.id;
   const [assisting,assist]=useState(false);
-  const [text,write]=useState(editor.working_text??"");
+  const [text,setText]=useState(editor.working_text??"");
+  const [layout,setLayout]=useState(editor.document);
+  const [design,openDesign]=useState(false);
+  function write(value:string){
+    setLayout(rebaseSummary(layout,text,value));
+    setText(value);
+  }
   const [notes,annotate]=useState<Record<string,string>>(()=>Object.fromEntries(editor.recommendations.map(r=>[r.item_id,r.body])));
   const [saved,commit]=useState(editor);
   const [index,choose]=useState(0),[error,fail]=useState("");
@@ -184,14 +193,17 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   const recommendations=items.filter(i=>notes[i.item_id]?.trim()).map(i=>({
     item_id:i.item_id,body:notes[i.item_id].trim(),provenance:"manual" as const
   }));
-  const changed=text!==(saved.working_text??"")||recommendations.length!==saved.recommendations.length||
+  const changed=text!==(saved.working_text??"")||JSON.stringify(layout)!==JSON.stringify(saved.document)||recommendations.length!==saved.recommendations.length||
     saved.recommendations.some(r=>notes[r.item_id]?.trim()!==r.body);
   const blocked=busy||!!job;
   const [pending,guard]=useState(false);
   const [proof,showProof]=useState(false);
   const [libraries,setLibraries]=useState<{summary:TemplateFile[];action:TemplateFile[]}>({summary:[],action:[]});
   const [studio,openStudio]=useState<"summary"|"action">();
-  useLeaveGuard(busy,changed||pending||!!studio);
+  useLeaveGuard(busy,changed||pending||!!studio||design);
+  const input:ReportInput={working_text:text.trim(),recommendations,...(saved.correction_id?{correction_id:saved.correction_id}:{}),
+    ...(layout?{document:rebaseSummary(layout,text,text.trim())}:{})};
+  const source={meta,items,notes,reference:row.reference};
   const action=useRef(false);
   const summaryBox=useRef<HTMLTextAreaElement>(null),actionBox=useRef<HTMLTextAreaElement>(null);
   const checks=useMemo(()=>{
@@ -222,14 +234,14 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
         if(result.version!==saved.version)throw Error("stale");
         show(result);return;
       }
-      const data:ReportInput={working_text:text.trim(),recommendations,...(saved.correction_id?{correction_id:saved.correction_id}:{})};
-      const body=kind==="save"?data:{preview_digest:preview!.preview_digest,template_release:preview!.template_release};
+      if(kind==="save"&&bytes(input)>65536){fail("Draft exceeds the 64 KiB save limit.");return;}
+      const body=kind==="save"?input:{preview_digest:preview!.preview_digest,template_release:preview!.template_release};
       const signature=JSON.stringify([saved.version,kind,body]);
       if(key.current.signature!==signature)key.current={signature,id:crypto.randomUUID()};
       const options={body,period,key:key.current.id,version:saved.version};
       if(kind==="save"){
         const result=await api<Editor>(path+"/editor",{...options,method:"PUT"});
-        commit(result);write(result.working_text??"");show(undefined);
+        commit(result);setText(result.working_text??"");setLayout(result.document);show(undefined);
       }else{
         const result=saved.correction_id?
           await api<Accepted>("corrections/"+saved.correction_id+"/apply",{...options,method:"POST",version:saved.correction_version,
@@ -246,10 +258,10 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   }
 
   useEffect(()=>{
-    if(studio||!changed||blocked||error||preview||!text.trim())return;
+    if(studio||design||!changed||blocked||error||preview||!text.trim())return;
     const timer=window.setTimeout(()=>void perform("save"),4500);
     return ()=>window.clearTimeout(timer);
-  },[text,notes,changed,blocked,error,preview,studio]);
+  },[text,notes,layout,changed,blocked,error,preview,studio,design]);
 
   useEffect(()=>{
     if(!job)return;
@@ -274,6 +286,8 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
 
   return <>
     {error&&<p role="alert">{t(error)}</p>}
+    {design&&<DocumentStudio source={source} input={input} initial={{summary:text,document:layout??legacy(row.snapshot_id)}}
+      close={()=>openDesign(false)} apply={draft=>{setText(draft.summary);setLayout(draft.document);openDesign(false);fail("");}}/>}
     {studio&&<Studio library={libraries[studio]} update={files=>setLibraries(prev=>({...prev,[studio]:files}))}
       initial={studio==="summary"?text:notes[item.item_id]??""} count={overview.findings} occurrences={overview.occurrences}
       summary={summary} finding={studio==="action"?item.title:undefined} close={()=>openStudio(undefined)}
@@ -285,6 +299,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
       <article className="rvCard">
         <h2>{saved.correction_id?t("Replacement draft"):t("Report editor")} <small>{busy?t("Checking…"):changed?t("Unsaved"):t("Revision")+" "+saved.version}</small></h2>
         <div className="rvScroll rvEdit">
+          {!preview&&!assisting&&<button data-open-document="" disabled={blocked} onClick={()=>openDesign(true)}><FileText/>{t("Document editor")}</button>}
           {!preview&&!assisting&&<button data-live-proof aria-pressed={proof} onClick={()=>showProof(!proof)}>
             <Eye/>{proof?t("Recommendations"):t("Live draft")}</button>}
           {!preview&&!assisting&&<button data-open-studio="summary" disabled={blocked} onClick={()=>openStudio("summary")}><FileText/>{t("Templates and expanded editor")}</button>}
@@ -332,6 +347,8 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
               </>:section==="Evidence Index"?<EvidenceIndex items={items} overview={overview}/>:
                 <p>{t("From the accepted submission ·")} {short(row.snapshot_id)}</p>}
           </details>)}
+          {preview.document&&<details><summary>{t("Document layout")}</summary>
+            <DocumentPaper draft={{document:preview.document,summary:text}} source={source}/></details>}
           <code>{preview.preview_digest}</code>
           <PreviewTools/>
         </div>
@@ -359,7 +376,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
           <div className="rvActions"><button onClick={()=>showProof(false)}>{t("Return to editor")}</button></div>
         </article>:assisting?<Assistance report={row} period={period} editor={saved} items={items}
         initial={index} guard={guard} back={()=>{assist(false);guard(false);}} update={next=>{
-          commit(next);write(next.working_text??"");
+          commit(next);setText(next.working_text??"");setLayout(next.document??layout);
           annotate(Object.fromEntries(next.recommendations.map(r=>[r.item_id,r.body])));
         }}/>:<article className="rvCard">
         <h2>{t("Recommendations")} <small>{recommendations.length} {t("written ·")} {items.length} {t("items")}</small>
