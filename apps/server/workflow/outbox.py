@@ -42,7 +42,9 @@ def record(attempt, outcome):
     current = PublishAttempt.objects.select_for_update().get(pk=attempt.pk)
     if current.outcome != "unknown":
         return
-    stamp = now()
+    # PostgreSQL's wall clock may step backwards between reserve and the
+    # broker reply. Keep both confirmations causally ordered with this send.
+    stamp = max(now(), current.sent_at)
     current.version += 1
     current.outcome = outcome
     current.confirmed_at = stamp if outcome == "confirmed" else None
