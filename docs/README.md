@@ -1,5 +1,7 @@
 # kashif AI | مرجع التخطيط
 
+[تشغيل ويندوز ولينكس](desktop.ar.md) · [دليل القرّاء والجداول والتقارير](user-guide/reader-tables-reports.ar.md) · [مقارنة المكوّنات](reviews/comparison-i04.ar.md) · [تجارب الواجهة](reviews/i04/matched.ar.md)
+
 انتقلت الحزمة إلى مجلد docs. راجع [سجل التنفيذ الحالي](../PROGRESS.md) لمعرفة الحالة الفعلية. تعكس المراجعات السابقة حالة التخطيط في تاريخها.
 
 **DEV01 · خطة التطوير للمراجعة** · [دليل التنفيذ](development/DEV01.md) · [المهام والواجهات](development/index.html) · [الأدوات والمهارات](development/TOOLING.md) · [مكتبتا المدير ومساحتا المحلل](development/TOOLS-UI.md)

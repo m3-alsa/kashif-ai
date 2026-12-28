@@ -1,0 +1,5 @@
+Title,Description,Date,Severity,CloudResourceId,References
+مراجعة الصلاحيات,Office,2026-01-08,High,alpha.test,A01
+مراجعة الصلاحيات,Office,2026-01-08,High,alpha.test,A01
+مراجعة الصلاحيات,Office,2026-01-08,High,beta.test,A02
+Archive review,Archive,2026-01-08,Low,gamma.test,A03

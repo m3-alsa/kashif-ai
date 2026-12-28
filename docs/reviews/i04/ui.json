@@ -1,0 +1,288 @@
+{
+  "date": "2026-12-28T00:35:05.799Z",
+  "entry": "assets/index-BdyqkV28.js",
+  "sha256": "5eda63dbdc585fdb700283659b2f18607c79268546bbd22eadd75c3836179cec",
+  "runs": [
+    {
+      "role": "analyst",
+      "sample": "a1",
+      "sha256": "dc973d5d2a81fa036a96342303bcd6e619772f6dc4a74f0f45cdfec7e7b09eb7",
+      "steps": [
+        {
+          "action": "filter high",
+          "ms": 512
+        },
+        {
+          "action": "choose 25",
+          "ms": 38
+        },
+        {
+          "action": "open A01",
+          "ms": 239
+        },
+        {
+          "action": "back A01",
+          "ms": 132
+        },
+        {
+          "action": "open A02",
+          "ms": 319
+        },
+        {
+          "action": "back A02",
+          "ms": 320
+        }
+      ],
+      "errors": [],
+      "passed": true,
+      "restored": [
+        [
+          "A01",
+          "alpha.test",
+          2
+        ],
+        [
+          "A02",
+          "beta.test",
+          1
+        ]
+      ],
+      "duration_ms": 1560
+    },
+    {
+      "role": "reviewer",
+      "sample": "a1",
+      "sha256": "dc973d5d2a81fa036a96342303bcd6e619772f6dc4a74f0f45cdfec7e7b09eb7",
+      "steps": [
+        {
+          "action": "open document",
+          "ms": 160
+        },
+        {
+          "action": "evidence section",
+          "ms": 114
+        },
+        {
+          "action": "only A01",
+          "ms": 78
+        },
+        {
+          "action": "include A02",
+          "ms": 86
+        },
+        {
+          "action": "apply",
+          "ms": 91
+        },
+        {
+          "action": "save",
+          "ms": 109
+        },
+        {
+          "action": "reopen report",
+          "ms": 523
+        },
+        {
+          "action": "open saved document",
+          "ms": 211
+        },
+        {
+          "action": "inspect evidence",
+          "ms": 345
+        }
+      ],
+      "errors": [],
+      "passed": true,
+      "citations": [
+        [
+          "A01",
+          [
+            "record 2 / References",
+            "record 3 / References"
+          ]
+        ],
+        [
+          "A02",
+          [
+            "record 4 / References"
+          ]
+        ]
+      ],
+      "duration_ms": 1717
+    },
+    {
+      "role": "analyst",
+      "sample": "a2",
+      "sha256": "b9d0bdb6f1e267bb466a8131d15239182a8896fd1e12a31fdcc58a86d150c897",
+      "steps": [
+        {
+          "action": "filter high",
+          "ms": 306
+        },
+        {
+          "action": "choose 25",
+          "ms": 81
+        },
+        {
+          "action": "open A02",
+          "ms": 268
+        },
+        {
+          "action": "back A02",
+          "ms": 186
+        }
+      ],
+      "errors": [],
+      "passed": true,
+      "restored": [
+        [
+          "A02",
+          "beta.test",
+          1
+        ]
+      ],
+      "duration_ms": 841
+    },
+    {
+      "role": "analyst",
+      "sample": "b1",
+      "sha256": "628509b1001f9668023125e2608052f1231567dd4687cf92cc9c1d2af1a1e422",
+      "steps": [
+        {
+          "action": "filter high",
+          "ms": 409
+        },
+        {
+          "action": "choose 25",
+          "ms": 140
+        },
+        {
+          "action": "open B01",
+          "ms": 279
+        },
+        {
+          "action": "back B01",
+          "ms": 169
+        },
+        {
+          "action": "open B02",
+          "ms": 229
+        },
+        {
+          "action": "back B02",
+          "ms": 317
+        }
+      ],
+      "errors": [],
+      "passed": true,
+      "restored": [
+        [
+          "B01",
+          "one.test",
+          2
+        ],
+        [
+          "B02",
+          "two.test",
+          1
+        ]
+      ],
+      "duration_ms": 1543
+    },
+    {
+      "role": "reviewer",
+      "sample": "b1",
+      "sha256": "628509b1001f9668023125e2608052f1231567dd4687cf92cc9c1d2af1a1e422",
+      "steps": [
+        {
+          "action": "open document",
+          "ms": 203
+        },
+        {
+          "action": "evidence section",
+          "ms": 85
+        },
+        {
+          "action": "only B01",
+          "ms": 92
+        },
+        {
+          "action": "include B02",
+          "ms": 119
+        },
+        {
+          "action": "apply",
+          "ms": 89
+        },
+        {
+          "action": "save",
+          "ms": 130
+        },
+        {
+          "action": "reopen report",
+          "ms": 572
+        },
+        {
+          "action": "open saved document",
+          "ms": 181
+        },
+        {
+          "action": "inspect evidence",
+          "ms": 403
+        }
+      ],
+      "errors": [],
+      "passed": true,
+      "citations": [
+        [
+          "B01",
+          [
+            "record 2 / References",
+            "record 3 / References"
+          ]
+        ],
+        [
+          "B02",
+          [
+            "record 4 / References"
+          ]
+        ]
+      ],
+      "duration_ms": 1874
+    },
+    {
+      "role": "analyst",
+      "sample": "b2",
+      "sha256": "e3f26671fe69b127ae2cbe9b5c8d9f47fae4d35b3414166599cfff4514d62eb8",
+      "steps": [
+        {
+          "action": "filter high",
+          "ms": 154
+        },
+        {
+          "action": "choose 25",
+          "ms": 60
+        },
+        {
+          "action": "open B02",
+          "ms": 435
+        },
+        {
+          "action": "back B02",
+          "ms": 316
+        }
+      ],
+      "errors": [],
+      "passed": true,
+      "restored": [
+        [
+          "B02",
+          "two.test",
+          1
+        ]
+      ],
+      "duration_ms": 965
+    }
+  ],
+  "browser": "Chrome/159.0.8154.113"
+}
