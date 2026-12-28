@@ -1,10 +1,10 @@
 import type {ReactNode} from "react";
-import {LockKeyhole} from "lucide-react";
+import {DocumentFacts} from "./DocumentFacts";
 import {useText} from "../../locale";
-import type {ReportSection,SnapshotView,FrozenItem} from "../../../../../docs/api/contracts";
+import type {ReportSection,SnapshotView,FrozenItem,Editor} from "../../../../../docs/api/contracts";
 import {labels,type Draft} from "./documentModel";
 
-export type Source={meta:SnapshotView;items:FrozenItem[];notes:Record<string,string>;reference:string};
+export type Source={meta:SnapshotView;items:FrozenItem[];notes:Record<string,string>;reference:string;editor:Editor};
 
 function RichText({part,text}:{part:ReportSection;text:string}){
   let cursor=0;
@@ -30,7 +30,7 @@ function RichText({part,text}:{part:ReportSection;text:string}){
 
 function Body({part,draft,source,outline}:{part:ReportSection;draft:Draft;source:Source;outline:Map<string,number>}){
   const t=useText();
-  const {meta,items,reference,notes}=source;
+  const {meta,reference,editor}=source;
   if(part.kind==="text"||part.kind==="summary")return <RichText part={part} text={part.kind==="summary"?draft.summary:part.text??""}/>;
   if(part.kind==="image")return <figure>
     {part.image&&/^data:image\/(png|jpeg);base64,/.test(part.image)?<img src={part.image} alt={part.title||t("Evidence image")}/>:t("Choose an image")}
@@ -43,6 +43,9 @@ function Body({part,draft,source,outline}:{part:ReportSection;draft:Draft;source
     <div className="docBrands">{([["logo","Organization logo"],["client_logo","Client logo"]] as const).map(([key,title])=>
       style[key]&&/^data:image\/(png|jpeg);base64,/.test(style[key])&&<img key={key} src={style[key]} alt={t(title)}/>)}</div>
     <strong>{style.company}</strong>
+    {editor.client&&<h4 dir="auto">{editor.client}</h4>}
+    {editor.case&&<span dir="auto">{editor.case}</span>}
+    {editor.period&&<bdi>{editor.period}</bdi>}
     <bdi>{reference}</bdi>
     <span>{t("Accepted")} #{meta.submission.number}</span>
   </div>;
@@ -51,16 +54,7 @@ function Body({part,draft,source,outline}:{part:ReportSection;draft:Draft;source
       <div key={s.id}><span>{s.title||t(labels[s.kind])}</span>{style.page_numbers!==false&&<bdi>{outline.get(s.id)}</bdi>}</div>)}
   </div>;
   if(part.kind==="page_break")return null;
-  if(part.kind==="inventory")return <div>{t("Assets")} {meta.overview.assets} · {t("Services")} {meta.overview.services}</div>;
-  const chosen=items.filter(i=>!part.item_ids||part.item_ids.includes(i.item_id));
-  return <div className="docReadOnly">
-    <small><LockKeyhole/>{t("Accepted snapshot")} · <bdi>{draft.document.snapshot_id.slice(0,8)}</bdi></small>
-    {chosen.map(item=><div key={item.item_id}>
-      <bdi>{item.title}</bdi>
-      {part.kind==="recommendations"&&<div dir="auto">{notes[item.item_id]}</div>}
-      {part.kind==="evidence"&&<div>{item.evidence.map((e,i)=><bdi key={i}>{e.field} · {e.locator} </bdi>)}</div>}
-    </div>)}
-  </div>;
+  return <DocumentFacts part={part} source={source}/>;
 }
 
 type Props={draft:Draft;source:Source;active?:string;choose?:(id:string)=>void};

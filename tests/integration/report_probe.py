@@ -16,6 +16,7 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     preview = root+"/preview"
     api(analyst,editor,expected=403,period=analyst_period)
     saved = api(reviewer,editor,period=period)
+    check(all(k in saved for k in ("inventory","client","case","period")),"missing frozen cover or inventory")
     item = api(reviewer,"submissions/"+draft["id"]+"/items",period=period)["items"][0]["item_id"]
     recommendation = dict(item_id=item,body="Document compensating controls.",provenance="manual")
     body = dict(working_text="Reviewed scope and limitations.",recommendations=[recommendation])
@@ -45,6 +46,7 @@ def exercise(reviewer, analyst, case, period, analyst_period, decision, draft):
     save(body,409)
     saved = first
     old = api(reviewer,preview,period=period)
+    check(saved["inventory"]==old["inventory"],"preview changed frozen inventory")
     saved = save(dict(body,working_text="A corrected manual report."))
     check(saved["recommendations"]==[recommendation],"manual recommendation lost")
     check(Recommendation.objects.filter(decision_id=decision["id"]).count()==1,"duplicated manual action")

@@ -243,7 +243,7 @@ DraftInput summary:text items:*uid gaps:*text
 SubmissionInput preview_id:512
 Review snapshot_id:uid accepted:flag reason?:text notes?:*Note
 Assistant enabled:flag ready:flag model_release:96
-Editor assistant?:Assistant correction_version?:pos version:pos working_text:50000? recommendations:*Recommendation correction_id:uid? document?:ReportDocument
+Editor assistant?:Assistant correction_version?:pos version:pos working_text:50000? recommendations:*Recommendation correction_id:uid? document?:ReportDocument inventory?:*ReportAsset client?:text case?:text period?:text
 ReportDocument schema:pos snapshot_id:uid sections:+ReportSection style?:ReportStyle
 ReportStyle font?:80 size?:pos margin_mm?:pos header?:cell footer?:cell watermark?:cell page_numbers?:flag company?:cell logo?:44000 client_logo?:44000 template_id?:uid template_version?:pos
 ReportSection id:64 kind:summary|text|table|image|page_break|findings|inventory|evidence|risks|chart|recommendations|cover|contents title?:cell text?:cell rows?:++cell image?:44000 receipt_id?:uid item_ids?:+uid align?:start|center|end bold?:flag italic?:flag underline?:flag list?:ordered|bullet|none marks?:*ReportMark
@@ -255,7 +255,7 @@ ReportTemplates items:*ReportTemplate
 Recommendation item_id:uid body:text provenance:manual|assisted suggestion_item_id?:uid
 ReportInput working_text:50000 recommendations:*Recommendation correction_id?:uid document?:ReportDocument
 ReportPreview preview_digest:digest template_release:64 version:pos sections:+text issues:*Issue inventory?:*ReportAsset links?:*ReportLink partial?:*text document?:ReportDocument
-ReportAsset name:240 services:*text
+ReportAsset id?:uid name:240 services:*text
 ReportLink source:240 kind:64 target:240
 IssueReport template_release:64 preview_digest:digest
 Correction previous_id:uid reason:text

@@ -2,6 +2,7 @@
 from xml.etree import ElementTree as ET
 
 from .document import boundaries, raster, validate
+from .frozen_sections import present
 from .word import W, TYPES, SECTIONS, AR_SECTIONS, heading, node, paragraph, references, table
 
 REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -173,6 +174,10 @@ def compose(body,data,starts,parts,rtl):
                     link.append(run)
                 node(node(line,"r"),"tab")
                 node(node(node(line,"fldSimple",instr=f"PAGEREF sec{n}"),"r"),"t").text="–"
+        elif kind in ("risks","chart") or "item_ids" in section or kind in used:
+            if not section.get("title"):
+                heading(body,section_label(section,rtl),rtl=rtl)
+            present(body,section,data,labels,files,rtl)
         elif kind in blocks and kind not in used:
             body.extend(blocks[kind])
             used.add(kind)

@@ -15,6 +15,36 @@ PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0l
 
 
 class Document(unittest.TestCase):
+    def test_locked_subsets_use_original_ordinals_and_complete_evidence(self):
+        body=sample()
+        doc=legacy(self.snapshot)
+        doc["sections"][1:1]=[
+            dict(id="risk85",kind="risks",title="One risk",item_ids=["85"]),
+            dict(id="chart85",kind="chart",title="One count",item_ids=["85"]),
+            dict(id="host85",kind="inventory",title="One host",item_ids=["85"]),
+            dict(id="proof85",kind="evidence",title="One source",item_ids=["85"]),
+            dict(id="item85",kind="findings",title="One citation",item_ids=["85"]),
+            dict(id="action85",kind="recommendations",title="No action",item_ids=["85"])]
+        value=dict(body,document=doc)
+        file=render(value)
+        verify(file,value)
+        with ZipFile(BytesIO(file)) as pkg:
+            xml=ET.fromstring(pkg.read("word/document.xml"))
+        all_text=" ".join(xml.itertext())
+        selected=all_text.split("Executive Summary")[0]
+        self.assertIn("F-085",selected)
+        self.assertNotIn("F-001",selected)
+        self.assertNotIn("Confirm the owner",selected)
+        for field in ("Access policy 85","Finance workstation","E09-EV-003","line 85","medium","P2","100%"):
+            self.assertIn(field,selected)
+        self.assertIn("F-001",all_text)
+        self.assertIn("Confirm the owner",all_text)
+        self.assertIn("line 1",all_text)
+        # Reject references outside the accepted evidence instead of falling back to the entire set.
+        doc["sections"][1]["item_ids"]=["missing"]
+        with self.assertRaises(ValueError):
+            render(value)
+
     def test_template_and_page_style(self):
         from reviews.document import template
         brand=dict(company="Team",font="Arial",margin_mm=22,size=13,logo=PNG,page_numbers=True)

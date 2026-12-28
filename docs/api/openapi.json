@@ -36541,6 +36541,32 @@
           },
           "document": {
             "$ref": "#/components/schemas/ReportDocument"
+          },
+          "inventory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportAsset"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "client": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "case": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          },
+          "period": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
           }
         },
         "required": [
@@ -37116,6 +37142,10 @@
       "ReportAsset": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "name": {
             "type": "string",
             "minLength": 1,

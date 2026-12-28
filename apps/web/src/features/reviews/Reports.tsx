@@ -203,7 +203,7 @@ function Writer({editor,items,meta,row,period,refresh}:Work & {row:Report;period
   useLeaveGuard(busy,changed||pending||!!studio||design);
   const input:ReportInput={working_text:text.trim(),recommendations,...(saved.correction_id?{correction_id:saved.correction_id}:{}),
     ...(layout?{document:rebaseSummary(layout,text,text.trim())}:{})};
-  const source={meta,items,notes,reference:row.reference};
+  const source={meta,items,notes,reference:row.reference,editor};
   const action=useRef(false);
   const summaryBox=useRef<HTMLTextAreaElement>(null),actionBox=useRef<HTMLTextAreaElement>(null);
   const checks=useMemo(()=>{

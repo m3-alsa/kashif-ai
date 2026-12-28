@@ -17,7 +17,7 @@ html[data-theme=dark] .documentStudio{
 .rvDesk .documentStudio :is(small,.docStatus){font-size:12px;color:var(--dsSoft)}
 .docStatus{justify-content:space-between;border-top:1px solid var(--dsLine);border-bottom:0}
 .docStatus bdi{white-space:nowrap}
-.docPanes{display:grid;grid-template-columns:210px minmax(0,1fr) minmax(265px,22%);flex:1;min-height:0}
+.docPanes{display:grid;grid-template-columns:254px minmax(0,1fr) minmax(265px,22%);flex:1;min-height:0}
 .docPanes>aside{overflow:auto;min-width:0;display:flex;flex-direction:column;gap:10px;padding:15px}
 .docPanes>aside>*{flex-shrink:0}
 .rvDesk .documentStudio aside h3{margin:0;color:var(--dsInk)}
@@ -90,6 +90,23 @@ html[data-theme=dark] .documentStudio{
 .documentPage [data-contents]>div{border-bottom:1px dotted #91a9b7}
 .docFoot{margin-top:auto;color:#536c81;font-size:.85em;border-top:1px solid #d1dee9}
 .docFoot bdi{white-space:nowrap}
+.documentStudio .docInsert summary{font-weight:650;cursor:pointer;margin-bottom:10px}
+.docLead h4{font-size:1.7em;line-height:1.25;font-weight:700}
+.docChart{margin-top:12px}
+.docChart>div{display:grid;grid-template-columns:6em 1fr 4ch;align-items:center;gap:8px;margin-block:10px}
+.docChart .docTrack{background:#edf1f5;display:block;overflow:hidden;border-radius:4px}
+.docChart .docTrack i{display:block;height:13px;print-color-adjust:exact}
+.docChart>div bdi{font-weight:700;text-align:end}
+.docReadOnly [data-row-ref]>div,.docReadOnly [data-cited]{font-size:.92em;color:#465c75}
+.docReadOnly [data-row-ref] .docNote{white-space:pre-wrap}
+.docRecord{border-top:1px solid var(--dsLine);padding-top:9px;min-width:0;overflow-wrap:anywhere}
+.docRecord summary{cursor:pointer}
+.docRecord details{font-size:12px;color:var(--dsSoft);padding-top:6px}
+.docRecord [data-source-id]{padding-block:8px}
+.docRecord .docCheck input{flex:none}
+.rvDesk .documentStudio .docRecord [data-item-only]{min-height:28px;margin-top:6px;padding:4px 8px;font-size:12px}
+.docLock svg{display:inline-block;vertical-align:middle;margin-inline-end:6px}
+.documentPage .docReadOnly small{color:#50637b}
 .documentPage>section:last-of-type{margin-bottom:16px}
 .rvDesk .documentPage table td{border:1px solid #cad8e5;padding:7px;color:#213955;background:white;overflow-wrap:anywhere}
 .rvDesk .documentPage table tr:first-child td{background:#e2eff4;font-weight:700}
@@ -107,5 +124,5 @@ html[data-theme=dark] .documentStudio{
   .docBar>div small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .documentCanvas{padding:12px}
   .documentPage{padding:5%}
-  .docAdd{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+  .docAdd{grid-template-columns:repeat(auto-fit,minmax(108px,1fr))}
 }

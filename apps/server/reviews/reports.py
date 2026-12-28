@@ -16,7 +16,7 @@ from evidence.custody import event, vault
 from workflow.models import Job
 
 from .models import Recommendation, Report, ReportVersion, ReportCorrection, SnapshotItem
-from .report_data import content, editor, preview
+from .report_data import content, editor, frozen_context, preview
 from .document import legacy, validate
 from .word import AR_RELEASE, RELEASE
 
@@ -153,7 +153,7 @@ def read(request,live,action,pk):
 
 def response_editor(row,pending=None):
     from .assistance import status
-    result = dict(editor(row),assistant=status(),
+    result = dict(editor(row),assistant=status(),**frozen_context(row.decision.snapshot),
                   document=(row.working_text or {}).get("document") or legacy(row.decision.snapshot_id))
     if pending:
         result.update(correction_id=pending.pk,correction_version=pending.version)

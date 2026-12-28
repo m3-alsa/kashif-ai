@@ -66,8 +66,11 @@ async function run(){
         "engagements/one/reports":of([{...report,current_id:issued?"edition":null}]),
         "submissions/v1":{submission:mismatch?{...version,sha256:"0".repeat(64)}:version,summary:"The assessment covers the finance department.",gaps:[],overview:{findings:19,occurrences:25,assets:1,services:4,relations:0,receipts:[{id:"ev",number:9,original_name:"review.jsonl",sha256:"a".repeat(64)}],operations:[],tasks:[],attempts:[],scope:{limits:["Office"],exclusions:[]}}},
         "submissions/v1/items":of(Array.from({length:25},(_,i)=>({item_id:"item-"+i,title:"Access policy "+(i+1),
-          values:[{key:"severity",value:"medium"}],evidence:[{locator:"line "+(i+1),field:"title",receipt_id:"ev",reading_id:"reading-7",observation_id:"obs-"+i,batch_id:"batch-5",job_id:"job-4"}]}))),
-        "reports/r1/editor":{...editor,assistant},"reports/r1/preview":{version:editor.version,template_release:r.headers()["accept-language"]==="ar"?"assessment-ar-1":"assessment-en-2",
+          values:[{key:"severity",value:"medium"},{key:"asset_id",value:i<3?"asset-a":"asset-b"},{key:"priority",value:"2"}],
+          evidence:[{locator:"line "+(i+1),field:"title",receipt_id:"ev",reading_id:"reading-7",observation_id:"obs-"+i,batch_id:"batch-5",job_id:"job-4"}]}))),
+        "reports/r1/editor":{...editor,assistant,client:"Frozen client",case:"Accepted case",period:"2026",
+          inventory:[{id:"asset-a",name:"Frozen desktop",services:["Local service"]},{id:"asset-b",name:"Frozen laptop",services:[]}]},
+        "reports/r1/preview":{version:editor.version,template_release:r.headers()["accept-language"]==="ar"?"assessment-ar-1":"assessment-en-2",
           preview_digest:"c".repeat(64),issues:[],sections:["Executive Summary","Scope and Coverage","Assets and Services","Findings","Recommendations","Evidence Index"]},
         "reports/r1/issue":{job_id:"j1",state:"queued"},"jobs/j1":{state:"done"},
         "reports/r1/versions":of(issued?[{id:"edition",revision:1,sha256:"d".repeat(64),issued_at:"2026-12-24T10:00:00Z",replaced_at:null}]:[])
@@ -85,6 +88,11 @@ async function run(){
     mismatch=false;
     await page.goto(start());
     await wait("[data-report-text]");
+    if(process.env.DYNAMIC_ONLY){
+      await require("./report-facts.cjs")({page,click,wait,start,editor:()=>editor});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     if(process.env.BRAND_ONLY){
       await require("./report-brand.cjs")({page,click,wait,editor:()=>editor,template:()=>templatePost});
       assert.deepEqual(errors,[]);

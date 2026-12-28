@@ -4,6 +4,14 @@ import "./locale.css";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  "Snapshot sections":"أقسام من اللقطة",
+  "Accepted occurrences":"مرات الظهور المعتمدة",
+  "No frozen asset labels for this selection.":"لا توجد أسماء أصول محفوظة في اللقطة لهذا التحديد.",
+  "Read-only facts from the accepted snapshot. Request a correction to change the source.":"حقائق للقراءة من اللقطة المقبولة. لتغيير المصدر، اطلب تصحيحًا.",
+  "Included in this section":"السجلات المدرجة في القسم",
+  "Include all":"إدراج الكل",
+  "Find an accepted item":"البحث في البنود المقبولة",
+  "Only this item":"هذا البند فقط",
   "Page design":"تصميم الصفحة",
   "Template version":"إصدار القالب",
   "Font":"نوع الخط",

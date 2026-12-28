@@ -5,6 +5,17 @@ from .inventory_labels import asset_names
 from .word import AR_RELEASE, RELEASE, SECTIONS
 
 
+def frozen_inventory(rows):
+    names = asset_names(rows)
+    return [dict(id=r["id"],name=names[r["id"]],services=r["services"]) for r in rows]
+
+
+def frozen_context(snapshot):
+    context = snapshot.frozen.get("report_context",{})
+    return dict(client=context.get("client","Client not recorded"),case=context.get("case","Assessment"),
+                period=context.get("period","Period not recorded"),inventory=frozen_inventory(context.get("inventory",[])))
+
+
 def editor(row):
     working = row.working_text or {}
     ids = working.get("recommendations",[])
@@ -46,11 +57,10 @@ def preview(row, body):
     issues = originals(row.engagement,{r["id"] for r in body["overview"]["receipts"]})
     if not body["text"].strip():
         issues.append(issue("missing_text","/working_text","Write and save the executive summary."))
-    names = asset_names(body["overview"]["inventory"])
     release = body.get("template_release", RELEASE)
     return dict(preview_digest=digest([release,row.decision.snapshot.sha256,row.version,body]),
                 **({"document":body["document"]} if "document" in body else {}),
                 template_release=release,version=row.version,sections=list(SECTIONS),issues=issues,
-                inventory=[dict(name=names[r["id"]],services=r["services"]) for r in body["overview"]["inventory"]],
+                inventory=frozen_inventory(body["overview"]["inventory"]),
                 links=[dict(source=a,kind=k,target=b) for a,k,b in body["overview"]["links"]],
                 partial=body["overview"]["partial"])

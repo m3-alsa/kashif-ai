@@ -5,6 +5,8 @@ import type {ReportInput,ReportSection} from "../../../../../docs/api/contracts"
 import {bytes,labels,rebaseSummary,type Draft,type Kind} from "./documentModel";
 import {DocumentProperties} from "./DocumentProperties";
 import {DocumentDesign} from "./DocumentDesign";
+import {dynamic,FactSelection} from "./DocumentFacts";
+import {ChartColumn,ClipboardList,Files,Monitor,ShieldAlert,SquareCheck} from "lucide-react";
 import {DocumentPaper,type Source} from "./DocumentPaper";
 import "./document.css";
 
@@ -71,6 +73,7 @@ export function DocumentStudio({initial,input,source,path,period,apply,close}:Pr
   }
   function select(id:string){set({...frame,active:id});showDesign(false);open("properties");}
   const tools:Kind[]=["text","table","image","page_break","cover","contents"];
+  const icons={chart:ChartColumn,inventory:Monitor,evidence:Files,findings:ClipboardList,risks:ShieldAlert,recommendations:SquareCheck};
   const message=failure||(size>65536?"Draft exceeds the 64 KiB save limit.":missing?"Choose an image or remove the empty section.":!trimmed?"Enter an executive summary.":"");
   return <dialog data-document="" ref={dialog} className="documentStudio" aria-labelledby="docTitle"
     onCancel={e=>{e.preventDefault();cancel();}} onKeyDown={e=>{
@@ -102,6 +105,14 @@ export function DocumentStudio({initial,input,source,path,period,apply,close}:Pr
             return <button key={kind} disabled={sections.length>=64||(unique&&sections.some(p=>p.kind===kind))}
               data-add={kind} onClick={()=>add(kind)}><Icon/>{t(labels[kind])}</button>;
           })}</div>
+          <details className="docInsert" open>
+            <summary>{t("Snapshot sections")}</summary>
+            <div className="docAdd">{dynamic.map(kind=>{
+              const Icon=icons[kind];
+              return <button key={kind} disabled={sections.length>=64} data-add={kind} onClick={()=>add(kind)}>
+                <Icon/>{t(labels[kind])}</button>;
+            })}</div>
+          </details>
           <h3>{t("Sections")} · {sections.length} / 64</h3>
           {sections.map((s,i)=><button key={s.id} className="docIndex" data-part={s.kind} aria-pressed={active===s.id}
             onClick={()=>select(s.id)}><bdi>{i+1}</bdi><span>{s.title||t(labels[s.kind])}</span></button>)}
@@ -117,6 +128,7 @@ export function DocumentStudio({initial,input,source,path,period,apply,close}:Pr
             <button disabled={selected.kind==="summary"} aria-label={t("Remove section")} onClick={remove}><Trash2/></button>
           </div>
           <DocumentProperties key={active} section={selected} summary={draft.summary} update={update} meta={source.meta}/>
+          {dynamic.some(k=>selected.kind===k)&&<FactSelection key={"items-"+active} section={selected} source={source} update={update}/>}
           </>}
         </aside>
       </div>
