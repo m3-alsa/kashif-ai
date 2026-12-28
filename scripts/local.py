@@ -85,6 +85,24 @@ def provision(db, port, keys):
         print("PostgreSQL", conn.info.server_version, "database", db, flush=True)
 
 
+def check_demo_asset(opener, url, ref, expected):
+    """Retry a stalled loopback GET once. A byte mismatch is always a hard failure."""
+    from urllib.error import URLError
+
+    for attempt in range(2):
+        try:
+            with opener.open(url + ref, timeout=5) as asset:
+                if not expected or asset.read(len(expected) + 1) != expected:
+                    raise RuntimeError("Missing or incomplete console asset: " + ref)
+                return
+        except (TimeoutError, URLError) as exc:
+            if isinstance(exc, URLError) and not isinstance(exc.reason, TimeoutError):
+                raise
+            if attempt:
+                raise RuntimeError("Repeated timeout reading console asset: " + ref) from exc
+            print("Retrying stalled console asset: " + ref, flush=True)
+
+
 def supervised_demo(frontend, worker, archive, checking):
     """Keep the console and both restricted workers together for the life of this terminal."""
     import socket
@@ -141,9 +159,7 @@ def supervised_demo(frontend, worker, archive, checking):
                         if not ref.startswith(("/assets/", "/favicon.ico")):
                             raise RuntimeError("Non-local asset")
                         expected = (ROOT / "apps/web/dist" / ref.lstrip("/")).read_bytes()
-                        with opener.open(url + ref, timeout=5) as asset:
-                            if not expected or asset.read(len(expected) + 1) != expected:
-                                raise RuntimeError("Missing or incomplete console asset: " + ref)
+                        check_demo_asset(opener, url, ref, expected)
 
             with opener.open(url + "/composer?task=new", timeout=5) as page:
                 shell = page.read().decode()

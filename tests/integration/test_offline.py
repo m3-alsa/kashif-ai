@@ -10,6 +10,46 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_demo_asset_retry_is_limited_to_transient_timeouts_and_checks_every_byte(self):
+        from io import BytesIO
+        from unittest.mock import Mock
+        from urllib.error import URLError
+        from local import check_demo_asset
+
+        class Stall(BytesIO):
+            def read(self, size):
+                raise TimeoutError
+
+        payload = b"demo bytes"
+        def verify(opener):
+            return check_demo_asset(opener, "http://127.0.0.1:8012", "/favicon.ico", payload)
+
+        for error in (Stall(), URLError(TimeoutError())):
+            opener = Mock()
+            opener.open.side_effect = [error, BytesIO(payload)]
+            verify(opener)
+            self.assertEqual(opener.open.call_count, 2)
+            opener.open.assert_called_with("http://127.0.0.1:8012/favicon.ico", timeout=5)
+
+        for body in (payload[:-1], payload + b"x", b"wrong data"):
+            opener = Mock()
+            opener.open.side_effect = [BytesIO(body), BytesIO(payload)]
+            with self.assertRaises(RuntimeError):
+                verify(opener)
+            self.assertEqual(opener.open.call_count, 1)
+
+        opener = Mock()
+        opener.open.side_effect = [TimeoutError(), TimeoutError(), BytesIO(payload)]
+        with self.assertRaisesRegex(RuntimeError, "/favicon.ico"):
+            verify(opener)
+        self.assertEqual(opener.open.call_count, 2)
+
+        opener = Mock()
+        opener.open.side_effect = [URLError("connection refused"), BytesIO(payload)]
+        with self.assertRaises(URLError):
+            verify(opener)
+        self.assertEqual(opener.open.call_count, 1)
+
     def test_print_copy_is_in_publication_checkpoint_without_breaking_older_backups(self):
         from operations.checkpoints import statement
         self.assertIn("k_report_pdf",statement())

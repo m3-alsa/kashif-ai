@@ -40,10 +40,17 @@ async function run(){
     await rows(1);
     const csv=await page.evaluate(async()=>{
       const original=HTMLAnchorElement.prototype.click;
+      // Inspect the exact Blob linked for download without issuing a CSP-blocked blob: fetch.
+      const create=URL.createObjectURL,files=new Map();
       let data;
-      HTMLAnchorElement.prototype.click=function(){data=fetch(this.href).then(response=>response.text());};
+      URL.createObjectURL=blob=>{
+        const url=create.call(URL,blob);
+        files.set(url,blob);
+        return url;
+      };
+      HTMLAnchorElement.prototype.click=function(){data=files.get(this.href)?.text();};
       try{document.querySelector(".rgDownload").click();return await data;}
-      finally{HTMLAnchorElement.prototype.click=original;}
+      finally{HTMLAnchorElement.prototype.click=original;URL.createObjectURL=create;}
     });
     assert.equal(csv.split("\r\n").length,2);
     assert.match(csv,/gateway.example/);
