@@ -18,6 +18,19 @@ from workflow.envelope import encode
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_restart_drains_reader_and_model_before_replacing_worker(self):
+        readers, advisor = Mock(), Mock()
+        work = Mock()
+        readers.active = {"xml":work}
+        work.done.return_value = False
+        advisor.pending = None
+        self.assertFalse(samples.drained(readers,advisor))
+        work.done.return_value = True
+        advisor.pending = Mock()
+        self.assertFalse(samples.drained(readers,advisor))
+        advisor.pending = None
+        self.assertTrue(samples.drained(readers,advisor))
+
     def test_local_work_and_heartbeat_without_transport(self):
         sampler, advisor, readers = Mock(), Mock(), Mock()
         sampler.monitor.gate.permit.return_value = True

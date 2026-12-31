@@ -48,6 +48,7 @@ export function Components({session}:{session:Session}){
   const [overview,show]=useState<Overview>(),[error,fail]=useState(""),[tick,refresh]=useState(0);
   const id=params.get("id"),reader=params.get("reader"),filter=params.get("status")??"",q=params.get("q")??"";
   const selected=id||reader;
+  const pending=overview?.rows.some(row=>row.id===id&&row.control_state==="pending");
   // Keep keystrokes synchronous while React Router commits the shareable URL.
   const [search,type]=useState(q);
   const navigation=useNavigationType();
@@ -61,10 +62,10 @@ export function Components({session}:{session:Session}){
     return ()=>{stale=true;};
   },[tick,selected]);
   useEffect(()=>{
-    if(selected)return;
-    const timer=setInterval(()=>{if(!document.hidden)refresh(x=>x+1);},30000);
+    if(selected&&!pending)return;
+    const timer=setInterval(()=>{if(!document.hidden)refresh(x=>x+1);},pending?3000:30000);
     return ()=>clearInterval(timer);
-  },[selected]);
+  },[selected,pending]);
   const update=(key:string,value:string)=>{
     const p=new URLSearchParams(params);
     if(value)p.set(key,value);else p.delete(key);
@@ -84,12 +85,17 @@ export function Components({session}:{session:Session}){
         <p role="alert">{t("Component unavailable.")}</p>}
     </section>;
   }
-  const visible=rows.filter(r=>(!filter||(filter==="disabled"?!r.active:filter==="stale"?r.stale:state(r)===filter))&&
+  const visible=rows.filter(r=>(!filter||(filter==="disabled"?!r.active:r.active&&(filter==="stale"?r.stale:state(r)===filter)))&&
     [r.reader_name??t(nameOf(r)),nameOf(r),r.code,r.source,r.kind,r.release].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
   return <section className="cp" data-components="">
     <div className="cpLine"><div><SectionTitle area="components">{t("Components")}</SectionTitle><p>{t("Availability, readiness and resource measurements")}</p></div>{retry}</div>
     <Summary stats={stats}/>
     <Capacity stats={stats}/>
+    {rows.some(r=>r.control)&&<section className="box cpLine">
+      <h2><Server/>{t("Service maintenance")}</h2>
+      <div className="cpActions">{rows.filter(r=>r.control).map(row=>
+        <Link className="button" key={row.id} to={"?id="+row.id}>{t(row.control==="restart_worker"?"Restart worker":"Reconnect broker")}</Link>)}</div>
+    </section>}
     <section className="box cpTable">
       <div className="cpLine"><h2><Layers3/> {t("Registry")} <small>{visible.length} {t("of")} {rows.length}</small></h2>
         <div className="cpActions">

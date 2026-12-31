@@ -2,12 +2,13 @@
 from datetime import timedelta
 import os
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from time import monotonic,sleep
 
 from django.conf import settings
 from django.core.management.base import BaseCommand
-from django.db import close_old_connections, transaction
+from django.db import close_old_connections, connections, transaction
+from django.utils import timezone
 from django.db.models import Exists, OuterRef, Q
 
 from evidence.custody import prepare_next
@@ -15,6 +16,8 @@ from reviews.publisher import publish_next
 from reviews.advisor import Advisor
 from evidence.processor import ReaderLanes
 from operations.health import Sampler
+from operations.maintenance import due
+from operations.models import Component
 from operations.inbox import task_notice
 from operations.records import measure
 from access.mandates import bump
@@ -143,26 +146,42 @@ def local_tick(sampler, advisor, readers, next_repair):
     return next_repair
 
 
-def transport():
+def requested(code, started):
+    if settings.ENVIRONMENT != "desktop":
+        return False
+    options = Component.objects.filter(code=code).values_list("settings", flat=True).first()
+    return bool(options and due(options,started,timezone.now()))
+
+
+def drained(readers, advisor):
+    return advisor.pending is None and all(task.done() for task in readers.active.values())
+
+
+def transport(stop):
     """Only this thread owns Pika objects. Django connections are thread-local."""
     committed = set() if settings.ENVIRONMENT == "test" else None
-    while True:
+    while not stop.is_set():
         try:
             close_old_connections()
+            started = timezone.now()
             with broker.channel(sample.QUEUE) as ch:
-                next_broker = 0
-                while True:
+                next_broker = check = 0
+                while not stop.is_set():
                     close_old_connections()
+                    if monotonic()>=check:
+                        if requested("foundation.broker",started):
+                            break
+                        check = monotonic()+3
                     busy = cycle(ch, committed)
                     if monotonic() >= next_broker:
-                        measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))
+                        measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"),connected=started)
                         next_broker = monotonic() + 30
                     if not busy:
                         ch.connection.sleep(.18)
         except broker.TRANSPORT_ERRORS:
             measure("unavailable", jobs.now())
             close_old_connections()
-            sleep(5)
+            stop.wait(5)
 
 
 class Command(BaseCommand):
@@ -171,9 +190,29 @@ class Command(BaseCommand):
     def handle(self, *args, **kwargs):
         next_repair = 0
         sampler, advisor, readers = Sampler(), Advisor(), ReaderLanes()
-        channel = Thread(target=transport, name="workflow-transport", daemon=True)
+        stop = Event()
+        channel = Thread(target=transport, args=(stop,), name="workflow-transport", daemon=True)
         channel.start()
+        check = 0
         while channel.is_alive():
+            if monotonic()>=check:
+                check = monotonic()+3
+                if requested("foundation.samples",sampler.started):
+                    # Keep completing in-flight model work, without admitting another file.
+                    if not drained(readers,advisor):
+                        advisor.check_at = monotonic()+4
+                        advisor.tick(admit=False)
+                        Path("/tmp/worker-ready").touch(mode=0o600)
+                        sleep(.18)
+                        check = 0
+                        continue
+                    stop.set()
+                    channel.join(timeout=15)
+                    readers.pool.shutdown()
+                    advisor.lane.shutdown()
+                    connections.close_all()
+                    # The Compose restart policy starts a fresh worker. No host control socket.
+                    return
             next_repair = local_tick(sampler, advisor, readers, next_repair)
             sleep(.18)
         # An unexpected database or programming error must fail the worker.

@@ -25,7 +25,7 @@ def audit(job, action, stamp, worker=None):
 
 
 @transaction.atomic
-def measure(status, stamp, release="unknown"):
+def measure(status, stamp, release="unknown", *, connected=None):
     """A successful AMQP handshake is a broker sample, not proof of work completion."""
     component, _ = Component.objects.select_for_update().get_or_create(
         code="foundation.broker",
@@ -39,5 +39,5 @@ def measure(status, stamp, release="unknown"):
     broker_cycle(component,status,stamp)
     HealthMeasurement.objects.create(
         component=component, measured_at=stamp, readiness=status,
-        metrics={"contract_version": 1},
+        metrics={"contract_version": 1, **({"service_started":connected.isoformat()} if connected else {})},
     )

@@ -194,7 +194,7 @@ PdfRequest version_id:uid sha256:digest
 PdfArtifact sha256:digest word_sha256:digest bytes:pos
 Delivery id:uid report_version_id:uid recipient_ref:180 requested_at:time available_at:time received_at:time sha256:digest pdf_sha256?:digest receipt_ref:160
 ComponentImpact id:uid engagement_id:uid engagement:240 task_id:uid task:240 task_state:32 position:pos revision:pos release:80 state:32
-Component id:uid waiting?:num wait_seconds?:num diagnostic?:ready|credentials|not_listed|offline|invalid|unknown linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
+Component id:uid control?:restart_worker|reconnect_broker control_state?:idle|pending|observed|expired requested_at?:time? waiting?:num wait_seconds?:num diagnostic?:ready|credentials|not_listed|offline|invalid|unknown linked?:num reader_id?:uid reader_name?:160 source?:80 code:80 kind:80 active:flag release:120 readiness:ready|degraded|unavailable|unknown stale:flag measured_at:time? version:pos contract_version:pos
 Measurement measured_at:time cpu_pct:pct? memory_bytes:num? free_bytes:num? readiness:ready|degraded|unavailable|unknown
 Audit id:uid actor_id:uid? actor_name:180? account_ref:uid? occurred_at:time action:120 result:allowed|denied|failed reason_code:80?
 Notice id:uid kind:80 alert_id:uid? read_at:time? created_at:time version:pos object_ref:uid?
@@ -274,7 +274,7 @@ DeliveryInput authorization_id:uid report_version_id:uid sha256:digest pdf_sha25
 SuggestInput snapshot_id:uid items:+uid
 Choice report_version:pos choice:kept|edited|rejected body?:text
 MonitorOption key:sample_interval_seconds|stale_after_seconds value:15|30|60|120|300|600
-Settings model_release?:96 active:flag values:*MonitorOption reason:maintenance|quality_review|monitoring_policy|return_to_service
+Settings model_release?:96 active:flag values:*MonitorOption reason:maintenance|quality_review|monitoring_policy|return_to_service|restart_worker|reconnect_broker
 Ack cycle:pos
 ReadNotice read:flag
 ScheduleInput destination_ref:uid cadence:daily|weekly weekday?:pos local_time:5 zone:64 keep_count:pos enabled:flag
@@ -339,6 +339,10 @@ models["MonitorOption"]["allOf"] = [{
     "if": {"properties": {"key": {"const": "sample_interval_seconds"}}},
     "then": {"properties": {"value": {"enum": ["15", "30", "60"]}}},
     "else": {"properties": {"value": {"enum": ["120", "300", "600"]}}},
+}]
+models["Settings"]["allOf"] = [{
+    "if": {"properties": {"reason": {"enum": ["restart_worker", "reconnect_broker"]}}},
+    "then": {"properties": {"active": {"const": True}, "values": {"maxItems": 0}}, "not": {"required": ["model_release"]}}
 }]
 models["Settings"]["properties"]["values"].update(maxItems=2, uniqueItems=True, allOf=[
     {"contains": {"properties": {"key": {"const": key}}}, "minContains": 0, "maxContains": 1}

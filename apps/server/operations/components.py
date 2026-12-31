@@ -1,6 +1,9 @@
 """Manager-only projections and versioned changes to local reader policy."""
 import re
 
+from django.conf import settings
+from . import maintenance
+
 from django.db.models import Count, Q
 from django.utils import timezone
 
@@ -18,10 +21,31 @@ DETAIL = {"componentSettings", "updateComponent", "diagnostics"}
 REASONS = {"maintenance", "quality_review", "monitoring_policy", "return_to_service"}
 
 
+def control_state(row):
+    if "maintenance_at" not in row.settings:
+        return "idle"
+    when = maintenance.timestamp(row.settings.get("maintenance_at"))
+    if not when:
+        return "idle"
+    # A later restart or failed sample must not erase an already observed recovery.
+    now = timezone.now()
+    observations = HealthMeasurement.objects.filter(
+        component=row, measured_at__gte=when, measured_at__lt=when+maintenance.WINDOW
+    ).values_list("metrics", flat=True)
+    for metrics in observations:
+        if maintenance.status(row.settings, metrics.get("service_started"), now) == "observed":
+            return "observed"
+    return maintenance.status(row.settings, None, now)
+
+
 def component_view(row, readers, counts=None):
     result = dict(id=row.pk, code=row.code, kind=row.kind, release=row.release,
                   active=row.active, version=row.version, contract_version=row.contract_version,
                   readiness=row.last_state or "unknown", measured_at=row.last_time, stale=stale(row))
+    control = maintenance.action_for(row.code, settings.ENVIRONMENT)
+    if control:
+        result.update(control=control, control_state=control_state(row),
+                      requested_at=row.settings.get("maintenance_at"))
     if row.code=="assistant.local":
         from reviews.models import SuggestionRequest
         pending = SuggestionRequest.objects.filter(state="queued")
@@ -96,7 +120,8 @@ def history(row, link):
     events = AuditEvent.objects.filter(targets, result="allowed").select_related("actor").order_by(
         "-occurred_at", "id")[:8]
     return [dict(actor=e.actor.display_name if e.actor else "System", occurred_at=e.occurred_at,
-                 action=e.action, version=e.object_version, reason=e.reason_code if e.reason_code in REASONS else None)
+                 action=e.action, version=e.object_version,
+                 reason=e.reason_code if e.reason_code in REASONS or e.reason_code in maintenance.ACTIONS.values() else None)
             for e in events]
 
 
@@ -111,9 +136,32 @@ def detail(request, live, action, pk):
         request.target = current
         return dict(version=current.version, values=exposed(current.settings) if editable else [],
                     defaults=exposed({}) if editable else [], history=history(current, link if editable else None))
-    if not editable:
+    control = maintenance.action_for(current.code, settings.ENVIRONMENT)
+    if not editable and not control:
         raise Denied("forbidden")
     body = json_body(request)
+    if control:
+        # Reuse the manager's versioned, audited and idempotent update boundary.
+        if body != {"reason":control,"active":True,"values":[]} or body["active"] is not True:
+            raise Denied("invalid",422)
+        version = number(request.headers.get("X-Expected-Version", ""), 9007199254740991)
+
+        def request_control():
+            row = find(Component.objects.select_for_update(),pk=pk,code=current.code)
+            require_version(row,version)
+            now = timezone.now()
+            previous = maintenance.timestamp(row.settings.get("maintenance_at"))
+            if not row.active or control_state(row)=="pending" or (previous and (now-previous).total_seconds()<60):
+                raise Denied("invalid_transition",409)
+            request.audit_reason = control
+            return change(row,settings={**row.settings,"maintenance_at":now.isoformat()})
+
+        result = recorded_write(request, live, action, identifier(request, "Idempotency-Key"),
+                                version, body, Component, request_control)
+        if isinstance(result, Denied):
+            return result
+        request.target = result
+        return component_view(measured().get(pk=pk), {})
     allowed = {"active","values","reason"} | ({"model_release"} if model else set())
     if model and (not isinstance(body.get("model_release"),str) or
                   not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_./:-]{0,95}",body["model_release"]) or

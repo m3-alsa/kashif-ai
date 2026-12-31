@@ -98,6 +98,51 @@ export function Policy({row,settings,total,period,saved}:{row:Component;settings
   </section>;
 }
 
+function ServiceControl({row,period,reload}:Props){
+  const t=useText();
+  const [review,confirm]=useState(false),[busy,wait]=useState(false),[error,fail]=useState("");
+  const [clock,update]=useState(Date.now);
+  const state=row.control_state??"idle";
+  const cooling=row.requested_at&&Date.parse(row.requested_at)+60000>clock;
+  const title=row.control==="restart_worker"?"Restart worker":"Reconnect broker";
+  useEffect(()=>{
+    if(!cooling)return;
+    const timer=setInterval(()=>update(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[cooling]);
+  async function send(){
+    if(!review||busy||state==="pending"||cooling)return;
+    fail("");wait(true);
+    try{
+      await api("components/"+row.id,{method:"PUT",period,key:crypto.randomUUID(),version:row.version,
+        body:{active:true,values:[],reason:row.control}});
+      reload();
+    }catch(e){fail(explain(e));}
+    finally{wait(false);confirm(false);}
+  }
+  return <section className="box cpStack" data-control-state={state}>
+    <h2><RefreshCw/>{t("Service maintenance")}</h2>
+    <p>{t(row.control==="restart_worker"?
+      "The worker finishes current work before Compose restarts it. Queued work is retained.":
+      "Reopen the worker connection to RabbitMQ. The broker and stored messages stay in place.")}</p>
+    {row.requested_at&&<small>{t("Last request")} · {time(row.requested_at)}</small>}
+    <p role="status">{t(({idle:"Only the manager can request this action.",
+      pending:"Waiting for a new service measurement. This request expires after five minutes.",
+      observed:"New service start observed. Check current readiness above.",
+      expired:"No new start confirmed within five minutes. Check the service in Compose."})[state])}</p>
+    {review?<div className="cpReview">
+      <strong>{t(title)} · {t(nameOf(row))}</strong>
+      <p>{t("Processing may pause briefly. This action is recorded in the audit log.")}</p>
+      <div className="cpActions"><button disabled={busy} onClick={()=>confirm(false)}>{t("Cancel")}</button>
+        <button className="primary" data-approve-control="" disabled={busy} onClick={send}>{t("Confirm action")}</button></div>
+    </div>:<button data-service-control="" onClick={()=>confirm(true)} disabled={busy||state==="pending"||!!cooling}>
+      <RefreshCw/>{t(title)}</button>}
+    {cooling&&state!=="pending"&&<small>{t("Allow one minute between requests.")}</small>}
+    {error&&<p role="alert">{t(error)}</p>}
+    <Link to="/audit">{t("Audit log")}</Link>
+  </section>;
+}
+
 export function Detail({row,period,reload}:Props){
   const t=useText();
   const [data,show]=useState<Details>(),[error,fail]=useState(""),[notice,notify]=useState("");
@@ -111,7 +156,7 @@ export function Detail({row,period,reload}:Props){
       .then(([settings,samples,impact])=>{if(!stale)show({settings,samples,impact});})
       .catch(e=>{if(!stale)fail(explain(e));});
     return ()=>{stale=true;};
-  },[path,tick,row.version]);
+  },[path,tick,row.version,row.control_state]);
   async function more(key:"impact"|"measurements"){
     if(!data||busy)return;
     wait(true);
@@ -168,18 +213,19 @@ export function Detail({row,period,reload}:Props){
           </table></div>}</Paged>:<p>{t("No operations pinned to this reader.")}</p>}
           {data.impact.next_cursor&&<button disabled={busy} onClick={()=>more("impact")}>{t("More operations")}</button>}
         </section>}
-        {(row.reader_id||row.kind==="local_model")&&<section className="box">
+        {(row.reader_id||row.kind==="local_model"||row.control)&&<section className="box">
           <div className="cpLine"><h2>{t("Recent policy changes")}</h2><Link to="/audit">{t("Audit log")}</Link></div>
           {data.settings.history.length?<Paged rows={data.settings.history}>{pageRows=><div className="cpScroll"><table>
             <thead><tr><th>{t("Changed at")}</th><th>{t("Manager")}</th><th>{t("Record")}</th><th>{t("Reason")}</th></tr></thead>
             <tbody>{pageRows.map((item,i)=><tr key={i}>
               <td data-label="Changed at">{time(item.occurred_at)}</td><td data-label="Manager">{item.actor}</td>
-              <td data-label="Record">{item.action==="toggleReader"?t("Availability"):t("Policy")} · v{item.version}</td>
-              <td data-label="Reason">{item.reason?t(label(item.reason)):t("Reading library")}</td></tr>)}</tbody>
+              <td data-label="Record">{row.control?t("Service maintenance"):item.action==="toggleReader"?t("Availability"):t("Policy")} · v{item.version}</td>
+              <td data-label="Reason">{item.reason==="restart_worker"?t("Restart worker"):item.reason==="reconnect_broker"?t("Reconnect broker"):item.reason?t(label(item.reason)):t("Reading library")}</td></tr>)}</tbody>
           </table></div>}</Paged>:<p>{t("No policy changes recorded.")}</p>}
         </section>}
       </div>
-      {!row.reader_id&&row.kind!=="local_model"?<section className="box"><h2>{t("Infrastructure")}</h2><p>{t("Read-only. This component is managed by the local deployment.")}</p></section>:
+      {row.control?<ServiceControl key={row.version} row={row} period={period} reload={reload}/>:
+        !row.reader_id&&row.kind!=="local_model"?<section className="box"><h2>{t("Infrastructure")}</h2><p>{t("Read-only. This component is managed by the local deployment.")}</p></section>:
         !mismatch&&<Policy key={data.settings.version} row={row} settings={data.settings} total={data.impact.total}
           period={period} saved={()=>{notify("Policy saved.");reset();}}/>}
     </div>}

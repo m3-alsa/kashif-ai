@@ -60,6 +60,7 @@ def self_test(row, source):
 
 class Sampler:
     def __init__(self):
+        self.started = timezone.now()
         self.wall, self.cpu = monotonic(), process_time()
         self.next_tick = 0
         self.monitor = Monitor()
@@ -87,7 +88,7 @@ class Sampler:
                 defaults=dict(kind="worker", release="samples-1", contract_version=1, settings={}))
             last = HealthMeasurement.objects.filter(component=worker).order_by("-measured_at").first()
             metrics = self.monitor.metrics
-            if (last and last.metrics.get("admission")==metrics["admission"]
+            if (last and last.measured_at>=self.started and last.metrics.get("admission")==metrics["admission"]
                     and (stamp-last.measured_at).total_seconds()<30):
                 return
             wall, cpu = monotonic(), process_time()
@@ -96,4 +97,4 @@ class Sampler:
             HealthMeasurement.objects.create(component=worker, measured_at=stamp,
                 readiness="ready" if metrics["admission"]=="normal" else "degraded",
                 cpu_pct=round(min(100, usage), 4),memory_bytes=resident_bytes(),free_bytes=metrics["free_bytes"],
-                metrics={"scope":"sample_worker",**metrics})
+                metrics={"scope":"sample_worker","service_started":self.started.isoformat(),**metrics})

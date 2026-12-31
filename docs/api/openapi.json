@@ -38146,6 +38146,34 @@
             "type": "string",
             "format": "uuid"
           },
+          "control": {
+            "type": "string",
+            "enum": [
+              "restart_worker",
+              "reconnect_broker"
+            ]
+          },
+          "control_state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "pending",
+              "observed",
+              "expired"
+            ]
+          },
+          "requested_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waiting": {
             "type": "integer",
             "minimum": 0,
@@ -41350,7 +41378,9 @@
               "maintenance",
               "quality_review",
               "monitoring_policy",
-              "return_to_service"
+              "return_to_service",
+              "restart_worker",
+              "reconnect_broker"
             ]
           }
         },
@@ -41359,7 +41389,36 @@
           "values",
           "reason"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "reason": {
+                  "enum": [
+                    "restart_worker",
+                    "reconnect_broker"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "active": {
+                  "const": true
+                },
+                "values": {
+                  "maxItems": 0
+                }
+              },
+              "not": {
+                "required": [
+                  "model_release"
+                ]
+              }
+            }
+          }
+        ]
       },
       "Ack": {
         "type": "object",
