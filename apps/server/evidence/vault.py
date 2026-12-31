@@ -8,7 +8,6 @@ from pathlib import Path
 import re
 import shutil
 from uuid import UUID
-from xml.parsers import expat
 
 LIMIT = 16 * 1024 * 1024
 MIN_ALLOCATION = 16 * 1024
@@ -23,7 +22,7 @@ def reject(*args):
 
 
 def classify(name, data):
-    """Structural admission only. No DTD, entity resolution, stylesheet or reader execution."""
+    """Structural admission only. Never resolve entities or load stylesheets."""
     if (not 0 < len(data) <= LIMIT or len(name) > 255 or
             re.search(r'[\x00-\x1f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]', name)):
         reject()
@@ -52,10 +51,8 @@ def classify(name, data):
             yaml_tree(text)
             return "application/yaml"
         if suffix == ".xml":
-            parser = expat.ParserCreate()
-            parser.StartDoctypeDeclHandler = parser.ExternalEntityRefHandler = reject
-            parser.ProcessingInstructionHandler = reject
-            parser.Parse(text, True)
+            from .structured import inventory_xml
+            inventory_xml(text)
             return "application/xml"
         if suffix == ".jsonl":
             for line in StringIO(text):
@@ -75,7 +72,7 @@ def classify(name, data):
             width = len(next(rows, []))
             if width >= 2 and all(len(row) == width for row in rows if row):
                 return "text/csv"
-    except (expat.ExpatError, csv.Error, RecursionError):
+    except (csv.Error, RecursionError):
         reject()
     reject()
 

@@ -72,6 +72,9 @@ def main():
                     dict(target, limit="Other"), dict(target, ports=[True]), "invalid"):
         write(path+"/scopes", dict(scope, targets=[target, invalid]), 422, original)
     write(path+"/scopes", dict(scoped, exclusions=["192.0.2.7"]), 422, original)
+    for label in ("192.0.2.5-192.0.2.9", "192.0.2.5:443", "Office (192.0.2.5)"):
+        for candidate in (scope, scoped):
+            write(path+"/scopes", dict(candidate, exclusions=[label]), 422, original)
     check(current() == original, "invalid target changed the draft")
     pinned_key = uuid4()
     pinned = write(path+"/scopes", scoped, version=original, key=pinned_key)

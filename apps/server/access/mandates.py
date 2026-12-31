@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from knowledge.models import DictionaryVersion
 from .models import Account, Assignment, Authorization, Client, Engagement, ScopeVersion
-from .scope_targets import ScopeTarget
+from .scope_targets import ScopeTarget, validate_labels
 from .services import Denied, require_version
 
 
@@ -102,6 +102,12 @@ def pin_scope(row, user, data):
     limits = set(data["limits"])
     require(limits <= set(permit.scope["items"]), "limits")
     require(not limits.intersection(data["exclusions"]), "exclusions")
+    # Validate even unselected limits and scopes without explicit targets.
+    for field in ("limits", "exclusions"):
+        try:
+            validate_labels(data[field])
+        except ValueError:
+            raise Denied("invalid", 422, field=field) from None
     # Validate the entire set before inserting the immutable revision or moving its pointer.
     try:
         targets = [asdict(ScopeTarget.parse(item, limits, data["exclusions"]))

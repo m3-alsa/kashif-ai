@@ -1,6 +1,8 @@
 """Value objects embedded in the append-only scope row. Never resolve names."""
 from dataclasses import dataclass
 from ipaddress import ip_network
+import re
+from unicodedata import normalize
 
 
 def network(text, *, strict=True):
@@ -17,11 +19,22 @@ def network(text, *, strict=True):
 
 
 def numeric_label(label):
-    # Existing grants can contain opaque names. Only numeric labels have IP semantics.
+    # Never silently downgrade a malformed network to an opaque business label.
+    if not isinstance(label, str) or not label.strip():
+        raise ValueError
     try:
-        return network(label, strict=False)
+        return network(label)
     except ValueError:
+        compact = "".join(normalize("NFKC", label).split())
+        if (re.search(r"(?:\d+\.){2,}|\d+\.\*|::|(?:[0-9a-fA-F]{1,4}:){2,}", compact)
+                or re.fullmatch(r"\d+(?:\.\d+)?(?:/\d+|:\d+)?", compact)):
+            raise ValueError from None
         return None
+
+
+def validate_labels(labels):
+    for label in labels:
+        numeric_label(label)
 
 
 @dataclass(frozen=True)
@@ -50,9 +63,8 @@ class ScopeTarget:
         if (net.num_addresses > 256 or first.is_unspecified or first.is_loopback
                 or first.is_link_local or first.is_multicast):
             raise ValueError
-        if numeric_label(label):
-            # Never round a grant with host bits down to a larger authorized range.
-            bound = network(label)
+        bound = numeric_label(label)
+        if bound is not None:
             if net.version != bound.version or not net.subnet_of(bound):
                 raise ValueError
         if any(block and net.overlaps(block) for block in map(numeric_label, exclusions)):

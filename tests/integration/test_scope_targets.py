@@ -59,3 +59,14 @@ class ScopeTargetTests(unittest.TestCase):
             self.parse("192.0.2.0/24", exclusions=["Finance", "192.0.2.17"])
         with self.assertRaises(ValueError):
             self.parse("192.0.2.1", exclusions=["192.0.2.0/25"])
+
+    def test_ambiguous_labels_are_not_opaque_names(self):
+        for label in ("192.0.2.5-192.0.2.9", "192.0.2.5:80", "(192.0.2.5)",
+                      "Office (192.0.2.0/24)", "192.0.2.0/33", "192.0.2.7/24",
+                      "192.0.2.*", "192.0.999.1", "[2001:db8::7]:443",
+                      "2001:db8::7-9", "::1%local", "192.0.2.0/255.255.255.0"):
+            with self.subTest(label=label, field="exclusions"), self.assertRaises(ValueError):
+                self.parse("192.0.2.7", exclusions=[label])
+            with self.subTest(label=label, field="limits"), self.assertRaises(ValueError):
+                self.parse("192.0.2.7", limit=label)
+        self.parse("192.0.2.7", limit="Office 2", exclusions=["Finance", "Room 3.1"])

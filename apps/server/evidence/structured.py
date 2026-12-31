@@ -12,6 +12,46 @@ def reject(*_):
     raise ValueError("Invalid structured document")
 
 
+def inventory_xml(content):
+    """Check the prolog without resolving resources. Only strip an inert inventory DTD."""
+    if "\x00" in content:
+        reject()
+    parser = expat.ParserCreate()
+    root = None
+    doctype = stylesheet = False
+
+    def declared(name, system, public, subset):
+        nonlocal doctype
+        if (name != "nmaprun" or system is not None or public is not None or subset
+                or content.count("<!DOCTYPE") != 1 or "<!DOCTYPE nmaprun>" not in content):
+            reject()
+        doctype = True
+
+    def instruction(name, _data):
+        nonlocal stylesheet
+        if root is not None or stylesheet or name != "xml-stylesheet":
+            reject()
+        stylesheet = True
+
+    def start(name, _attributes):
+        nonlocal root
+        root = name
+        parser.StartElementHandler = None
+
+    parser.EntityDeclHandler = parser.ExternalEntityRefHandler = reject
+    parser.StartDoctypeDeclHandler = declared
+    parser.ProcessingInstructionHandler = instruction
+    parser.StartElementHandler = start
+    try:
+        parser.Parse(content, True)
+    except expat.ExpatError:
+        reject()
+    if (doctype or stylesheet) and root != "nmaprun":
+        reject()
+    # ElementTree discards processing instructions. Do not alter stored bytes.
+    return content.replace("<!DOCTYPE nmaprun>", "", 1) if doctype else content
+
+
 def xml_tree(content):
     """Retain sibling order. DTDs, entity declarations and processing instructions are forbidden."""
     parser = expat.ParserCreate()

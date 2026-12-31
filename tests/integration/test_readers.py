@@ -84,8 +84,40 @@ class ReaderTests(unittest.TestCase):
         self.assertNotIn("private", str(result))
         self.assertEqual(parse("nuclei", data, {"invalid_lines":"reject"})["state"], "failed")
 
+    def test_inert_inventory_headers_preserve_bytes_and_locations(self):
+        from evidence.vault import classify
+        prefix = b'<?xml version="1.0" encoding="UTF-8"?>\r\n<!DOCTYPE nmaprun>\r\n'
+        style = b'<?xml-stylesheet href="file:///absent.xsl" type="text/xsl"?>\n'
+        doc = b'<nmaprun><host><status state="up"/><address addr="192.0.2.3"/></host></nmaprun>'
+        for header in (prefix, style, prefix+style):
+            data = header+doc
+            self.assertEqual(classify("inventory.xml", data), "application/xml")
+            self.assertEqual(parse("nmap", data, {}), parse("nmap", doc, {}))
+            self.assertEqual(data, header+doc)
+
+    def test_reject_active_or_unrelated_xml_at_both_boundaries(self):
+        from evidence.vault import classify
+        for data in (b'<!DOCTYPE nmaprun SYSTEM "file:///absent"><nmaprun/>',
+                     b'<!DOCTYPE nmaprun [<!ENTITY x "value">]><nmaprun>&x;</nmaprun>',
+                     b'<!DOCTYPE nmaprun []><nmaprun/>',
+                     b'<!DOCTYPE nmaprun><other/>', b'<?xml-stylesheet href="a"?><other/>',
+                     b'<nmaprun><?xml-stylesheet href="a"?></nmaprun>',
+                     b'<!DOCTYPE nmaprun><!DOCTYPE nmaprun><nmaprun/>',
+                     b'<?include href="a"?><nmaprun/>', b'<!DOCTYPE other><nmaprun/>'):
+            with self.subTest(data=data):
+                with self.assertRaises(ValueError):
+                    classify("sample.xml", data)
+                self.assertEqual(parse("nmap", data, {})["state"], "failed")
+
+    def test_unverified_empty_upload_is_not_a_clean_result(self):
+        from evidence.vault import classify
+        for data in (b"", b" \n"):
+            with self.assertRaises(ValueError):
+                classify("upload.jsonl", data)
+            self.assertEqual(parse("nuclei", data, {})["state"], "failed")
+
     def test_unsafe_or_wrong_format(self):
-        for data in (b'<!DOCTYPE nmaprun><nmaprun/>', b'<root/>', b'bad'):
+        for data in (b'<!DOCTYPE other><nmaprun/>', b'<root/>', b'bad'):
             self.assertEqual(parse("nmap", data, {})["state"], "failed")
         self.assertEqual(parse("nuclei", b'{"matched-at":"a","template-id":"b","template-id":"d"}', {})["state"], "failed")
 

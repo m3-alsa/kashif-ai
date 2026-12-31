@@ -38,9 +38,7 @@ def text(value):
 
 def xml_items(content, options):
     """Keep source indexes stable even if a previous element was rejected."""
-    if "<!DOCTYPE" in content or "\x00" in content:
-        raise ValueError
-    root = ET.fromstring(content)
+    root = ET.fromstring(mapped.structured.inventory_xml(content))
     if root.tag != "nmaprun":
         raise ValueError
     for i, host in enumerate(root.findall("host"), 1):
