@@ -1,9 +1,11 @@
 import {useRef,useState,useSyncExternalStore} from "react";
 import {Languages,Settings2,Moon,Sun} from "lucide-react";
 import "./locale.css";
+import {scanLabels} from "./features/scan/labels";
 
 // Translate application copy only. API keys, user text and evidence are never dictionary inputs.
 const ar:Record<string,string>={
+  ...scanLabels,
   "Preparing and verifying PDF…":"جارٍ إعداد ملف PDF والتحقق منه…",
   "Cannot verify the PDF. Check access, the current edition and local conversion.":"تعذر التحقق من ملف PDF. راجع الصلاحية والإصدار الحالي وتوافر التحويل المحلي.",
   "Verified PDF print preview":"معاينة ملف PDF المتحقق منه للطباعة",

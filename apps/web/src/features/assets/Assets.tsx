@@ -61,8 +61,12 @@ function Relations({rows,names,inspect}:{rows:Relation[];names:Map<string,string
   </div>;
 }
 
-type PanelProps={asset:Asset;matches:Asset[];select:(id:string)=>void;scope:Reference;service:string;change:Change;reload:()=>void};
-function AssetPanel({asset,matches,select,scope,service,change,reload}:PanelProps){
+function isAddress(name:string){
+  if(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(name))return name.split(".").every(part=>Number(part)<=255&&String(Number(part))===part);
+  return /^[0-9a-f:]+$/i.test(name)&&name.includes(":")&&URL.canParse("http://["+name+"]");
+}
+type PanelProps={asset:Asset;matches:Asset[];suggestions:Asset[];select:(id:string)=>void;scope:Reference;service:string;change:Change;reload:()=>void};
+function AssetPanel({asset,matches,suggestions,select,scope,service,change,reload}:PanelProps){
   const t=useText();
   const [query]=useSearchParams();
   const [data,set]=useState<Details>();
@@ -104,6 +108,12 @@ function AssetPanel({asset,matches,select,scope,service,change,reload}:PanelProp
       onClick={()=>select(matches[(position+1)%matches.length].id)}>
       {t("Next record with the same name or address")} <bdi>{position+1} / {matches.length}</bdi>
     </button>}
+    {suggestions.length>0&&<div data-address-suggestion="">
+      <p className="atHint">{t("Same address in a different record type. Review only.")}</p>
+      {suggestions.map(row=><button key={row.id} onClick={()=>select(row.id)}>
+        <bdi>{row.display_name}</bdi> · {t(row.kind)} · <bdi>{row.id.slice(0,8)}</bdi>
+      </button>)}
+    </div>}
     <h3>{t("Services")} <small>{matching.length} {t("of")} {services.length}</small></h3>
     {services.length>1&&<input type="search" data-service-search="" aria-label={t("Search services")}
       placeholder={t("Port, transport, product or version")} value={serviceTerm}
@@ -249,6 +259,7 @@ function InventoryPage(scope:Reference){
             <ObservationDetail key={observation} id={observation} period={scope.period} field={query.get("field")??""}
               close={()=>change({observation:"",field:""})}/>:
             <AssetPanel key={selected.id} asset={selected} select={select}
+              suggestions={isAddress(selected.display_name)?rows.filter(a=>a.kind!==selected.kind&&a.display_name===selected.display_name):[]}
               matches={rows.filter(a=>a.kind===selected.kind&&a.display_name===selected.display_name)} scope={scope} change={change}
               service={query.get("service")??""} reload={reload}/>}
         </aside>

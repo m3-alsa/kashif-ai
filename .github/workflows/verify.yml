@@ -25,6 +25,8 @@ jobs:
       - name: TypeScript and React
         run: pnpm --dir apps/web build
       - name: Python tests
+        env:
+          PYTHONPATH: apps/server
         run: .venv/bin/python -B -m unittest discover -s tests/integration -v
       - name: Prepare pinned test images
         run: |

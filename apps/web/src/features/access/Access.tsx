@@ -27,6 +27,7 @@ import {Training} from "../findings/Training";
 import {Results} from "../findings/Results";
 import {Assets} from "../assets/Assets";
 import {Files} from "../files/Files";
+import {ScanTools} from "../scan/ScanTools";
 import {Workspace} from "../workspace/Workspace";
 import {Live} from "../live/channel";
 
@@ -223,7 +224,8 @@ export function Access() {
   return <>{gate}<div className="light access console" key={session.period_id} hidden={masked} inert={masked}>
     <Live>
     <ConsoleFrame session={session} signOut={signOut}>
-      {pathname==="/settings"? <PlatformSettings session={session}/> : pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : pathname==="/training" ? <Training/> : pathname==="/api-explorer" ? manager ? <Explorer/> : <p role="alert">{t("Manager access required.")}</p> : pathname==="/storage" ? manager ? <Storage period={session.period_id}/> : <p role="alert">{t("Manager access required.")}</p> : components ? manager ? <Components session={session}/> : <p role="alert">{t("Manager access required.")}</p> :
+      {pathname==="/scan-tools"? <ScanTools session={session}/> :
+      pathname==="/settings"? <PlatformSettings session={session}/> : pathname==="/"||pathname==="/login" ? <Dashboard session={session}/> : pathname==="/training" ? <Training/> : pathname==="/api-explorer" ? manager ? <Explorer/> : <p role="alert">{t("Manager access required.")}</p> : pathname==="/storage" ? manager ? <Storage period={session.period_id}/> : <p role="alert">{t("Manager access required.")}</p> : components ? manager ? <Components session={session}/> : <p role="alert">{t("Manager access required.")}</p> :
       pathname==="/followups" ? <Followups session={session}/> : reports ? <Reports role={session.user.role}/> : submissions ? <Submissions role={session.user.role}/> : findings ? <Results analyst={session.user.role==="analyst"}/> : assets ? <Assets/> : files ? <Files session={session}/> : workspace ? <Workspace session={session}/> : monitor ? <Monitor session={session}/> : composer ? <Composer session={session}/> : readers ? <ReadingLibrary session={session}/> :
       cases ? <Engagements session={session}/> : pathname==="/knowledge" ? <Knowledge session={session}/> : dictionary ? <DictionaryView session={session}/> :
       manager ? <Directory key={pathname} session={session} audit={audit} recheck={check}/> :

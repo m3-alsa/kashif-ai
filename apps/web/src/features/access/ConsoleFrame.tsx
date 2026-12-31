@@ -1,5 +1,6 @@
 import {KashifLogo} from "../../Brand";
 import {readerSources} from "../readers/library";
+import {scanViews} from "../scan/labels";
 import {WorkspaceSlot} from "../shell/WorkspacePanel";
 import {DisplaySettings,Language,ThemeToggle,useText} from "../../locale";
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from "react";
@@ -63,7 +64,7 @@ function UnifiedShell({session,signOut,children}:ShellProps){
   useEffect(()=>focus(false),[pathname]);
   const active=inCase?"/engagements":pathname.startsWith("/integrations")?"/integrations":pathname;
   const work:Destination[]=[["/","Dashboard",LayoutDashboard],["/engagements",manager?"Clients & engagements":"My engagements",BriefcaseBusiness],["/followups","Follow-ups",ClipboardList]];
-  const resources:Destination[]=[["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library],["/knowledge","Knowledge",Database]];
+  const resources:Destination[]=[["/scan-tools","Scan tools",ShieldCheck],["/integrations","File readers",FileSearch],["/dictionary","Dictionary",Library],["/knowledge","Knowledge",Database]];
   const admin:Destination[]=[["/settings","Platform settings",Settings2],["/components","Components",Activity],["/storage","Backups",Database],["/accounts","Employees",Users],["/audit","Audit log",ShieldCheck],["/api-explorer","API explorer",BookOpen]];
   const title=pathname==="/training"?"Training lab":pathname==="/engagements"?"Engagements":pathname==="/monitor"?"Task monitor":pathname==="/composer"&&query.get("task")==="new"?"New task":
     [...work,...resources,...admin,...destinations].find(([path])=>path===(inCase?pathname:active))?.[1]??"Account";
@@ -80,6 +81,11 @@ function UnifiedShell({session,signOut,children}:ShellProps){
     return ()=>media.removeEventListener("change",close);
   },[]);
   function childrenFor(parent:string):Child[]{
+    if(parent==="/scan-tools"){
+      const options=scanViews[session.user.role];
+      return options.map(([id,name])=>({name,to:parent+"?view="+id,
+        current:pathname===parent&&(query.get("view")??options[0][0])===id}));
+    }
     const tab=query.get("tab");
     if(parent==="/engagements"&&context&&active===parent){
       const suffix="?"+new URLSearchParams({case:context.id,period:context.period});

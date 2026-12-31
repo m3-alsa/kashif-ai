@@ -71,7 +71,7 @@ export function Details({saved,analyst,reload,active,id,batches,scope,change}:Pr
         })}
       </select>
     </label>
-    {originBatch&&<small data-origin-batch><bdi>{originBatch.source}</bdi> · {t(originBatch.completeness)} · {stamp(occurrence.observed_at)}</small>}
+    {originBatch&&<small data-origin-batch>{t("Imported file")} · <bdi>{originBatch.source}</bdi> · {t(originBatch.completeness)} · {stamp(occurrence.observed_at)}</small>}
     <div ref={citation} className="frLine"><h3>{t("Field sources")}</h3><small>{receipts.size} {receipts.size===1?t("file"):t("files")} · {records.size} {records.size===1?t("record"):t("records")}</small></div>
     {Array.from(records,record=>{
       const fields=occurrence.sources.filter(s=>s.observation_id===record);

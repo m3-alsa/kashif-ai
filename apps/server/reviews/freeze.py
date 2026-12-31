@@ -91,15 +91,16 @@ def capture_context(case, receipts, budget):
         budget.add_nodes(64)
         budget.add_payload(value)
         partial.append(value)
-    observed = {}
-    for key,value in receipts.values_list("pk","batch__observed_at").iterator(
+    observed, methodology = {}, {}
+    for key,value,origin in receipts.values_list("pk","batch__observed_at","batch__origin").iterator(
             chunk_size=QUERY_CHUNK_SIZE):
-        budget.add_payload((key,value))
+        budget.add_payload((key,value,str(key),origin))
         observed[str(key)] = value
+        methodology[str(key)] = origin
     result = dict(client=case.client.name,case=case.reference,
         period=f"{case.starts_at.date()} – {case.ends_at.date()}",inventory=list(inventory.values()),
         service_names=names,links=links,partial=partial,
-        observed=observed)
+        observed=observed,methodology=methodology)
     budget.add_payload({key:result[key] for key in ("client","case","period")})
     return result
 

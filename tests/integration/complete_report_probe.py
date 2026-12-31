@@ -146,6 +146,7 @@ def issue_word(reviewer,period,root,frozen):
     with ZipFile(BytesIO(response.content)) as file:
         doc = ET.fromstring(file.read("word/document.xml"))
     text = "".join(doc.itertext())
+    check("Evidence methodology" in text and "Imported" in text, "missing frozen provenance")
     check(all(item["title"] in text for item in frozen) and sha256(DATA).hexdigest() in text,"Word evidence drift")
     check(not any(value in text for value in ("hidden-source","private-internal-418","Backup review","Invalid review")),
           "Word leaked excluded content")

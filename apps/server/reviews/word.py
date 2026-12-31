@@ -205,6 +205,17 @@ def document(data,extra=None):
     for reading in scope.get("partial",[]):
         rows.append((label("Partial reading"),reading))
     grid(body,("Coverage","Details"),(2300,7400),rows)
+    # Older accepted reports are verified byte-for-byte. Never infer new facts for them.
+    origins = scope.get("report_context", {}).get("methodology")
+    if origins:
+        title_out(body, "منهجية الأدلة" if rtl else "Evidence methodology")
+        line_out(body, "تعود أوقات الرصد إلى بيانات الدفعة. تثبت البصمات في فهرس الأدلة سلامة الملفات منذ الاستلام. لا تؤكد اكتمال الرصد أو إصدار الأداة أو القوالب المستخدمة."
+                 if rtl else "Observation times come from batch records. The evidence index lists file hashes for integrity checks after receipt. They do not establish complete coverage, tool versions or templates.")
+        imported = "مستورد" if rtl else "Imported"
+        unknown = "مصدر غير متحقق منه" if rtl else "Unverified origin"
+        grid(body, ("الدليل","المصدر") if rtl else ("Evidence","Origin"), (2600,7100),
+             [(number, imported if origins.get(key) == "external" else unknown)
+              for key,number in files.items()])
     starts["inventory"] = len(body)
     title_out(body,sections[2])
     line_out(body,f'الأصول {scope["assets"]}   /   الخدمات {scope["services"]}   /   العلاقات {scope["relations"]}' if rtl else f'Assets {scope["assets"]}   /   Services {scope["services"]}   /   Relationships {scope["relations"]}')

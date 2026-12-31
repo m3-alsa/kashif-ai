@@ -26,7 +26,7 @@ async function run(){
     };
     page.on("request",r=>{
       const path=new URL(r.url()).pathname;
-      if(!path.startsWith("/api/v1/"))return r.continue();
+      if(!path.startsWith("/api/v1/"))return process.argv[2]?require("./static-bundle.cjs")(r,process.argv[2],"/assets"):r.continue();
       const body=path.includes("/observations/")?{id:path.split("/").pop(),kind:"service",ordinal:5,locator:"record 5",
         normalized:[{key:"release",value:"1.2"}],field_sources:[{key:"release",value:"record 5"}]}:data[path.slice(8)]||pageOf([]);
       return r.respond({status:200,contentType:"application/json",body:JSON.stringify(body)});
@@ -86,6 +86,13 @@ async function run(){
     assert.equal(await page.$("[data-observation-detail]"),null);
     await page.goto(start+"&asset="+id(1)+"&service="+id(55)+"&observation="+id(40)+"&field=release");
     await wait("[data-observation-detail]");
+    data[root+"/assets"]=pageOf([{...hosts[0],display_name:"192.0.2.15"},
+      {...hosts[1],display_name:"192.0.2.15",kind:"endpoint"},{...hosts[2],display_name:"192.0.2.150"}]);
+    await page.goto(start+"&asset="+id(1));
+    await wait("[data-address-suggestion]");
+    assert.equal((await page.$$("[data-address-suggestion] button")).length,1);
+    await click("[data-address-suggestion] button");
+    await wait('[data-asset-detail="'+id(2)+'"]');
     data[root+"/assets"]=pageOf(Array.from({length:600},(_,i)=>({...hosts[0],id:id(i+1),display_name:"Office "+(i+1)})));
     await page.goto(start+"&asset="+id(600));
     await wait("[data-asset-row][aria-pressed=true]");

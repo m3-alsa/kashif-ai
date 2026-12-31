@@ -149,7 +149,7 @@ function EvidenceWorkspace({session}:{session:Session}){
         <div className="fileBar"><h2><FileCheck2/> {t("Receipt #")}{receipt.number}</h2>
         <div><button data-download disabled={busy} onClick={()=>download(receipt)}><Download/> {t("Download original")}</button>
         {analyst&&<button data-copy disabled={!!job||reading||!selected} onClick={()=>show({mode:"copy",source:snapshot})}><Copy/> {t("Prepare copy")}</button>}</div></div>
-        <div className="fileHash"><strong><bdi>{receipt.original_name}</bdi></strong> · {receipt.media_type}
+        <div className="fileHash"><strong><bdi>{receipt.original_name}</bdi></strong> · {t("Imported file")} · {receipt.media_type}
           <code>SHA-256 · {receipt.sha256}</code></div>
         <h3>{t("Latest integrity checks")}</h3>
         {original&&original.outcome!=="verified"&&<p role="alert">{t("Original unavailable. Verification is required before use.")}</p>}

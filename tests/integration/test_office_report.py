@@ -9,6 +9,25 @@ from word_probe import sample, render, W
 
 
 class OfficeReportTest(unittest.TestCase):
+    def test_import_methodology_is_opt_in_for_new_frozen_snapshots(self):
+        from reviews.word import AR_RELEASE, RELEASE, verify
+        for release, heading, source in ((RELEASE, "Evidence methodology", "Imported"),
+                                         (AR_RELEASE, "منهجية الأدلة", "مستورد")):
+            data = dict(sample(), template_release=release)
+            previous = render(data)
+            fresh = deepcopy(data)
+            fresh["overview"]["report_context"] = {"methodology": {"r1": "external"}}
+            body = render(fresh)
+            verify(body, fresh)
+            with ZipFile(BytesIO(body)) as doc:
+                text = " ".join(ET.fromstring(doc.read("word/document.xml")).itertext())
+            self.assertIn(heading, text)
+            self.assertIn(source, text)
+            self.assertIn("ad"*32, text)
+            self.assertIn("Guest wireless", text)
+            verify(previous, data)
+            self.assertEqual(render(data), previous)
+
     def test_single_finding_with_repeated_host_labels(self):
         data = sample()
         data["items"] = data["items"][:1]
