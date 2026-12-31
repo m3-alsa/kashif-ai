@@ -33,3 +33,5 @@ jobs:
           docker pull python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
       - name: Validate migrations, rollback and integration on a disposable cluster
         run: .venv/bin/python -B scripts/local.py test verify
+      - name: Read and publish during a broker outage
+        run: .venv/bin/python -B scripts/local.py test verify --journey-only --broker-outage

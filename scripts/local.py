@@ -318,6 +318,7 @@ def main():
     parser.add_argument("--fleet-file", type=Path, help="Run the disposable R3 approval probe with the known fleet sample")
     parser.add_argument("--mapped-only", action="store_true", help="Only test mapped evidence in a disposable engagement")
     parser.add_argument("--journey-only", action="store_true", help="Verify the proposal-to-delivery journey in a disposable engagement")
+    parser.add_argument("--broker-outage", action="store_true", help="Freeze only the disposable broker during --journey-only")
     parser.add_argument("--pressure-only", action="store_true", help="Exercise S18 in the disposable project")
     parser.add_argument("--authority-races", action="store_true", help="Exercise S28 against a disposable database")
     parser.add_argument("--handoff", action="store_true", help="Run isolated assignment transfer journey")
@@ -325,6 +326,8 @@ def main():
                         help="Skip the reversible schema rehearsal during isolated browser iterations")
     parser.add_argument("--archive-only",action="store_true",help="Test backup and recovery on a disposable deployment")
     args = parser.parse_args()
+    if args.broker_outage and not args.journey_only:
+        parser.error("--broker-outage requires test verify --journey-only")
     launching = args.action in ("launch", "demo-check")
     if launching and args.environment != "demo":
         parser.error("The standalone console only runs in demo")
@@ -437,7 +440,15 @@ def main():
                 command = [str(ROOT/"tests/integration/pressure_worker.py"), scratch.name]
             with subprocess.Popen([sys.executable, "-B", *command], env=env, cwd=ROOT) as process:
                 try:
-                    run("runtime", ROOT / "tests/integration" / file, *options)
+                    try:
+                        run("runtime", ROOT / "tests/integration" / file, *options)
+                        if args.broker_outage:
+                            run("runtime", ROOT / "tests/integration/broker_status_probe.py", "unavailable")
+                    finally:
+                        if args.broker_outage:
+                            docker("unpause", "broker")
+                    if args.broker_outage:
+                        run("runtime", ROOT / "tests/integration/broker_status_probe.py", "ready")
                     if process.poll() is not None:
                         raise RuntimeError("Sample worker exited")
                 finally:
@@ -562,7 +573,11 @@ def main():
             if args.mapped_only or args.journey_only:
                 mq = broker_settings()
                 run("runtime", ROOT / "tests/integration/dictionary_probe.py")
-                sample_probe("engagement_probe.py", "--journey-only" if args.journey_only else "--mapped-only")
+                if args.broker_outage:
+                    # Freeze the listener too, to exercise a stalled AMQP handshake on the same port.
+                    docker("pause", "broker")
+                option = "--journey-only" if args.journey_only else "--mapped-only"
+                sample_probe("engagement_probe.py", "--broker-outage" if args.broker_outage else option)
                 return
             if args.fleet_file:
                 mq = broker_settings()

@@ -4,13 +4,15 @@ import os
 from uuid import uuid4
 
 import pika
+from pika.adapters.utils.connection_workflow import AMQPConnectorStackTimeout
 
 from operations.records import measure
 from . import jobs, outbox
 from .envelope import QUEUE, decode, encode
 
 QUARANTINE = QUEUE + ".rejected"
-TRANSPORT_ERRORS = (pika.exceptions.AMQPError, OSError)
+# Pika raises a distinct exception if TCP opens but the AMQP handshake stalls.
+TRANSPORT_ERRORS = (pika.exceptions.AMQPError, AMQPConnectorStackTimeout, OSError)
 
 
 @contextmanager

@@ -2,6 +2,7 @@
 from datetime import timedelta
 import os
 from pathlib import Path
+from threading import Thread
 from time import monotonic,sleep
 
 from django.conf import settings
@@ -122,44 +123,58 @@ def cycle(ch, committed=None):
     return True
 
 
-class Command(BaseCommand):
-    help="Process neutral sample checkpoints on an isolated queue"
+def local_tick(sampler, advisor, readers, next_repair):
+    """Database-backed work remains available even during a blocked AMQP handshake."""
+    close_old_connections()
+    if monotonic() >= next_repair:
+        from remediation.expiry import process_expiries
+        recover()
+        process_expiries()
+        next_repair = monotonic() + 10
+    sampler.tick()
+    admit = sampler.monitor.gate.permit(monotonic())
+    if admit:
+        prepare_next()
+        publish_next()
+        readers.tick()
+    advisor.tick(admit=admit)
+    if settings.ENVIRONMENT == "desktop":
+        Path("/tmp/worker-ready").touch(mode=0o600)
+    return next_repair
 
-    def handle(self,*args,**kwargs):
-        next_repair=0
-        committed = set() if settings.ENVIRONMENT=="test" else None
-        sampler = Sampler()
-        advisor = Advisor()
-        readers = ReaderLanes()
-        while True:
-            try:
-                with broker.channel(sample.QUEUE) as ch:
-                    next_broker = 0
-                    while True:
-                        close_old_connections()
-                        if monotonic()>=next_repair:
-                            from remediation.expiry import process_expiries
-                            recover()
-                            process_expiries()
-                            next_repair=monotonic()+10
-                        sampler.tick()
-                        # Do not suspend recovery, acknowledgement or in-flight model results.
-                        admit = sampler.monitor.gate.permit(monotonic())
-                        if admit:
-                            prepare_next()
-                            publish_next()
-                            readers.tick()
-                        advisor.tick(admit=admit)
-                        busy = cycle(ch, committed)
-                        if monotonic() >= next_broker:
-                            measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))
-                            if settings.ENVIRONMENT=="desktop":
-                                Path("/tmp/worker-ready").touch(mode=0o600)
-                            next_broker = monotonic() + 30
-                        if not busy:
-                            ch.connection.sleep(.18)
-            except broker.TRANSPORT_ERRORS:
-                if settings.ENVIRONMENT=="desktop":
-                    Path("/tmp/worker-ready").unlink(missing_ok=True)
-                measure("unavailable",jobs.now())
-                sleep(5)
+
+def transport():
+    """Only this thread owns Pika objects. Django connections are thread-local."""
+    committed = set() if settings.ENVIRONMENT == "test" else None
+    while True:
+        try:
+            close_old_connections()
+            with broker.channel(sample.QUEUE) as ch:
+                next_broker = 0
+                while True:
+                    close_old_connections()
+                    busy = cycle(ch, committed)
+                    if monotonic() >= next_broker:
+                        measure("ready", jobs.now(), os.environ.get("KASHIF_MQ_RELEASE", "unknown"))
+                        next_broker = monotonic() + 30
+                    if not busy:
+                        ch.connection.sleep(.18)
+        except broker.TRANSPORT_ERRORS:
+            measure("unavailable", jobs.now())
+            close_old_connections()
+            sleep(5)
+
+
+class Command(BaseCommand):
+    help = "Process local files and reports independently of broker-backed tasks"
+
+    def handle(self, *args, **kwargs):
+        next_repair = 0
+        sampler, advisor, readers = Sampler(), Advisor(), ReaderLanes()
+        channel = Thread(target=transport, name="workflow-transport", daemon=True)
+        channel.start()
+        while channel.is_alive():
+            next_repair = local_tick(sampler, advisor, readers, next_repair)
+            sleep(.18)
+        # An unexpected database or programming error must fail the worker.
+        raise RuntimeError("Workflow transport terminated unexpectedly")

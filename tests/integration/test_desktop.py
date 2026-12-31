@@ -9,6 +9,14 @@ from config.environment import database_config
 
 
 class DesktopTests(unittest.TestCase):
+    def test_worker_can_start_without_broker(self):
+        services = (ROOT/"compose.yaml").read_text("utf8")
+        worker = services.split("\n  worker:\n", 1)[1].split("\n  archives:\n", 1)[0]
+        self.assertNotIn("broker:", worker)
+        self.assertIn("reader: {condition: service_healthy}", worker)
+        self.assertIn("setup: {condition: service_completed_successfully}", worker)
+        self.assertIn("/tmp/worker-ready", worker)
+
     def test_broker_bootstrap_owns_its_cookie_before_healthcheck(self):
         for name in ("compose.yaml","infrastructure/compose.yaml"):
             check = next(line for line in (ROOT/name).read_text("utf8").splitlines()

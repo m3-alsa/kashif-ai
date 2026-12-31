@@ -51,7 +51,7 @@ def main():
     body = dict(name="Review", reference="E", starts_at=stamp(-1), ends_at=stamp(1),
                 dictionary_version_id=dictionary["id"])
     draft = write(client+"/engagements", body)
-    write("clients/"+b["id"]+"/engagements", body)
+    second_case = write("clients/"+b["id"]+"/engagements", body)
     path = "engagements/"+draft["id"]
 
     def current():
@@ -132,8 +132,18 @@ def main():
 
     if len(sys.argv) == 2:
         import reading_probe
-        if sys.argv[1]=="--journey-only":
+        if sys.argv[1] in ("--journey-only", "--broker-outage"):
             journey(permit)
+            if sys.argv[1] == "--broker-outage":
+                # The first permit was revoked. Use the other customer's independent grant.
+                from broker_status_probe import queue_training
+                path = "engagements/" + second_case["id"]
+                roster = path + "/assignments"
+                bound = write(path+"/scopes", dict(scope, authorization_id=foreign["id"]), version=current())
+                staff, review = assign(analyst), assign(reviewer)
+                write(path+"/activate", dict(activate, scope_id=bound["id"],
+                      analyst_assignment_id=staff["id"], reviewer_assignment_id=review["id"]), 200, current())
+                queue_training(write, analyst, path, staff["id"])
             return
         if sys.argv[1]=="--mapped-only":
             import reader_proposal_probe

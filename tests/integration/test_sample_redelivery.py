@@ -18,6 +18,29 @@ from workflow.envelope import encode
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_local_work_and_heartbeat_without_transport(self):
+        sampler, advisor, readers = Mock(), Mock(), Mock()
+        sampler.monitor.gate.permit.return_value = True
+        with patch.object(samples, "prepare_next") as prepare, patch.object(samples, "publish_next") as publish, \
+                patch.object(samples, "recover") as recover, patch("remediation.expiry.process_expiries") as expire, \
+                patch.object(samples.broker, "channel", side_effect=AssertionError("unexpected AMQP")), \
+                patch.object(samples.settings, "ENVIRONMENT", "desktop"), patch.object(samples, "Path") as path:
+            due = samples.local_tick(sampler, advisor, readers, 0)
+            prepare.assert_called_once()
+            publish.assert_called_once()
+            readers.tick.assert_called_once()
+            advisor.tick.assert_called_once_with(admit=True)
+            path.return_value.touch.assert_called_once()
+            sampler.monitor.gate.permit.return_value = False
+            samples.local_tick(sampler, advisor, readers, due)
+            prepare.assert_called_once()
+            publish.assert_called_once()
+            readers.tick.assert_called_once()
+            advisor.tick.assert_called_with(admit=False)
+            recover.assert_called_once()
+            expire.assert_called_once()
+            self.assertEqual(path.return_value.touch.call_count, 2)
+
     @patch.object(samples.outbox, "reserve", return_value=None)
     def test_retry_before_commit_and_duplicate_after_commit(self, reserve):
         channel = Mock()

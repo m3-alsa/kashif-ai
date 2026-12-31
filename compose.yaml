@@ -130,7 +130,6 @@ services:
     depends_on:
       setup: {condition: service_completed_successfully}
       reader: {condition: service_healthy}
-      broker: {condition: service_healthy}
     volumes: ["worker-key:/keys:ro", "data:/data", "ipc:/ipc:ro"]
     networks: [private, model]
     extra_hosts: ["host.docker.internal:host-gateway"]
