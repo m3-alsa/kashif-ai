@@ -4,7 +4,7 @@ import {useText,formatCount} from "../../locale";
 import {useEffect,useState} from "react";
 import {Link,useLocation,useNavigate,useParams,useSearchParams} from "react-router";
 import {Activity,ArrowRight,ChevronLeft,Copy,FileCode2,FileJson2,History,LibraryBig,Plus,RefreshCw,ShieldCheck,Upload} from "lucide-react";
-import {readerSources,isSource,isMapped,isColumn,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
+import {nativeSources,readerSources,isSource,isMapped,isColumn,base,compatible,label,link,load,sources,time,type Library,type Profile,type Reader,type Session,type Source} from "./library";
 import {Confirm,Editor,Sample,type DialogAction} from "./Editor";
 import "./readers.css";
 import {ReaderKit,SampleLink,exportSettings} from "./Kit";
@@ -148,7 +148,8 @@ export function ReadingLibrary({session}:{session:Session}){
   const all=data.readers.filter(r=>r.source===source&&(!availability||r.active===(availability==="enabled")));
   function saved(ref:string){
     set(undefined);ask(undefined);filter("");
-    if(action==="register")open(link(source!,ref,undefined,"new"));
+    if(action==="registerNative")open(link(source!,ref));
+    else if(action==="register")open(link(source!,ref,undefined,"new"));
     else if(action==="toggle")refresh(v=>v+1);
     else if(reader)open(link(source!,reader.id,ref));
   }
@@ -159,6 +160,8 @@ export function ReadingLibrary({session}:{session:Session}){
         <p>{isMapped(source)?t(info.description):t((manager?"Configure how analysts read ":"Reading settings for ")+info.format+" results")}</p></div>
       {!editor&&<div className="actions">
         <button aria-label={t("Refresh library")} onClick={()=>refresh(v=>v+1)}><RefreshCw/></button>
+        {manager&&nativeSources.some(key=>key===source)&&!data.readers.some(r=>r.source===source)&&
+          <button className="primary" data-register-native onClick={()=>ask("registerNative")}><ShieldCheck/>{t("Register and publish defaults")}</button>}
         {manager&&<button data-register onClick={()=>ask("register")}><Plus/>{t("Register reader")}</button>}
       </div>}
     </div>

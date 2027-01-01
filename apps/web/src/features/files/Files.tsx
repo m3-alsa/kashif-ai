@@ -9,6 +9,7 @@ import type {Batch,Engagement,Integrity,Job,Receipt,Session} from "../../../../.
 import {api} from "../access/api";
 import {Readings} from "./Readings";
 import {Deposit} from "./Deposit";
+import {nativeSources,sources,type NativeFile} from "../readers/library";
 import "./files.css";
 
 type Snapshot={engagement:Engagement;batches:Batch[];batch?:Batch;rows:Receipt[];receipt?:Receipt;checks:Integrity[]};
@@ -52,7 +53,10 @@ function EvidenceWorkspace({session}:{session:Session}){
   const analyst=session.user.role==="analyst";
   const [snapshot,set]=useState<Snapshot>(),[revision,tick]=useState(0);
   const [error,fail]=useState(false),[note,say]=useState("");
-  const [dialog,show]=useState<{mode:"batch"|"upload"|"copy";source:Snapshot;uploadNext?:boolean}>();
+  const [dialog,show]=useState<{mode:"batch"|"upload"|"copy";source:Snapshot;uploadNext?:boolean;native?:NativeFile}>();
+  const [remaining,pending]=useState<NativeFile>();
+  const [imported,remember]=useState<Receipt[]>([]);
+  const [invalidPair,rejectPair]=useState(false);
   // Pin both identity and expected version for the full lifetime of the form.
   // A background refresh must never redirect an upload to a newer batch.
   const [next,open]=useState<{batch?:string;receipt?:string}>();
@@ -68,7 +72,7 @@ function EvidenceWorkspace({session}:{session:Session}){
   useEffect(()=>{
     let stale=false;
     load(id,period,b,r).then(value=>{if(!stale){set(value);fail(false);}})
-      .catch(()=>{if(!stale){set(undefined);show(undefined);fail(true);}});
+      .catch(()=>{if(!stale){set(undefined);show(undefined);pending(undefined);remember([]);fail(true);}});
     return ()=>{stale=true;};
   },[id,period,b,r,session,revision]);
   useEffect(()=>{
@@ -109,6 +113,21 @@ function EvidenceWorkspace({session}:{session:Session}){
   const selected=(!b||batch?.id===b)&&(!r||receipt?.id===r);
   const original=checks.find(x=>x.copy_kind==="original");
   const visibleBatches=batches.filter(x=>batches.length<=1||[x.reference,x.source].join(" ").toLowerCase().includes(batchFilter.trim().toLowerCase()));
+  // Each source keeps its own coverage, time, batch version and retry key. Only
+  // the local file awaiting its turn lives in memory, never in browser storage.
+  function chooseFiles(files:File[],current:Snapshot){
+    if(!files.length)return;
+    const picked:NativeFile[]=[];
+    for(const file of files){
+      const source=nativeSources.find(k=>file.name.toLowerCase().endsWith(sources[k].extension));
+      if(!source||!file.size||file.size>16777216||picked.some(v=>v.source===source)){
+        rejectPair(true);return;
+      }
+      picked.push({file,source});
+    }
+    rejectPair(false);remember([]);pending(picked[1]);
+    show({mode:"batch",source:current,uploadNext:true,native:picked[0]});
+  }
   return <section className="evidence" data-evidence>
     <WorkspacePanel job={e} to={parent}>{batches.length>0&&batches.slice(0,3).map(x=>
       <Link key={x.id} to={url(x.id)} aria-current={(x.id===batch?.id)||undefined}><FolderOpen/><span><bdi>{x.reference}</bdi></span></Link>)}</WorkspacePanel>
@@ -120,10 +139,30 @@ function EvidenceWorkspace({session}:{session:Session}){
         onClick={()=>show({mode:batch?"upload":"batch",source:snapshot,uploadNext:!batch})}>
         <Upload/> {t("Upload results")}</button>}
     </div></div>
-    {analyst&&!receipt&&<p>{t("For inventory use Nmap XML or asset CSV. For findings use Nuclei JSONL or a published field mapping.")}
+    {analyst&&<section className="nativeImport" aria-label={t("Import saved files")}>
+      <div className="fileBar">
+        <div><FileCheck2 aria-hidden="true"/><strong>{t("Import saved files")}</strong><bdi>Nmap XML · Nuclei JSONL</bdi></div>
+        <label className="nativePicker">{t("Choose one or both files")}
+          <input data-native-files type="file" multiple accept={nativeSources.map(k=>sources[k].extension).join(",")} disabled={reading||!selected||!!remaining}
+            onChange={event=>{chooseFiles(Array.from(event.target.files??[]),snapshot);event.target.value="";}}/>
+        </label>
+      </div>
+      <small>{t("Each file gets a separate batch and receipt. Review each reading before applying it.")}</small>
+      {invalidPair&&<p role="alert">{t("Choose at most one XML and one JSONL file, each non-empty and up to 16 MiB.")}</p>}
+      {!!imported.length&&<div className="fileBar"><div>{imported.map(item=>
+        <Link key={item.id} data-native-receipt to={url(item.batch_id,item.id)} aria-current={receipt?.id===item.id?"page":undefined}>
+          <FileCheck2/> {t("Receipt #")}{item.number} · <bdi>{item.original_name}</bdi>
+        </Link>)}</div>
+        {remaining&&<div><button data-next-file disabled={reading||!selected} onClick={()=>
+          show({mode:"batch",source:snapshot,uploadNext:true,native:remaining})}>
+          {t("Continue with")} <bdi>{remaining.file.name}</bdi></button>
+          <button onClick={()=>pending(undefined)}>{t("Skip this file")}</button></div>}
+      </div>}
+    </section>}
+    {analyst&&!receipt&&!remaining&&<p>{t("For inventory use Nmap XML or asset CSV. For findings use Nuclei JSONL or a published field mapping.")}
       {batch?<span> {t("Selected batch:")} <strong>{batch.reference}</strong></span>:t("First, give these files a batch name and source.")}</p>}
     {note&&<p role="status">{t(note)}</p>}
-    {selected&&receipt&&<Readings key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}
+    {selected&&receipt&&<Readings preferred={batch?.source} key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}
       original={original?.outcome==="verified"} verified={checks.some(x=>x.copy_kind==="working"&&x.outcome==="verified")}
       copying={!!job} lock={lockReading} refresh={refresh}/>}
     <div className="fileLayout">
@@ -161,13 +200,18 @@ function EvidenceWorkspace({session}:{session:Session}){
       </section>}
       </div>
     </div>
-    {dialog&&<Deposit key={dialog.mode} uploadNext={dialog.uploadNext} mode={dialog.mode} engagement={id} period={period} batch={dialog.source.batch} receipt={dialog.source.receipt}
-      close={()=>{show(undefined);say("");}} saved={(result,details)=>{
+    {analyst&&dialog&&<Deposit key={dialog.mode} native={dialog.native} accept={dialog.native?sources[dialog.native.source].extension:undefined} uploadNext={dialog.uploadNext} mode={dialog.mode} engagement={id} period={period} batch={dialog.source.batch} receipt={dialog.source.receipt}
+      close={()=>{show(undefined);say("");if(dialog.native&&(dialog.mode==="upload"||!imported.length))pending(undefined);}} saved={(result,details)=>{
         if(dialog.uploadNext&&details?.batch){
           // Keep the new batch pinned even if the list refreshes while choosing a file.
-          show({mode:"upload",source:{...dialog.source,batch:details.batch,receipt:undefined}});
-          say("Batch created. Choose a file to upload.");
+          show({mode:"upload",native:dialog.native,source:{...dialog.source,batch:details.batch,receipt:undefined}});
+          say(dialog.native?"":"Batch created. Choose a file to upload.");
           open(result);refresh();return;
+        }
+        if(dialog.native&&details?.receipt){
+          const saved=details.receipt;
+          remember(list=>[...list,saved]);
+          if(dialog.native===remaining)pending(undefined);
         }
         show(undefined);
         if(result.job){

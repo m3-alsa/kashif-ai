@@ -16,7 +16,7 @@ from workflow.jobs import now
 from workflow.models import Job
 from . import capacity, custody
 from .models import Batch, IntegrityCheck, Receipt, WorkingCopy
-from .vault import CapacityError, classify, LIMIT
+from .vault import CapacityError, InvalidLine, classify, LIMIT
 
 PAGES = {"batches", "receipts", "integrity"}
 WRITES = {"createBatch", "uploadReceipt", "prepareCopy"}
@@ -109,6 +109,8 @@ def upload(request):
     data = file.read(LIMIT + 1)
     try:
         media = classify(file.name, data)
+    except InvalidLine as error:
+        raise Denied("unsupported_format", 415, field=f"file/lines/{error.line}", issue="invalid_jsonl") from None
     except ValueError:
         raise Denied("unsupported_format", 415) from None
     return dict(original_name=file.name, size_bytes=len(data), media_type=media, sha256=sha256(data).hexdigest()), data

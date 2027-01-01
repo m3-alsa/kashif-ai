@@ -35149,6 +35149,38 @@
         ],
         "additionalProperties": false
       },
+      "ImportOutcome": {
+        "type": "object",
+        "properties": {
+          "unique": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "repeated": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "context": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "rejected": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "unique",
+          "repeated",
+          "context",
+          "rejected"
+        ],
+        "additionalProperties": false
+      },
       "Reading": {
         "type": "object",
         "properties": {
@@ -35212,6 +35244,9 @@
                 "type": "null"
               }
             ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ImportOutcome"
           },
           "issues": {
             "type": "array",
@@ -35348,6 +35383,9 @@
             },
             "minItems": 0,
             "maxItems": 500
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/ImportOutcome"
           },
           "expires_at": {
             "type": "string",
@@ -39318,6 +39356,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "publish_reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
             "pattern": "\\S"
           }
         },

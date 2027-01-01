@@ -32,6 +32,8 @@ async function run(){
     const writes={copies:[],readings:[],apply:[]};
     let approved=false,failNextPage=true,withdrawn=false;
     const observedPages=[];
+    let native=false,rejected=false,emptyLibrary=false;
+    const nativeBatches=[],nativeFiles=[];
     const guided="receipts/"+firstFile.id+"/";
     page.on("request",req=>{
       const url=new URL(req.url());
@@ -42,6 +44,31 @@ async function run(){
         body:JSON.stringify({code:sessionStatus===403?"sign_in_required":"unavailable"})
       });
       const reply=body=>req.respond({status:200,contentType:"application/json",body:JSON.stringify(body)});
+      if(native){
+        if(path===base+"/batches"){
+          if(req.method()==="POST"){
+            const next={...JSON.parse(req.postData()),id:id.replace("111",String(700+nativeBatches.length)),version:1};
+            nativeBatches.push(next);return reply(next);
+          }
+          return reply(items(nativeBatches));
+        }
+        const group=nativeBatches.find(b=>path==="batches/"+b.id+"/receipts");
+        if(group){
+          if(req.method()==="GET")return reply(items(nativeFiles.filter(r=>r.batch_id===group.id)));
+          if(group.source==="Nuclei"&&!rejected){
+            rejected=true;
+            return req.respond({status:415,contentType:"application/json",body:JSON.stringify({
+              code:"unsupported_format",issues:[{code:"invalid_jsonl",path:"/file/lines/17"}]})});
+          }
+          const xml=group.source==="Nmap";
+          const file={...firstFile,id:id.replace("111",String(800+nativeFiles.length)),batch_id:group.id,
+            original_name:xml?"office.xml":"office.jsonl",media_type:xml?"application/xml":"application/x-ndjson"};
+          nativeFiles.push(file);return reply(file);
+        }
+        const file=nativeFiles.find(r=>path.startsWith("receipts/"+r.id));
+        if(file)return reply(path.endsWith("integrity")?items([{copy_kind:"original",outcome:"verified"}]):
+          path.endsWith("readings")?items([]):file);
+      }
       if(path==="readings/report/observations"){
         const offset=Number(url.searchParams.get("cursor")||0);
         const limit=Number(url.searchParams.get("limit"));
@@ -107,13 +134,14 @@ async function run(){
           started:"2026-02-01T12:00:00Z",updated:"2026-02-01T12:01:00Z",ended:i?"2026-02-01T12:01:00Z":null,
           output_id:"preview"+i,outputs:[]}]}))},
         [base]:job,[base+"/scope"]:{limits:["Training office"],exclusions:["Production"]},
-        [base+"/tasks"]:items(task?[task]:[]),["tasks/"+taskId]:task,readers:items(readers),
+        [base+"/tasks"]:items(task?[task]:[]),["tasks/"+taskId]:task,readers:items(emptyLibrary?[]:readers),
         [base+"/batches"]:items(uploads?[{...batch,id:"batch"}]:firstBatch?[{...batch,id:id.replace("111","666"),reference:"Other"},batch]:[]),
         ["batches/"+batch.id+"/receipts"]:items(received?[firstFile]:[]),
         ["receipts/"+firstFile.id]:firstFile,
         "jobs/copies-job":{state:"done"},
         "readings/report/comparison":{comparison_id:"preview",context_version:1,differences:differences},
         [guided+"readings"]:items(writes.readings.length>=2?[{id:"report",job_id:"readings-job",
+          outcome:overflow?undefined:{unique:5998,repeated:1,context:1,rejected:0},
           state:overflow?"failed":"complete",count:overflow?null:6000,applied:approved&&!overflow,profile_version_id:"v-nmap",
           issues:overflow?[{code:"row_limit",message:"Row limit",path:"file"}]:[],context_id:id,context_version:1}]:[]),
         [guided+"integrity"]:items((writes.copies.length>=2?["original","working"]:["original"]).map(copy_kind=>({copy_kind,outcome:"verified"}))),
@@ -219,7 +247,48 @@ async function run(){
     await page.select(".appBar [data-language]","en");
     assert.equal(await page.$$eval("[data-position]",rows=>rows.length),1);
     assert.deepEqual(errors,[]);
-    await open("/files?case="+id+"&period="+period);
+    native=true;
+    const filesPath="/files?case="+id+"&period="+period;
+    await open(filesPath);
+    await wait("[data-evidence]");
+    await page.setViewport({width:390,height:850});
+    await page.select(".appBar [data-language]","ar");
+    await click(".appBar [data-theme-toggle]");
+    await wait("html[dir=rtl][data-theme=light] .nativeImport");
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await click(".appBar [data-theme-toggle]");
+    await page.select(".appBar [data-language]","en");
+    await page.setViewport({width:1366,height:768});
+    const pickerNative=await page.$("[data-native-files]");
+    assert.ok(pickerNative,"native pair import should be available to the assigned analyst");
+    await pickerNative.uploadFile(".local/reader-kit/inputs/office.xml",".local/reader-kit/inputs/office.jsonl");
+    for(const source of ["Nmap","Nuclei"]){
+      if(source==="Nuclei")await click("[data-next-file]");
+      await wait("dialog[open] [name=reference]");
+      assert.equal(await page.$eval("dialog[open] [name=source]",el=>el.value),source);
+      await page.type("dialog[open] [name=coverage]","Office");
+      await page.type("dialog[open] [name=missing_reason]","External");
+      await click("dialog[open] button[type=submit]");
+      await wait("dialog[open] [data-pinned-file]");
+      await click("dialog[open] button[type=submit]");
+      if(source==="Nuclei"){
+        await wait("dialog[open] [role=alert]");
+        assert.match(await page.$eval("dialog[open] [role=alert]",e=>e.textContent),/17/);
+        assert.equal(nativeFiles.length,1);
+        await (await page.$("dialog[open] input[type=file]")).uploadFile(".local/reader-kit/inputs/first.jsonl");
+        await click("dialog[open] button[type=submit]");
+      }
+      await wait('[data-selected="1"]');
+      await page.waitForFunction(n=>document.querySelectorAll("[data-native-receipt]").length===n,{},source==="Nmap"?1:2);
+      await page.waitForFunction(s=>document.querySelector("[data-profile-choice]")?.value==="v-"+s,{},source.toLowerCase());
+    }
+    assert.deepEqual(nativeBatches.map(x=>x.source),["Nmap","Nuclei"]);
+    assert.deepEqual(nativeFiles.map(x=>x.batch_id),nativeBatches.map(x=>x.id));
+    role="reviewer";await open(filesPath);await wait("[data-evidence]");
+    assert.equal(await page.$("[data-native-files]"),null);
+    assert.equal(await page.$("[data-start-reading]"),null);
+    role="analyst";native=false;
+    await open(filesPath);
     await wait("[data-evidence]");
     if(process.env.CAPTURE_ENTRY)await page.screenshot({path:".local/results-entry.png"});
     assert.match(await page.$eval("[data-upload]",el=>el.textContent),/Upload results/);
@@ -275,6 +344,7 @@ async function run(){
       &&document.querySelector("[data-copy]")?.disabled===false);
     await click("[data-start-reading]");
     await wait("[data-reading-state=complete]");
+    assert.match(await page.$eval("[data-import-outcome]",el=>el.innerText),/5,?998/);
     for(const calls of [writes.copies,writes.readings]){
       assert.equal(calls.length,2);
       assert.deepEqual(calls[0],calls[1]);
@@ -512,6 +582,14 @@ async function run(){
     await page.waitForFunction(()=>document.querySelector(".kitImport [role=status]")?.textContent.includes("Settings loaded"));
     await open("/integrations/nmap");
     await wait("[data-import-profile]");
+    assert.equal(await page.$("[data-register-native]"),null);
+    emptyLibrary=true;
+    await page.reload();
+    await click("[data-register-native]");
+    await wait("dialog[open] [name=publish_reason]");
+    assert.equal(await page.$eval("dialog[open] [name=publish_reason]",el=>el.required),true);
+    await page.keyboard.press("Escape");
+    emptyLibrary=false;await page.reload();await wait("[data-import-profile]");
     assert.match(await page.$eval(".kitTools",el=>el.textContent),/nmap.json.*64 KiB/);
     await click("[data-import-profile]");
     const picker=await wait(".kitImport input");
@@ -526,7 +604,7 @@ async function run(){
     await wait("[name=login]");
     assert.equal(await page.$(".console"),null);
     assert.deepEqual(errors,[]);
-    console.log("PASS 28,800 fields grouped, filtered and searched, lost copy and reading replies replayed, first upload pinned to new batch, incompatible files rejected, transient session recovery, confirmed sign-out, reader setup, sidebar, two training rows, verified shared copy and profile import");
+    console.log("PASS independent native batches, file retry, role checks, outcomes, 28,800 fields grouped, filtered and searched, lost copy and reading replies replayed, first upload pinned to new batch, incompatible files rejected, transient session recovery, confirmed sign-out, reader setup, sidebar, two training rows, verified shared copy and profile import");
   }finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

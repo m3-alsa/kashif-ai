@@ -56,3 +56,12 @@
 .readObservations .readPager button {min-height:30px;padding:4px 9px;font-size:.82rem}
 .readObservations .readItem {padding:8px 12px;overflow-wrap:anywhere}
 .readReview [data-reading-guide] {background:#edf8f6;color:#11544c;padding:8px 12px;margin:0;border-inline-start:3px solid #078170;font-size:.88rem}
+
+.importOutcome{border:1px solid var(--rule);border-radius:10px;background:var(--soft);padding:10px 14px;font-size:.86rem}
+.importOutcome dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:6px 0;gap:8px}
+.importOutcome dl div{padding-inline-start:10px;border-inline-start:2px solid var(--rule)}
+.importOutcome dt{color:var(--muted)}
+.importOutcome dd{margin:0;color:var(--ink);font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.readReview:has(.readCompare) .importOutcome :is(small,strong){display:none}
+.readReview:has(.readCompare) .importOutcome dl{margin:0}
+@media(max-width:800px){.importOutcome dl{grid-template-columns:repeat(2,minmax(0,1fr))}}

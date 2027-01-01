@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from types import MappingProxyType
 from typing import Callable
+from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
 if __package__:
@@ -36,6 +37,13 @@ def text(value):
     return value.strip()
 
 
+def port_number(value):
+    value = text(value)
+    if not value.isascii() or not value.isdigit() or not 1 <= int(value) <= 65535:
+        raise ValueError
+    return value
+
+
 def xml_items(content, options):
     """Keep source indexes stable even if a previous element was rejected."""
     root = ET.fromstring(mapped.structured.inventory_xml(content))
@@ -46,19 +54,36 @@ def xml_items(content, options):
         try:
             address = text(host.find("address").get("addr"))
             status = text(host.find("status").get("state"))
+            fields = dict(address=address, status=status)
+            paths = dict(address=loc+"/address[1]/@addr", status=loc+"/status/@state")
+            # Keep aliases on this host. They do not create additional assets.
+            for n, entry in enumerate(host.findall("address"), 1):
+                if n > 1:
+                    fields[f"address.{n}"] = text(entry.get("addr"))
+                    paths[f"address.{n}"] = loc+f"/address[{n}]/@addr"
+                if entry.get("addrtype"):
+                    fields[f"addrtype.{n}"] = text(entry.get("addrtype"))
+                    paths[f"addrtype.{n}"] = loc+f"/address[{n}]/@addrtype"
+            for n, entry in enumerate(host.findall("hostnames/hostname"), 1):
+                if entry.get("name"):
+                    key = "hostname" if n == 1 else f"hostname.{n}"
+                    fields[key] = text(entry.get("name"))
+                    paths[key] = loc+f"/hostnames/hostname[{n}]/@name"
         except (ValueError, AttributeError):
             yield loc, None
+            if options.get("sections") == "hosts_services":
+                for j, _ in enumerate(host.findall("ports/port"), 1):
+                    yield f"{loc}/ports/port[{j}]", "missing_host"
             continue
-        yield loc, ("host", dict(address=address, status=status),
-                    dict(address=loc+"/address[1]/@addr", status=loc+"/status/@state"))
+        yield loc, ("host", fields, paths)
         if options.get("sections") != "hosts_services":
             continue
         for j, port in enumerate(host.findall("ports/port"), 1):
             path = f"{loc}/ports/port[{j}]"
             try:
-                fields = dict(address=address, port=text(port.get("portid")),
+                fields = dict(address=address, port=port_number(port.get("portid")),
                               protocol=text(port.get("protocol")), state=text(port.find("state").get("state")))
-                if not fields["port"].isascii() or not fields["port"].isdigit() or not 1 <= int(fields["port"]) <= 65535:
+                if len(fields["protocol"].lower()) > 24:
                     raise ValueError
                 paths = dict(address=loc+"/address[1]/@addr", port=path+"/@portid",
                              protocol=path+"/@protocol", state=path+"/state/@state")
@@ -68,9 +93,56 @@ def xml_items(content, options):
                         if service.get(attr):
                             fields[field] = text(service.get(attr))
                             paths[field] = path+"/service/@"+attr
+                    for n, entry in enumerate(service.findall("cpe"), 1):
+                        fields[f"cpe.{n}"] = text(entry.text)
+                        paths[f"cpe.{n}"] = path+f"/service/cpe[{n}]"
                 yield path, ("service", fields, paths)
             except (ValueError, AttributeError):
                 yield path, None
+
+
+def valid_endpoint(value):
+    """Match the persisted endpoint projection without resolving hosts or following links."""
+    try:
+        endpoint = urlsplit(value if "://" in value else "//"+value)
+        return bool(endpoint.hostname and len(endpoint.hostname) <= 240
+                    and not any(c.isspace() for c in endpoint.hostname)
+                    and endpoint.port != 0)
+    except ValueError:
+        return False
+
+
+CVE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,19}", re.I)
+
+
+def metadata(row, fields, paths, locator):
+    """Keep only explicitly supported fields and the exact position of each CVE."""
+    info = row.get("info", {})
+    if not isinstance(info, dict):
+        raise ValueError
+    for key in ("name", "severity"):
+        if key in info:
+            fields["info."+key] = text(info[key])
+    if row.get("ip"):
+        value = text(row["ip"])
+        ip_address(value)
+        fields["ip"] = value
+    if row.get("port") not in ("",None):
+        fields["port"] = port_number(str(row["port"]))
+    paths.update({key:locator+" / "+key for key in fields if key not in paths})
+    classification = info.get("classification")
+    if not isinstance(classification,dict):
+        return
+    ids = classification.get("cve-id")
+    if not ids:
+        return
+    multiple = isinstance(ids,list)
+    for index, value in enumerate(ids if multiple else [ids]):
+        if not CVE.fullmatch(text(value)):
+            raise ValueError
+        key = f"cve.{index+1}"
+        fields[key] = value
+        paths[key] = locator+" / info.classification.cve-id"+(f"[{index}]" if multiple else "")
 
 
 def line_items(content, options):
@@ -81,14 +153,13 @@ def line_items(content, options):
         try:
             row = json.loads(line, object_pairs_hook=unique)
             fields = {key: text(row[key]) for key in ("template-id", "matched-at")}
+            if not valid_endpoint(fields["matched-at"]):
+                yield locator, "invalid_endpoint"
+                continue
+            paths = {k: locator+" / "+k for k in fields}
             if options.get("retain_metadata") == "true":
-                info = row.get("info", {})
-                if not isinstance(info, dict):
-                    raise ValueError
-                for key in ("name", "severity"):
-                    if key in info:
-                        fields["info."+key] = text(info[key])
-            yield locator, ("result", fields, {k: locator+" / "+k for k in fields})
+                metadata(row, fields, paths, locator)
+            yield locator, ("result", fields, paths)
         except (ValueError, TypeError, KeyError, RecursionError):
             yield locator, None
 
@@ -208,12 +279,13 @@ def parse(source, data, options):
                 rows.append(row)
             return dict(state="complete",rows=rows,issues=[]) if rows else failure("empty_input")
         for loc, item in engine.items(data.decode("utf-8-sig"), options):
-            if not item:
+            if item is None or isinstance(item, str):
+                code = item or "invalid_record"
                 if not partial:
-                    return failure("invalid_record", loc)
+                    return failure(code, loc)
                 if len(issues) >= MAX_ISSUES:
                     return failure("issue_limit")
-                issues.append(dict(code="invalid_record", locator=loc))
+                issues.append(dict(code=code, locator=loc))
             else:
                 if len(rows) >= engine.max_rows:
                     return failure("row_limit", loc)

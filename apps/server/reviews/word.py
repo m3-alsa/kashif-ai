@@ -254,6 +254,9 @@ def document(data,extra=None):
     for item in data["items"]:
         for e in item["evidence"]:
             locations[e["receipt_id"]].add(f'{labels[item["id"]]} · {e["locator"]}')
+    for asset in inventory:
+        for source in asset.get("sources", []):
+            locations[source["receipt_id"]].add(f'{names[asset["id"]]} · {source["locator"]}')
     receipts = scope["receipts"]
     grid(body,("Evidence","Observed","File and SHA-256"),(2240,2600,4860),
           [(files[r["id"]],r.get("observed") or label("Time unknown"),r["original_name"]+"\n"+r["sha256"])

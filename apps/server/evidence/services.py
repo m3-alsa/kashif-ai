@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from access.services import Denied, require_version
 from operations.registry import Component, register
-from .contracts import inputs, validate
+from .contracts import PACKAGES, inputs, validate
 from .models import ProfileVersion, ReaderProfile
 
 
@@ -53,6 +53,17 @@ def transition(reader, row, data):
     return change(row, **data)
 
 
+def create_draft(reader, actor, data):
+    """Call under the parent lock or while registering a new, uncommitted reader."""
+    rows = ProfileVersion.objects.filter(profile=reader)
+    if rows.filter(state="draft").exists():
+        raise Denied("invalid_transition", 409)
+    revision = (rows.aggregate(last=Max("revision"))["last"] or 0)+1
+    fields = validate(reader.source, data)
+    change(reader)
+    return ProfileVersion.objects.create(profile=reader, revision=revision, author=actor, **fields)
+
+
 def decide(actor, action, pk, data, version):
     if action == "createReader":
         with connection.cursor() as cursor:
@@ -60,8 +71,13 @@ def decide(actor, action, pk, data, version):
         code = data["code"].lower()
         if ReaderProfile.objects.filter(code=code).exists():
             raise Denied("invalid", 422, field="code")
-        reader = ReaderProfile.objects.create(manager=actor, **dict(data,code=code))
+        reader = ReaderProfile.objects.create(manager=actor, code=code, name=data["name"], source=data["source"])
         register(reader)
+        if "publish_reason" in data:
+            # Manager-only opt-in. Use the exact local contract and the normal
+            # publication guard in this same audited, replay-safe transaction.
+            draft = create_draft(reader, actor, PACKAGES[reader.source])
+            transition(reader, draft, dict(state="published", reason=data["publish_reason"]))
         return reader
 
     editing = action in ("editProfile", "profileTransition")
@@ -74,13 +90,7 @@ def decide(actor, action, pk, data, version):
                              settings__reader_profile_id=str(reader.pk))
             change(component, active=data["active"])
             return change(reader, active=data["active"])
-        rows = ProfileVersion.objects.filter(profile=reader)
-        if rows.filter(state="draft").exists():
-            raise Denied("invalid_transition", 409)
-        revision = (rows.aggregate(last=Max("revision"))["last"] or 0)+1
-        fields = validate(reader.source, data)
-        change(reader)
-        return ProfileVersion.objects.create(profile=reader, revision=revision, author=actor, **fields)
+        return create_draft(reader, actor, data)
 
     row = find(ProfileVersion.objects.select_for_update(), pk=pk, profile=reader)
     require_version(row, version)

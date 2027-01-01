@@ -145,9 +145,10 @@ ExtensionCatalog entries:*ReaderExtension
 BatchInput reference:64 source:80 observed_at?:time observed_until?:time observed_zone?:64 precision_kind:second|minute|hour|day|unknown missing_reason?:text coverage:+240 completeness:unknown|complete|partial
 Batch id:uid reference:64 source:80 observed_at:time? missing_reason:text? completeness:unknown|complete|partial version:pos
 Receipt id:uid batch_id:uid number:pos original_name:255 size_bytes:num sha256:digest received_at:time media_type:120 ordinal:pos
-Reading id:uid context_id:uid context_version:pos receipt_id:uid job_id:uid input_id:uid? profile_version_id:uid state:running|complete|partial|failed|cancelled applied:flag count:num? issues:*Issue attempt_id:uid? reader_release:80 started_at:time ended_at:time?
+ImportOutcome unique:num repeated:num context:num rejected:num
+Reading id:uid context_id:uid context_version:pos receipt_id:uid job_id:uid input_id:uid? profile_version_id:uid state:running|complete|partial|failed|cancelled applied:flag count:num? outcome?:ImportOutcome issues:*Issue attempt_id:uid? reader_release:80 started_at:time ended_at:time?
 Difference field:120 before:text? after:text? locator:240
-Comparison comparison_id:uid context_id:uid context_version:pos differences:*Difference expires_at:time
+Comparison comparison_id:uid context_id:uid context_version:pos differences:*Difference outcome?:ImportOutcome expires_at:time
 Observation id:uid ordinal:pos kind:80 locator:240 normalized:*Option field_sources:*Option observed_at:time?
 Asset id:uid kind:80 display_name:240 version:pos criticality:rank? last_seen:time? criticality_basis:text?
 Service id:uid asset_id:uid transport:24 port:port endpoint:255 name:128? product:180? release:96? version:pos
@@ -223,7 +224,7 @@ Upload file:file
 ReadInput profile_version_id:uid context_id?:uid reason:text
 Apply comparison_id:uid accept_partial:flag reason?:text
 Applied context_id:uid version:pos selected_id:uid changed_fields:*120
-NewReader code:64 name:160 source:80
+NewReader code:64 name:160 source:80 publish_reason?:4000
 Availability active:flag reason:text
 Publication state:published|retired|revoked reason:text
 Verdict occurrence_id:uid verdict:potential|confirmed|false_positive|inconclusive reason:text

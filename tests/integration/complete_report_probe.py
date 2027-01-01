@@ -3,6 +3,7 @@ from hashlib import sha256
 from io import BytesIO
 from time import monotonic, sleep
 from uuid import uuid4
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -69,6 +70,55 @@ def confirm(analyst,reviewer,other,case,period,reading):
     return [r["id"] for r in chosen]
 
 
+INVENTORY = b"""<nmaprun><host><status state="up"/><address addr="192.0.2.10"/>
+<ports><port protocol="tcp" portid="443"><state state="open"/><service name="https"/></port>
+<port protocol="tcp" portid="22"><state state="closed"/></port></ports></host></nmaprun>"""
+NATIVE = b'{"template-id":"sample","matched-at":"https://192.0.2.10/","info":{"name":"Native review","severity":"low"}}\n'
+LINES = NATIVE*2 + b'{"template-id":"broken","matched-at":"https://[invalid"}\n'
+
+
+def native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader):
+    for source,name,data,state,counts in (
+        ("nmap","office.xml",INVENTORY,"complete",(2,0,1,0)),
+        ("nuclei","office.jsonl",LINES,"partial",(1,1,0,1)),
+    ):
+        batch = api(analyst,case+"/batches",dict(reference=name,source=source,coverage=["Office"],
+            precision_kind="unknown",missing_reason="Saved export",completeness="unknown"),201,period=period,key=uuid4())
+        receipt = deposit(name,data,1,batch)
+        profile = publish_reader(source,"native."+source,source=="nuclei")
+        row = wait(receipt,submit(receipt,profile),state)
+        route = "readings/"+row["id"]
+        api(other,route+"/comparison",expected=404)
+        preview = api(analyst,route+"/comparison",period=period)
+        expected = dict(zip(("unique","repeated","context","rejected"),counts,strict=True))
+        check(preview["outcome"]==expected,"incorrect preview counts")
+        body = dict(comparison_id=preview["comparison_id"],accept_partial=state=="partial")
+        if state=="partial":
+            check(row["issues"][0]["path"]=="line 3","missing rejected line")
+            api(analyst,route+"/apply",body,422,version=1,period=period,key=uuid4())
+            body["reason"]="Keep cited valid lines"
+            with patch("evidence.readings.project",return_value=None):
+                denied = api(analyst,route+"/apply",body,409,version=1,period=period,key=uuid4())
+            check(denied["issues"][0]["code"]=="projection_mismatch","projection loss undetected")
+            interrupted = api(analyst,receipt+"/readings")["items"][0]
+            check(not interrupted["applied"] and interrupted["context_version"]==1,"partial approval leaked")
+        api(reviewer,route+"/apply",body,403,version=1,period=api(reviewer,case)["period_id"],key=uuid4())
+        key = uuid4()
+        def approve():
+            return api(analyst,route+"/apply",body,period=period,version=1,key=key)
+        check(approve()==approve(),"duplicate application")
+        applied = api(reviewer,receipt+"/readings")["items"][0]
+        check(applied["applied"] and applied["outcome"]==expected,"unreconciled import")
+    rows = api(analyst,case+"/findings?reading_id="+row["id"],period=period)
+    check(rows["total"]==1,"repeated lines became duplicate findings")
+    item = rows["items"][0]
+    ref = "findings/"+item["id"]
+    occurrence = api(analyst,ref+"/occurrences?engagement_id="+case.split("/")[-1],period=period)["items"][0]
+    api(analyst,ref+"/decisions",dict(verdict="confirmed",reason="Checked both sources",occurrence_id=occurrence["id"]),
+        period=period,key=uuid4(),version=item["version"])
+    return item["id"]
+
+
 def accept(analyst,reviewer,case,period,review_period,ids,reading,observations):
     plan = dict(summary="Saved office results",items=ids,gaps=["One rejected file excluded"])
     draft = api(analyst,case+"/draft",plan,period=period,key=uuid4(),method="put",version=0)
@@ -83,11 +133,14 @@ def accept(analyst,reviewer,case,period,review_period,ids,reading,observations):
     route = "submissions/"+issued["id"]
     frozen = api(reviewer,route+"/items",period=review_period)["items"]
     overview = api(reviewer,route,period=review_period)["overview"]
-    check(len(frozen)==2 and [r["title"] for r in frozen]==["Access review","Change review"],"snapshot drift")
-    check(overview["findings"]==overview["occurrences"]==2 and len(overview["receipts"])==1,"wrong counts")
-    file = overview["receipts"][0]
+    check(len(frozen)==3 and [r["title"] for r in frozen]==["Access review","Change review","Native review"],"snapshot drift")
+    check(overview["findings"]==overview["occurrences"]==3 and len(overview["receipts"])==3 and overview["services"]==1,"wrong counts")
+    check({r["sha256"] for r in overview["receipts"]}=={sha256(raw).hexdigest() for raw in (DATA,INVENTORY,LINES)},
+          "missing native inventory or findings receipt")
+    check({s["locator"].split(" / ")[0] for s in frozen[-1]["evidence"]}=={"line 1","line 2"},"lineage drift")
+    file = next(r for r in overview["receipts"] if r["id"]==reading["receipt_id"])
     check(file["sha256"]==sha256(DATA).hexdigest() and file["id"]==reading["receipt_id"],"wrong evidence")
-    for row,obs in zip(frozen,[observations[0],observations[2]],strict=True):
+    for row,obs in zip(frozen[:2],[observations[0],observations[2]],strict=True):
         values = {p["key"]:p["value"] for p in row["values"]}
         check(values["severity"]=="high" and values["verdict"]=="confirmed","frozen attributes changed")
         check(row["evidence"] and all(s["observation_id"]==obs["id"] and s["reading_id"]==reading["id"]
@@ -146,6 +199,9 @@ def issue_word(reviewer,period,root,frozen):
     with ZipFile(BytesIO(response.content)) as file:
         doc = ET.fromstring(file.read("word/document.xml"))
     text = "".join(doc.itertext())
+    check(sha256(INVENTORY).hexdigest() in text and sha256(LINES).hexdigest() in text and "443" in text
+          and "/nmaprun/host[1]/ports/port[1]" in text and "/nmaprun/host[1]/ports/port[2]" not in text,
+          "missing inventory and native receipt fingerprints in Word")
     check("Evidence methodology" in text and "Imported" in text, "missing frozen provenance")
     check(all(item["title"] in text for item in frozen) and sha256(DATA).hexdigest() in text,"Word evidence drift")
     check(not any(value in text for value in ("hidden-source","private-internal-418","Backup review","Invalid review")),
@@ -220,7 +276,7 @@ def change_reader(write,manager,analyst,reviewer,period,profile,receipt,reading,
     check(api(analyst,receipt+"/readings")["total"]==3,"withdrawal permitted another reading")
 
 
-def exercise(write,manager,analyst,reviewer,other,case,period,assign,permit,delivery,deposit,submit,wait):
+def exercise(write,manager,analyst,reviewer,other,case,period,assign,permit,delivery,deposit,submit,wait,publish_reader):
     with connection.cursor() as cur:
         cur.execute("SELECT current_database(),current_user")
         check(cur.fetchone()==("kashif_test","kashif_test_runtime"),"disposable test project required")
@@ -240,10 +296,11 @@ def exercise(write,manager,analyst,reviewer,other,case,period,assign,permit,deli
     check(api(reviewer,case+"/findings")["total"]==0,"findings before approval")
     replay = select(analyst,period,reading)
     ids = confirm(analyst,reviewer,other,case,period,reading)
+    ids.append(native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader))
     root,approved,frozen,send = accept(analyst,reviewer,case,period,review_period,ids,reading,observations)
     edition = issue_word(reviewer,review_period,root,frozen)
     revoked = deliver(write,manager,analyst,reviewer,period,review_period,case,root,edition,delivery)
-    print("I01: 1 proposal, 1 rejected file, 3 mapped records, 2 confirmed citations, 1 Word/PDF pair, 1 receipt OK",flush=True)
+    print("I01: 1 proposal, 1 rejected file, 3 mapped records, Nmap inventory, Nuclei duplicate and rejected lines, 3 findings, 1 Word/PDF pair, 3 receipts OK",flush=True)
 
     change_reader(write,manager,analyst,reviewer,period,profile,receipt,reading,case,submit,wait)
     check(api(reviewer,approved+"/items",period=review_period)["items"]==frozen,"frozen evidence changed")

@@ -85,7 +85,8 @@
   .composer .mLaunch{padding:6px 12px}
   .composer .evidencePlan{max-height:26dvh;overflow:auto;flex:none}
   .composer .evidencePlan h2{margin-bottom:1px}
-  .composer .cList .cAdd{position:sticky;top:-10px;z-index:1;background:white;padding-block:3px}
+  /* The source grid can exceed the list viewport and must scroll clear of saved rows. */
+  .composer .cList .cAdd{padding-block:3px}
   .composer .cLayout .cEmpty{align-content:center}
   .composer .cPick small{margin-top:2px}
 }

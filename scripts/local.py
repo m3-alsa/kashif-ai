@@ -317,6 +317,7 @@ def main():
     parser.add_argument("--browser", action="store_true", help="Exercise the built web UI in the disposable test")
     parser.add_argument("--fleet-file", type=Path, help="Run the disposable R3 approval probe with the known fleet sample")
     parser.add_argument("--mapped-only", action="store_true", help="Only test mapped evidence in a disposable engagement")
+    parser.add_argument("--desktop-pdf", action="store_true", help="Test with the desktop WeasyPrint engine on PATH")
     parser.add_argument("--journey-only", action="store_true", help="Verify the proposal-to-delivery journey in a disposable engagement")
     parser.add_argument("--broker-outage", action="store_true", help="Freeze only the disposable broker during --journey-only")
     parser.add_argument("--pressure-only", action="store_true", help="Exercise S18 in the disposable project")
@@ -326,6 +327,8 @@ def main():
                         help="Skip the reversible schema rehearsal during isolated browser iterations")
     parser.add_argument("--archive-only",action="store_true",help="Test backup and recovery on a disposable deployment")
     args = parser.parse_args()
+    if args.desktop_pdf and (args.environment != "test" or args.action != "verify"):
+        parser.error("--desktop-pdf requires test verify")
     if args.broker_outage and not args.journey_only:
         parser.error("--broker-outage requires test verify --journey-only")
     launching = args.action in ("launch", "demo-check")
@@ -411,6 +414,9 @@ def main():
                       KASHIF_EVIDENCE_ROOT=str(Path(scratch.name) / "vault" if test else ROOT / ".local" / name / "vault"),
                       KASHIF_SECRET_KEY=keys["django"], PYTHONUTF8="1")
 
+        if args.desktop_pdf:
+            common["KASHIF_TEST_DESKTOP_PDF"] = "1"
+
         def broker_settings():
             address = docker("port", "broker", "5672", capture=True).strip()
             host, port = address.rsplit(":", 1)
@@ -446,7 +452,7 @@ def main():
                             run("runtime", ROOT / "tests/integration/broker_status_probe.py", "unavailable")
                     finally:
                         if args.broker_outage:
-                            docker("unpause", "broker")
+                            docker(*resume_broker)
                     if args.broker_outage:
                         run("runtime", ROOT / "tests/integration/broker_status_probe.py", "ready")
                     if process.poll() is not None:
@@ -575,7 +581,16 @@ def main():
                 run("runtime", ROOT / "tests/integration/dictionary_probe.py")
                 if args.broker_outage:
                     # Freeze the listener too, to exercise a stalled AMQP handshake on the same port.
-                    docker("pause", "broker")
+                    resume_broker = ("unpause", "broker")
+                    try:
+                        docker("pause", "broker")
+                    except subprocess.CalledProcessError:
+                        # Nested Docker may lack cgroup.freeze. Only suspend the pinned
+                        # RabbitMQ VM inside this disposable project, never a host process.
+                        if docker("exec", "-T", "broker", "cat", "/proc/1/comm", capture=True).strip() != "beam.smp":
+                            raise
+                        docker("kill", "--signal", "SIGSTOP", "broker")
+                        resume_broker = ("kill", "--signal", "SIGCONT", "broker")
                 option = "--journey-only" if args.journey_only else "--mapped-only"
                 sample_probe("engagement_probe.py", "--broker-outage" if args.broker_outage else option)
                 return

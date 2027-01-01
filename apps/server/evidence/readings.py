@@ -11,6 +11,7 @@ from findings.projection_v1 import materialize
 from findings.results_v1 import project
 from findings.anchors_v1 import align
 from findings import mapped_results
+from findings.import_outcome import reconcile
 from .mapped import MEDIA
 
 from access.api.inputs import identifier, number, payload
@@ -59,6 +60,12 @@ def scope(request, live, action, pk):
     return case
 
 
+def outcome(row):
+    # Historical readings lack this summary. Do not invent counts for them.
+    value = (row.counts or {}).get("outcome")
+    return {"outcome":value} if value else {}
+
+
 def reading_view(row):
     issues = [dict(path=i.locator["path"], code=i.code, message=i.detail)
               for i in row.readingissue_set.all()]
@@ -66,7 +73,7 @@ def reading_view(row):
                 receipt_id=row.receipt_id, job_id=row.job_id, input_id=row.input_id,
                 profile_version_id=row.profile_version_id, state=row.state,
                 applied=row.context.current_reading_id == row.pk, count=(row.counts or {}).get("observations"),
-                issues=issues, attempt_id=row.job.attempt_id, reader_release=row.reader_release,
+                issues=issues, **outcome(row), attempt_id=row.job.attempt_id, reader_release=row.reader_release,
                 started_at=row.started_at, ended_at=row.ended_at)
 
 
@@ -130,7 +137,7 @@ def comparison(request, live, row, context, token=None):
     if token and (expiry <= current or not compare_digest(key.bytes, token.bytes)):
         raise Denied("version_conflict", 409, version=context.version)
     return dict(comparison_id=key, context_id=context.pk, context_version=context.version,
-                differences=changes, expires_at=datetime.fromtimestamp(expiry, timezone.utc))
+                differences=changes, **outcome(row), expires_at=datetime.fromtimestamp(expiry, timezone.utc))
 
 
 def select(request, live, row, authority, body, version):
@@ -151,6 +158,7 @@ def select(request, live, row, authority, body, version):
         materialize(apps, row, authority.client_id)
         project(apps, row, authority.client_id)
         align(apps, row.engagement_id, row.pk)
+        reconcile(row)
     bump(context, current_reading=row)
     return decision
 

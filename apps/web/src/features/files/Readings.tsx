@@ -12,11 +12,13 @@ import {ReadAction} from "./ReadAction";
 import {selectReading} from "../workspace/navigation";
 import "./readings.css";
 
-type Props={receipt:Receipt;period:string;analyst:boolean;original:boolean;verified:boolean;
+type Props={preferred?:string;receipt:Receipt;period:string;analyst:boolean;original:boolean;verified:boolean;
   copying:boolean;lock:(busy:boolean)=>void;refresh:()=>void};
 
 
 function problem(e:unknown){
+  if(e instanceof Fault&&e.problem.issues?.some(issue=>issue.code==="projection_mismatch"))
+    return "This reading could not be reconciled. Read the original again before applying it.";
   if(e instanceof Fault&&e.problem.code==="invalid_transition")return "Check the working copy, reader availability and publication status.";
   return explain(e);
 }
@@ -87,6 +89,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
   const [retryKey,setRetryKey]=useState<string>();
   const base="readings/"+row.id;
   const partial=row.state==="partial";
+  const outcome=comp?.outcome??row.outcome;
   const heading=useRef<HTMLHeadingElement>(null);
   const [params]=useSearchParams();
   const direct=params.get("reading")===row.id;
@@ -116,13 +119,21 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
     finally{wait(false);}
   }
   return <div className="readReview" data-reading-state={row.state} data-reading-id={row.id}>
-    <div className="fileBar"><h3 ref={heading} tabIndex={-1}>{t(label(row.state))} · {row.count??"—"} {row.count===1?t("observation"):t("observations")}</h3>
+    <div className="fileBar"><h3 ref={heading} tabIndex={-1}>{t(label(row.state))} · {row.count==null?"—":formatCount(row.count)} {row.count===1?t("observation"):t("observations")}</h3>
       {row.applied?<><strong className="readApplied" data-applied=""><CheckCircle2/> {t("Current reading")}</strong>
           <Link data-assets-link to={"/assets?"+new URLSearchParams({case:params.get("case")??"",period})}>{t("View assets")}</Link>
           {(source==="nuclei"||isMapped(source))&&<Link data-findings-link to={"/findings?"+new URLSearchParams({case:params.get("case")??"",period,reading_id:row.id})}>{t("View findings")}</Link>}</>:
         !comp&&(partial||row.state==="complete")&&<button data-compare="" disabled={busy} onClick={decide}><GitCompare/> {t("Compare with current")}</button>}
     </div>
     <small>{t("Reading")} {row.id.slice(0,8)} · {row.attempt_id?t("Attempt")+" "+row.attempt_id.slice(0,8):t("Independent reading")} {t("· Context")} {row.context_id.slice(0,8)} · v{row.context_version} · {row.reader_release} · {t(time(row.started_at))}</small>
+    {outcome&&<section className="importOutcome" data-import-outcome>
+      <strong>{t(row.applied?"Applied records":"Reading summary")} · {formatCount(outcome.unique+outcome.repeated+outcome.context+outcome.rejected)}</strong>
+      <dl>{([["unique",source==="nmap"?"Hosts and open services":"Distinct findings"],["repeated","Repeated records"],
+        ["context","Context only"],["rejected","Rejected records"]] as const).map(([key,title])=>
+          <div key={key}><dt>{t(title)}</dt><dd>{formatCount(outcome[key])}</dd></div>)}</dl>
+      <small>{t(row.count===0?"An empty inventory does not prove absence.":"Counts refer to this reading only. Repeated records retain their source locations.")}</small>
+    </section>}
+    {row.state==="failed"&&<small>{t("Reading stopped. A full count is unavailable.")}</small>}
     {row.applied&&source&&<p data-reading-guide>{source==="csv"?t("Applied CSV rows update assets. They do not create findings."):source==="nmap"
       ?t("This reading updates the asset and service inventory. An open port alone is not a vulnerability.")
       :t("View the findings linked to this reading and review their supporting evidence.")}</p>}
@@ -157,7 +168,7 @@ function Review({row,source,period,analyst,refresh}:{row:Reading;source?:Source;
   </div>;
 }
 
-export function Readings({receipt,period,analyst,original,verified,copying,lock,refresh}:Props){
+export function Readings({preferred,receipt,period,analyst,original,verified,copying,lock,refresh}:Props){
   const t=useText();
   const [params,go]=useSearchParams();
   const [history,set]=useState<Reading[]>();
@@ -210,7 +221,7 @@ export function Readings({receipt,period,analyst,original,verified,copying,lock,
     <div hidden={!!row&&!reread}>
     {analyst&&(!source?<p>{t("No compatible reader for this file.")}</p>:
       !original?<p role="alert">{t("A verified original is required before reading.")}</p>:
-      <ReadAction key={source+":"+selected} revision={tick} receipt={receipt} source={source} period={period} row={row}
+      <ReadAction preferred={preferred} key={source+":"+selected} revision={tick} receipt={receipt} source={source} period={period} row={row}
         verified={verified} refresh={refresh} blocked={!history||!!pending||invalid||copying||row?.state==="running"}
         queued={track} lock={lock}/>)}
     </div>

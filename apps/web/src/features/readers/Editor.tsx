@@ -9,7 +9,7 @@ import type {Outcome,ReaderExtension,ExtensionCatalog} from "../../../../../docs
 import {api,explain,Fault} from "../access/api";
 import {packages,label,compatible,sources,isMapped,type Profile,type Reader,type ProfileInput,type Source} from "./library";
 
-export type DialogAction="register"|"toggle"|"published"|"retired"|"revoked";
+export type DialogAction="registerNative"|"register"|"toggle"|"published"|"retired"|"revoked";
 type WriteProps={period:string;saved:(id:string)=>void};
 type Write={action:string;path:string;method:"PUT"|"POST";version?:number;body:object};
 
@@ -219,12 +219,13 @@ export function Confirm(props:WriteProps & {source:Source;reader?:Reader;row?:Pr
   const modal=useRef<HTMLDialogElement>(null);
   const {submit,busy,disabled,notice}=useSave(props);
   useEffect(()=>{modal.current?.showModal();},[]);
-  const title={register:"Register reader",toggle:reader?.active?"Disable reader":"Enable reader",
+  const registering=action==="register"||action==="registerNative";
+  const title={registerNative:"Register and publish defaults",register:"Register reader",toggle:reader?.active?"Disable reader":"Enable reader",
     published:"Publish revision",retired:"Retire revision",revoked:"Revoke trust"}[action];
   function save(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     const fields=Object.fromEntries(new FormData(e.currentTarget));
-    if(action==="register")void submit({path:"readers",action:"createReader",method:"POST",body:{...fields,source}});
+    if(registering)void submit({path:"readers",action:"createReader",method:"POST",body:{...fields,source}});
     else if(action==="toggle"&&reader)void submit({path:"readers/"+reader.id,action:"toggleReader",method:"PUT",
       version:reader.version,body:{...fields,active:!reader.active}});
     else if(row)void submit({path:"profiles/"+row.id+"/transition",action:"profileTransition",method:"POST",
@@ -233,9 +234,14 @@ export function Confirm(props:WriteProps & {source:Source;reader?:Reader;row?:Pr
   return <dialog ref={modal} aria-label={t(title)} onCancel={e=>{e.preventDefault();if(!busy)close();}}>
     <div className="heading"><h2>{t(title)}</h2><button disabled={busy} aria-label={t("Close")} onClick={close}><X/></button></div>
     <form onSubmit={save}>
-      {action==="register"?<>
+      {registering?<>
         <label>{t("Reader name")}<input name="name" defaultValue={sources[source].name+" "+sources[source].format} required maxLength={160}/></label>
         <label>{t("Unique code")}<input name="code" defaultValue={source+"-"+packages[source].format} required maxLength={64}/></label>
+        {action==="registerNative"&&<>
+          <p>{t(source==="nmap"?"Include hosts and services. Flag incomplete records for review.":
+            "Retain supported metadata. Reject the reading if a record is invalid.")}</p>
+          <label>{t("Decision reason")}<textarea name="publish_reason" required maxLength={4000}/></label>
+        </>}
       </>:<>
         <p>{reader?.name}{action!=="toggle"&&t(" · Revision ")+row?.revision}</p>
         <p>{t({toggle:reader?.active?"Stop new selections without changing published settings.":"Make published settings available for selection.",

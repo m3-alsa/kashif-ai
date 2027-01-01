@@ -67,6 +67,8 @@ export const sources = {
   nuclei:{extension:".jsonl",media:"application/x-ndjson",name:"Nuclei",title:"Reading profiles",format:"JSONL",description:"Define the treatment of rejected lines and the metadata retained for review."}
 } as const;
 // One allowlist drives navigation, upload restrictions and receipt resolution.
+export const nativeSources=["nmap","nuclei"] as const satisfies readonly Source[];
+export type NativeFile={file:File;source:typeof nativeSources[number]};
 export const readerSources=Object.keys(registry) as Source[];
 export const isSource=(key?:string):key is Source=>!!key&&Object.hasOwn(registry,key);
 export const readerFor=(media:string)=>readerSources.find(key=>sources[key].media===media);

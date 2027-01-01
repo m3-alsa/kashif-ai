@@ -15,8 +15,8 @@ module.exports=async function files(page){
   await page.waitForFunction(()=>!document.querySelector("dialog[open]")&&new URL(location.href).searchParams.has("batch"));
   for(const number of [1,2]){
     await click("[data-upload]:enabled");
-    await wait('input[type=file]');
-    await page.$eval("input[type=file]",(input,n)=>{
+    await wait('dialog[open] input[type=file]');
+    await page.$eval("dialog[open] input[type=file]",(input,n)=>{
       const files=new DataTransfer();
       files.items.add(new File(['<nmaprun><host><address addr="192.0.2.'+n+'"/><status state="up"/></host><host/></nmaprun>'],"office.xml",{type:"application/xml"}));
       input.files=files.files;

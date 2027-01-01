@@ -8,6 +8,7 @@ from django.db import connections, transaction
 from access.mandates import bump, visible
 from access.models import Account, RequestRecord
 from access.services import Denied, lock_directory
+from findings.import_outcome import summarize
 from workflow.jobs import now
 from workflow.models import Job, Operation
 from . import custody, isolation
@@ -80,7 +81,10 @@ def consume(source):
                      detail=(f"Exceeded {MAX_ROWS[source]:,} observations per file."
                              if issue["code"] == "row_limit" else issue["code"].replace("_"," ").capitalize()))
         for issue in result["issues"]])
-    bump(row, ended_at=now(), state=state, counts={"observations":len(observations) if state!="failed" else None})
+    counts = {"observations":len(observations) if state!="failed" else None}
+    if source in ("nmap","nuclei") and state != "failed":
+        counts["outcome"] = summarize(row, observations, len(result["issues"]))
+    bump(row, ended_at=now(), state=state, counts=counts)
     custody.event(job, "failed" if state=="failed" else "done", "reading_"+state)
 
 

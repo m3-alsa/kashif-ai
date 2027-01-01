@@ -56,6 +56,9 @@ module.exports=async function confirmation(page){
   await click(submit);
   await wait("[data-copy-state=verified]");
   await click(".cRow .cPick");
+  assert.equal((await page.$$("[data-row]")).length,2,"source picker covered the saved operation");
+  assert.equal(await page.$eval(".cRow .cPick",button=>button.getAttribute("aria-pressed")),"true");
+  await wait("[name=sections]:enabled");
   assert.equal(await page.$eval("[name=sections]",e=>e.value),"hosts");
   await click("[data-browse-receipts]");
   await page.waitForFunction(()=>[...document.querySelectorAll("[name=receipt] option")].some(o=>o.text.includes("inline.xml")));

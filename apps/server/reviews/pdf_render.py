@@ -200,9 +200,10 @@ def render_pdf(word: bytes) -> bytes:
             root = Path(temp).resolve()
             source, output = root/"report.html", root/"report.pdf"
             source.write_text(html, encoding="utf-8")
-            if os.environ.get("KASHIF_ENV") == "desktop":
-                # The validated inline print representation has no external resources.
-                command = ["/usr/bin/weasyprint", "--uncompressed-pdf", str(source), str(output)]
+            desktop = os.environ.get("KASHIF_ENV") == "desktop"
+            if desktop or (os.environ.get("KASHIF_ENV") == "test" and os.environ.get("KASHIF_TEST_DESKTOP_PDF") == "1"):
+                # Keep the deployed absolute path fixed. Only disposable tests may use PATH.
+                command = ["/usr/bin/weasyprint" if desktop else "weasyprint", "--uncompressed-pdf", str(source), str(output)]
             else:
                 command = [_browser(), "--headless", "--disable-background-networking", "--disable-sync",
                            "--disable-component-update", "--disable-extensions", "--disable-breakpad",

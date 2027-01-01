@@ -26,6 +26,12 @@ class NewReader(s.Serializer):
     name = s.CharField(max_length=160)
     code = s.RegexField(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$")
     source = s.ChoiceField(choices=list(PACKAGES))
+    publish_reason = s.CharField(required=False, max_length=4000)
+
+    def validate(self, data):
+        if "publish_reason" in data and data["source"] not in ("nmap", "nuclei"):
+            raise s.ValidationError({"publish_reason":"No bundled publication for this source."})
+        return data
 
 
 class Publication(s.Serializer):

@@ -3,10 +3,10 @@ import {useEffect,useRef,useState} from "react";
 import {Play} from "lucide-react";
 import type {Accepted,Job,Profile,Reader,Reading,Receipt} from "../../../../../docs/api/contracts";
 import {api,explain,Fault} from "../access/api";
-import {compatible,isSource,label,pages,sources,type Source} from "../readers/library";
+import {compatible,isSource,label,nativeSources,pages,sources,type Source} from "../readers/library";
 
-type Choice={profile:Profile;name:string};
-type Props={receipt:Receipt;period:string;row?:Reading;source:Source;verified:boolean;
+type Choice={source:string;profile:Profile;name:string};
+type Props={preferred?:string;receipt:Receipt;period:string;row?:Reading;source:Source;verified:boolean;
   revision:number;blocked:boolean;queued:(job:string)=>void;refresh:()=>void;lock:(busy:boolean)=>void};
 type Intent={copyKey?:string;copyJob?:string;readKey:string;body:{profile_version_id:string;reason:string;context_id?:string}};
 
@@ -15,13 +15,13 @@ async function available(source:Source,size:number){
   const options=await Promise.all(readers.map(async r=>
     (await pages<Profile>("readers/"+r.id+"/versions"))
       .filter(p=>p.state==="published"&&compatible(r.source as Source,p)&&p.input_spec.max_bytes>=size)
-      .map(profile=>({name:r.name,profile}))));
+      .map(profile=>({name:r.name,profile,source:r.source}))));
   return options.flat();
 }
 
 /** Pin the chosen revision, receipt and both request keys across a lost response.
  * The worker verifies the copy before reading. Applying results is a separate human decision. */
-export function ReadAction({receipt,source,period,row,verified,blocked,queued,refresh,lock,revision}:Props){
+export function ReadAction({preferred,receipt,source,period,row,verified,blocked,queued,refresh,lock,revision}:Props){
   const t=useText();
   const [profiles,offer]=useState<Choice[]>(),[choice,choose]=useState(""),[reason,note]=useState("");
   const [status,say]=useState(""),[error,fail]=useState(""),[attempt,reload]=useState(0);
@@ -41,13 +41,16 @@ export function ReadAction({receipt,source,period,row,verified,blocked,queued,re
     offer(undefined);
     available(source,receipt.size_bytes).then(items=>{
       if(stale)return;
+      // A labelled native batch must never default to a mapping for the same media type.
+      const native=nativeSources.find(key=>key===preferred?.toLowerCase());
+      const candidates=native?items.filter(item=>item.source===native):items;
       offer(items);
       choose(current=>current
         ?items.some(p=>p.profile.id===current)?current:""
-        :items.find(p=>p.profile.id===retryId)?.profile.id??(items.length===1?items[0].profile.id:""));
+        :items.find(p=>p.profile.id===retryId)?.profile.id??(candidates.length===1?candidates[0].profile.id:""));
     }).catch(e=>{if(!stale)fail(explain(e));});
     return ()=>{stale=true;};
-  },[source,receipt.size_bytes,attempt,revision,retryId]);
+  },[source,receipt.size_bytes,attempt,revision,retryId,preferred]);
   const selected=profiles?.find(p=>p.profile.id===choice);
   const path="receipts/"+receipt.id;
   async function start(){

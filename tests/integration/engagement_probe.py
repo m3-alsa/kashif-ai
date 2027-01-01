@@ -125,9 +125,9 @@ def main():
     def journey(permit):
         import complete_report_probe
         import reading_probe
-        def exercise(deposit,submit,wait):
+        def exercise(deposit,submit,wait,publish):
             complete_report_probe.exercise(write,manager,analyst,reviewer,other,path,first["id"],assign,
-                                           permit,delivery,deposit,submit,wait)
+                                           permit,delivery,deposit,submit,wait,publish)
         reading_probe.exercise(write,analyst,reviewer,other,path,first["id"],journey=exercise)
 
     if len(sys.argv) == 2:

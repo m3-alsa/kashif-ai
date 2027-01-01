@@ -123,3 +123,73 @@ class ReaderTests(unittest.TestCase):
 
     def test_csv_fixture(self):
         self.assertEqual(parse("csv", b"address,status\n192.0.2.2,up\n", {})["rows"][0]["fields"]["status"], "up")
+
+    def test_nuclei_every_accepted_location_can_be_projected(self):
+        from evidence.isolation import checked
+        import json
+        valid = b'{"template-id":"t","matched-at":"office.test:443"}\n'
+        for loc in ("https://[invalid", "https://", "/only-path", "bad host", "office.test:65536"):
+            body = valid + json.dumps({"template-id":"x", "matched-at":loc}).encode()
+            self.assertEqual(parse("nuclei", body, {})["state"], "failed", loc)
+            result = checked(parse("nuclei", body, {"invalid_lines":"partial_review"}), "nuclei")
+            self.assertEqual(result["state"], "partial")
+            self.assertEqual(result["issues"], [{"code":"invalid_endpoint", "locator":"line 2"}])
+            self.assertEqual(len(result["rows"]), 1)
+        result["rows"][0]["fields"]["matched-at"] = "https://[invalid"
+        with self.assertRaises(ValueError):
+            checked(result,"nuclei")
+
+    def test_native_fields_keep_locators_and_exclude_untrusted_payload(self):
+        from evidence.isolation import checked
+        line = b'{"template-id":"T","matched-at":"https://example.test/","ip":"192.0.2.1","port":443,"response":"private","info":{"classification":{"cve-id":["CVE-2026-1111","CVE-2026-2222"]}}}'
+        options = {"retain_metadata":"true"}
+        result = checked(parse("nuclei", line, options),"nuclei",options)
+        row = result["rows"][0]
+        self.assertEqual((row["fields"]["ip"],row["fields"]["port"]), ("192.0.2.1","443"))
+        self.assertEqual(row["fields"]["cve.2"],"CVE-2026-2222")
+        self.assertEqual(row["paths"]["cve.2"],"line 1 / info.classification.cve-id[1]")
+        self.assertNotIn("private",str(row))
+        self.assertEqual(set(parse("nuclei",line,{})["rows"][0]["fields"]),{"template-id","matched-at"})
+        xml = b'<nmaprun><host><status state="up"/><address addr="192.0.2.1"/><hostnames><hostname name="example.test"/></hostnames></host></nmaprun>'
+        host = checked(parse("nmap",xml,{}),"nmap")["rows"][0]
+        self.assertEqual(host["fields"]["hostname"],"example.test")
+        self.assertEqual(host["paths"]["hostname"],"/nmaprun/host[1]/hostnames/hostname[1]/@name")
+
+    def test_rejected_host_accounts_for_selected_children(self):
+        body = b'<nmaprun><host><ports><port/><port/></ports></host><host><address addr="test"/><status state="up"/></host></nmaprun>'
+        result = parse("nmap", body, {"sections":"hosts_services","missing_fields":"flag"})
+        self.assertEqual([i["locator"] for i in result["issues"]],[
+            "/nmaprun/host[1]", "/nmaprun/host[1]/ports/port[1]", "/nmaprun/host[1]/ports/port[2]"])
+
+    def test_upload_invalid_jsonl_gives_line_without_content(self):
+        from evidence.vault import classify
+        with self.assertRaises(ValueError) as bad:
+            classify("export.jsonl",b'{}\n\n{"secret"\n')
+        self.assertEqual(getattr(bad.exception,"line",None),3)
+        self.assertNotIn("secret",str(bad.exception))
+
+    def test_inventory_multiple_addresses_and_reported_identifiers(self):
+        from evidence.isolation import checked
+        body = b"""<nmaprun><host><status state="up"/><address addr="192.0.2.1" addrtype="ipv4"/>
+          <address addr="2001:db8::1" addrtype="ipv6"/>
+          <ports><port protocol="tcp" portid="443"><state state="open"/>
+          <service name="https"><cpe>cpe:/a:example:web</cpe></service></port></ports></host></nmaprun>"""
+        result = checked(parse("nmap",body,{"sections":"hosts_services"}),"nmap")
+        host, service = result["rows"]
+        self.assertEqual(host["fields"]["address.2"],"2001:db8::1")
+        self.assertEqual(host["paths"]["address.2"],"/nmaprun/host[1]/address[2]/@addr")
+        self.assertEqual(service["fields"]["cpe.1"],"cpe:/a:example:web")
+        self.assertEqual(service["paths"]["cpe.1"],"/nmaprun/host[1]/ports/port[1]/service/cpe[1]")
+
+    def test_untrusted_reader_cannot_forge_metadata_or_ignore_privacy(self):
+        from evidence.isolation import checked
+        body = b'{"template-id":"x","matched-at":"office.test","ip":"192.0.2.1","port":"443"}'
+        options = {"retain_metadata":"true"}
+        result = parse("nuclei",body,options)
+        with self.assertRaises(ValueError):
+            checked(result,"nuclei",{"retain_metadata":"false"})
+        for key, value in (("ip","private"), ("port","-1")):
+            result = parse("nuclei",body,options)
+            result["rows"][0]["fields"][key] = value
+            with self.assertRaises(ValueError):
+                checked(result,"nuclei",options)

@@ -1,12 +1,14 @@
 """Start a short-lived offline reader with only the bundled program mounted."""
 import json
+from ipaddress import ip_address
 import os
+import re
 import socket
 from pathlib import Path
 import subprocess
 from uuid import uuid4
 
-from .reader import failure, MAX_ISSUES, MAX_ROWS, TYPES, text
+from .reader import failure, MAX_ISSUES, MAX_ROWS, TYPES, text, valid_endpoint, port_number, CVE
 from . import mapped
 
 IMAGE = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
@@ -19,8 +21,12 @@ def checked(result, source, options=None):
         raise ValueError
     if state != ("partial" if rows and issues else "failed" if issues else "complete"):
         raise ValueError
-    allowed = {"host":{"address","status"}, "service":{"address","port","state","protocol","service","product","release"},
-               "result":{"template-id","matched-at","info.name","info.severity"}}
+    required = {"host":{"address","status"}, "service":{"address","port","state","protocol"},
+                "result":{"template-id","matched-at"}}
+    kinds = {"nmap":{"host","service"}, "nuclei":{"result"}, "csv":{"host"}}
+    allowed = {"host":set(), "service":{"service","product","release"}, "result":set()}
+    if source == "nuclei" and (options is None or options.get("retain_metadata") == "true"):
+        allowed["result"] = {"info.name","info.severity","ip","port"}
     for row in rows:
         text(row["locator"])
         keys = row["fields"].keys()
@@ -39,14 +45,30 @@ def checked(result, source, options=None):
                     elif not options.get(key) or mapped.convert(key,row["raw"][key],options)!=row["fields"][key]:
                         raise ValueError
             continue
-        if not keys or keys != row["paths"].keys() or not keys <= allowed[row["kind"]]:
+        kind = row["kind"]
+        if kind not in kinds[source] or keys != row["paths"].keys() or not required[kind] <= keys:
+            raise ValueError
+        if kind == "result" and not valid_endpoint(text(row["fields"]["matched-at"])):
+            raise ValueError
+        if "ip" in keys:
+            ip_address(text(row["fields"]["ip"]))
+        if "port" in keys:
+            port_number(row["fields"]["port"])
+        for key in keys - required[kind] - allowed[kind]:
+            if source == "nmap":
+                allowed_alias = r"hostname|(?:hostname|address|addrtype)[.][1-9][0-9]{0,6}"
+                if re.fullmatch(allowed_alias if kind == "host" else r"cpe[.][1-9][0-9]{0,6}", key):
+                    continue
+            if (kind == "result" and allowed[kind] and re.fullmatch(r"cve[.][1-9][0-9]{0,6}",key)
+                    and CVE.fullmatch(text(row["fields"][key]))):
+                continue
             raise ValueError
         for key in keys:
             text(row["fields"][key])
             text(row["paths"][key])
     for issue in issues:
         text(issue["locator"])
-        if issue["code"] not in {"empty_input","invalid_record","invalid_document","row_limit","size_limit","issue_limit"}:
+        if issue["code"] not in {"invalid_endpoint","missing_host","empty_input","invalid_record","invalid_document","row_limit","size_limit","issue_limit"}:
             raise ValueError
     return result
 

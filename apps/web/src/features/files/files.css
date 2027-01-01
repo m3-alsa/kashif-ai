@@ -42,3 +42,16 @@
   .fileLayout .fileBody .box { padding:15px }
   .fileBar>div { gap:7px }
 }
+
+.nativeImport{display:grid;gap:6px;padding:12px 16px;background:var(--soft);border:1px solid var(--rule);border-inline-start:3px solid var(--accent);border-radius:10px;min-width:0;overflow-wrap:anywhere}
+.nativeImport small{color:var(--muted)}
+.nativeImport [data-native-receipt],.nativePicker{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:.88rem;font-weight:600;color:var(--accent);min-width:0}
+.nativeImport [aria-current]{text-decoration:underline;text-underline-offset:4px}
+.nativeImport svg{color:var(--accent);width:18px;flex:none}
+.nativeImport .nativePicker{position:relative;overflow:hidden;padding:6px 12px;border-radius:8px;border:1px solid var(--accent);margin:0;background:var(--card);cursor:pointer}
+.nativePicker input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.nativePicker:focus-within{outline:3px solid var(--focus);outline-offset:3px}
+.nativePicker:has(:disabled){opacity:.6}
+.nativeImport .fileBar>div{min-width:0}
+.nativeImport button bdi,.fileDialog bdi{overflow-wrap:anywhere}
+.evidence:has([data-comparison]) .nativeImport{display:none}

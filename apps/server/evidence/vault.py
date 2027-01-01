@@ -17,6 +17,13 @@ class CapacityError(OSError):
     """The configured vault budget or host free-space reserve would be crossed."""
 
 
+class InvalidLine(ValueError):
+    """Expose only the physical line number, never the uploaded contents."""
+    def __init__(self, line):
+        self.line = line
+        super().__init__("Invalid JSONL record")
+
+
 def reject(*args):
     raise ValueError("Unsupported input")
 
@@ -55,9 +62,12 @@ def classify(name, data):
             inventory_xml(text)
             return "application/xml"
         if suffix == ".jsonl":
-            for line in StringIO(text):
-                if line.strip() and not isinstance(json.loads(line, parse_constant=reject), dict):
-                    reject()
+            for number, line in enumerate(StringIO(text), 1):
+                try:
+                    if line.strip() and not isinstance(json.loads(line, parse_constant=reject), dict):
+                        reject()
+                except (ValueError, RecursionError):
+                    raise InvalidLine(number) from None
             return "application/x-ndjson"
         if suffix == ".json":
             from .mapped import document

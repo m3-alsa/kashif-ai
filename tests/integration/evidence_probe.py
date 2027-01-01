@@ -27,7 +27,9 @@ def exercise(analyst, reviewer, other, case, period):
         check(response.status_code == status, f"upload expected {status} received {response.status_code}")
         return response.json()
 
-    upload(uuid4(), 1, b"bad", 415)
+    rejected = upload(uuid4(), 1, b'{}\n\n{"private-value"', 415)
+    check(rejected["issues"][0]["path"]=="/file/lines/3" and "private-value" not in str(rejected),
+          "unsafe or missing JSONL line number")
     key = uuid4()
     first = upload(key, 1)
     check(upload(key, 1) == first, "retry duplicated receipt")

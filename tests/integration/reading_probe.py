@@ -20,6 +20,15 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
         201, period=period, key=uuid4())
 
     def publish(source, code, partial=False):
+        if journey and not partial:
+            body = dict(code=code,name=code,source=source,publish_reason="Standard saved inventory")
+            api(analyst,"readers",body,403,period=period,key=uuid4())
+            key = uuid4()
+            reader = write("readers", body, key=key)
+            check(write("readers",body,key=key)==reader,"reader provisioning replay")
+            versions = api(analyst,"readers/"+reader["id"]+"/versions")
+            check(versions["total"]==1 and versions["items"][0]["state"]=="published","no native default")
+            return versions["items"][0]
         reader = write("readers", dict(code=code, name=code, source=source))
         spec = deepcopy(PACKAGES[source])
         if partial:
@@ -28,7 +37,7 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
         return write("profiles/"+draft["id"]+"/transition", dict(reason="QA", state="published"),
                      200, draft["version"])
 
-    def deposit(name, data, version):
+    def deposit(name, data, version, batch=batch):
         url = "/api/v1/batches/"+batch["id"]+"/receipts"
         response = analyst.post(url, {"file":SimpleUploadedFile(name,data)}, secure=True,
             headers={"Idempotency-Key":str(uuid4()), "X-Period-ID":period, "X-Expected-Version":str(version),
@@ -65,7 +74,7 @@ def exercise(write, analyst, reviewer, other, case, period, *, fleet=None, mappe
         raise AssertionError("reader did not settle")
 
     if journey:
-        return journey(deposit,submit,wait)
+        return journey(deposit,submit,wait,publish)
     if mapped_only:
         from evidence.models import Observation
         from test_tabular_results import workbook, TABLE, TEXT

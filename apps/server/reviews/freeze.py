@@ -77,6 +77,17 @@ def capture_context(case, receipts, budget):
         budget.add_payload(label)
         inventory[service.asset_id]["services"].append(label)
         names[str(service.pk)] = label
+    # Inventory is independent context, not a second vulnerability assertion.
+    # One source per reported host/open service is sufficient to locate its XML element.
+    locations = facts.filter(observation__reading__source="nmap").filter(
+        Q(observation__kind="host", field="address") | Q(service_id__isnull=False, field="port")
+    ).order_by("asset_id","observation__ordinal","pk").values_list(
+        "asset_id","observation__reading__receipt_id","observation__locator")
+    for asset_id, receipt_id, locator in locations.iterator(chunk_size=QUERY_CHUNK_SIZE):
+        source = dict(receipt_id=receipt_id, locator=locator["path"])
+        budget.add_citations(1)
+        budget.add_payload(source)
+        inventory[asset_id].setdefault("sources", []).append(source)
     links = current(RelationSource,case).filter(
         relation__from_asset_id__in=inventory,relation__to_asset_id__in=inventory
     ).values_list("relation__from_asset_id","relation__kind","relation__to_asset_id").distinct().order_by(
@@ -179,6 +190,11 @@ def capture(case, draft):
         items = []
         cited = set()
     else:
+        # All current Nmap inventory is included in capture_context. Bind its receipts
+        # to the same frozen snapshot and verify them just like finding evidence.
+        cited.update(current(AssetSource,case).filter(observation__reading__source="nmap",
+            observation__kind="host", field="address").values_list(
+                "observation__reading__receipt_id",flat=True).distinct())
         problems.extend(originals(case,cited))
     scope = case.scope_version
     receipts = Receipt.objects.filter(engagement=case,pk__in=cited).order_by("number","pk")
