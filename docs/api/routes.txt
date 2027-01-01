@@ -190,6 +190,8 @@ G profiles/{id} profile MAR - - Profile profile_version,reader_profile 16,30|ا�
 U profiles/{id} editProfile M profile_version ProfileInput Profile profile_version 30|تحرير مسودة القارئ|طالب النسخة يحرر مسودة فقط والتغيير لا يبدل منشورًا
 [Findings K05]
 G findings/{id} finding MAR - - Finding finding,occurrence 4,22,27|استعادة النتيجة في سياقها|يشترط ظهورًا مأذونًا ويحجب بقية التكليفات
+G assets/{id}/service-links serviceLinks MAR - - *ServiceLink asset_source,service,observation,finding_decision,field_source 4,22|اقتراحات ربط الخدمات|مطابقة الأدلة السارية داخل التكليف
+C findings/{id}/service-links reviewService A finding ServiceReview Result finding_decision,finding,occurrence 4,22|قرار ارتباط بخدمة|قرار مسبب بإصدار وإحالات سارية
 G assets/{id}/sources assetSources MAR - - *AssetFact asset_source,asset,service,observation 4,33|سند الأصل والخدمة|يُظهر موضع الحقل في الدليل المسموح
 G findings/{id}/matches matches MAR - - *MatchView match_decision,finding 22|تاريخ المطابقة|يحتاج رؤية الطرفين معًا قبل كشف القرار السابق
 [Knowledge K05]

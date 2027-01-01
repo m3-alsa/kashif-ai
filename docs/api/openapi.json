@@ -30110,6 +30110,390 @@
         ]
       }
     },
+    "/assets/{id}/service-links": {
+      "get": {
+        "operationId": "serviceLinks",
+        "tags": [
+          "Findings"
+        ],
+        "summary": "اقتراحات ربط الخدمات",
+        "description": "مطابقة الأدلة السارية داخل التكليف",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          },
+          {
+            "name": "engagement_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "انتهت مهلة استقبال الطلب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "حجم غير مقبول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "غير متاح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "اقتراحات ربط الخدمات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceLinkPage"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager",
+          "analyst",
+          "reviewer"
+        ],
+        "x-tables": [
+          "k_asset_source",
+          "k_service",
+          "k_observation",
+          "k_finding_decision",
+          "k_field_source"
+        ],
+        "x-requirement": "K05",
+        "x-scenarios": [
+          "S4",
+          "S22"
+        ],
+        "x-version-source": null,
+        "x-journeys": [
+          "J4"
+        ]
+      }
+    },
+    "/findings/{id}/service-links": {
+      "post": {
+        "operationId": "reviewService",
+        "tags": [
+          "Findings"
+        ],
+        "summary": "قرار ارتباط بخدمة",
+        "description": "قرار مسبب بإصدار وإحالات سارية",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Expected-Version",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": [],
+            "CSRF": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "انتهت مهلة استقبال الطلب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "حجم غير مقبول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "غير متاح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "تعارض أو طلب قيد الحسم",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "صيغة غير مدعومة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "مخالفات الحقول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "قرار ارتباط بخدمة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": "version",
+        "x-roles": [
+          "analyst"
+        ],
+        "x-tables": [
+          "k_finding_decision",
+          "k_finding",
+          "k_occurrence"
+        ],
+        "x-requirement": "K05",
+        "x-scenarios": [
+          "S4",
+          "S22"
+        ],
+        "x-version-source": "k_finding",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceReview"
+              }
+            }
+          }
+        },
+        "x-journeys": [
+          "J4"
+        ]
+      }
+    },
     "/assets/{id}/sources": {
       "get": {
         "operationId": "assetSources",
@@ -35485,6 +35869,26 @@
             "maxLength": 240,
             "pattern": "\\S"
           },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "\\S"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
+          "endpoint_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 0,
+            "maxItems": 500
+          },
           "version": {
             "type": "integer",
             "minimum": 1,
@@ -39415,6 +39819,37 @@
         ],
         "additionalProperties": false
       },
+      "ServiceReview": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "reject",
+              "detach"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "token",
+          "action",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
       "Verdict": {
         "type": "object",
         "properties": {
@@ -42510,6 +42945,205 @@
         ],
         "additionalProperties": false
       },
+      "ServiceLink": {
+        "type": "object",
+        "properties": {
+          "finding_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurrence_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 320,
+            "pattern": "\\S"
+          },
+          "asset_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "service_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "\\S"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "eligible",
+              "time",
+              "coverage",
+              "port",
+              "transport",
+              "address",
+              "endpoint",
+              "ambiguous",
+              "accepted",
+              "rejected",
+              "detached"
+            ]
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "port": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transport": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "host_observation": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventory_observation": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "result_observation": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "inventory_path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "result_path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "\\S"
+          },
+          "inventory_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actor_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "finding_id",
+          "occurrence_id",
+          "version",
+          "title",
+          "asset_id",
+          "service_id",
+          "token",
+          "state",
+          "address",
+          "port",
+          "transport",
+          "host_observation",
+          "inventory_observation",
+          "result_observation",
+          "inventory_path",
+          "result_path",
+          "inventory_time",
+          "result_time",
+          "decision_id",
+          "reason",
+          "actor_id"
+        ],
+        "additionalProperties": false
+      },
       "AssetFact": {
         "type": "object",
         "properties": {
@@ -45390,6 +46024,42 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Integrity"
+            },
+            "minItems": 0,
+            "maxItems": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceLinkPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceLink"
             },
             "minItems": 0,
             "maxItems": 100

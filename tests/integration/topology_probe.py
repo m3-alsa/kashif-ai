@@ -74,6 +74,14 @@ def main():
         to_asset=first.asset, kind="expired", state="observed")
     RelationSource.objects.create(**scope, relation=reverse, observation=retired.observation, locator=retired.locator)
     check(len(visible())==1, "superseded relation visible")
+    from evidence.models import Receipt
+    from reviews.freeze import capture_context
+    from reviews.report_limits import ReportBudget
+    declined = AssetRelation.objects.create(client_id=first.client_id,from_asset=first.asset,
+        to_asset=second.asset,kind="excluded-context",state="rejected")
+    RelationSource.objects.create(**scope,relation=declined,observation=first.observation,locator=first.locator)
+    context = capture_context(first.engagement,Receipt.objects.none(),ReportBudget())
+    check([edge[1] for edge in context["links"]]==["test-only"],"rejected relationship leaked into report")
     transaction.set_rollback(True)
     print("D07.1: projection replay, cited links and retired source isolation OK",flush=True)
 

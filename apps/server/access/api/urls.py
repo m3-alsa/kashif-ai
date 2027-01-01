@@ -75,6 +75,8 @@ urlpatterns = [
         ("dashboard", {"GET":"dashboard"}),
         ("engagements/<uuid:pk>/assets", {"GET":"assets"}),
         ("engagements/<uuid:pk>/relations", {"GET":"relations"}),
+        ("assets/<uuid:pk>/service-links", {"GET":"serviceLinks"}),
+        ("findings/<uuid:pk>/service-links", {"POST":"reviewService"}),
         ("assets/<uuid:pk>/services", {"GET":"services"}),
         ("assets/<uuid:pk>/sources", {"GET":"assetSources"}),
         ("preferences", {"GET":"preferences", "PUT":"saveLayout"}),

@@ -8,6 +8,7 @@ import {ArrowLeft,ArrowRight,BookOpen,Network,RefreshCw,Search,Server,Table2} fr
 import type {Asset,Engagement,Observation,Relation} from "../../../../../docs/api/contracts";
 import {api} from "../access/api";
 import {details,useInventory,type Details,type Reference} from "./data";
+import {ServiceLinks} from "./ServiceLinks";
 import {Topology} from "./Topology";
 import "./assets.css";
 
@@ -65,17 +66,18 @@ function isAddress(name:string){
   if(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(name))return name.split(".").every(part=>Number(part)<=255&&String(Number(part))===part);
   return /^[0-9a-f:]+$/i.test(name)&&name.includes(":")&&URL.canParse("http://["+name+"]");
 }
-type PanelProps={asset:Asset;matches:Asset[];suggestions:Asset[];select:(id:string)=>void;scope:Reference;service:string;change:Change;reload:()=>void};
+type PanelProps={asset:Asset;matches:Asset[];suggestions:Asset[];select:(id:string)=>void;scope:Reference&{analyst:boolean};service:string;change:Change;reload:()=>void};
 function AssetPanel({asset,matches,suggestions,select,scope,service,change,reload}:PanelProps){
   const t=useText();
   const [query]=useSearchParams();
   const [data,set]=useState<Details>();
+  const [source,inspect]=useState("");
   const [serviceTerm,filterServices]=useState("");
   const [error,fail]=useState(false);
   const {period,caseId}=scope;
   useEffect(()=>{
     const controller=new AbortController();
-    details(asset.id,{period,caseId},controller.signal).then(result=>{
+    details(asset,{period,caseId},controller.signal).then(result=>{
       if(!controller.signal.aborted)set(result);
     }).catch(()=>{if(!controller.signal.aborted)fail(true);});
     return ()=>controller.abort();
@@ -89,6 +91,7 @@ function AssetPanel({asset,matches,suggestions,select,scope,service,change,reloa
   const selected=services.find(s=>s.id===service);
   const observation=query.get("observation"),field=query.get("field")??"";
   // Bookmarks can outlive an approved reading. Require an exact current citation.
+  if(source)return <ObservationDetail key={source} id={source} period={period} field="" close={()=>inspect("")}/>;
   if(observation){
     const close=()=>change({observation:"",field:""},true);
     if(!citations.some(f=>f.observation_id===observation&&f.field===field)){
@@ -101,6 +104,7 @@ function AssetPanel({asset,matches,suggestions,select,scope,service,change,reloa
   return <section className="atDetails" data-asset-detail={asset.id}>
     <div className="atType"><Server/>{t(asset.kind)} · {short(asset.id)}</div>
     <h2><bdi>{asset.display_name}</bdi></h2>
+    {!!asset.aliases?.length&&<small><bdi>{asset.aliases.join(" · ")}</bdi></small>}
     <Link to={"/findings?"+new URLSearchParams({case:caseId,period,asset_id:asset.id})}>{t("View findings")} <ArrowRight/></Link>
     <small>{t("Last observed")} · {date(asset.last_seen)??t("Not recorded")}</small>
     <p className="atHint">{t("Identity is tied to this source record. Matching addresses are kept separate.")}</p>
@@ -127,6 +131,8 @@ function AssetPanel({asset,matches,suggestions,select,scope,service,change,reloa
     </button>)}</Paged>
     </div>
     {!services.length&&<p className="atHint">{t("No open service with a documented transport and port in the applied readings.")}</p>}
+    <ServiceLinks rows={data.links.filter(row=>!service||row.service_id===service)}
+      period={period} analyst={scope.analyst} reload={reload} inspect={inspect}/>
     {service&&<button onClick={()=>change({service:""})}><ArrowLeft/>{t("All host fields")}</button>}
     {service&&!selected&&<p role="alert">{t("Service unavailable for this asset.")}</p>}
     <h3>{selected?selected.port+"/"+selected.transport:t("Asset")} {t("Evidence")} <small>{citations.length}</small></h3>
@@ -145,13 +151,13 @@ function Context({job,reload}:{job:Engagement;reload:()=>void}){
   </div>;
 }
 
-export function Assets(){
+export function Assets({analyst}:{analyst:boolean}){
   const [query]=useSearchParams();
   const caseId=query.get("case")??"",period=query.get("period")??"";
-  return <InventoryPage key={caseId+":"+period} caseId={caseId} period={period}/>;
+  return <InventoryPage key={caseId+":"+period} caseId={caseId} period={period} analyst={analyst}/>;
 }
 
-function InventoryPage(scope:Reference){
+function InventoryPage(scope:Reference&{analyst:boolean}){
   const t=useText();
   const {inventory,error,reload}=useInventory(scope);
   const [query,go]=useSearchParams();
@@ -182,8 +188,8 @@ function InventoryPage(scope:Reference){
   const view=query.get("view");
   const table=view==="table"||(!view&&assets.length>100);
   const zoom=Math.min(200,Math.max(50,Number(query.get("zoom"))||100));
-  const rows=assets.filter(a=>[a.display_name,a.kind,t(a.kind),a.id].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
-  const selected=target?rows.find(a=>a.id===target):rows[0];
+  const rows=assets.filter(a=>[a.display_name,a.kind,t(a.kind),a.id,...(a.aliases??[])].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
+  const selected=target?rows.find(a=>a.id===target||a.endpoint_ids?.includes(target)):rows[0];
   // Derive the window from the selection, so back/forward and bookmarks agree.
   const size=query.has("rows")?rowLimit(query.get("rows")):25;
   const offset=Math.floor(Math.max(0,selected?rows.indexOf(selected):0)/size)*size;

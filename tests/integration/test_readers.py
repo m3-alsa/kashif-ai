@@ -193,3 +193,16 @@ class ReaderTests(unittest.TestCase):
             result["rows"][0]["fields"][key] = value
             with self.assertRaises(ValueError):
                 checked(result,"nuclei",options)
+
+
+class TransportTests(unittest.TestCase):
+    def test_only_explicit_transport_with_provenance(self):
+        from evidence.isolation import checked
+        raw = b'{"template-id":"A","matched-at":"example.test:443","transport":"TCP","type":"http"}'
+        opts = {"retain_metadata":"true"}
+        row = checked(parse("nuclei",raw,opts),"nuclei",opts)["rows"][0]
+        self.assertEqual(row["fields"]["transport"],"tcp")
+        self.assertEqual(row["paths"]["transport"],"line 1 / transport")
+        for data in (raw.replace(b'"transport":"TCP",',b''),raw.replace(b'TCP',b'other')):
+            self.assertNotIn("transport",parse("nuclei",data,opts)["rows"][0]["fields"])
+        self.assertNotIn("transport",parse("nuclei",raw,{})["rows"][0]["fields"])

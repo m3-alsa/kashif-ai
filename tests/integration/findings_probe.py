@@ -58,6 +58,29 @@ def exercise(analyst, reviewer, other, case, period, strict, deposit, submit, wa
     check(diff["scope"]=="full" and diff["persistent"]==[result["items"][0]["id"]] and
           len(diff["added"])==len(diff["absent"])==1, "A+B vs A+C")
     check(api(analyst, "findings/"+diff["absent"][0]+scope, period=period)["verdict"]=="pending", "auto-close")
+    # A distinct definition at the same exact location needs an analyst decision.
+    # The earlier two receipts for the same definition still exercise native deduplication.
+    batch.update(api(analyst,case+"/batches",dict(reference="E09 supporting review",source="Office",
+        precision_kind="second",observed_at="2026-11-03T09:00:00Z",observed_zone="UTC",
+        coverage=["Office"],completeness="partial"),201,period=period,key=uuid4()))
+    export = Path(__file__).parents[1]/"fixtures/d07-2-support.jsonl"
+    receipt = deposit("supporting.jsonl",export.read_bytes().replace(b'F-17',b'independent-17'),1)
+    reading = wait(receipt,submit(receipt,strict),"complete")
+    path = "readings/"+reading["id"]
+    view = api(analyst,path+"/comparison",period=period)
+    api(analyst,path+"/apply",dict(comparison_id=view["comparison_id"],accept_partial=False),
+        version=view["context_version"],period=period,key=uuid4())
+    occurrence = api(analyst,prefix+"?reading_id="+reading["id"],period=period)["items"][0]
+    primary = api(analyst,route+scope,period=period)
+    check(primary["id"]!=occurrence["id"],"implicit match across definitions")
+    api(analyst,route+"/matches",dict(right_id=occurrence["id"],right_version=occurrence["version"],
+        action="merge",reason="Independent documentation of F-17"),201,period=period,
+        version=primary["version"],key=uuid4())
+    sources = api(analyst,route+"/occurrences"+scope,period=period)["items"]
+    check(len({s["receipt_id"] for item in sources for s in item["sources"]})==4,"lost F-17 support")
+    diff = api(analyst,"batches/"+batch["id"]+"/comparisons",body,201,version=2,period=period,key=uuid4())
+    check(diff["scope"]=="partial" and not diff["absent"],"partial coverage treated as proof")
+    print("E09: F-17 independent support and incomplete window OK",flush=True)
     import decisions_probe
     decisions_probe.exercise(analyst, reviewer, other, case, period, strict, deposit, submit, wait, batch)
     print("D07.2: two receipts, replay, assignment scope, counts and full window comparison OK", flush=True)

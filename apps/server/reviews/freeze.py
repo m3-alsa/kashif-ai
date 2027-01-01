@@ -10,9 +10,10 @@ from django.utils.timezone import now
 from access.models import Assignment
 from evidence.custody import vault
 from evidence.models import Reading, Receipt
-from findings.inventory import current, reported_services
-from findings.models import Asset, AssetSource, RelationSource
+from findings.inventory import active_relations, current, reported_services
+from findings.models import Asset, AssetSource
 from findings.queries import candidates, source_view
+from findings.service_links import approved, grouped_endpoints
 from knowledge.models import Enrichment
 from workflow.models import Attempt, Operation, Task
 
@@ -58,10 +59,10 @@ def empty_context():
                 partial=[], observed={})
 
 
-def capture_context(case, receipts, budget):
+def capture_context(case, receipts, budget, grouped=()):
     """Keep customer labels, observed dates and service identities stable after submission."""
     facts = current(AssetSource,case)
-    rows = Asset.objects.filter(client_id=case.client_id,pk__in=facts.values("asset_id")).order_by("pk")
+    rows = Asset.objects.filter(client_id=case.client_id,pk__in=facts.values("asset_id")).exclude(pk__in=grouped).order_by("pk")
     inventory = {}
     for row in rows.iterator(chunk_size=QUERY_CHUNK_SIZE):
         item = dict(id=row.pk,name=row.display_name,services=[])
@@ -88,7 +89,7 @@ def capture_context(case, receipts, budget):
         budget.add_citations(1)
         budget.add_payload(source)
         inventory[asset_id].setdefault("sources", []).append(source)
-    links = current(RelationSource,case).filter(
+    links = active_relations(case).filter(
         relation__from_asset_id__in=inventory,relation__to_asset_id__in=inventory
     ).values_list("relation__from_asset_id","relation__kind","relation__to_asset_id").distinct().order_by(
         "relation__from_asset_id","relation__kind","relation__to_asset_id")
@@ -166,6 +167,7 @@ def capture(case, draft):
             problems.append(limit_issue(error))
             limited = True
     items = []
+    associations = approved(case) if not limited else {}
     positions = {key:index for index,key in enumerate(ids)}
     if not limited:
         try:
@@ -176,6 +178,11 @@ def capture(case, draft):
                 row, link = chosen[owner], latest.get(owner)
                 values = dict(finding_id=owner,version=row.version,verdict=row.verdict,severity=row.reported or "unknown",
                               priority=row.priority,criticality=row.importance,asset_id=row.asset_id,service_id=row.service_id)
+                association = associations.get(occurrence)
+                if association:
+                    values.update(asset_id=association["asset_id"],service_id=association["service_id"],
+                                  service_decision_id=association["decision_id"],
+                                  inventory_observation=association["inventory_observation"])
                 if link:
                     values.update(reference=link.revision.external_key,reference_version=link.revision.revision,
                                   revision_id=link.revision_id, enrichment_id=link.pk, rule=link.policy_release)
@@ -198,7 +205,8 @@ def capture(case, draft):
         problems.extend(originals(case,cited))
     scope = case.scope_version
     receipts = Receipt.objects.filter(engagement=case,pk__in=cited).order_by("number","pk")
-    assets = current(AssetSource,case)
+    grouped = grouped_endpoints(case, associations)
+    assets = current(AssetSource,case).exclude(asset_id__in=grouped)
     try:
         receipt_rows = report_rows(receipts.values("id","number","original_name","sha256","size_bytes"),budget) if not limited else []
         tasks = report_rows(Task.objects.filter(engagement=case).order_by("number").values(
@@ -207,7 +215,7 @@ def capture(case, draft):
             "id","task_id","position","source","state","reason","created_at"),budget) if not limited else []
         attempt_rows = report_rows(Attempt.objects.filter(engagement=case).order_by("operation_id","number").values(
             "id","operation_id","number","outcome","started_at","ended_at"),budget) if not limited else []
-        report_context = capture_context(case,receipts,budget) if not limited else empty_context()
+        report_context = capture_context(case,receipts,budget,grouped) if not limited else empty_context()
     except ReportLimitError as error:
         problems.append(limit_issue(error))
         limited = True
@@ -221,7 +229,7 @@ def capture(case, draft):
         receipts=receipt_rows, tasks=tasks, operations=operations, attempts=attempt_rows,
         assets=assets.values("asset_id").distinct().count(),
         services=assets.exclude(service_id=None).values("service_id").distinct().count(),
-        relations=current(RelationSource,case).values("relation_id").distinct().count(),
+        relations=active_relations(case).values("relation_id").distinct().count(),
         findings=len(chosen), occurrences=occurrence_count)
     projection['report_context'] = report_context
     if not limited:

@@ -22,6 +22,10 @@ async function run(){
       [root]:{id:id(99),name:"Annual review",reference:"ENG-01",client_name:"Cedar Trading",period_id:id(98)},
       [root+"/assets"]:pageOf(hosts),[root+"/relations"]:pageOf(edges),
       ["assets/"+id(1)+"/services"]:pageOf([{id:id(55),asset_id:id(1),transport:"tcp",port:53,endpoint:"Accounts",name:null,product:"Example",release:"1.2"},{id:id(56),asset_id:id(1),transport:"udp",port:53,name:"Directory"}]),
+      ["assets/"+id(1)+"/service-links"]:pageOf([{asset_id:id(1),service_id:id(55),title:"Review fixture",
+        finding_id:id(71),occurrence_id:id(72),state:"eligible",address:"192.0.2.5",port:53,transport:"tcp",
+        inventory_path:"/nmaprun/host[1]/ports/port[1]",result_path:"line 3",inventory_observation:id(40),
+        result_observation:id(41),version:2,token:"a".repeat(64)}]),
       ["assets/"+id(1)+"/sources"]:pageOf([{asset_id:id(1),field:"release",value:"1.2",locator:"record 5",observation_id:id(40),service_id:id(55)}]),
     };
     page.on("request",r=>{
@@ -43,6 +47,12 @@ async function run(){
     await wait('[data-zoom="125"]');
     await click('[data-asset-node="'+id(1)+'"]');
     await wait("[data-service]");
+    await wait("[data-service-link=eligible]");
+    await click("[data-review-link]");
+    await wait("[data-link-action=accept]:disabled");
+    await page.type("[data-link-reason]","Source review");
+    await wait("[data-link-action=accept]:enabled");
+    await click("[data-review-link]");
     assert.match(await page.$eval("[data-service]",e=>e.textContent),/Unnamed/);
     assert.ok(await page.$("[data-next-match]"),"same address navigation missing");
     await click("[data-next-match]");
@@ -110,6 +120,16 @@ async function run(){
     assert.equal(await page.$eval("h1",el=>el.textContent),"الأصول والخدمات");
     assert.equal(await page.$eval("[data-asset-row][aria-pressed=true] bdi",el=>el.textContent),"Office 600");
     assert.ok(await page.evaluate(()=>document.querySelector(".appSide").getBoundingClientRect().right===innerWidth&&document.documentElement.scrollWidth<=innerWidth));
+    // Old endpoint bookmarks must open the host after a reviewed association.
+    data[root+"/assets"]=pageOf([{...hosts[0],aliases:["alias.test"],endpoint_ids:[id(72)]}]);
+    data["auth/session"].user.role="reviewer";
+    await page.setViewport({width:390,height:844});
+    await page.goto(start+"&asset="+id(72)+"&q=alias.test");
+    await wait('[data-asset-detail="'+id(1)+'"]');
+    await click("[data-review-link]");
+    assert.equal(await page.$("[data-link-action]"),null);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"mobile overflow");
+    assert.match(await page.$eval("[data-service-link]",el=>el.innerText),/تطابقت بيانات الخدمة/);
     assert.deepEqual(errors,[]);
     console.log("D07.1 map, evidence, missing name, rejected edge, zoom, history, empty selection and layouts OK");
   } finally {await browser.close();}

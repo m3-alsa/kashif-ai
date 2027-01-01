@@ -19,6 +19,8 @@ def contents():
         files[f"profiles/{source}.json"] = json.dumps(profile, indent=2).encode()
     fixtures = ROOT/"tests/fixtures"
     inventory = (fixtures/"d07-1-inventory.xml").read_bytes().replace(b"\r\n", b"\n")
+    for name in ("services.xml","services.jsonl"):
+        files["inputs/"+name] = (fixtures/name).read_bytes().replace(b"\r\n", b"\n")
     files["inputs/office.xml"] = inventory
     files["inputs/branch.xml"] = inventory.replace(b"192.0.2.", b"198.51.100.")
     for name, fixture in (("office", "d08-1-e07"), ("first", "d07-2-a"),

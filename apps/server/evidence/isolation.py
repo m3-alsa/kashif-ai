@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 from uuid import uuid4
 
-from .reader import failure, MAX_ISSUES, MAX_ROWS, TYPES, text, valid_endpoint, port_number, CVE
+from .reader import failure, MAX_ISSUES, MAX_ROWS, TYPES, text, valid_endpoint, port_number, CVE, TRANSPORTS
 from . import mapped
 
 IMAGE = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
@@ -26,7 +26,7 @@ def checked(result, source, options=None):
     kinds = {"nmap":{"host","service"}, "nuclei":{"result"}, "csv":{"host"}}
     allowed = {"host":set(), "service":{"service","product","release"}, "result":set()}
     if source == "nuclei" and (options is None or options.get("retain_metadata") == "true"):
-        allowed["result"] = {"info.name","info.severity","ip","port"}
+        allowed["result"] = {"info.name","info.severity","ip","port","transport"}
     for row in rows:
         text(row["locator"])
         keys = row["fields"].keys()
@@ -49,6 +49,8 @@ def checked(result, source, options=None):
         if kind not in kinds[source] or keys != row["paths"].keys() or not required[kind] <= keys:
             raise ValueError
         if kind == "result" and not valid_endpoint(text(row["fields"]["matched-at"])):
+            raise ValueError
+        if "transport" in keys and row["fields"]["transport"] not in TRANSPORTS:
             raise ValueError
         if "ip" in keys:
             ip_address(text(row["fields"]["ip"]))

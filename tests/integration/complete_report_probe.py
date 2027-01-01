@@ -1,6 +1,7 @@
 """Disposable I01/02. One approved mapped file traced to immutable report and delivery."""
 from hashlib import sha256
 from io import BytesIO
+from pathlib import Path
 from time import monotonic, sleep
 from uuid import uuid4
 from unittest.mock import patch
@@ -70,20 +71,18 @@ def confirm(analyst,reviewer,other,case,period,reading):
     return [r["id"] for r in chosen]
 
 
-INVENTORY = b"""<nmaprun><host><status state="up"/><address addr="192.0.2.10"/>
-<ports><port protocol="tcp" portid="443"><state state="open"/><service name="https"/></port>
-<port protocol="tcp" portid="22"><state state="closed"/></port></ports></host></nmaprun>"""
-NATIVE = b'{"template-id":"sample","matched-at":"https://192.0.2.10/","info":{"name":"Native review","severity":"low"}}\n'
-LINES = NATIVE*2 + b'{"template-id":"broken","matched-at":"https://[invalid"}\n'
+FIXTURES = Path(__file__).parents[1]/"fixtures"
+INVENTORY = (FIXTURES/"services.xml").read_bytes()
+LINES = (FIXTURES/"services.jsonl").read_bytes() + b'{"template-id":"broken","matched-at":"https://[invalid"}\n'
 
 
 def native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader):
     for source,name,data,state,counts in (
-        ("nmap","office.xml",INVENTORY,"complete",(2,0,1,0)),
-        ("nuclei","office.jsonl",LINES,"partial",(1,1,0,1)),
+        ("nmap","office.xml",INVENTORY,"complete",(3,0,1,0)),
+        ("nuclei","office.jsonl",LINES,"partial",(2,1,0,1)),
     ):
         batch = api(analyst,case+"/batches",dict(reference=name,source=source,coverage=["Office"],
-            precision_kind="unknown",missing_reason="Saved export",completeness="unknown"),201,period=period,key=uuid4())
+            precision_kind="second",observed_at="2026-12-01T10:00:00Z",observed_zone="UTC",completeness="complete"),201,period=period,key=uuid4())
         receipt = deposit(name,data,1,batch)
         profile = publish_reader(source,"native."+source,source=="nuclei")
         row = wait(receipt,submit(receipt,profile),state)
@@ -94,7 +93,7 @@ def native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_
         check(preview["outcome"]==expected,"incorrect preview counts")
         body = dict(comparison_id=preview["comparison_id"],accept_partial=state=="partial")
         if state=="partial":
-            check(row["issues"][0]["path"]=="line 3","missing rejected line")
+            check(row["issues"][0]["path"]=="line 4","missing rejected line")
             api(analyst,route+"/apply",body,422,version=1,period=period,key=uuid4())
             body["reason"]="Keep cited valid lines"
             with patch("evidence.readings.project",return_value=None):
@@ -110,13 +109,60 @@ def native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_
         applied = api(reviewer,receipt+"/readings")["items"][0]
         check(applied["applied"] and applied["outcome"]==expected,"unreconciled import")
     rows = api(analyst,case+"/findings?reading_id="+row["id"],period=period)
-    check(rows["total"]==1,"repeated lines became duplicate findings")
-    item = rows["items"][0]
+    check(rows["total"]==2,"repeated lines became duplicate findings")
+    item = next(r for r in rows["items"] if r["title"]=="Native review")
     ref = "findings/"+item["id"]
     occurrence = api(analyst,ref+"/occurrences?engagement_id="+case.split("/")[-1],period=period)["items"][0]
     api(analyst,ref+"/decisions",dict(verdict="confirmed",reason="Checked both sources",occurrence_id=occurrence["id"]),
         period=period,key=uuid4(),version=item["version"])
-    return item["id"]
+    host = api(analyst,case+"/assets?q=second.test",period=period)["items"]
+    host = next(x for x in host if x["kind"]=="host")
+    check(host["id"] in {x["id"] for x in api(analyst,case+"/assets?q=192.0.2.11",period=period)["items"]},"alias missing")
+    path = "assets/"+host["id"]+"/service-links?engagement_id="+case.split("/")[-1]
+    api(other,path,expected=404,period=period)
+    def proposal(port=443):
+        rows = api(analyst,path,period=period)["items"]
+        check(len(rows)==2,"wrong number of service candidates")
+        return next(x for x in rows if x["port"]==port)
+    first = proposal()
+    before = api(analyst,case+"/assets",period=period)["total"]
+    check(first["state"]=="eligible" and first["finding_id"]==item["id"],"wrong service candidate")
+    def choose(row, action, status=201, key=None, who=analyst):
+        return api(who,"findings/"+row["finding_id"]+"/service-links",dict(token=row["token"],action=action,reason="Verified source context"),
+            status,period=period,key=key or uuid4(),version=row["version"])
+    choose(first,"accept",403,who=reviewer)
+    choose(first,"accept",403,who=other)
+    choose(dict(first,token="0"*64),"accept",409)
+    choose(proposal(8443),"reject")
+    choose(first,"reject")
+    check(proposal()["state"]=="rejected","rejection lost")
+    choose(first,"accept",409)
+    fresh, token = proposal(),uuid4()
+    check(choose(fresh,"accept",key=token)==choose(fresh,"accept",key=token),"link replay")
+    linked = proposal()
+    check(linked["state"]=="accepted" and linked["actor_id"] and linked["decision_id"],"missing link")
+    check(api(analyst,case+"/assets",period=period)["total"]==before-2,"duplicate endpoint cards")
+    review_period = api(reviewer,case)["period_id"]
+    check(linked in api(reviewer,path,period=review_period)["items"],"reviewer evidence mismatch")
+    check(proposal(8443)["state"]=="rejected","second service decision overwritten")
+    check(api(analyst,ref+"/decisions?engagement_id="+case.split("/")[-1],period=period)["total"]==1,"verdict polluted")
+    filtered = case+"/findings?asset_id="+host["id"]
+    check(api(analyst,filtered,period=period)["total"]==1,"linked finding missing")
+    def detach():
+        choose(proposal(),"detach")
+        check(proposal()["state"]=="detached","link still current")
+        check(api(analyst,filtered,period=period)["total"]==0,"detached record visible")
+        check(api(analyst,case+"/assets",period=period)["total"]==before,"missing restored endpoint")
+        choose(proposal(),"accept")
+        old = proposal()
+        replacement = wait(receipt,submit(receipt,profile,row["context_id"]),"partial")
+        path = "readings/"+replacement["id"]
+        view = api(analyst,path+"/comparison",period=period)
+        api(analyst,path+"/apply",dict(comparison_id=view["comparison_id"],accept_partial=True,
+            reason="Updated evidence"),version=view["context_version"],period=period,key=uuid4())
+        choose(old,"detach",409)
+        check(proposal()["state"]=="eligible","old approval survived reading replacement")
+    return item["id"],detach
 
 
 def accept(analyst,reviewer,case,period,review_period,ids,reading,observations):
@@ -133,8 +179,11 @@ def accept(analyst,reviewer,case,period,review_period,ids,reading,observations):
     route = "submissions/"+issued["id"]
     frozen = api(reviewer,route+"/items",period=review_period)["items"]
     overview = api(reviewer,route,period=review_period)["overview"]
+    native_values = {p["key"]:p["value"] for p in frozen[-1]["values"]}
+    check(native_values.get("service_id") and native_values.get("service_decision_id"),"missing approved service")
+    check(overview["relations"]==0,"rejected relation included")
     check(len(frozen)==3 and [r["title"] for r in frozen]==["Access review","Change review","Native review"],"snapshot drift")
-    check(overview["findings"]==overview["occurrences"]==3 and len(overview["receipts"])==3 and overview["services"]==1,"wrong counts")
+    check(overview["findings"]==overview["occurrences"]==3 and len(overview["receipts"])==3 and overview["services"]==2,"wrong counts")
     check({r["sha256"] for r in overview["receipts"]}=={sha256(raw).hexdigest() for raw in (DATA,INVENTORY,LINES)},
           "missing native inventory or findings receipt")
     check({s["locator"].split(" / ")[0] for s in frozen[-1]["evidence"]}=={"line 1","line 2"},"lineage drift")
@@ -296,12 +345,14 @@ def exercise(write,manager,analyst,reviewer,other,case,period,assign,permit,deli
     check(api(reviewer,case+"/findings")["total"]==0,"findings before approval")
     replay = select(analyst,period,reading)
     ids = confirm(analyst,reviewer,other,case,period,reading)
-    ids.append(native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader))
+    native, detach = native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader)
+    ids.append(native)
     root,approved,frozen,send = accept(analyst,reviewer,case,period,review_period,ids,reading,observations)
     edition = issue_word(reviewer,review_period,root,frozen)
     revoked = deliver(write,manager,analyst,reviewer,period,review_period,case,root,edition,delivery)
     print("I01: 1 proposal, 1 rejected file, 3 mapped records, Nmap inventory, Nuclei duplicate and rejected lines, 3 findings, 1 Word/PDF pair, 3 receipts OK",flush=True)
 
+    detach()
     change_reader(write,manager,analyst,reviewer,period,profile,receipt,reading,case,submit,wait)
     check(api(reviewer,approved+"/items",period=review_period)["items"]==frozen,"frozen evidence changed")
     check(api(reviewer,route)["items"]==observations,"old raw observations changed")

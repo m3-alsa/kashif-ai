@@ -1,4 +1,5 @@
 """Read-only, engagement-scoped projections for API02 J4."""
+from collections import defaultdict
 from uuid import UUID
 
 from django.db.models import F, Prefetch, Q, Subquery, OuterRef
@@ -8,8 +9,8 @@ from access.mandates import found, visible
 from access.services import Denied
 from .models import Asset, AssetRelation, AssetSource, RelationSource, Service
 
-PAGES = {"assets", "services", "assetSources", "relations"}
-DETAILS = {"services", "assetSources"}
+PAGES = {"assets", "services", "assetSources", "serviceLinks", "relations"}
+DETAILS = {"services", "assetSources", "serviceLinks"}
 
 
 def current(model, case):
@@ -20,8 +21,14 @@ def current(model, case):
     )
 
 
-def asset_view(row):
-    return dict(id=row.pk, kind=row.kind, version=row.version, display_name=row.display_name,
+def active_relations(case):
+    """Rejected evidence remains in history, never in a live or frozen relationship count."""
+    return current(RelationSource,case).exclude(relation__state="rejected")
+
+
+def asset_view(row, endpoints):
+    aliases = sorted({r.value for r in row.aliases if r.value!=row.display_name})
+    return dict(id=row.pk, aliases=aliases, endpoint_ids=endpoints.get(row.pk,[]), kind=row.kind, version=row.version, display_name=row.display_name,
                 criticality=row.criticality, criticality_basis=row.criticality_basis, last_seen=row.last_seen)
 
 
@@ -62,11 +69,19 @@ def listing(request, live, action, pk, search):
     active_ids = facts.order_by().values("asset_id").distinct()
     assets = Asset.objects.filter(client_id=case.client_id, pk__in=active_ids)
     if action == "assets":
+        from .service_links import approved, grouped_endpoints
+        grouped = grouped_endpoints(case, approved(case))
+        endpoints = defaultdict(list)
+        for endpoint, target in sorted(grouped.items()):
+            endpoints[target].append(endpoint)
+        aliases = facts.filter(Q(field__in=("address","hostname","matched-at")) |
+            Q(field__startswith="hostname.") | Q(field__startswith="address."))
+        assets = assets.exclude(pk__in=grouped).prefetch_related(
+            Prefetch("assetsource_set",queryset=aliases,to_attr="aliases"))
         if search:
-            aliases = facts.filter(field__in=("address", "hostname", "matched-at"),
-                                   value__icontains=search)
+            aliases = aliases.filter(value__icontains=search)
             assets = assets.filter(Q(display_name__icontains=search) | Q(pk__in=aliases.order_by().values("asset_id").distinct()))
-        return assets, asset_view, scope
+        return assets, lambda row:asset_view(row,endpoints), scope
     if action == "relations":
         sources = current(RelationSource, case).order_by("observation_id")
         edges = AssetRelation.objects.filter(
@@ -77,6 +92,10 @@ def listing(request, live, action, pk, search):
 
     request.target = found(assets, pk=pk)
     facts = facts.filter(asset_id=pk)
+    if action == "serviceLinks":
+        from .service_links import proposals, result_facts
+        choices = dict(proposals(case, asset=pk))
+        return result_facts(case).filter(pk__in=choices), lambda fact:choices[fact.pk], scope
     if action == "assetSources":
         return facts, fact_view, scope
 

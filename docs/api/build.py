@@ -150,7 +150,7 @@ Reading id:uid context_id:uid context_version:pos receipt_id:uid job_id:uid inpu
 Difference field:120 before:text? after:text? locator:240
 Comparison comparison_id:uid context_id:uid context_version:pos differences:*Difference outcome?:ImportOutcome expires_at:time
 Observation id:uid ordinal:pos kind:80 locator:240 normalized:*Option field_sources:*Option observed_at:time?
-Asset id:uid kind:80 display_name:240 version:pos criticality:rank? last_seen:time? criticality_basis:text?
+Asset id:uid kind:80 display_name:240 aliases?:*240 endpoint_ids?:*uid version:pos criticality:rank? last_seen:time? criticality_basis:text?
 Service id:uid asset_id:uid transport:24 port:port endpoint:255 name:128? product:180? release:96? version:pos
 Relation id:uid from_asset_id:uid to_asset_id:uid kind:80 state:observed|inferred|rejected sources:+uid version:pos
 Finding id:uid asset_id:uid asset_name?:240 source?:80 last_seen?:time? service_id:uid? title:320 severity:unknown|info|low|medium|high|critical verdict:pending|potential|confirmed|false_positive|inconclusive version:pos priority:rank? priority_reason:text asset_importance?:rank? created_at?:time
@@ -227,6 +227,7 @@ Applied context_id:uid version:pos selected_id:uid changed_fields:*120
 NewReader code:64 name:160 source:80 publish_reason?:4000
 Availability active:flag reason:text
 Publication state:published|retired|revoked reason:text
+ServiceReview token:64 action:accept|reject|detach reason:text
 Verdict occurrence_id:uid verdict:potential|confirmed|false_positive|inconclusive reason:text
 Match right_id:uid right_version:pos action:merge|separate|reject|undo previous_id?:uid reason:text
 Baseline baseline_id:uid baseline_version:pos
@@ -298,6 +299,7 @@ ReaderHealth active:flag readiness:ready|degraded|unavailable|unknown stale:flag
 OptionRule key:80 kind:choice|boolean|integer|text choices:*240 required:flag editable:flag
 InputSpec roles:+80 required_fields:*80 max_bytes:pos options:*OptionRule
 Integrity copy_kind:original|working ordinal:pos? checked_at:time outcome:verified|mismatch|missing|error reason:text?
+ServiceLink finding_id:uid occurrence_id:uid version:pos title:320 asset_id:uid service_id:uid? token:64 state:eligible|time|coverage|port|transport|address|endpoint|ambiguous|accepted|rejected|detached address:240 port:pos? transport:24? host_observation:uid inventory_observation:uid result_observation:uid inventory_path:240 result_path:240 inventory_time:time? result_time:time? decision_id:uid? reason:text? actor_id:uid?
 AssetFact asset_id:uid service_id:uid? field:120 value:text observation_id:uid locator:240
 MatchSnapshot linked:flag left_version:pos right_version:pos left_verdict:pending|potential|confirmed|false_positive|inconclusive right_verdict:pending|potential|confirmed|false_positive|inconclusive left_sources:*uid right_sources:*uid
 VerdictView id:uid revision:pos verdict:potential|confirmed|false_positive|inconclusive previous:pending|potential|confirmed|false_positive|inconclusive occurrence_id:uid sources:*uid reason:text decided_at:time actor_id:uid
@@ -487,7 +489,7 @@ def assemble():
             if target != "-":
                 args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft","saveFindingViews","saveReportTemplate") else "pos", "header", True))
         if who != "P" and (method != "get" or op in ("reportTemplates","findingViews","requestStatus","events","services","occurrences","job",
-                "cycle","history","risks","proofs","finding","matches","decisions","assetSources","enrichmentHistory",
+                "cycle","history","risks","proofs","finding","matches","decisions","assetSources","serviceLinks","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",
                 "suggestions","suggestionItems","reports","editor","editions","reportPreview","reportFile","reportNotes","reportPdf")):
@@ -537,7 +539,7 @@ def assemble():
             args.append(param("order",dict(type="string",maxLength=40,
                 pattern="^(priority|-?(title|asset_name|severity|source|verdict|last_seen)(,-?(title|asset_name|severity|source|verdict|last_seen)){0,2})$",
                 description="Priority ranking or up to three distinct columns, prefixed with - for descending. Ties use ID. Restart on invalid_cursor.")))
-        if op in ("services","occurrences","finding","assetSources","matches","decisions","enrichmentHistory"):
+        if op in ("services","occurrences","finding","assetSources","serviceLinks","matches","decisions","enrichmentHistory"):
             args.append(param("engagement_id","uid",required=True))
         errors = [400,403,408,413,429,500,503]
         if "{id}" in route or op in ("requestStatus","preferences"):

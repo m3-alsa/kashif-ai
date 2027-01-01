@@ -82,3 +82,14 @@
 .atDetails [data-service-search]{border:1px solid var(--line);padding:8px;border-radius:6px;min-width:0}
 .atServices{display:grid;gap:4px;max-height:clamp(140px,24vh,260px);overflow:auto}
 .atServices:empty{display:none}
+.atAssociations{display:grid;min-width:0;gap:8px}
+.atLink{min-width:0;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--soft);overflow-wrap:anywhere}
+.atLink>summary{cursor:pointer;font-weight:650}
+.atLink>summary small,.atLink code,.atLink>small{display:block;margin-block:5px}
+.atLink[open]>:not(summary){margin-block-start:9px}
+.atLink>button,.atLink textarea{width:100%;min-width:0;text-align:start;white-space:normal}
+.atLink>button span{min-width:0;overflow-wrap:anywhere}
+.atLink code{font-size:.76rem;direction:ltr;unicode-bidi:isolate;white-space:normal}
+.atLink>div{display:flex;flex-wrap:wrap;gap:6px}
+.atLink label{display:grid;gap:4px}
+.atLink[data-service-link=accepted]{border-inline-start:4px solid #11ac89}

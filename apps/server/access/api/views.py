@@ -423,7 +423,7 @@ def endpoint(request, actions, pk=None):
                 data["X-Correlation-ID"] = str(ref)
                 return data
             created = action in (verification.CREATES | risks.CREATES | delivery.CREATES | catalog.CREATES | engagements.CREATES | readers.CREATES) or action in {
-                "createReaderProposal", "newSchedule", "requestCorrection", "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich",
+                "createReaderProposal", "newSchedule", "requestCorrection", "submitDraft", "review", "createBatch", "uploadReceipt", "compareBatch", "match", "enrich", "reviewService",
                 "createAccount", "createDictionary", "addEntry", "createTask"}
             status = 202 if action in interventions.ACTIONS or action in ("backup","cleanup","restore","rediscover","applyCorrection","suggest","issueReport","confirmTask", "prepareCopy", "reinterpret") else 201 if created or action=="startSample" else 200
             response = reply(ref,data,status)

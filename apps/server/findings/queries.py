@@ -89,8 +89,11 @@ def candidates(case, params):
     if "batch_id" in params:
         facts = facts.filter(batch_id=uid(params["batch_id"]))
     if "asset_id" in params:
-        aliases = AssetSource.objects.filter(engagement=case, asset_id=uid(params["asset_id"]))
-        facts = facts.filter(observation_id__in=aliases.values("observation_id"))
+        from .service_links import approved
+        selected_asset = uid(params["asset_id"])
+        aliases = AssetSource.objects.filter(engagement=case, asset_id=selected_asset)
+        pinned = [pk for pk, row in approved(case).items() if row["asset_id"]==selected_asset]
+        facts = facts.filter(Q(observation_id__in=aliases.values("observation_id")) | Q(occurrence_id__in=pinned))
     rows = Finding.objects.filter(client_id=case.client_id, archived_at=None,
                                   pk__in=facts.values("owner"))
     # Use one current record for both source values. Metadata from a retired
@@ -210,7 +213,7 @@ def read(request, live, action, pk):
         if action == "matches":
             history = match_log(case).filter(Q(left_finding_id=pk)|Q(right_finding_id=pk))
             return history, match_view, scope
-        verdicts = FindingDecision.objects.filter(authority__engagement=case,
+        verdicts = FindingDecision.objects.filter(authority__engagement=case, after_values__has_key="verdict",
             finding_id=pk, client_id=case.client_id).select_related("authority")
         return verdicts, decision_view, scope
     request.target = found(rows, pk=pk)

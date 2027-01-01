@@ -64,7 +64,7 @@ export type Reading = { "id": string, "context_id": string, "context_version": n
 export type Difference = { "field": string, "before": string | null, "after": string | null, "locator": string }
 export type Comparison = { "comparison_id": string, "context_id": string, "context_version": number, "differences": Array<Difference>, "outcome"?: ImportOutcome, "expires_at": string }
 export type Observation = { "id": string, "ordinal": number, "kind": string, "locator": string, "normalized": Array<Option>, "field_sources": Array<Option>, "observed_at": string | null }
-export type Asset = { "id": string, "kind": string, "display_name": string, "version": number, "criticality": number | null, "last_seen": string | null, "criticality_basis": string | null }
+export type Asset = { "id": string, "kind": string, "display_name": string, "aliases"?: Array<string>, "endpoint_ids"?: Array<string>, "version": number, "criticality": number | null, "last_seen": string | null, "criticality_basis": string | null }
 export type Service = { "id": string, "asset_id": string, "transport": string, "port": number, "endpoint": string, "name": string | null, "product": string | null, "release": string | null, "version": number }
 export type Relation = { "id": string, "from_asset_id": string, "to_asset_id": string, "kind": string, "state": "observed" | "inferred" | "rejected", "sources": Array<string>, "version": number }
 export type Finding = { "id": string, "asset_id": string, "asset_name"?: string, "source"?: string, "last_seen"?: string | null, "service_id": string | null, "title": string, "severity": "unknown" | "info" | "low" | "medium" | "high" | "critical", "verdict": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "version": number, "priority": number | null, "priority_reason": string, "asset_importance"?: number | null, "created_at"?: string }
@@ -138,6 +138,7 @@ export type Applied = { "context_id": string, "version": number, "selected_id": 
 export type NewReader = { "code": string, "name": string, "source": string, "publish_reason"?: string }
 export type Availability = { "active": boolean, "reason": string }
 export type Publication = { "state": "published" | "retired" | "revoked", "reason": string }
+export type ServiceReview = { "token": string, "action": "accept" | "reject" | "detach", "reason": string }
 export type Verdict = { "occurrence_id": string, "verdict": "potential" | "confirmed" | "false_positive" | "inconclusive", "reason": string }
 export type Match = { "right_id": string, "right_version": number, "action": "merge" | "separate" | "reject" | "undo", "previous_id"?: string, "reason": string }
 export type Baseline = { "baseline_id": string, "baseline_version": number }
@@ -209,6 +210,7 @@ export type ReaderHealth = { "active": boolean, "readiness": "ready" | "degraded
 export type OptionRule = { "key": string, "kind": "choice" | "boolean" | "integer" | "text", "choices": Array<string>, "required": boolean, "editable": boolean }
 export type InputSpec = { "roles": Array<string>, "required_fields": Array<string>, "max_bytes": number, "options": Array<OptionRule> }
 export type Integrity = { "copy_kind": "original" | "working", "ordinal": number | null, "checked_at": string, "outcome": "verified" | "mismatch" | "missing" | "error", "reason": string | null }
+export type ServiceLink = { "finding_id": string, "occurrence_id": string, "version": number, "title": string, "asset_id": string, "service_id": string | null, "token": string, "state": "eligible" | "time" | "coverage" | "port" | "transport" | "address" | "endpoint" | "ambiguous" | "accepted" | "rejected" | "detached", "address": string, "port": number | null, "transport": string | null, "host_observation": string, "inventory_observation": string, "result_observation": string, "inventory_path": string, "result_path": string, "inventory_time": string | null, "result_time": string | null, "decision_id": string | null, "reason": string | null, "actor_id": string | null }
 export type AssetFact = { "asset_id": string, "service_id": string | null, "field": string, "value": string, "observation_id": string, "locator": string }
 export type MatchSnapshot = { "linked": boolean, "left_version": number, "right_version": number, "left_verdict": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "right_verdict": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "left_sources": Array<string>, "right_sources": Array<string> }
 export type VerdictView = { "id": string, "revision": number, "verdict": "potential" | "confirmed" | "false_positive" | "inconclusive", "previous": "pending" | "potential" | "confirmed" | "false_positive" | "inconclusive", "occurrence_id": string, "sources": Array<string>, "reason": string, "decided_at": string, "actor_id": string }
@@ -285,6 +287,7 @@ export type CorrectionStatePage = { "items": Array<CorrectionState>, "total": nu
 export type PolicyViewPage = { "items": Array<PolicyView>, "total": number, "next_cursor": string | null }
 export type CycleEventPage = { "items": Array<CycleEvent>, "total": number, "next_cursor": string | null }
 export type IntegrityPage = { "items": Array<Integrity>, "total": number, "next_cursor": string | null }
+export type ServiceLinkPage = { "items": Array<ServiceLink>, "total": number, "next_cursor": string | null }
 export type AssetFactPage = { "items": Array<AssetFact>, "total": number, "next_cursor": string | null }
 export type MatchViewPage = { "items": Array<MatchView>, "total": number, "next_cursor": string | null }
 export type EnrichmentViewPage = { "items": Array<EnrichmentView>, "total": number, "next_cursor": string | null }
@@ -466,6 +469,8 @@ export interface Operations {
   profile: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Profile } }
   editProfile: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ProfileInput, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 415: Problem, 422: Problem, 200: Profile } }
   finding: { parameters: { "id": string, "X-Period-ID": string, "engagement_id": string }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: Finding } }
+  serviceLinks: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number, "engagement_id": string }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: ServiceLinkPage } }
+  reviewService: { parameters: { "id": string, "Idempotency-Key": string, "X-Expected-Version": number, "X-Period-ID": string }, body: ServiceReview, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 415: Problem, 422: Problem, 201: Result } }
   assetSources: { parameters: { "id": string, "X-Period-ID": string, "cursor"?: string, "limit"?: number, "engagement_id": string }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: AssetFactPage } }
   submission: { parameters: { "id": string, "X-Period-ID": string }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SnapshotView } }
   reportTrace: { parameters: { "id": string, "authorization_id": string, "version_id": string, "cursor"?: string, "limit"?: number }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: TracePage } }

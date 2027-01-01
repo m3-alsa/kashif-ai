@@ -20,6 +20,8 @@ class DemoInputs(unittest.TestCase):
         from reader_kit import contents
         files = contents()
         import json
+        self.assertEqual(len(files["inputs/services.jsonl"].splitlines()),3)
+        self.assertIn(b'portid="8443"',files["inputs/services.xml"])
         for source, suffix in (("nmap", ".xml"), ("nuclei", ".jsonl")):
             profile = json.loads(files[f"profiles/{source}.json"])
             options = {item["key"]: item["value"] for item in profile["defaults"]}

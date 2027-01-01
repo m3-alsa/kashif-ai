@@ -112,6 +112,7 @@ def valid_endpoint(value):
         return False
 
 
+TRANSPORTS = {"tcp", "udp", "sctp"}
 CVE = re.compile(r"CVE-[0-9]{4}-[0-9]{4,19}", re.I)
 
 
@@ -123,6 +124,9 @@ def metadata(row, fields, paths, locator):
     for key in ("name", "severity"):
         if key in info:
             fields["info."+key] = text(info[key])
+    transport = row.get("transport")
+    if isinstance(transport, str) and transport.lower() in TRANSPORTS:
+        fields["transport"] = transport.lower()
     if row.get("ip"):
         value = text(row["ip"])
         ip_address(value)

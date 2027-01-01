@@ -1,0 +1,5 @@
+<nmaprun><host><status state="up"/><address addr="192.0.2.10"/>
+<address addr="192.0.2.11"/><hostnames><hostname name="first.test"/><hostname name="second.test"/></hostnames>
+<ports><port protocol="tcp" portid="443"><state state="open"/><service name="https"/></port>
+<port protocol="tcp" portid="22"><state state="closed"/></port>
+<port protocol="tcp" portid="8443"><state state="open"/></port></ports></host></nmaprun>

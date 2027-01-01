@@ -1,0 +1,3 @@
+{"template-id":"sample","matched-at":"https://second.test/","ip":"192.0.2.11","port":443,"transport":"tcp","info":{"name":"Native review","severity":"low"}}
+{"template-id":"sample","matched-at":"https://second.test/","ip":"192.0.2.11","port":443,"transport":"tcp","info":{"name":"Native review","severity":"low"}}
+{"template-id":"sample","matched-at":"https://second.test:8443/","ip":"192.0.2.11","port":8443,"transport":"tcp","info":{"name":"Other service","severity":"low"}}

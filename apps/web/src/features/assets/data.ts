@@ -1,11 +1,11 @@
 import {useEffect,useState} from "react";
-import type {Asset,AssetFact,Engagement,Relation,Service} from "../../../../../docs/api/contracts";
+import type {Asset,AssetFact,Engagement,Relation,Service,ServiceLink} from "../../../../../docs/api/contracts";
 import {api} from "../access/api";
 
 type Page<T>={items:T[];next_cursor:string|null};
 export type Reference={caseId:string;period:string};
 export type Inventory={job:Engagement;assets:Asset[];edges:Relation[]};
-export type Details={services:Service[];facts:AssetFact[]};
+export type Details={services:Service[];facts:AssetFact[];links:ServiceLink[]};
 
 export async function all<T>(path:string,period:string,signal:AbortSignal) {
   const rows:T[]=[];
@@ -61,14 +61,16 @@ export function useInventory({caseId,period}:Reference) {
 }
 
 /** Fetch citations and ports only for the selected host. */
-export async function details(asset:string,{caseId,period}:Reference,signal:AbortSignal):Promise<Details>{
+export async function details(record:Asset,{caseId,period}:Reference,signal:AbortSignal):Promise<Details>{
+  const asset=record.id;
   const root="assets/"+asset+"/";
   const scope="?engagement_id="+encodeURIComponent(caseId);
-  const [services,facts]=await Promise.all([
+  const [services,facts,links]=await Promise.all([
     all<Service>(root+"services"+scope,period,signal),
-    all<AssetFact>(root+"sources"+scope,period,signal)
+    all<AssetFact>(root+"sources"+scope,period,signal),
+    record.kind==="host"?all<ServiceLink>(root+"service-links"+scope,period,signal):[]
   ]);
-  if([...services,...facts].some(r=>r.asset_id!==asset))throw Error("Wrong asset");
+  if([...services,...facts,...links].some(r=>r.asset_id!==asset))throw Error("Wrong asset");
   services.sort((a,b)=>a.port-b.port||a.transport.localeCompare(b.transport));
-  return {services,facts};
+  return {services,facts,links};
 }
