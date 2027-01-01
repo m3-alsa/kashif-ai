@@ -37,20 +37,21 @@ def audit(doc):
             scenarios.update(a["x-scenarios"])
             headers = {p["name"] for p in a["parameters"] if p["in"]=="header" and p["required"]}
             expected = set() if name in ("csrf","login") else {"Session"}
-            if name in imports:
-                expected = {"ImportBearer"}
+            delegated = name in imports or name == "mcpBridge"
+            if delegated:
+                expected = {"ImportBearer" if name in imports else "McpBearer"}
                 check(all(p["name"] not in {"X-Period-ID","Idempotency-Key"} for p in a["parameters"]), name)
                 errors = [v["content"]["application/json"]["schema"]["$ref"].split("/")[-1]
                           for k,v in a["responses"].items() if not k.startswith("2")]
-                check(set(errors) == {"ImportProblem"}, name)
-                check(a["x-roles"] == ["analyst"], name)
+                check(set(errors) == ({"ImportProblem"} if name in imports else {"Problem"}), name)
+                check(a["x-roles"] == (["analyst"] if name in imports else ["reviewer"]), name)
                 if name == "submitImport":
                     check(headers == {"X-Expected-Version","X-Import-Format","X-Batch-ID","X-Duplicate-Policy"}, name)
             if method != "get":
                 expected.add("CSRF")
-                if name != "login" and name not in imports:
+                if name != "login" and not delegated:
                     check("X-Period-ID" in headers, name)
-                if name not in ("login","logout","changePassword") and name not in imports:
+                if name not in ("login","logout","changePassword") and not delegated:
                     check("Idempotency-Key" in headers, name)
             else:
                 check("requestBody" not in a, name)
@@ -60,7 +61,9 @@ def audit(doc):
                       and "X-Expected-Version" in headers, name)
             check("403" in a["responses"] and ("{id}" not in path or "404" in a["responses"]), name)
     check(imports <= ops.keys(), imports - ops.keys())
-    for name in ("importGrants","issueImportGrant","revokeImportGrant"):
+    check("mcpBridge" in ops, "Missing isolated MCP bridge")
+    for name in ("importGrants","issueImportGrant","revokeImportGrant",
+                 "mcpSettings","issueMcpGrant","activateMcpGrant","revokeMcpGrant"):
         check(ops[name]["x-roles"] == ["manager"], name)
     check(not required, required)
     check(set(b.tables)==touched, touched ^ set(b.tables))
@@ -103,6 +106,36 @@ def examples(doc, events):
     case("ImportStatus",False,**result,original_name="private")
     case("ImportStatus",False,**{**result,"state":"applied"})
     case("ImportStatus",False,**{**result,"schema_version":2})
+    mcp = dict(period_id=a,minutes=15,resources=["outcome"])
+    case("McpInput",True,**mcp)
+    for resources in ([],["outcome","outcome"],["findings","file"]):
+        case("McpInput",False,**{**mcp,"resources":resources})
+    case("McpInput",False,**mcp,engagement_id=a)
+    case("McpActivation",True,reviewed=True)
+    case("McpActivation",False,reviewed=False)
+    bridge = dict(event="list",resource=None,host="LM Studio",host_version="0.3.18",
+                  protocol="2025-06-18",request_id=c)
+    case("McpBridgeInput",True,**bridge)
+    for change in (dict(host="remote"),dict(protocol="other"),dict(host_version="1.02.3"),
+                   dict(host_version="1234567890.1.0"),dict(host_version="0.1.2\n"),
+                   dict(event="read"),dict(resource="findings"),dict(event="execute"),dict(query="term")):
+        case("McpBridgeInput",False,**{**bridge,**change})
+    for event in ("read","confirm","cancel"):
+        case("McpBridgeInput",True,**{**bridge,"event":event,"resource":"findings"})
+    findings = dict(severity=dict(critical=5,high=10,medium=15,low=5,info=0,unknown=0),
+                    verdict=dict(pending=10,potential=5,confirmed=20,false_positive=0,inconclusive=0))
+    outcome = dict(unique=40,repeated=10,context=5,rejected=5)
+    reply = dict(mode="active",resources=["findings"],withheld=False,data=findings)
+    case("McpBridgeResult",True,**reply)
+    case("McpBridgeResult",False,**{**reply,"resources":["outcome"]})
+    case("McpBridgeResult",False,**{**reply,"data":outcome})
+    case("McpBridgeResult",True,**{**reply,"data":outcome,"resources":["outcome","findings"]})
+    case("McpBridgeResult",True,**{**reply,"mode":"probe","data":None})
+    case("McpBridgeResult",True,**{**reply,"withheld":True,"data":None})
+    for change in (dict(withheld=True),dict(data={**findings,"title":"private"}),dict(token="secret")):
+        case("McpBridgeResult",False,**{**reply,**change})
+    case("McpSettings",True,enabled=False,ready=False,model_release="local",assignments=[],grants=[],
+         example=dict(outcome=outcome,findings=findings))
     case("Review",False,accepted=False,snapshot_id=a)
     case("Review",False,accepted=False,snapshot_id=a,reason=" ")
     case("Review",True,accepted=True,snapshot_id=a)

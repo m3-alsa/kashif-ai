@@ -4,6 +4,10 @@ from .views import endpoint
 urlpatterns = [
     path(route, endpoint, {"actions": actions})
     for route, actions in [
+        ("mcp", {"GET":"mcpSettings", "POST":"issueMcpGrant"}),
+        ("mcp/<uuid:pk>/activate", {"POST":"activateMcpGrant"}),
+        ("mcp/<uuid:pk>/revoke", {"POST":"revokeMcpGrant"}),
+        ("mcp/bridge", {"POST":"mcpBridge"}),
         ("batches/<uuid:pk>/import-grants", {"GET":"importGrants", "POST":"issueImportGrant"}),
         ("import-grants/<uuid:pk>/revoke", {"POST":"revokeImportGrant"}),
         ("imports/scope", {"GET":"importScope"}),

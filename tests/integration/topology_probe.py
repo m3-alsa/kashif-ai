@@ -67,7 +67,9 @@ def main():
     check(not visible(), "uncited relation was visible")
     RelationSource.objects.create(**scope, relation=edge, observation=first.observation, locator=first.locator)
     check(visible()[0]["sources"]==[first.observation_id], "citation missing")
-    retired = AssetSource.objects.filter(field="matched-at").exclude(
+    # Other journeys also retain superseded citations. The FK requires the
+    # retired observation to belong to the same engagement as this edge.
+    retired = AssetSource.objects.filter(field="matched-at", **scope).exclude(
         observation__reading__context__current_reading_id=F("observation__reading_id")).first()
     check(retired is not None,"no historical test citation")
     reverse = AssetRelation.objects.create(client_id=first.client_id, from_asset=second.asset,

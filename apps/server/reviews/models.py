@@ -259,3 +259,34 @@ class ReportCorrection(Versioned):
 
     class Meta:
         db_table = "k_report_correction"
+
+
+class McpGrant(Record):
+    """A probe sees synthetic counts until a manager authorizes its tested host."""
+    assignment = models.ForeignKey("access.Assignment", on_delete=models.PROTECT)
+    scope_version = models.ForeignKey("access.ScopeVersion", on_delete=models.PROTECT)
+    issuer = models.ForeignKey("access.Account", on_delete=models.PROTECT)
+    token_digest = models.CharField(max_length=64, unique=True)
+    resources = models.JSONField()
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True)
+    last_used_at = models.DateTimeField(null=True)
+    host = models.CharField(max_length=16, null=True)
+    host_version = models.CharField(max_length=32, null=True)
+    protocol = models.CharField(max_length=10, null=True)
+    read_tested = models.BooleanField(default=False)
+    cancel_tested = models.BooleanField(default=False)
+    pending_id = models.UUIDField(null=True)
+    pending_resource = models.CharField(max_length=12, null=True)
+    pending_until = models.DateTimeField(null=True)
+    model_version = models.BigIntegerField(null=True)
+    snapshot = models.JSONField(null=True)
+
+    class Meta:
+        db_table = "k_mcp_grant"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(expires_at__gt=models.F("created_at")),
+                                   name="k_mcp_grant_expiry"),
+            models.CheckConstraint(condition=models.Q(resources__in=[["outcome"], ["findings"], ["outcome","findings"]]),
+                                   name="k_mcp_grant_resources"),
+        ]

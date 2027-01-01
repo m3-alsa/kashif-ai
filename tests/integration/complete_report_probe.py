@@ -347,8 +347,11 @@ def exercise(write,manager,analyst,reviewer,other,case,period,assign,permit,deli
     check(api(reviewer,case+"/findings")["total"]==0,"findings before approval")
     replay = select(analyst,period,reading)
     ids = confirm(analyst,reviewer,other,case,period,reading)
+    import mcp_probe
+    mcp_probe.model_enabled(write, manager, False)
     native, detach, check_old_grant = native_files(write,manager,analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader)
     ids.append(native)
+    mcp_probe.exercise(write,manager,analyst,reviewer,period,review_period)
     root,approved,frozen,send = accept(analyst,reviewer,case,period,review_period,ids,reading,observations)
     edition = issue_word(reviewer,review_period,root,frozen)
     revoked = deliver(write,manager,analyst,reviewer,period,review_period,case,root,edition,delivery)

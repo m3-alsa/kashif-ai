@@ -17,7 +17,7 @@ from evidence import api as readers, files, readings, proposals as reader_propos
 from findings import inventory, comparison, queries, decisions, paging
 from workflow import composer, confirmation, dashboard, interventions, operation_view
 from remediation import risks, verification
-from reviews import api as reviews, reports, assistance, delivery
+from reviews import api as reviews, reports, assistance, delivery, mcp
 from knowledge.api import catalog, views as dictionary
 from operations import inbox
 from operations.models import AuditEvent
@@ -207,6 +207,8 @@ def page(request, live, action, parent=None):
 def handle(request, action, pk):
     if action == "csrf":
         return dict(csrf_token=get_token(request))
+    if action == "mcpBridge":
+        return mcp.bridge(request)
     if action in imports.CLIENT:
         return imports.client(request, action, pk)
     if action == "login":
@@ -222,6 +224,8 @@ def handle(request, action, pk):
     export_actions = {"prepareFindingExport","downloadFindingExport"}
     scoped = scoped_status or action in assignment_writes or action in {"saveFindingViews","prepareReportPdf"} or action in export_actions
     actor, live = services.authorize(request, action, None if scoped else period)
+    if action in mcp.MANAGE:
+        return mcp.manage(request, live, action, pk)
     if action in imports.MANAGE:
         return imports.manage(request, live, action, pk)
     if action in {"prepareReportPdf","reportPdf"}:
@@ -411,6 +415,8 @@ def endpoint(request, actions, pk=None):
     if set(request.GET)-query or any(len(values)!=1 for _,values in request.GET.lists()):
         return failure(ref,Denied("invalid",400))
     try:
+        if action=="mcpBridge":
+            mcp.prepare(request)
         if action=="prepareReportPdf":
             from reviews.pdf import prepare
             prepare(request,pk)
@@ -420,7 +426,7 @@ def endpoint(request, actions, pk=None):
                 access_event(ref, action, "denied", request.actor, reason=data.code)
                 return failure(ref, data)
             if action not in ("csrf","session") and not getattr(request,"replay",False):
-                access_event(ref,action,"allowed",getattr(request,"actor",None),getattr(request,"target",None),
+                access_event(ref,getattr(request,"mcp_action",action),"allowed",getattr(request,"actor",None),getattr(request,"target",None),
                              reason=getattr(request, "audit_reason", None),
                              context_id=getattr(request, "decision_context_id", None))
             if action in ("receiptFile","reportFile","reportPdf","downloadFindingExport"):
@@ -442,7 +448,7 @@ def endpoint(request, actions, pk=None):
     request.session.modified = False
     if action != "session":
         try:
-            access_event(ref, action, "denied" if error.status<500 else "failed",
+            access_event(ref, getattr(request,"mcp_action",action), "denied" if error.status<500 else "failed",
                          getattr(request,"actor",None),reason=error.code)
         except DatabaseError:
             return failure(ref,Denied("unavailable",503))

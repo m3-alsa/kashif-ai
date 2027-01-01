@@ -33369,6 +33369,857 @@
           "J8"
         ]
       }
+    },
+    "/mcp": {
+      "get": {
+        "operationId": "mcpSettings",
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "إدارة موارد MCP",
+        "description": "تعرض الجاهزية والتفويضات وعينة مصطنعة دون أسرار",
+        "parameters": [],
+        "security": [
+          {
+            "Session": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "انتهت مهلة استقبال الطلب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "حجم غير مقبول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "إدارة موارد MCP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpSettings"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager"
+        ],
+        "x-tables": [
+          "k_mcp_grant",
+          "k_assignment",
+          "k_component"
+        ],
+        "x-requirement": "K07",
+        "x-scenarios": [
+          "S6",
+          "S14",
+          "S17"
+        ],
+        "x-version-source": null,
+        "x-journeys": [
+          "J6"
+        ]
+      },
+      "post": {
+        "operationId": "issueMcpGrant",
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "إصدار تفويض اختبار",
+        "description": "إسناد مراجع واحد وموارد محددة ومدة قصيرة. يظهر السر مرة واحدة",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": [],
+            "CSRF": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "انتهت مهلة استقبال الطلب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "حجم غير مقبول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "غير متاح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "تعارض أو طلب قيد الحسم",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "صيغة غير مدعومة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "مخالفات الحقول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "إصدار تفويض اختبار",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedMcpGrant"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager"
+        ],
+        "x-tables": [
+          "k_mcp_grant",
+          "k_assignment",
+          "k_request_record"
+        ],
+        "x-requirement": "K07",
+        "x-scenarios": [
+          "S14",
+          "S17"
+        ],
+        "x-version-source": null,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpInput"
+              }
+            }
+          }
+        },
+        "x-journeys": [
+          "J6"
+        ]
+      }
+    },
+    "/mcp/{id}/activate": {
+      "post": {
+        "operationId": "activateMcpGrant",
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "تفعيل الموارد",
+        "description": "بعد تحقق الاكتشاف والقراءة والإلغاء ومراجعة المدير وجاهزية المكون",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": [],
+            "CSRF": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "انتهت مهلة استقبال الطلب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "حجم غير مقبول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "غير متاح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "تعارض أو طلب قيد الحسم",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "صيغة غير مدعومة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "مخالفات الحقول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "تفعيل الموارد",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpGrantResult"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager"
+        ],
+        "x-tables": [
+          "k_mcp_grant",
+          "k_assignment",
+          "k_component",
+          "k_reading",
+          "k_finding",
+          "k_request_record"
+        ],
+        "x-requirement": "K07",
+        "x-scenarios": [
+          "S6",
+          "S17"
+        ],
+        "x-version-source": null,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpActivation"
+              }
+            }
+          }
+        },
+        "x-journeys": [
+          "J6"
+        ]
+      }
+    },
+    "/mcp/{id}/revoke": {
+      "post": {
+        "operationId": "revokeMcpGrant",
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "إبطال تفويض MCP",
+        "description": "يوقف وصول المضيف إلى الموارد",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Period-ID",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "Session": [],
+            "CSRF": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "انتهت مهلة استقبال الطلب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "حجم غير مقبول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "غير متاح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "تعارض أو طلب قيد الحسم",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "صيغة غير مدعومة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "مخالفات الحقول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "إبطال تفويض MCP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpGrantResult"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "manager"
+        ],
+        "x-tables": [
+          "k_mcp_grant",
+          "k_request_record"
+        ],
+        "x-requirement": "K07",
+        "x-scenarios": [
+          "S14",
+          "S17"
+        ],
+        "x-version-source": null,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Empty"
+              }
+            }
+          }
+        },
+        "x-journeys": [
+          "J6"
+        ]
+      }
+    },
+    "/mcp/bridge": {
+      "post": {
+        "operationId": "mcpBridge",
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "قراءة الأعداد عبر جسر MCP المحلي",
+        "description": "يعرض الاختبار عينة مصطنعة. تقتصر القراءة الفعلية على أعداد الموارد المأذونة مع حجب البيانات الحساسة",
+        "parameters": [],
+        "security": [
+          {
+            "McpBearer": [],
+            "CSRF": []
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "صيغة أو مؤشر غير صالح",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "انتهت الجلسة أو رُفض الوصول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "انتهت مهلة استقبال الطلب",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "حجم غير مقبول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "تجاوز حد الطلبات",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "خطأ داخلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "الخدمة غير متاحة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "تعارض أو طلب قيد الحسم",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "صيغة غير مدعومة",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "مخالفات الحقول",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "قراءة الأعداد عبر جسر MCP المحلي",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpBridgeResult"
+                }
+              }
+            }
+          }
+        },
+        "x-version-field": null,
+        "x-roles": [
+          "reviewer"
+        ],
+        "x-tables": [
+          "k_mcp_grant",
+          "k_assignment",
+          "k_component"
+        ],
+        "x-requirement": "K07",
+        "x-scenarios": [
+          "S6",
+          "S14",
+          "S17"
+        ],
+        "x-version-source": null,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpBridgeInput"
+              }
+            }
+          }
+        },
+        "x-journeys": [
+          "J6"
+        ]
+      }
     }
   },
   "components": {
@@ -45690,6 +46541,588 @@
           }
         ]
       },
+      "McpAssignment": {
+        "type": "object",
+        "properties": {
+          "period_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "\\S"
+          },
+          "engagement_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "period_id",
+          "display_name",
+          "engagement_id",
+          "reference"
+        ],
+        "additionalProperties": false
+      },
+      "McpGrant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "period_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "pattern": "\\S"
+          },
+          "reference": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 48,
+            "pattern": "\\S"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpResource"
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "Z$"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "probe",
+              "verified",
+              "active",
+              "expired",
+              "revoked",
+              "blocked"
+            ]
+          },
+          "host": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpHost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "host_version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpHostVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "protocol": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpProtocol"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "read_tested": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "period_id",
+          "display_name",
+          "reference",
+          "resources",
+          "expires_at",
+          "last_used_at",
+          "state",
+          "host",
+          "host_version",
+          "protocol",
+          "read_tested"
+        ],
+        "additionalProperties": false
+      },
+      "McpSeverity": {
+        "type": "object",
+        "properties": {
+          "critical": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "high": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "medium": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "low": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "info": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "unknown": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "critical",
+          "high",
+          "medium",
+          "low",
+          "info",
+          "unknown"
+        ],
+        "additionalProperties": false
+      },
+      "McpVerdict": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "potential": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "confirmed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "false_positive": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "inconclusive": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "pending",
+          "potential",
+          "confirmed",
+          "false_positive",
+          "inconclusive"
+        ],
+        "additionalProperties": false
+      },
+      "McpFindings": {
+        "type": "object",
+        "properties": {
+          "severity": {
+            "$ref": "#/components/schemas/McpSeverity"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/McpVerdict"
+          }
+        },
+        "required": [
+          "severity",
+          "verdict"
+        ],
+        "additionalProperties": false
+      },
+      "McpExample": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/ImportOutcome"
+          },
+          "findings": {
+            "$ref": "#/components/schemas/McpFindings"
+          }
+        },
+        "required": [
+          "outcome",
+          "findings"
+        ],
+        "additionalProperties": false
+      },
+      "McpSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "model_release": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96,
+            "pattern": "\\S"
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpAssignment"
+            },
+            "minItems": 0
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpGrant"
+            },
+            "minItems": 0
+          },
+          "example": {
+            "$ref": "#/components/schemas/McpExample"
+          }
+        },
+        "required": [
+          "enabled",
+          "ready",
+          "model_release",
+          "assignments",
+          "grants",
+          "example"
+        ],
+        "additionalProperties": false
+      },
+      "McpInput": {
+        "type": "object",
+        "properties": {
+          "period_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minutes": {
+            "type": "integer",
+            "enum": [
+              15,
+              30,
+              60
+            ]
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpResource"
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "period_id",
+          "minutes",
+          "resources"
+        ],
+        "additionalProperties": false
+      },
+      "IssuedMcpGrant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "McpActivation": {
+        "type": "object",
+        "properties": {
+          "reviewed": {
+            "const": true
+          }
+        },
+        "required": [
+          "reviewed"
+        ],
+        "additionalProperties": false
+      },
+      "McpGrantResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "McpBridgeInput": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "list",
+              "read",
+              "cancel",
+              "confirm"
+            ]
+          },
+          "host": {
+            "$ref": "#/components/schemas/McpHost"
+          },
+          "host_version": {
+            "$ref": "#/components/schemas/McpHostVersion"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/McpProtocol"
+          },
+          "resource": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpResource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "event",
+          "host",
+          "host_version",
+          "protocol",
+          "resource",
+          "request_id"
+        ],
+        "additionalProperties": false,
+        "description": "حدّ جسم طلب الجسر 1024 بايت. يجب أن يطابق التأكيد أو الإلغاء معرّف القراءة وموردها.",
+        "if": {
+          "properties": {
+            "event": {
+              "const": "list"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "resource": {
+              "type": "null"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "resource": {
+              "$ref": "#/components/schemas/McpResource"
+            }
+          }
+        }
+      },
+      "McpBridgeResult": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "probe",
+              "active"
+            ]
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpResource"
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "uniqueItems": true
+          },
+          "withheld": {
+            "type": "boolean"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "resources",
+          "withheld",
+          "data"
+        ],
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "withheld": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "data": {
+              "type": "null"
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/ImportOutcome"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "resources": {
+                  "contains": {
+                    "const": "outcome"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "data": {
+                  "$ref": "#/components/schemas/McpFindings"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "resources": {
+                  "contains": {
+                    "const": "findings"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "McpResource": {
+        "type": "string",
+        "enum": [
+          "outcome",
+          "findings"
+        ]
+      },
+      "McpHost": {
+        "type": "string",
+        "enum": [
+          "lm-studio",
+          "lmstudio",
+          "LM Studio"
+        ]
+      },
+      "McpHostVersion": {
+        "type": "string",
+        "maxLength": 32,
+        "pattern": "^(0|[1-9][0-9]{0,8})(\\.(0|[1-9][0-9]{0,8})){2}(?![\\s\\S])"
+      },
+      "McpProtocol": {
+        "type": "string",
+        "enum": [
+          "2025-06-18",
+          "2025-11-25",
+          "2025-03-26",
+          "2024-11-05"
+        ]
+      },
+      "McpData": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/ImportOutcome"
+          },
+          {
+            "$ref": "#/components/schemas/McpFindings"
+          }
+        ]
+      },
       "AccountPage": {
         "type": "object",
         "properties": {
@@ -47896,6 +49329,11 @@
         "type": "http",
         "scheme": "bearer",
         "description": "تفويض استيراد محدود للعميل المحلي. احتفظ بملف ارتباط CSRF من auth/csrf للكتابة."
+      },
+      "McpBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "تفويض موارد المراجع المحلي. يتطلب ملف ارتباط CSRF مستقلًا من auth/csrf."
       },
       "Session": {
         "type": "apiKey",

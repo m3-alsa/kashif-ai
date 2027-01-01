@@ -14,6 +14,7 @@ tables = build_dictionary.build()["tables"]
 # The historical DB01 catalogue predates the additive Evidence 0005 migration.
 tables["k_import_grant"] = dict(area="Evidence", fields={})
 tables["k_reader_proposal"] = dict(area="Evidence", fields={"version":"bigint"})
+tables["k_mcp_grant"] = dict(area="Reviews", fields={})
 tables["k_report_template"] = dict(area="Reviews", fields={"version":"bigint"})
 tables["k_report_review"] = dict(area="Reviews", fields={})
 tables["k_report_change"] = dict(area="Reviews", fields={})
@@ -26,6 +27,8 @@ spec = dict(openapi="3.1.1", info=dict(title="kashif AI · API02", version="1.0.
             components=dict(schemas=models, securitySchemes={
                 "ImportBearer": {"type":"http","scheme":"bearer",
                     "description":"تفويض استيراد محدود للعميل المحلي. احتفظ بملف ارتباط CSRF من auth/csrf للكتابة."},
+                "McpBearer": {"type":"http","scheme":"bearer",
+                    "description":"تفويض موارد المراجع المحلي. يتطلب ملف ارتباط CSRF مستقلًا من auth/csrf."},
                 "Session": {"type": "apiKey", "in": "cookie", "name": "sessionid"},
                 "CSRF": {"type": "apiKey", "in": "header", "name": "X-CSRFToken"}}))
 simple = dict(import_format=dict(type="string", enum=["nmap-xml","nuclei-jsonl"]),
@@ -463,6 +466,48 @@ for name, tag in [("Update","event"), ("CatchUp","ready"), ("Refresh","invalidat
 models["ServerFrame"] = {"oneOf": [kind(n) for n in ("Update","CatchUp","Refresh","Revoked")]}
 
 
+# The local bridge exposes only aggregate numbers and never accepts free-form queries.
+shapes("""
+McpAssignment period_id:uid display_name:180 engagement_id:uid reference:48
+McpGrant id:uid period_id:uid display_name:180 reference:48 resources:+McpResource expires_at:time last_used_at:time? state:probe|verified|active|expired|revoked|blocked host:McpHost? host_version:McpHostVersion? protocol:McpProtocol? read_tested:flag
+McpSeverity critical:num high:num medium:num low:num info:num unknown:num
+McpVerdict pending:num potential:num confirmed:num false_positive:num inconclusive:num
+McpFindings severity:McpSeverity verdict:McpVerdict
+McpExample outcome:ImportOutcome findings:McpFindings
+McpSettings enabled:flag ready:flag model_release:96 assignments:*McpAssignment grants:*McpGrant example:McpExample
+McpInput period_id:uid minutes:minutes resources:+McpResource
+IssuedMcpGrant id:uid token:token?
+McpActivation reviewed:flag
+McpGrantResult id:uid
+McpBridgeInput event:list|read|cancel|confirm host:McpHost host_version:McpHostVersion protocol:McpProtocol resource:McpResource? request_id:uid
+McpBridgeResult mode:probe|active resources:+McpResource withheld:flag data:McpData?
+""")
+models["McpResource"] = kind("outcome|findings")
+models["McpHost"] = kind("lm-studio|lmstudio|LM Studio")
+models["McpHostVersion"] = dict(type="string", maxLength=32,
+    pattern=r"^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){2}(?![\s\S])")
+models["McpProtocol"] = kind("2025-06-18|2025-11-25|2025-03-26|2024-11-05")
+models["McpData"] = {"oneOf":[kind("ImportOutcome"),kind("McpFindings")]}
+for model in ("McpGrant","McpInput","McpBridgeResult"):
+    models[model]["properties"]["resources"].update(uniqueItems=True,maxItems=2)
+# These unpaged server projections are not client input lists.
+for field in ("assignments", "grants"):
+    models["McpSettings"]["properties"][field].pop("maxItems")
+models["McpActivation"]["properties"]["reviewed"] = {"const":True}
+models["McpBridgeInput"]["description"] = "حدّ جسم طلب الجسر 1024 بايت. يجب أن يطابق التأكيد أو الإلغاء معرّف القراءة وموردها."
+models["McpBridgeInput"]["if"] = {"properties":{"event":{"const":"list"}}}
+models["McpBridgeInput"]["then"] = {"properties":{"resource":{"type":"null"}}}
+models["McpBridgeInput"]["else"] = {"properties":{"resource":kind("McpResource")}}
+models["McpBridgeResult"]["if"] = {"properties":{"withheld":{"const":True}}}
+models["McpBridgeResult"]["then"] = {"properties":{"data":{"type":"null"}}}
+
+models["McpBridgeResult"]["allOf"] = [
+    {"if":{"properties":{"data":kind(model)}},
+     "then":{"properties":{"resources":{"contains":{"const":resource}}}}}
+    for resource, model in (("outcome","ImportOutcome"),("findings","McpFindings"))
+]
+
+
 def param(name, t, place="query", required=False):
     return {"name": name, "in": place, "required": required,
             "schema": kind(t) if isinstance(t, str) else t}
@@ -500,13 +545,16 @@ def assemble():
         if target != "-" and "k_"+target not in refs:
             refs.append("k_"+target)
         local_import = op in {"importScope", "submitImport", "importStatus", "advanceImport"}
-        if who != "P":
-            security["ImportBearer" if local_import else "Session"] = []
+        delegated = local_import or op == "mcpBridge"
+        if delegated:
+            security["ImportBearer" if local_import else "McpBearer"] = []
+        elif who != "P":
+            security["Session"] = []
         if "{id}" in route:
             args.append(param("id", "uid", "path", True))
         if method != "get":
             security["CSRF"] = []
-            if not local_import and op not in ("login", "logout", "changePassword"):
+            if not delegated and op not in ("login", "logout", "changePassword"):
                 args.append(param("Idempotency-Key", "uid", "header", True))
             if target != "-":
                 args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft","saveFindingViews","saveReportTemplate") else "pos", "header", True))
@@ -514,7 +562,7 @@ def assemble():
             args += [param("X-Batch-ID", "uid", "header", True),
                      param("X-Import-Format", "import_format", "header", True),
                      param("X-Duplicate-Policy", "ask|reuse|new", "header", True)]
-        if not local_import and who != "P" and (method != "get" or op in ("reportTemplates","findingViews","requestStatus","events","services","occurrences","job",
+        if not delegated and who != "P" and (method != "get" or op in ("reportTemplates","findingViews","requestStatus","events","services","occurrences","job",
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","serviceLinks","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",
@@ -568,7 +616,7 @@ def assemble():
         if op in ("services","occurrences","finding","assetSources","serviceLinks","matches","decisions","enrichmentHistory"):
             args.append(param("engagement_id","uid",required=True))
         errors = [400,403,408,413,429,500,503]
-        if "{id}" in route or op in ("requestStatus","preferences"):
+        if "{id}" in route or op in ("requestStatus","preferences","issueMcpGrant"):
             errors.append(404)
         if method != "get" or op in ("receiptFile","reportFile","reportPdf","events","job"):
             errors += [409]

@@ -137,6 +137,9 @@ def grant_roles(db, host, port, keys):
         conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_review TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT ON k_report_change TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_report_change TO {}").format(worker))
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (revoked_at,last_used_at,host,host_version,protocol,"
+                             "read_tested,cancel_tested,pending_id,pending_resource,pending_until,model_version,snapshot) "
+                             "ON k_mcp_grant TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (choice,reviewer_id,decided_at,version) ON k_suggestion_item TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT, UPDATE (state,ended_at,version,reason) ON k_suggestion_request TO {}").format(worker))
@@ -517,7 +520,7 @@ def main():
             manage("migrate", "remediation", "0002", "--noinput")
             manage("migrate", "remediation", "0001", "--noinput")
             manage("migrate", "remediation", "zero", "--noinput")
-            manage("migrate", "reviews", "0009", "--noinput")
+            manage("migrate", "reviews", "0010", "--noinput")
             manage("migrate", "reviews", "0008", "--noinput")
             manage("migrate", "reviews", "0007", "--noinput")
             manage("migrate", "reviews", "0006", "--noinput")

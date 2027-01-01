@@ -1,5 +1,6 @@
 """Local client acceptance under the disposable runtime role, with real reader jobs."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import timedelta
 from threading import Barrier
 from unittest.mock import patch
@@ -27,6 +28,12 @@ def exercise(write, manager, analyst, case, period, name, data, browser):
     api(analyst, route, body, 403, period=period, key=uuid4())
     key = uuid4()
     issued = write(route, body, 200, key=key)
+    from mcp_probe import HOST
+    probe = client()
+    response = probe.post("/api/v1/mcp/bridge", dict(**HOST, event="list", resource=None, request_id=str(uuid4())),
+        secure=True, content_type="application/json", headers={"Authorization":"Bearer "+issued["token"],
+        "X-CSRFToken":api(probe,"auth/csrf")["csrf_token"]})
+    check(response.status_code==403,"import capability reached MCP")
     check(issued["token"] and write(route, body, 200, key=key)["token"] is None, "replayed secret")
     grant = ImportGrant.objects.get(pk=issued["id"])
     check(grant.token_digest != issued["token"] and issued["token"] not in str(api(manager, route)), "secret exposed")
@@ -146,23 +153,16 @@ def exercise(write, manager, analyst, case, period, name, data, browser):
     return previous_period
 
 
-def terminal(token, batch, fmt, name, data, expected):
-    """Use a fresh home and the real CLI/ASGI pair, with no deployment credentials."""
-    import json
-    from pathlib import Path
+@contextmanager
+def loopback():
+    """The CLI and MCP client use the same temporary HTTP service."""
     import socket
-    import subprocess
-    import sys
-    from tempfile import TemporaryDirectory
     from threading import Thread
 
     import uvicorn
     from config.asgi import application
 
-    script = Path(__file__).resolve().parents[2]/"scripts"/"kashif.py"
-    with TemporaryDirectory() as home, socket.socket() as sock:
-        path = Path(home)/name
-        path.write_bytes(data)
+    with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         sock.listen()
         port = str(sock.getsockname()[1])
@@ -171,21 +171,36 @@ def terminal(token, batch, fmt, name, data, expected):
         thread = Thread(target=server.run, kwargs={"sockets":[sock]}, daemon=True)
         thread.start()
         try:
-            def invoke(*args):
-                run = subprocess.run([sys.executable,"-B",script,*args,"--port",port,"--token-stdin","--json"],
-                    env={"HOME":home}, input=token+"\n", capture_output=True, text=True, timeout=75)
-                check(token not in run.stdout+run.stderr, "exposed credential")
-                result = json.loads(run.stdout)
-                check(run.returncode==(0 if expected["state"]=="complete" else 3),
-                      "CLI failed: "+str(result.get("reason_code")))
-                return result
-            args = ("import",path,"--batch",batch,"--format",fmt,"--duplicate","reuse")
-            result = invoke(*args)
-            check(result["receipt_id"]==expected["receipt_id"] and result["reading_id"]!=expected["reading_id"]
-                  and result["outcome"]==expected["outcome"], "CLI reinterpretation")
-            check(result==invoke("status","--operation",result["operation_id"])
-                  ==invoke(*args,"--operation",result["operation_id"]), "CLI resume")
+            yield port
         finally:
             server.should_exit = True
             thread.join(timeout=10)
             check(not thread.is_alive(), "ASGI shutdown")
+
+
+def terminal(token, batch, fmt, name, data, expected):
+    """Use a fresh home and the real CLI/ASGI pair, with no deployment credentials."""
+    import json
+    from pathlib import Path
+    import subprocess
+    import sys
+    from tempfile import TemporaryDirectory
+
+    script = Path(__file__).resolve().parents[2]/"scripts"/"kashif.py"
+    with TemporaryDirectory() as home, loopback() as port:
+        path = Path(home)/name
+        path.write_bytes(data)
+        def invoke(*args):
+            run = subprocess.run([sys.executable,"-B",script,*args,"--port",port,"--token-stdin","--json"],
+                env={"HOME":home}, input=token+"\n", capture_output=True, text=True, timeout=75)
+            check(token not in run.stdout+run.stderr, "exposed credential")
+            result = json.loads(run.stdout)
+            check(run.returncode==(0 if expected["state"]=="complete" else 3),
+                  "CLI failed: "+str(result.get("reason_code")))
+            return result
+        args = ("import",path,"--batch",batch,"--format",fmt,"--duplicate","reuse")
+        result = invoke(*args)
+        check(result["receipt_id"]==expected["receipt_id"] and result["reading_id"]!=expected["reading_id"]
+              and result["outcome"]==expected["outcome"], "CLI reinterpretation")
+        check(result==invoke("status","--operation",result["operation_id"])
+              ==invoke(*args,"--operation",result["operation_id"]), "CLI resume")

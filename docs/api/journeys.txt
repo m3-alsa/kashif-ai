@@ -30,6 +30,8 @@ J5|M|Knowledge import|previewImport imports importRows applyImport revisions|ا�
 J5|A|Priority|revisions enrich enrichmentHistory finding|الأولوية المشروطة بلا تعديل تلقائي للحكم
 J6|A|Working draft|draft saveDraft preview submitDraft submissions decision|إصلاح بعد الإرجاع ينتج إصدارًا جديدًا
 J6|R|Review queue|submissions submission snapshotItems decision review|لقطة واحدة وقرار واحد والإرجاع يتطلب سببًا
+J6|M|MCP settings|mcpSettings issueMcpGrant activateMcpGrant revokeMcpGrant|تجربة بعينة مصطنعة ومراجعة يدوية قبل التفعيل وإبطال مستقل
+J6|R|MCP resources|mcpBridge|أعداد منقحة ضمن سياق التفويض دون عناوين أو ملفات أو أحكام جديدة
 J6|R|Local assistance|suggest suggestions cancelSuggestion suggestionItems chooseSuggestion|الاقتراح اختياري، لا تحرير للنص دون قرار
 J6|R|Report editor|reports editor editReport reportTemplates saveReportTemplate reportNotes reviewReport reportPreview issueReport job editions reportFile prepareReportPdf reportPdf|صلاحية البصمة والإذن عند الاعتماد والتنزيل
 J6|M|Delivery|reports editions deliveryPreview reportTrace deliveries deliver readiness closeEngagement|يفشل الإغلاق مستقلًا عن التسليم

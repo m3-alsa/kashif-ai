@@ -9,3 +9,29 @@
 .settingsDesk a .cpTag{margin-inline-start:10px}
 .settingsDesk [data-platform-saved]{color:#066758}
 .settingsDesk .cpReview{padding:10px}
+
+.mcpPanel{min-width:0;overflow-wrap:anywhere;border:1px solid var(--rule);border-radius:12px;background:var(--card)}
+.mcpPanel summary{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px;cursor:pointer;list-style:none}
+.mcpPanel summary svg{color:var(--accent);flex:none;width:18px}
+.mcpPanel summary svg:last-child{margin-inline-start:auto}
+.mcpPanel[open] summary svg:last-child{transform:rotate(180deg)}
+.mcpEditor,.mcpSetup,.mcpHost,.mcpPreview,.mcpPanel fieldset{display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:14px}
+.mcpEditor,.mcpHost{border-block-start:1px solid var(--rule);padding:16px 18px}
+.mcpHost{padding:16px 0 0;gap:8px;font-size:.9rem}
+.mcpSetup{grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));align-items:start}
+.mcpPanel fieldset{border:none;padding:0;margin:0}
+.mcpPanel label:not(.cpSwitch){display:grid;gap:6px;min-width:0;font-size:.88rem;font-weight:600}
+.mcpPanel :is(input:not([type=checkbox]),select){width:100%;min-width:0;border:1px solid var(--rule);border-radius:8px;padding:9px;background:var(--card);color:var(--ink)}
+.mcpPreview{background:var(--soft);border-inline-start:3px solid var(--accent);border-radius:8px;gap:9px;padding:16px}
+.mcpPreview button{justify-self:end}
+.mcpCounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;margin:0}
+.mcpCounts div{display:grid;gap:4px;border-block-start:1px solid var(--rule);padding-top:8px}
+.mcpCounts dt{color:var(--muted);font-size:.82rem}
+.mcpCounts dd{margin:0;font-size:1.12rem;font-weight:600;font-variant-numeric:tabular-nums}
+.mcpPanel .cpSwitch{font-size:.87rem;cursor:pointer}
+.mcpPanel .cpSwitch input{flex:none}
+.mcpChecks{display:flex;flex-wrap:wrap;gap:6px 16px;list-style:none;margin:4px 0;padding:0}
+.mcpChecks li{display:flex;align-items:center;gap:6px;font-size:.83rem;color:var(--muted)}
+.mcpChecks li[data-done=true]{color:var(--accent)}
+.mcpChecks svg{width:16px;height:16px}
+.mcpChecks span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}

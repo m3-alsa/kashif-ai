@@ -1,21 +1,17 @@
 """Batch-bound local imports. A bearer never authenticates a browser request."""
-from datetime import timedelta
-import re
-import secrets
 from uuid import UUID
 
-from django.conf import settings
-from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers as s
 
-from access.mandates import found, require, visible
-from access.models import Assignment, RequestRecord
-from access.services import Denied, digest, lock_directory, recorded_write
+from access.mandates import found, require
+from access.models import RequestRecord
+from access.services import Denied, digest
 from evidence import files, readings
 from evidence.models import Batch, ImportGrant, ProfileVersion, Reading, Receipt, WorkingCopy
 from evidence.reader import TYPES
 from .inputs import identifier, payload
+from . import capabilities
 
 MANAGE = {"importGrants", "issueImportGrant", "revokeImportGrant"}
 CLIENT = {"importScope", "submitImport", "advanceImport", "importStatus"}
@@ -29,15 +25,7 @@ class Issue(s.Serializer):
 
 
 def analysts(batch):
-    now = timezone.now()
-    return Assignment.objects.select_related("account").filter(
-        engagement_id=batch.engagement_id, role="analyst", starts_at__lte=now,
-        account__is_active=True, account__must_change_password=False, account__role="analyst",
-    ).filter(Q(ends_at=None) | Q(ends_at__gt=now))
-
-
-def current(period, batch):
-    return visible(period.account).filter(pk=batch.engagement_id, period=period.pk).first()
+    return capabilities.assignments("analyst").filter(engagement_id=batch.engagement_id)
 
 
 def manage(request, live, action, pk):
@@ -47,18 +35,15 @@ def manage(request, live, action, pk):
         rows = ImportGrant.objects.filter(batch=batch).select_related("assignment__account").order_by("-created_at")
         return dict(external=batch.origin == "external",
             analysts=[dict(period_id=a.pk, display_name=a.account.display_name)
-                      for a in analysts(batch) if current(a, batch)],
+                      for a in analysts(batch) if capabilities.current(a)],
             grants=[dict(id=g.pk, period_id=g.assignment_id, display_name=g.assignment.account.display_name,
                          format=g.format, expires_at=g.expires_at, revoked_at=g.revoked_at,
                          last_used_at=g.last_used_at) for g in rows])
 
     issue = action == "issueImportGrant"
     body = payload(request, action, Issue if issue else None)
-    key = identifier(request, "Idempotency-Key")
-    secret = None
 
-    def apply():
-        nonlocal secret
+    def apply(secret):
         if not issue:
             grant = found(ImportGrant.objects, pk=pk)
             if grant.revoked_at is None:
@@ -67,40 +52,20 @@ def manage(request, live, action, pk):
             return grant
         batch = found(Batch.objects, pk=pk, origin="external")
         assignment = found(analysts(batch), pk=body["period_id"])
-        case = current(assignment, batch)
-        require(case is not None)
-        require(body["minutes"] in (15, 30, 60), "minutes")
-        expires = min(timezone.now()+timedelta(minutes=body["minutes"]), case.ends_at,
-                      case.scope_version.authorization.ends_at, assignment.ends_at or case.ends_at)
-        secret = secrets.token_urlsafe(32)
+        case = capabilities.current(assignment)
+        expires = capabilities.expiry(assignment, case, body["minutes"])
         return ImportGrant.objects.create(batch=batch, assignment=assignment, scope_version=case.scope_version,
             format=body["format"], issuer=request.actor, expires_at=expires, token_digest=digest("import", secret))
 
-    grant = recorded_write(request, live, action, key, None, body, ImportGrant, apply)
-    if isinstance(grant, Denied):
-        return grant
-    request.target = grant
-    return dict(id=grant.pk, token=secret) if issue else dict(id=grant.pk)
+    return capabilities.decision(request, live, action, body, ImportGrant, apply, issue=issue)
 
 
 def authorize(request):
-    # Same exclusion as handoff, role changes and revocation. Validate again on
-    # polling and replay, even when the operation already reached a terminal state.
-    auth = re.fullmatch(r"Bearer ([A-Za-z0-9_-]{43})", request.headers.get("Authorization", ""))
-    if settings.SESSION_COOKIE_NAME in request.COOKIES or not auth:
+    rows = ImportGrant.objects.select_related("batch").filter(batch__origin="external")
+    grant = capabilities.authenticate(request, rows, "import", "analyst")
+    if grant.assignment.engagement_id != grant.batch.engagement_id:
         raise Denied("forbidden")
-    lock_directory()
-    now = timezone.now()
-    grant = ImportGrant.objects.select_related("assignment__account", "batch").filter(
-        token_digest=digest("import", auth[1]), revoked_at=None, expires_at__gt=now,
-        batch__origin="external", assignment__role="analyst", assignment__account__is_active=True,
-        assignment__account__role="analyst", assignment__account__must_change_password=False).first()
-    case = current(grant.assignment, grant.batch) if grant else None
-    if not case or case.scope_version_id != grant.scope_version_id:
-        raise Denied("forbidden")
-    request.actor = grant.assignment.account
-    request.target = grant
-    grant.last_used_at = now
+    grant.last_used_at = timezone.now()
     grant.save(update_fields=["last_used_at"])
     return grant
 

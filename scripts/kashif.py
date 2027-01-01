@@ -74,17 +74,25 @@ def reason(value):
     return value
 
 
+def unique_fields(pairs):
+    data = dict(pairs)
+    if len(data) != len(pairs):
+        raise ValueError("Duplicate field")
+    return data
+
+
 class LocalAPI:
     """Direct loopback connection, no redirects, proxy settings or shared cookies."""
 
-    def __init__(self, port, token):
+    def __init__(self, port, token, *, timeout=30, limit=65536):
+        self.timeout, self.limit = timeout, limit
         self.port = port
         self.headers = {"Origin": f"http://127.0.0.1:{port}"}
         csrf = self.request("auth/csrf")
         self.headers.update({"Authorization": "Bearer " + token, "X-CSRFToken": csrf["csrf_token"]})
 
     def request(self, path, body=None, **headers):
-        conn = HTTPConnection("127.0.0.1", self.port, timeout=30)
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=self.timeout)
         try:
             conn.request("GET" if body is None else "POST", "/api/v1/" + path, body, self.headers | headers)
             response = conn.getresponse()
@@ -94,7 +102,10 @@ class LocalAPI:
                 raise Problem("forbidden", 4)
             if response.status >= 500 or response.status in (408, 429):
                 raise Problem("unavailable", 5)
-            data = json.loads(response.read(65537))
+            raw = response.read(self.limit + 1)
+            if len(raw) > self.limit:
+                raise Problem("invalid_response", 5)
+            data = json.loads(raw, object_pairs_hook=unique_fields)
             if response.status != 200:
                 code = reason(data["code"])
                 raise Problem(code, 5 if code == "pending" else 2)

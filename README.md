@@ -9,7 +9,7 @@
 
 اسم المدير الأول `24164341@su.edu.ye`. انسخ كلمة المرور العشوائية من نافذة التهيئة وغيّرها عند أول دخول، ثم سجّل الدخول مجددًا. إن أغلقت النافذة قبل التغيير، افتح المشغّل ثانية. بعد التثبيت استخدم **Containers → kashif-desktop → Start / Stop** في Docker Desktop. عند تحديث ملفات المستودع أعد فتح المشغّل لإعادة البناء والترحيل.
 
-[استيراد Nmap وNuclei عبر العميل المحلي](docs/user-guide/import-cli.ar.md) · [دليل التشغيل والتخزين والاستعادة](docs/desktop.ar.md) · [القرّاء والجداول ومحرر التقارير](docs/user-guide/reader-tables-reports.ar.md)
+[إدارة تفويضات MCP المحلية](docs/user-guide/mcp.ar.md) · [استيراد Nmap وNuclei عبر العميل المحلي](docs/user-guide/import-cli.ar.md) · [دليل التشغيل والتخزين والاستعادة](docs/desktop.ar.md) · [القرّاء والجداول ومحرر التقارير](docs/user-guide/reader-tables-reports.ar.md)
 
 الجيل الثاني · مستودع مستقل. [سجل التنفيذ](PROGRESS.md) · [مرجع التصميم](docs/README.md) · [المهام](docs/development/index.html) · [دليل تحقق التأسيس](tests/D01.1.md)
 

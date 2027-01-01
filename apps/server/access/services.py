@@ -92,7 +92,7 @@ def sign_in(request, login, password):
 
 def authorize(request, action, period):
     """Recheck the epoch under the same lock used for logout, disable and sign-in."""
-    changes_directory = action in ("issueImportGrant", "revokeImportGrant", "requestCorrection","cancelCorrection","applyCorrection","submitProof","verifyProof","confirmReturn","requestRisk","reviseDue","decideRisk","revokeRisk","deliver","startCycle","assignCycle","closeEngagement","suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "reviewService", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
+    changes_directory = action in ("issueMcpGrant", "activateMcpGrant", "revokeMcpGrant", "issueImportGrant", "revokeImportGrant", "requestCorrection","cancelCorrection","applyCorrection","submitProof","verifyProof","confirmReturn","requestRisk","reviseDue","decideRisk","revokeRisk","deliver","startCycle","assignCycle","closeEngagement","suggest","cancelSuggestion","chooseSuggestion","reportFile","issueReport","editReport","review","saveDraft","submitDraft","reinterpret", "applyReading", "compareBatch", "decideFinding", "match", "reviewService", "enrich", "createBatch", "uploadReceipt", "prepareCopy", "receiptFile",
                   "createAccount", "updateAccount", "assign", "activate", "createClient", "saveLayout", "markRead",
                   "createTask", "replaceTask", "confirmTask", "startSample", "taskAction", "operationAction",
                 "cancelEngagement", "updateClient", "revoke", "toggleReader", "updateComponent", "profileTransition",

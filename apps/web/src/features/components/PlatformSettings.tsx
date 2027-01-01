@@ -9,6 +9,7 @@ import {useResult} from "../findings/data";
 import {pages} from "../readers/library";
 import {Policy} from "./Detail";
 import {nameOf,Status} from "./Status";
+import {McpPanel} from "./McpPanel";
 import "./settings.css";
 
 const links=[
@@ -84,5 +85,6 @@ function ManagerSettings({period}:{period:string}){
           <Link to="/components">{t("All components")}<ChevronRight/></Link>
         </section>
       </div>}
+    {!selected&&value&&<McpPanel period={period}/>}
   </section>;
 }

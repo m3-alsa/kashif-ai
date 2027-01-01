@@ -217,3 +217,9 @@ G backups/{id} backupStatus M - - Backup backup_attempt,backup_bundle,job 7,19|�
 G components/{id}/settings componentSettings M - - SettingsView component,audit_event,account 18,32|إعدادات المكوّن القابلة للتعديل|عرض القيم العامة والافتراضيات فقط
 G storage/cleanup-preview cleanupPreview M - - CleanupPreview working_copy,backup_bundle 7,18,19|معاينة التنظيف|يفصل المؤهل عن المحمي ويحفظ آخر النسخ السليمة
 Q storage/cleanup cleanup M - CleanupRequest Accepted working_copy,backup_bundle,job 7,18,19|تأكيد التنظيف|يُعاد التحقق من الأهلية والبصمة ويُستبعد أي مورد أصبح مستخدمًا
+[Reviews K07]
+G mcp mcpSettings M - - McpSettings mcp_grant,assignment,component 6,14,17|إدارة موارد MCP|تعرض الجاهزية والتفويضات وعينة مصطنعة دون أسرار
+P mcp issueMcpGrant M - McpInput IssuedMcpGrant mcp_grant,assignment,request_record 14,17|إصدار تفويض اختبار|إسناد مراجع واحد وموارد محددة ومدة قصيرة. يظهر السر مرة واحدة
+P mcp/{id}/activate activateMcpGrant M - McpActivation McpGrantResult mcp_grant,assignment,component,reading,finding,request_record 6,17|تفعيل الموارد|بعد تحقق الاكتشاف والقراءة والإلغاء ومراجعة المدير وجاهزية المكون
+P mcp/{id}/revoke revokeMcpGrant M - Empty McpGrantResult mcp_grant,request_record 14,17|إبطال تفويض MCP|يوقف وصول المضيف إلى الموارد
+P mcp/bridge mcpBridge R - McpBridgeInput McpBridgeResult mcp_grant,assignment,component 6,14,17|قراءة الأعداد عبر جسر MCP المحلي|يعرض الاختبار عينة مصطنعة. تقتصر القراءة الفعلية على أعداد الموارد المأذونة مع حجب البيانات الحساسة

@@ -244,6 +244,24 @@ export type CatchUp = { "type": "ready", "job_id": string, "through": number }
 export type Refresh = { "type": "invalidate", "topic": "notifications" | "operations" }
 export type Revoked = { "type": "revoked", "code": "session_ended" | "permission_changed" }
 export type ServerFrame = Update | CatchUp | Refresh | Revoked
+export type McpAssignment = { "period_id": string, "display_name": string, "engagement_id": string, "reference": string }
+export type McpGrant = { "id": string, "period_id": string, "display_name": string, "reference": string, "resources": Array<McpResource>, "expires_at": string, "last_used_at": string | null, "state": "probe" | "verified" | "active" | "expired" | "revoked" | "blocked", "host": McpHost | null, "host_version": McpHostVersion | null, "protocol": McpProtocol | null, "read_tested": boolean }
+export type McpSeverity = { "critical": number, "high": number, "medium": number, "low": number, "info": number, "unknown": number }
+export type McpVerdict = { "pending": number, "potential": number, "confirmed": number, "false_positive": number, "inconclusive": number }
+export type McpFindings = { "severity": McpSeverity, "verdict": McpVerdict }
+export type McpExample = { "outcome": ImportOutcome, "findings": McpFindings }
+export type McpSettings = { "enabled": boolean, "ready": boolean, "model_release": string, "assignments": Array<McpAssignment>, "grants": Array<McpGrant>, "example": McpExample }
+export type McpInput = { "period_id": string, "minutes": 15 | 30 | 60, "resources": Array<McpResource> }
+export type IssuedMcpGrant = { "id": string, "token": string | null }
+export type McpActivation = { "reviewed": true }
+export type McpGrantResult = { "id": string }
+export type McpBridgeInput = { "event": "list" | "read" | "cancel" | "confirm", "host": McpHost, "host_version": McpHostVersion, "protocol": McpProtocol, "resource": McpResource | null, "request_id": string }
+export type McpBridgeResult = { "mode": "probe" | "active", "resources": Array<McpResource>, "withheld": boolean, "data": McpData | null }
+export type McpResource = "outcome" | "findings"
+export type McpHost = "lm-studio" | "lmstudio" | "LM Studio"
+export type McpHostVersion = string
+export type McpProtocol = "2025-06-18" | "2025-11-25" | "2025-03-26" | "2024-11-05"
+export type McpData = ImportOutcome | McpFindings
 export type AccountPage = { "items": Array<Account>, "total": number, "next_cursor": string | null, "counts": AccountCounts }
 export type ClientPage = { "items": Array<Client>, "total": number, "next_cursor": string | null }
 export type GrantPage = { "items": Array<Grant>, "total": number, "next_cursor": string | null }
@@ -499,4 +517,9 @@ export interface Operations {
   componentSettings: { parameters: { "id": string }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 200: SettingsView } }
   cleanupPreview: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 200: CleanupPreview } }
   cleanup: { parameters: { "Idempotency-Key": string, "X-Period-ID": string }, body: CleanupRequest, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 415: Problem, 422: Problem, 202: Accepted } }
+  mcpSettings: { parameters: {  }, body: never, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 200: McpSettings } }
+  issueMcpGrant: { parameters: { "Idempotency-Key": string, "X-Period-ID": string }, body: McpInput, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 415: Problem, 422: Problem, 200: IssuedMcpGrant } }
+  activateMcpGrant: { parameters: { "id": string, "Idempotency-Key": string, "X-Period-ID": string }, body: McpActivation, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 415: Problem, 422: Problem, 200: McpGrantResult } }
+  revokeMcpGrant: { parameters: { "id": string, "Idempotency-Key": string, "X-Period-ID": string }, body: Empty, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 404: Problem, 409: Problem, 415: Problem, 422: Problem, 200: McpGrantResult } }
+  mcpBridge: { parameters: {  }, body: McpBridgeInput, responses: { 400: Problem, 403: Problem, 408: Problem, 413: Problem, 429: Problem, 500: Problem, 503: Problem, 409: Problem, 415: Problem, 422: Problem, 200: McpBridgeResult } }
 }

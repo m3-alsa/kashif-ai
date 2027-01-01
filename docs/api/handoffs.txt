@@ -52,6 +52,10 @@ J6 submission.submission.number review.@X-Expected-Version
 J6 submission.submission.snapshot_id review.snapshot_id
 J6 snapshotItems.items.item_id review.notes.item_id
 J6 review.report_id editor.@id
+J6 mcpSettings.assignments.period_id issueMcpGrant.period_id
+J6 mcpSettings.grants.id activateMcpGrant.@id
+J6 mcpSettings.grants.id revokeMcpGrant.@id
+J6 issueMcpGrant.id revokeMcpGrant.@id
 J6 review.id suggest.@id
 J6 suggest.request_id suggestionItems.@id
 J6 editor.version editReport.@X-Expected-Version
