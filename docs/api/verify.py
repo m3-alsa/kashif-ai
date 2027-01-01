@@ -22,6 +22,7 @@ def audit(doc):
     available = set(re.findall(r"^\| (S\d+) \|", next((refs/"R1").glob("R1.8*.md")).read_text("utf-8"), re.M))
     goals = set(re.findall(r"^\| (K\d+) \|", (refs/"R10-traceability.md").read_text("utf-8"), re.M))
     check(len(required) == 9, required)
+    imports = {"importScope", "submitImport", "advanceImport", "importStatus"}
     for path, actions in doc["paths"].items():
         for method, a in actions.items():
             name = a["operationId"]
@@ -36,11 +37,20 @@ def audit(doc):
             scenarios.update(a["x-scenarios"])
             headers = {p["name"] for p in a["parameters"] if p["in"]=="header" and p["required"]}
             expected = set() if name in ("csrf","login") else {"Session"}
+            if name in imports:
+                expected = {"ImportBearer"}
+                check(all(p["name"] not in {"X-Period-ID","Idempotency-Key"} for p in a["parameters"]), name)
+                errors = [v["content"]["application/json"]["schema"]["$ref"].split("/")[-1]
+                          for k,v in a["responses"].items() if not k.startswith("2")]
+                check(set(errors) == {"ImportProblem"}, name)
+                check(a["x-roles"] == ["analyst"], name)
+                if name == "submitImport":
+                    check(headers == {"X-Expected-Version","X-Import-Format","X-Batch-ID","X-Duplicate-Policy"}, name)
             if method != "get":
                 expected.add("CSRF")
-                if name != "login":
+                if name != "login" and name not in imports:
                     check("X-Period-ID" in headers, name)
-                if name not in ("login","logout","changePassword"):
+                if name not in ("login","logout","changePassword") and name not in imports:
                     check("Idempotency-Key" in headers, name)
             else:
                 check("requestBody" not in a, name)
@@ -49,6 +59,9 @@ def audit(doc):
                 check(target in a["x-tables"] and a["x-version-field"] in b.tables[target]["fields"]
                       and "X-Expected-Version" in headers, name)
             check("403" in a["responses"] and ("{id}" not in path or "404" in a["responses"]), name)
+    check(imports <= ops.keys(), imports - ops.keys())
+    for name in ("importGrants","issueImportGrant","revokeImportGrant"):
+        check(ops[name]["x-roles"] == ["manager"], name)
     check(not required, required)
     check(set(b.tables)==touched, touched ^ set(b.tables))
     check({"S20","S31"} == available-scenarios, available-scenarios)
@@ -73,6 +86,23 @@ def examples(doc, events):
 
     a,c,d = (str(UUID(int=i)) for i in (1,2,3))
     stamp = "2026-12-22T00:00:00Z"
+    grant = dict(period_id=a, minutes=30, format="nmap-xml")
+    case("ImportGrantInput",True,**grant)
+    for change in (dict(minutes=120),dict(format="csv"),dict(batch_id=c)):
+        case("ImportGrantInput",False,**{**grant,**change})
+    case("Empty",True)
+    case("Empty",False,apply=True)
+    duplicate = dict(code="duplicate_receipt",message="Review",correlation_id=c,issues=[])
+    case("ImportProblem",True,**duplicate)
+    case("Problem",False,**duplicate)
+    case("IssuedImportGrant",True,id=a,token=None)
+    case("ImportGrants",False,external=True,grants=[],analysts=[],token="hidden")
+    result = dict(schema_version=1, operation_id=a, receipt_id=c, reading_id=d, state="complete",
+                  outcome=dict(unique=3,repeated=0,context=1,rejected=0), reason_code=None)
+    case("ImportStatus",True,**result)
+    case("ImportStatus",False,**result,original_name="private")
+    case("ImportStatus",False,**{**result,"state":"applied"})
+    case("ImportStatus",False,**{**result,"schema_version":2})
     case("Review",False,accepted=False,snapshot_id=a)
     case("Review",False,accepted=False,snapshot_id=a,reason=" ")
     case("Review",True,accepted=True,snapshot_id=a)

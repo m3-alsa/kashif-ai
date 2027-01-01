@@ -3,6 +3,9 @@ import asyncio
 import re
 
 
+_IMPORT_UPLOAD = re.compile(
+    r"/api/v1/imports/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}/upload"
+)
 _EVIDENCE_UPLOAD = re.compile(
     r"\A/api/v1/batches/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-"
     r"[0-9a-f]{4}-[0-9a-f]{12}/receipts\Z"
@@ -18,11 +21,11 @@ class _BodyTimedOut(Exception):
 
 
 def route_limit(scope, *, default, evidence, knowledge):
-    """Grant larger budgets only to the two multipart upload routes."""
+    """Grant larger budgets only to the multipart upload routes."""
     if scope.get("method") != "POST":
         return default
     path = scope.get("path", "")
-    if _EVIDENCE_UPLOAD.fullmatch(path):
+    if _EVIDENCE_UPLOAD.fullmatch(path) or _IMPORT_UPLOAD.fullmatch(path):
         return evidence
     if path == "/api/v1/knowledge/previews":
         return knowledge

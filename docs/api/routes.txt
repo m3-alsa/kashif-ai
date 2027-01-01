@@ -48,6 +48,13 @@ G operations/{id}/attempts attempts MAR - - *Attempt attempt 13,35|محاولا�
 G attempts/{id}/outputs outputs MAR - - *Output output 3,33,35|مخرجات المحاولة|لا يدمج الملفات المتشابهة بالاسم
 G engagements/{id}/batches batches MAR - - *Batch batch 21|دفعات الأدلة|يفصل الرصد عن الاستلام
 C engagements/{id}/batches createBatch A - BatchInput Batch batch 3,21|تسجيل دفعة خارجية|وقت الرصد ومنطقته أو سبب الغياب
+G batches/{id}/import-grants importGrants M - - ImportGrants batch,assignment,import_grant 14,35|تفويضات الاستيراد|المحللون المؤهلون وتفويضات الدفعة دون أسرار
+P batches/{id}/import-grants issueImportGrant M - ImportGrantInput IssuedImportGrant batch,assignment,import_grant,request_record 14,35|إصدار تفويض استيراد|دفعة خارجية ومصدر واحد وفترة محلل سارية. يظهر السر مرة واحدة ويعود فارغًا عند إعادة الطلب
+P import-grants/{id}/revoke revokeImportGrant M - Empty RevokedImportGrant import_grant,request_record 14,35|إبطال تفويض الاستيراد|يتوقف الوصول حتى إلى الردود السابقة
+G imports/scope importScope A - - ImportScope import_grant,batch,assignment 14,35|نطاق العميل المحلي|تفويض ساري لدفعة واحدة مع إصدارها الحالي
+P imports/{id}/upload submitImport A batch Upload ImportStatus import_grant,assignment,batch,receipt,request_record 3,35|إيداع ملف محفوظ من العميل المحلي|المعرّف للعملية. تُفحص البصمة في الدفعة المفوضة ويُطلب تأكيد التكرار أو إعادة استخدام الإيصال
+P imports/{id}/advance advanceImport A - Empty ImportStatus import_grant,assignment,request_record,receipt,working_copy,job,profile_version,reading 3,15,16,35|متابعة الاستيراد|تجهيز النسخة ثم القراءة بقارئ منشور متوافق وحيد. يتوقف العميل قبل الاعتماد
+G imports/{id} importStatus A - - ImportStatus import_grant,assignment,request_record,receipt,job,reading 3,35|حالة الاستيراد|حالة العملية وحصيلتها لصاحب التفويض دون محتوى الملف أو المشاهدات
 C batches/{id}/receipts uploadReceipt A batch Upload Receipt receipt,batch 3,35|إيداع أصل|يحسب الخادم البصمة والطول قبل الإيصال
 G batches/{id}/receipts receipts MAR - - *Receipt receipt 3,33|إيصالات الدفعة|هوية مستقلة لكل ملف
 G receipts/{id}/file receiptFile MAR - - Binary receipt,integrity_check 3,28|تنزيل أصل مأذون|تحقق جديد من الإذن وسلامة البايتات

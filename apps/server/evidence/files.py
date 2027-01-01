@@ -58,13 +58,13 @@ def receipt_view(row):
                 size_bytes=row.size_bytes, ordinal=row.ordinal)
 
 
-def context(request, live, action, pk):
+def context(request, live, action, pk, period_id=None):
     """Scope the parent first, even for an empty child collection."""
     lookup = "pk" if action in ("createBatch", "batches") else (
         "batch__pk" if action in ("uploadReceipt", "receipts") else "receipt__pk")
     case = found(visible(request.actor), **{lookup: pk})
     if action in WRITES or action == "receiptFile" or "X-Period-ID" in request.headers:
-        if identifier(request, "X-Period-ID") != getattr(case, "period", live.pk):
+        if (period_id or identifier(request, "X-Period-ID")) != getattr(case, "period", live.pk):
             raise Denied("forbidden")
     return case
 
@@ -116,22 +116,28 @@ def upload(request):
     return dict(original_name=file.name, size_bytes=len(data), media_type=media, sha256=sha256(data).hexdigest()), data
 
 
-def write(request, live, action, pk):
+def write(request, live, action, pk, *, step_key=None, media=None, duplicate=None):
     actor = request.actor
-    case = context(request, live, action, pk)
+    # Only a server-authorized import step can supply the assignment and key.
+    period_id = live.pk if step_key else None
+    case = context(request, live, action, pk, period_id)
     period = Assignment.objects.get(pk=case.period)
-    key = identifier(request, "Idempotency-Key")
+    key = step_key or identifier(request, "Idempotency-Key")
     version = None
     if action == "uploadReceipt":
         version = number(request.headers.get("X-Expected-Version", ""), 9007199254740991)
         body, data = upload(request)
+        if media and body["media_type"] != media:
+            raise Denied("unsupported_format", 415)
+    elif step_key:
+        body = {"reason": "Verify local import"}
     else:
         body = payload(request, action, BatchInput if action == "createBatch" else Reason)
 
     def apply():
         # Assignment changes share the directory lock. Serialize numbering per engagement.
         Engagement.objects.select_for_update().get(pk=case.pk)
-        context(request, live, action, pk)
+        context(request, live, action, pk, period_id)
         record = RequestRecord.objects.get(actor=actor, action=action, period_key=period.pk, request_key=key)
         request.decision_context_id = DecisionContext.objects.create(client_id=case.client_id, engagement=case,
             assignment=period, scope_version_id=case.scope_version_id, actor=actor, actor_role=actor.role,
@@ -149,6 +155,16 @@ def write(request, live, action, pk):
         batch = Batch.objects.select_for_update().get(pk=pk)
         require_version(batch, version)
         require(batch.origin == "external")
+        if duplicate in ("ask", "reuse"):
+            # Serialize the decision with browser deposits. A retry of an already
+            # committed intent bypasses this check through recorded_write.
+            prior = Receipt.objects.filter(batch=batch, sha256=body["sha256"],
+                media_type=body["media_type"]).order_by("-number").first()
+            if prior and duplicate == "ask":
+                raise Denied("duplicate_receipt", 409)
+            if duplicate == "reuse":
+                require(prior is not None)
+                return prior
         last = Receipt.objects.filter(engagement=case).aggregate(n=Max("number"))["n"] or 0
         storage = uuid4()
         try:
@@ -165,7 +181,11 @@ def write(request, live, action, pk):
         return row
 
     model = {"createBatch": Batch, "uploadReceipt": Receipt, "prepareCopy": Job}[action]
-    result = recorded_write(request, period, action, key, version, body, model, apply)
+    intent = dict(body, duplicate=duplicate) if duplicate else body
+    result = recorded_write(request, period, action, key, version, intent, model, apply)
+    if isinstance(result, Denied) and result.code == "duplicate_receipt":
+        # A warning precedes a decision. Release the unused key with this transaction.
+        raise result
     if isinstance(result, Denied):
         return result
     request.target = result

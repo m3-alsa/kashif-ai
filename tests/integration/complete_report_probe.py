@@ -76,7 +76,7 @@ INVENTORY = (FIXTURES/"services.xml").read_bytes()
 LINES = (FIXTURES/"services.jsonl").read_bytes() + b'{"template-id":"broken","matched-at":"https://[invalid"}\n'
 
 
-def native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader):
+def native_files(write,manager,analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader):
     for source,name,data,state,counts in (
         ("nmap","office.xml",INVENTORY,"complete",(3,0,1,0)),
         ("nuclei","office.jsonl",LINES,"partial",(2,1,0,1)),
@@ -86,6 +86,8 @@ def native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_
         receipt = deposit(name,data,1,batch)
         profile = publish_reader(source,"native."+source,source=="nuclei")
         row = wait(receipt,submit(receipt,profile),state)
+        import import_probe
+        check_old_grant = import_probe.exercise(write,manager,analyst,case,period,name,data,row)
         route = "readings/"+row["id"]
         api(other,route+"/comparison",expected=404)
         preview = api(analyst,route+"/comparison",period=period)
@@ -162,7 +164,7 @@ def native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_
             reason="Updated evidence"),version=view["context_version"],period=period,key=uuid4())
         choose(old,"detach",409)
         check(proposal()["state"]=="eligible","old approval survived reading replacement")
-    return item["id"],detach
+    return item["id"],detach,check_old_grant
 
 
 def accept(analyst,reviewer,case,period,review_period,ids,reading,observations):
@@ -345,7 +347,7 @@ def exercise(write,manager,analyst,reviewer,other,case,period,assign,permit,deli
     check(api(reviewer,case+"/findings")["total"]==0,"findings before approval")
     replay = select(analyst,period,reading)
     ids = confirm(analyst,reviewer,other,case,period,reading)
-    native, detach = native_files(analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader)
+    native, detach, check_old_grant = native_files(write,manager,analyst,reviewer,other,case,period,deposit,submit,wait,publish_reader)
     ids.append(native)
     root,approved,frozen,send = accept(analyst,reviewer,case,period,review_period,ids,reading,observations)
     edition = issue_word(reviewer,review_period,root,frozen)
@@ -358,10 +360,12 @@ def exercise(write,manager,analyst,reviewer,other,case,period,assign,permit,deli
     check(api(reviewer,route)["items"]==observations,"old raw observations changed")
     check(api(reviewer,root+"/versions",period=review_period)["items"]==[edition],"published edition changed")
     assign(other)
+    check_old_grant()
     replay(404)
     send(404)
     api(analyst,case+"/findings",period=period,expected=404)
     returned = assign(analyst)
+    check_old_grant()
     check(returned["id"]!=period,"old period reused")
     replay(403)
     send(403)

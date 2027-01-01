@@ -12,6 +12,7 @@ import build_dictionary
 
 tables = build_dictionary.build()["tables"]
 # The historical DB01 catalogue predates the additive Evidence 0005 migration.
+tables["k_import_grant"] = dict(area="Evidence", fields={})
 tables["k_reader_proposal"] = dict(area="Evidence", fields={"version":"bigint"})
 tables["k_report_template"] = dict(area="Reviews", fields={"version":"bigint"})
 tables["k_report_review"] = dict(area="Reviews", fields={})
@@ -23,9 +24,13 @@ paths = {}
 spec = dict(openapi="3.1.1", info=dict(title="kashif AI · API02", version="1.0.0-draft.2"),
             servers=[dict(url="/api/v1")], paths=paths,
             components=dict(schemas=models, securitySchemes={
+                "ImportBearer": {"type":"http","scheme":"bearer",
+                    "description":"تفويض استيراد محدود للعميل المحلي. احتفظ بملف ارتباط CSRF من auth/csrf للكتابة."},
                 "Session": {"type": "apiKey", "in": "cookie", "name": "sessionid"},
                 "CSRF": {"type": "apiKey", "in": "header", "name": "X-CSRFToken"}}))
-simple = dict(uid=dict(type="string", format="uuid"),
+simple = dict(import_format=dict(type="string", enum=["nmap-xml","nuclei-jsonl"]),
+              minutes=dict(type="integer", enum=[15,30,60]),
+              uid=dict(type="string", format="uuid"),
               time=dict(type="string", format="date-time", pattern="Z$"),
               digest=dict(type="string", pattern="^[a-f0-9]{64}$"),
               num=dict(type="integer", minimum=0, maximum=9007199254740991),
@@ -145,6 +150,14 @@ ExtensionCatalog entries:*ReaderExtension
 BatchInput reference:64 source:80 observed_at?:time observed_until?:time observed_zone?:64 precision_kind:second|minute|hour|day|unknown missing_reason?:text coverage:+240 completeness:unknown|complete|partial
 Batch id:uid reference:64 source:80 observed_at:time? missing_reason:text? completeness:unknown|complete|partial version:pos
 Receipt id:uid batch_id:uid number:pos original_name:255 size_bytes:num sha256:digest received_at:time media_type:120 ordinal:pos
+ImportAnalyst period_id:uid display_name:180
+ImportGrant id:uid period_id:uid display_name:180 format:import_format expires_at:time last_used_at:time? revoked_at:time?
+ImportGrants analysts:*ImportAnalyst grants:*ImportGrant external:flag
+ImportGrantInput period_id:uid format:import_format minutes:minutes
+IssuedImportGrant id:uid token:token?
+RevokedImportGrant id:uid
+ImportScope grant_id:uid batch_id:uid format:import_format version:pos
+ImportStatus schema_version:pos operation_id:uid receipt_id:uid? reading_id:uid? state:uploaded|copying|reading|complete|partial|failed outcome:ImportOutcome? reason_code:80?
 ImportOutcome unique:num repeated:num context:num rejected:num
 Reading id:uid context_id:uid context_version:pos receipt_id:uid job_id:uid input_id:uid? profile_version_id:uid state:running|complete|partial|failed|cancelled applied:flag count:num? outcome?:ImportOutcome issues:*Issue attempt_id:uid? reader_release:80 started_at:time ended_at:time?
 Difference field:120 before:text? after:text? locator:240
@@ -429,6 +442,14 @@ models["Problem"]["properties"]["code"] = kind(
     "key_conflict|pending|invalid_transition|stale_preview|invalid_cursor|file_unavailable|"
     "too_large|request_timeout|storage_limit|unsupported_format|rate_limited|unavailable|internal_error")
 
+define("Empty", "")
+models["ImportStatus"]["properties"]["schema_version"] = {"const":1}
+# Keep local transport failures separate from the browser's exhaustive error vocabulary.
+codes = models["Problem"]["properties"]["code"]["enum"]
+models["ImportProblem"] = dict(models["Problem"], properties={
+    **models["Problem"]["properties"],
+    "code":dict(type="string", enum=[*codes,"duplicate_receipt","reader_unavailable","reader_ambiguous"])})
+
 # Share the REST event payload with WebSocket and constrain each message direction.
 shapes("""
 Subscribe type:subscribe|unsubscribe job_id:uid period_id:uid after:num
@@ -478,17 +499,22 @@ def assemble():
         args, security, refs = [], {}, ["k_" + t for t in db.split(",")]
         if target != "-" and "k_"+target not in refs:
             refs.append("k_"+target)
+        local_import = op in {"importScope", "submitImport", "importStatus", "advanceImport"}
         if who != "P":
-            security["Session"] = []
+            security["ImportBearer" if local_import else "Session"] = []
         if "{id}" in route:
             args.append(param("id", "uid", "path", True))
         if method != "get":
             security["CSRF"] = []
-            if op not in ("login", "logout", "changePassword"):
+            if not local_import and op not in ("login", "logout", "changePassword"):
                 args.append(param("Idempotency-Key", "uid", "header", True))
             if target != "-":
                 args.append(param("X-Expected-Version", "num" if op in ("saveLayout","saveDraft","saveFindingViews","saveReportTemplate") else "pos", "header", True))
-        if who != "P" and (method != "get" or op in ("reportTemplates","findingViews","requestStatus","events","services","occurrences","job",
+        if op == "submitImport":
+            args += [param("X-Batch-ID", "uid", "header", True),
+                     param("X-Import-Format", "import_format", "header", True),
+                     param("X-Duplicate-Policy", "ask|reuse|new", "header", True)]
+        if not local_import and who != "P" and (method != "get" or op in ("reportTemplates","findingViews","requestStatus","events","services","occurrences","job",
                 "cycle","history","risks","proofs","finding","matches","decisions","assetSources","serviceLinks","enrichmentHistory",
                 "receipt","receiptFile","integrity","readings","observations","observation","operation",
                 "attempts","outputs","draft","preview","submissions","snapshotItems","submission","decision",
@@ -551,7 +577,7 @@ def assemble():
         statuses = {str(code): {"description": {
             400:"صيغة أو مؤشر غير صالح",403:"انتهت الجلسة أو رُفض الوصول",404:"غير متاح",409:"تعارض أو طلب قيد الحسم",
             408:"انتهت مهلة استقبال الطلب",413:"حجم غير مقبول",415:"صيغة غير مدعومة",422:"مخالفات الحقول",429:"تجاوز حد الطلبات",
-            500:"خطأ داخلي",503:"الخدمة غير متاحة"}[code], "content":media(kind("Problem"))} for code in errors}
+            500:"خطأ داخلي",503:"الخدمة غير متاحة"}[code], "content":media(kind("ImportProblem" if local_import else "Problem"))} for code in errors}
         content = media({"type":"object"} if response=="Spec" else kind("file"),special[response]) if response in special else media(kind(response))
         statuses[str(success)] = {"description": "قبول للمعالجة" if success == 202 else summary, "content":content}
         endpoint = dict(operationId=op,tags=[owner],summary=summary,description=rule,
@@ -610,6 +636,8 @@ def ts(schema):
         if key in schema and "properties" not in schema:
             return " | ".join(ts(s) for s in schema[key])
     if "properties" in schema:
+        if not schema["properties"] and schema.get("additionalProperties") is False:
+            return "Record<string, never>"
         return "{ " + ", ".join(json.dumps(k)+("" if k in schema.get("required",[]) else "?")+": "+ts(v)
                                   for k,v in schema["properties"].items())+" }"
     if "items" in schema:

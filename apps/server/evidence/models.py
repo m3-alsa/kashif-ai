@@ -263,3 +263,25 @@ class ReadingIssue(Record):
 
     class Meta:
         db_table = "k_reading_issue"
+
+
+class ImportGrant(Record):
+    """Only the web role can issue a capability. Scope cannot be edited after issuance."""
+    batch = models.ForeignKey(Batch, on_delete=models.PROTECT)
+    assignment = models.ForeignKey("access.Assignment", on_delete=models.PROTECT)
+    scope_version = models.ForeignKey("access.ScopeVersion", on_delete=models.PROTECT)
+    issuer = models.ForeignKey("access.Account", on_delete=models.PROTECT)
+    format = models.CharField(max_length=16)
+    token_digest = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    last_used_at = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+
+    class Meta:
+        db_table = "k_import_grant"
+        constraints = [
+            models.CheckConstraint(condition=models.Q(format__in=["nmap-xml", "nuclei-jsonl"]),
+                                   name="k_import_grant_format"),
+            models.CheckConstraint(condition=models.Q(expires_at__gt=models.F("created_at")),
+                                   name="k_import_grant_expiry"),
+        ]

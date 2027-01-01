@@ -18,6 +18,8 @@ J2|A|Interventions|operation taskAction operationAction|التوقف عند نق
 J3|A|Operations|operations operation attempts job events|مؤشر خاص بالعمل واسترجاع فجوة البث
 J3|A|Pinned outputs|outputs preferences saveLayout engagement|تحديد المحاولة والإيصال والعودة بعد إعادة التفويض
 J3|R|Notifications|notifications markRead|لا يصبح الإشعار المقروء إقرارًا بحادث
+J4|M|Evidence|importGrants issueImportGrant revokeImportGrant|تفويض مؤقت قابل للإبطال لدفعة خارجية ومصدر واحد
+J4|A|Kashif CLI|importScope submitImport advanceImport importStatus|رفع ملف محفوظ ومتابعة العملية نفسها حتى المراجعة البشرية
 J4|A|Evidence|createBatch uploadReceipt receipt receiptFile integrity prepareCopy job|إعادة تجهيز نسخة العمل دون تبديل الأصل
 J4|A|Readings|readings reinterpret observations compareReading applyReading|قراءة واحدة مطبقة للسياق مع الاحتفاظ بالتاريخ
 J4|A|Assets and map|assets services assetSources serviceLinks reviewService relations observation receipt|العودة إلى مصدر الحقل ولا نسبة خدمة بلا سند

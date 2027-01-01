@@ -9,6 +9,7 @@ import type {Batch,Engagement,Integrity,Job,Receipt,Session} from "../../../../.
 import {api} from "../access/api";
 import {Readings} from "./Readings";
 import {Deposit} from "./Deposit";
+import {ImportGrantsPanel} from "./ImportGrants";
 import {nativeSources,sources,type NativeFile} from "../readers/library";
 import "./files.css";
 
@@ -162,6 +163,7 @@ function EvidenceWorkspace({session}:{session:Session}){
     {analyst&&!receipt&&!remaining&&<p>{t("For inventory use Nmap XML or asset CSV. For findings use Nuclei JSONL or a published field mapping.")}
       {batch?<span> {t("Selected batch:")} <strong>{batch.reference}</strong></span>:t("First, give these files a batch name and source.")}</p>}
     {note&&<p role="status">{t(note)}</p>}
+    {session.user.role==="manager"&&selected&&batch&&<ImportGrantsPanel key={batch.id+session.period_id} batch={batch} period={session.period_id} revision={revision}/>}
     {selected&&receipt&&<Readings preferred={batch?.source} key={period+receipt.id} receipt={receipt} period={period} analyst={analyst}
       original={original?.outcome==="verified"} verified={checks.some(x=>x.copy_kind==="working"&&x.outcome==="verified")}
       copying={!!job} lock={lockReading} refresh={refresh}/>}
@@ -200,11 +202,11 @@ function EvidenceWorkspace({session}:{session:Session}){
       </section>}
       </div>
     </div>
-    {analyst&&dialog&&<Deposit key={dialog.mode} native={dialog.native} accept={dialog.native?sources[dialog.native.source].extension:undefined} uploadNext={dialog.uploadNext} mode={dialog.mode} engagement={id} period={period} batch={dialog.source.batch} receipt={dialog.source.receipt}
+    {analyst&&dialog&&<Deposit key={dialog.mode} native={dialog.native} accept={dialog.native?sources[dialog.native.source].extension:undefined} uploadNext={dialog.uploadNext} mode={dialog.mode} engagement={id} period={period} batch={dialog.source.batch} receipt={dialog.source.receipt} receipts={dialog.source.rows}
       close={()=>{show(undefined);say("");if(dialog.native&&(dialog.mode==="upload"||!imported.length))pending(undefined);}} saved={(result,details)=>{
         if(dialog.uploadNext&&details?.batch){
           // Keep the new batch pinned even if the list refreshes while choosing a file.
-          show({mode:"upload",native:dialog.native,source:{...dialog.source,batch:details.batch,receipt:undefined}});
+          show({mode:"upload",native:dialog.native,source:{...dialog.source,batch:details.batch,rows:[],receipt:undefined}});
           say(dialog.native?"":"Batch created. Choose a file to upload.");
           open(result);refresh();return;
         }

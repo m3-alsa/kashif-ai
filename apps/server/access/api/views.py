@@ -26,7 +26,7 @@ from operations.records import access_event
 from access import services
 from access.models import Account, RequestRecord
 from access.services import Denied
-from . import engagements, workspace
+from . import engagements, workspace, imports
 from .inputs import identifier, number, payload
 
 
@@ -207,6 +207,8 @@ def page(request, live, action, parent=None):
 def handle(request, action, pk):
     if action == "csrf":
         return dict(csrf_token=get_token(request))
+    if action in imports.CLIENT:
+        return imports.client(request, action, pk)
     if action == "login":
         user, live = services.sign_in(request, **payload(request, action))
         request.target = user
@@ -220,6 +222,8 @@ def handle(request, action, pk):
     export_actions = {"prepareFindingExport","downloadFindingExport"}
     scoped = scoped_status or action in assignment_writes or action in {"saveFindingViews","prepareReportPdf"} or action in export_actions
     actor, live = services.authorize(request, action, None if scoped else period)
+    if action in imports.MANAGE:
+        return imports.manage(request, live, action, pk)
     if action in {"prepareReportPdf","reportPdf"}:
         from reviews import pdf
         return pdf.issue(request,live,pk) if action=="prepareReportPdf" else pdf.download(request,live,pk)

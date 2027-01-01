@@ -23,6 +23,14 @@ J3 outputs.items.id saveLayout.pinned.output_id
 J3 events.through events.@after
 J3 notifications.items.version markRead.@X-Expected-Version
 J4 createBatch.id uploadReceipt.@id
+J4 batches.items.id importGrants.@id
+J4 importGrants.analysts.period_id issueImportGrant.period_id
+J4 importGrants.grants.id revokeImportGrant.@id
+J4 importScope.batch_id submitImport.@X-Batch-ID
+J4 importScope.version submitImport.@X-Expected-Version
+J4 importScope.format submitImport.@X-Import-Format
+J4 submitImport.operation_id advanceImport.@id
+J4 submitImport.operation_id importStatus.@id
 J4 uploadReceipt.id prepareCopy.@id
 J4 outputs.items.receipt_id receipt.@id
 J4 readings.items.id compareReading.@id

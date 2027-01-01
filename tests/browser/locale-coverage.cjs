@@ -5,14 +5,22 @@ const root=path.resolve(__dirname,"../../apps/web/src");
 function parse(name){
   return ts.createSourceFile(name,fs.readFileSync(path.join(root,name),"utf8"),ts.ScriptTarget.Latest,true);
 }
-const dictionary=parse("locale.tsx").statements.flatMap(s=>ts.isVariableStatement(s)?s.declarationList.declarations:[])
-  .find(d=>d.name.text==="ar").initializer;
-const keys=new Set(dictionary.properties.map(p=>p.name.text));
+function dictionary(file,variable){
+  return parse(file).statements.flatMap(s=>ts.isVariableStatement(s)?s.declarationList.declarations:[])
+    .find(d=>d.name.text===variable).initializer;
+}
+const scanLabels=dictionary("features/scan/labels.ts","scanLabels");
+const keys=new Set(dictionary("locale.tsx","ar").properties.flatMap(p=>{
+  if(!ts.isSpreadAssignment(p))return [p.name.text];
+  if(p.expression.text!=="scanLabels")throw Error("Unknown translation source");
+  return scanLabels.properties.map(label=>label.name.text);
+}));
 const attributes=new Set(["title","placeholder","alt","aria-label","aria-description"]);
 // Product names, protocol identifiers, examples and stable record prefixes stay literal.
 // Never exempt a missing translation key even when it matches a technical label.
 const exceptions=new Set([
   "KASHIF","AI","UTC","English","kashif AI","name@example.org","OpenAPI","OpenAPI JSON","API","CSV",
+  "Nmap ·","Nuclei ·","Nmap XML · Nuclei JSONL","JSON","JSONL","XML","· Word / PDF","KASHIF AI /",
   "Nmap","Nuclei","SHA-256","SHA-256 ·","· SHA-256","MiB","Asia/Riyadh",
   "host.status","host.address","template-id","matched-at","kashif-recovery-",
   "GiB","· REST",".json","→ r","API ·",

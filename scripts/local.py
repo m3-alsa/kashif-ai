@@ -123,6 +123,8 @@ def grant_roles(db, host, port, keys):
         conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_notification TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT, UPDATE (version,acknowledged_at,acknowledged_by_id) ON k_alert TO {}").format(runtime))
         worker = sql.Identifier(db + "_worker")
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (last_used_at,revoked_at) "
+                             "ON k_import_grant TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE ON k_batch TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT, INSERT ON k_receipt, k_working_copy, k_integrity_check TO {}").format(runtime))
         conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE (state,version) "
@@ -504,7 +506,7 @@ def main():
             manage("migrate", "evidence", "0002", "--noinput")
             manage("migrate", "operations", "0003", "--noinput")
             manage("migrate", "evidence", "0004", "--noinput")
-            manage("migrate", "evidence", "0006", "--noinput")
+            manage("migrate", "evidence", "0007", "--noinput")
             manage("migrate", "evidence", "0004", "--noinput")
             manage("migrate", "findings", "0003", "--noinput")
             manage("migrate", "knowledge", "0002", "--noinput")

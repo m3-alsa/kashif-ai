@@ -115,6 +115,9 @@ class IngressTests(unittest.IsolatedAsyncioTestCase):
         limits = dict(default=64, evidence=16448, knowledge=8256)
         evidence = "/api/v1/batches/00000000-0000-4000-8000-000000000001/receipts"
         self.assertEqual(route_limit(scope(evidence), **limits), limits["evidence"])
+        cli = evidence.replace("batches", "imports").replace("receipts", "upload")
+        self.assertEqual(route_limit(scope(cli), **limits), limits["evidence"])
+        self.assertEqual(route_limit(scope(cli.replace("upload", "advance")), **limits), limits["default"])
         self.assertEqual(route_limit(scope("/api/v1/knowledge/previews"), **limits), limits["knowledge"])
         read_scope = scope(evidence)
         read_scope["method"] = "GET"

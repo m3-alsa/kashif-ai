@@ -49,13 +49,13 @@ def eligible(profile, receipt):
     require(receipt.size_bytes <= profile.schema_spec["max_bytes"], "profile_version_id")
 
 
-def scope(request, live, action, pk):
+def scope(request, live, action, pk, period_id=None):
     """Resolve through the visible engagement before returning a record or even a count."""
     lookup = ("receipt__pk" if action in ("readings","reinterpret") else
               "observation__pk" if action == "observation" else "reading__pk")
     case = found(visible(request.actor), **{lookup:pk})
     if action in WRITES or "X-Period-ID" in request.headers:
-        if identifier(request, "X-Period-ID") != getattr(case, "period", live.pk):
+        if (period_id or identifier(request, "X-Period-ID")) != getattr(case, "period", live.pk):
             raise Denied("forbidden")
     return case
 
@@ -163,8 +163,8 @@ def select(request, live, row, authority, body, version):
     return decision
 
 
-def detail(request, live, action, pk):
-    case = scope(request, live, action, pk)
+def detail(request, live, action, pk, *, step_key=None, profile_id=None):
+    case = scope(request, live, action, pk, live.pk if step_key else None)
     if action == "observation":
         request.target = Observation.objects.get(pk=pk)
         return observation_view(request.target)
@@ -176,9 +176,10 @@ def detail(request, live, action, pk):
             request.target = row
             return comparison(request, live, row, row.context)
     reading = action == "reinterpret"
-    key = identifier(request, "Idempotency-Key")
+    key = step_key or identifier(request, "Idempotency-Key")
     version = None if reading else number(request.headers.get("X-Expected-Version",""),9007199254740991)
-    body = payload(request, action, ReadInput if reading else Apply)
+    body = (dict(profile_version_id=profile_id, reason="Review local import")
+            if step_key else payload(request, action, ReadInput if reading else Apply))
 
     def decide():
         authority = DecisionContext.objects.create(client_id=case.client_id, engagement=case,

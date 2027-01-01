@@ -4,6 +4,12 @@ from .views import endpoint
 urlpatterns = [
     path(route, endpoint, {"actions": actions})
     for route, actions in [
+        ("batches/<uuid:pk>/import-grants", {"GET":"importGrants", "POST":"issueImportGrant"}),
+        ("import-grants/<uuid:pk>/revoke", {"POST":"revokeImportGrant"}),
+        ("imports/scope", {"GET":"importScope"}),
+        ("imports/<uuid:pk>/upload", {"POST":"submitImport"}),
+        ("imports/<uuid:pk>/advance", {"POST":"advanceImport"}),
+        ("imports/<uuid:pk>", {"GET":"importStatus"}),
         ("bundles/rediscover", {'POST': 'rediscover'}),
         ("bundles/<uuid:pk>/restores", {'POST': 'restore'}),
         ("restores/<uuid:pk>", {'GET': 'restoreStatus'}),

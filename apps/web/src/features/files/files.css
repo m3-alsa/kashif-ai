@@ -55,3 +55,14 @@
 .nativeImport .fileBar>div{min-width:0}
 .nativeImport button bdi,.fileDialog bdi{overflow-wrap:anywhere}
 .evidence:has([data-comparison]) .nativeImport{display:none}
+
+.importGrants{min-width:0;border-block:1px solid var(--rule);overflow-wrap:anywhere}
+.importGrants summary{padding:14px 2px;cursor:pointer;font-weight:600;color:var(--accent)}
+.grantEditor,.grantFields,.grantRow>div{display:grid;gap:12px;min-width:0}
+.grantEditor{padding-block-end:14px}
+.grantFields{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));align-items:end}
+.grantFields label,.grantFields select{min-width:0;width:100%}
+.grantEditor small{color:var(--muted)}
+.grantRow{border-top:1px solid var(--rule);padding-block-start:12px}
+.grantEditor .grantRow>div{display:grid;gap:4px}
+.grantEditor .nativeImport button{justify-self:end}

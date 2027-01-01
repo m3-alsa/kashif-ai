@@ -1,4 +1,4 @@
-import {useText,formatCount} from "../../locale";
+import {useText,formatCount,formatTimestamp} from "../../locale";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useBlocker} from "react-router";
 import type {Accepted,Batch,Receipt} from "../../../../../docs/api/contracts";
@@ -6,7 +6,7 @@ import {api,Fault,explain} from "../access/api";
 import {readerSources,sources,type NativeFile,type Source} from "../readers/library";
 
 export type DepositResult={batch?:string;receipt?:string;job?:string};
-type Props={native?:NativeFile;mode:"batch"|"upload"|"copy"; engagement:string; period:string; batch?:Batch; receipt?:Receipt;
+type Props={native?:NativeFile;mode:"batch"|"upload"|"copy"; engagement:string; period:string; batch?:Batch; receipt?:Receipt;receipts?:Receipt[];
   embedded?:boolean;uploadNext?:boolean;accept?:(typeof sources)[Source]["extension"];close:()=>void;
   saved:(result:DepositResult,details?:{batch?:Batch;receipt?:Receipt})=>void};
 
@@ -23,11 +23,12 @@ function NavigationGuard({dirty,busy}:{dirty:boolean;busy:boolean}){
   return null;
 }
 
-export function Deposit({native,mode,engagement,period,batch,receipt,close,saved,embedded,accept,uploadNext}:Props) {
+export function Deposit({native,mode,engagement,period,batch,receipt,receipts,close,saved,embedded,accept,uploadNext}:Props) {
   const t=useText();
   const modal=useRef<HTMLDialogElement>(null);
   const [precision,setPrecision]=useState("unknown");
   const [file,choose]=useState<File|undefined>(mode==="upload"?native?.file:undefined);
+  const [duplicate,match]=useState<Receipt>();
   const [invalidLine,setLine]=useState("");
   const [checkedJson,checked]=useState<File>();
   useEffect(()=>{
@@ -63,6 +64,8 @@ export function Deposit({native,mode,engagement,period,batch,receipt,close,saved
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();
     if(busy||invalid)return;
+    // Only the duplicate confirmation button can start a second deposit.
+    if(duplicate&&!uncertain&&!(e.nativeEvent as SubmitEvent).submitter?.hasAttribute("data-duplicate-new"))return;
     // Disabled fields are omitted from FormData. Reuse the original payload on uncertain writes.
     const form=uncertain?snapshot.current!:new FormData(e.currentTarget);
     if(mode==="upload"&&native&&file&&!uncertain)form.set("file",file);
@@ -80,6 +83,19 @@ export function Deposit({native,mode,engagement,period,batch,receipt,close,saved
           body:{...body,coverage:body.coverage.split("\n").map(x=>x.trim()).filter(Boolean)}});
         saved({batch:row.id},{batch:row});
       }else if(mode==="upload"&&batch){
+        // Compare only authorized rows in the pinned batch. A concurrent deposit
+        // changes its version and the server rejects the stale write.
+        if(file&&!uncertain&&!duplicate&&receipts?.length){
+          let hash:string;
+          try{
+            const bytes=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+            hash=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
+          }catch{
+            fail("Could not compare the file. Choose it again.");return;
+          }
+          const previous=receipts.find(row=>row.batch_id===batch.id&&row.sha256===hash);
+          if(previous){match(previous);return;}
+        }
         const row=await api<Receipt>("batches/"+batch.id+"/receipts",{...options,version:batch.version,body:form});
         saved({batch:batch.id,receipt:row.id},{receipt:row});
       }else if(receipt){
@@ -125,7 +141,7 @@ export function Deposit({native,mode,engagement,period,batch,receipt,close,saved
         {native?<p data-pinned-file>{t(native.source==="nmap"?"Inventory of hosts and services":"Findings for manual review")}</p>:
           <small>{t("Mapped findings support files up to 8 MiB. Use static tables without formulas or links.")}</small>}
         <label>{t(native?"Replace file":"Choose one file")}<input required={!native} type="file" accept={extensions.join(",")} name="file"
-          onChange={e=>choose(e.target.files?.[0]??native?.file)}/></label>
+          onChange={e=>{match(undefined);choose(e.target.files?.[0]??native?.file);}}/></label>
         {file&&!invalid&&hint==="CSV"&&<p>{t("Asset CSV · use address and status or the headers in your custom profile. Use up, down or unknown. Up to 5,000 rows and 8 MiB for reading. Import KEV in Knowledge.")}</p>}
         {file&&!invalid&&!native&&<p>{t("For findings, choose the published mapping that matches the original tool.")}</p>}
         {file&&<p role={invalid?"alert":"status"}>{file.name} · {formatCount(file.size)} {t("bytes")}
@@ -135,10 +151,15 @@ export function Deposit({native,mode,engagement,period,batch,receipt,close,saved
         <label>{t("Reason")}<input required name="reason" maxLength={4000}/></label>
       </>}
       </fieldset>
+      {duplicate&&!uncertain&&<div className="nativeImport">
+        <p role="alert">{t("This file matches a receipt in this batch.")} {t("Receipt #")}{duplicate.number} · {formatTimestamp(duplicate.received_at)}</p>
+        <button type="button" data-duplicate-reuse disabled={busy}
+          onClick={()=>saved({batch:duplicate.batch_id,receipt:duplicate.id},{receipt:duplicate})}>{t("Open existing receipt for reinterpretation")}</button>
+      </div>}
       {error&&<p role="alert">{invalidLine?<>{t("Invalid JSONL at line")} <bdi>{invalidLine}</bdi>. {t("Fix the file and upload it again. No receipt was issued.")}</>:t(error)}</p>}
       <div className="fileBar"><button type="button" disabled={busy} onClick={cancel}>{t("Cancel")}</button>
-        <button className="primary" disabled={busy||(mode==="upload"&&(!file||invalid))} type="submit">
-          {busy?t("Saving…"):uncertain?t("Retry same request"):mode==="batch"?t(native?"Create batch and review file":uploadNext?"Create batch & choose file":"Create batch"):t(title)}</button></div>
+        <button data-duplicate-new={duplicate&&!uncertain?"":undefined} className="primary" disabled={busy||(mode==="upload"&&(!file||invalid))} type="submit">
+          {busy?t("Saving…"):uncertain?t("Retry same request"):duplicate?t("Record a new dated receipt"):mode==="batch"?t(native?"Create batch and review file":uploadNext?"Create batch & choose file":"Create batch"):t(title)}</button></div>
     </form>
   </dialog>;
 }
