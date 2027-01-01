@@ -30,7 +30,12 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/import-ui" --ignore-scripts --no-audit --no-fund puppeteer@24.43.1
           export NODE_PATH="$RUNNER_TEMP/import-ui/node_modules"
-          export CHROME_PATH="$(command -v google-chrome)"
+          CHROME_PATH="$(command -v google-chrome)"
+          export CHROME_PATH
+          # PDF probes resolve chromium first. Use the same sandboxed Chrome as the UI test.
+          mkdir "$RUNNER_TEMP/report-browser"
+          ln -s "$CHROME_PATH" "$RUNNER_TEMP/report-browser/chromium"
+          echo "$RUNNER_TEMP/report-browser" >> "$GITHUB_PATH"
           .venv/bin/python -B scripts/reader_kit.py
           (cd apps/web && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4718 --strictPort) &
           server=$!
